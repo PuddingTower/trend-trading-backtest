@@ -54,12 +54,12 @@
   --md-type-display: 22px;
   --md-type-title-lg: 18px;
   --md-type-title-md: 16px;
-  --md-type-title-sm: 14px;
+  --md-type-title-sm: 15px;
   --md-type-body-lg: 14px;
-  --md-type-body-md: 13px;
-  --md-type-body-sm: 12px;
-  --md-type-label-md: 12px;
-  --md-type-label-sm: 11px; /* floor — 10px text is below the M3 minimum */
+  --md-type-body-md: 13.5px;
+  --md-type-body-sm: 13px;
+  --md-type-label-md: 13px;
+  --md-type-label-sm: 12px; /* readable floor for Chinese CJK desktop UI */
   --md-weight-regular: 400;
   --md-weight-medium: 500;
   --md-weight-semibold: 600;
@@ -125,12 +125,10 @@
   --data-ma20-text: #c084fc;
   --data-flat: #9aa1ae;
 
-  /* --- Density: desktop terminal, not touch --------------------------- *
-   * 32px controls instead of M3's 48dp minimum target. Deliberate: this is a
-   * mouse-and-keyboard surface; focus visibility carries the keyboard cost.    */
-  --md-control-h: 30px;
-  --md-control-h-sm: 26px;
-  --md-rail-w: 336px;
+  /* --- Density: desktop terminal, not touch --------------------------- */
+  --md-control-h: 32px;
+  --md-control-h-sm: 28px;
+  --md-rail-w: 356px;
 }
 
 /* ==========================================================================
@@ -234,6 +232,8 @@ textarea,
 .quote-price,
 .quote-change,
 .kpi-val,
+.stat-value,
+.stat-value-lg,
 .metric-value,
 .pos-pnl,
 .legend-val,
@@ -366,17 +366,17 @@ input:focus {
    App bar
    ========================================================================== */
 .navbar {
-  min-height: 56px;
+  min-height: 52px;
   background: var(--md-sys-color-surface-container);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--md-space-2);
-  row-gap: 4px;
   padding: 6px var(--md-space-3);
   flex-shrink: 0;
-  box-shadow: var(--md-elev-2);
+  box-shadow: var(--md-elev-1);
   position: relative;
   z-index: 20;
 }
@@ -391,7 +391,6 @@ input:focus {
   align-items: center;
   gap: var(--md-space-2);
   flex-shrink: 0;
-  margin-left: auto;
 }
 
 .brand {
@@ -401,21 +400,24 @@ input:focus {
   font-size: var(--md-type-title-sm);
   font-weight: var(--md-weight-bold);
   color: var(--md-sys-color-on-surface);
-  letter-spacing: 0.4px;
+  letter-spacing: 0.3px;
   white-space: nowrap;
 }
-/* Leading accent mark replaces the emoji-as-logo. */
+/* Leading accent mark */
 .brand::before {
   content: "";
   width: 4px;
-  height: 20px;
+  height: 18px;
   border-radius: var(--md-shape-full);
   background: var(--md-sys-color-primary);
   flex-shrink: 0;
 }
+.brand-name {
+  white-space: nowrap;
+}
 .brand-badge {
   font-size: var(--md-type-label-sm);
-  font-weight: var(--md-weight-medium);
+  font-weight: var(--md-weight-semibold);
   padding: 2px var(--md-space-2);
   border-radius: var(--md-shape-full);
   background: var(--md-sys-color-secondary-container);
@@ -423,13 +425,13 @@ input:focus {
   white-space: nowrap;
 }
 
-/* Contract selector: one outlined field group, not four ad-hoc controls. */
+/* Contract selector: clean grouped bar */
 .contract-selector {
   display: flex;
   align-items: center;
-  gap: var(--md-space-1);
+  gap: 3px;
   background: var(--md-sys-color-surface-container-low);
-  padding: var(--md-space-1) var(--md-space-1) var(--md-space-1) var(--md-space-3);
+  padding: 2px 4px;
   border-radius: var(--md-shape-sm);
   border: 1px solid var(--md-sys-color-outline-variant);
   font-size: var(--md-type-body-sm);
@@ -448,8 +450,15 @@ input:focus {
   font-size: var(--md-type-label-md);
   font-family: inherit;
   border-radius: var(--md-shape-xs);
-  padding: 3px 6px;
+  height: 28px;
+  padding: 0 5px;
   cursor: pointer;
+}
+.contract-selector #symbolSelect {
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .contract-selector select:hover {
   border-color: var(--md-sys-color-outline);
@@ -459,18 +468,19 @@ input:focus {
   color: var(--md-sys-color-on-surface);
 }
 .contract-selector .form-input {
-  width: 112px;
-  height: 26px;
-  padding: 0 var(--md-space-2);
+  width: 78px;
+  height: 28px;
+  padding: 0 6px;
   font-size: var(--md-type-label-md);
 }
 
 .contract-quote {
   display: flex;
   align-items: baseline;
-  gap: var(--md-space-2);
-  font-size: var(--md-type-body-sm);
+  gap: 6px;
+  padding: 0 var(--md-space-1);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .quote-price {
   font-size: var(--md-type-title-md);
@@ -479,23 +489,23 @@ input:focus {
 }
 .quote-change {
   font-weight: var(--md-weight-semibold);
-  font-size: var(--md-type-label-md);
+  font-size: var(--md-type-label-sm);
 }
 
 /* Replay cluster: elevated container so it reads as the transport control. */
 .nav-center {
   display: flex;
   align-items: center;
-  gap: var(--md-space-1);
+  gap: 3px;
   background: var(--md-sys-color-surface-container-high);
-  padding: 3px var(--md-space-2);
+  padding: 3px 6px;
   border-radius: var(--md-shape-xl);
-  box-shadow: var(--md-elev-1);
+  border: 1px solid var(--md-sys-color-outline-variant);
   flex-shrink: 0;
 }
 .replay-status-badge {
   font-size: var(--md-type-label-sm);
-  padding: 2px var(--md-space-2);
+  padding: 2px 8px;
   border-radius: var(--md-shape-full);
   background: var(--md-sys-color-tertiary-container);
   color: var(--md-sys-color-on-tertiary-container);
@@ -521,7 +531,7 @@ input:focus {
   font-family: inherit;
   font-size: var(--md-type-label-md);
   font-weight: var(--md-weight-medium);
-  letter-spacing: 0.2px;
+  letter-spacing: 0.1px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -552,6 +562,10 @@ input:focus {
   color: var(--md-sys-color-on-secondary-container);
   border-color: transparent;
 }
+.btn-tonal:hover {
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: var(--md-sys-color-outline);
+}
 
 /* warning — attention without destruction */
 .btn-warning {
@@ -561,14 +575,14 @@ input:focus {
 }
 .btn-warning:hover {
   color: var(--md-sys-color-on-tertiary-container);
+  border-color: var(--md-sys-color-outline);
 }
 
-/* danger — irreversible loss of user work or data. Was referenced in markup
-   but never defined, so destructive actions looked identical to safe ones. */
+/* danger — irreversible loss of user work or data. */
 .btn-danger {
   background: transparent;
   color: var(--md-sys-color-error);
-  border-color: var(--md-sys-color-error);
+  border-color: color-mix(in srgb, var(--md-sys-color-error) 60%, transparent);
 }
 .btn-danger:hover {
   color: var(--md-sys-color-error);
@@ -592,44 +606,36 @@ input:focus {
   font-size: var(--md-type-label-sm);
 }
 
-/* Toggle state: never color alone — leading tick + weight + outline. */
+/* Toggle state: distinct container + ring without layout-shifting ticks. */
 .btn.active,
 .tool-btn.active {
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
-  border-color: transparent;
+  border-color: var(--md-sys-color-primary);
   font-weight: var(--md-weight-semibold);
-}
-.tool-btn.active::before,
-.btn.active::before {
-  content: "✓";
-  font-size: var(--md-type-label-sm);
-  font-weight: var(--md-weight-bold);
-  margin-right: 2px;
 }
 
 /* ==========================================================================
    Toolbars
    ========================================================================== */
 .toolbar {
-  min-height: 44px;
+  min-height: 42px;
   background: var(--md-sys-color-surface-container-low);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
   display: flex;
   align-items: center;
-  padding: 5px var(--md-space-3);
-  gap: var(--md-space-1);
+  padding: 4px var(--md-space-3);
+  gap: var(--md-space-2);
   flex-shrink: 0;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
 }
-/* Grouping is structural, not a wall of dividers. */
 .toolbar-group {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding-right: 6px;
-  margin-right: 2px;
+  gap: 4px;
+  padding-right: var(--md-space-2);
   border-right: 1px solid var(--md-sys-color-outline-variant);
   flex-shrink: 0;
 }
@@ -639,9 +645,7 @@ input:focus {
 .toolbar-title {
   font-size: var(--md-type-label-sm);
   color: var(--md-sys-color-on-surface-variant);
-  margin-right: var(--md-space-1);
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
+  margin-right: 2px;
   font-weight: var(--md-weight-semibold);
   white-space: nowrap;
 }
@@ -656,8 +660,6 @@ input:focus {
   flex-shrink: 0;
 }
 
-/* Mutually exclusive drawing tools → segmented button row. Children keep the
-   .tool-btn class the JS toggles, so the group is pure chrome. */
 .seg-group {
   display: flex;
   align-items: center;
@@ -680,15 +682,14 @@ input:focus {
   color: var(--md-sys-color-on-surface);
 }
 
-/* Multi-select analysis layers → filter chips. */
 .chip-row {
   display: flex;
   align-items: center;
-  gap: var(--md-space-1);
+  gap: 4px;
   flex-shrink: 0;
 }
 .tool-btn {
-  padding: 0 7px;
+  padding: 0 9px;
   height: var(--md-control-h-sm);
   background: transparent;
   border: 1px solid var(--md-sys-color-outline-variant);
@@ -700,7 +701,7 @@ input:focus {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -712,22 +713,29 @@ input:focus {
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
 }
-/* Selected segment reads as "container", not "primary": inside a segmented
-   group the fill marks the current mode, it is not a call to action. */
 .seg-group > .tool-btn.active {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
-/* Destructive tool, distinct from the toggle chips beside it. */
+.tool-kbd {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: inherit;
+  opacity: 0.78;
+}
 .tool-btn--danger {
   color: var(--md-sys-color-error);
   border-color: transparent;
 }
 .tool-btn--danger:hover {
   color: var(--md-sys-color-error);
+  border-color: color-mix(in srgb, var(--md-sys-color-error) 50%, transparent);
 }
 
-/* Native controls that sit inside the toolbar. */
 .mini-select {
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
@@ -858,69 +866,155 @@ canvas#chartCanvas {
 }
 
 /* ==========================================================================
-   Side rail
+   Side rail (priority-ordered: account KPI -> position -> order entry -> collapsible details)
    ========================================================================== */
 .side-panel {
   width: var(--md-rail-w);
   background: var(--md-sys-color-surface-container);
+  border-left: 1px solid var(--md-sys-color-outline-variant);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
   flex-shrink: 0;
   box-shadow: var(--md-elev-1);
 }
+.side-rule-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--md-space-2);
+  padding: 6px var(--md-space-3);
+  font-size: var(--md-type-label-sm);
+  background: var(--md-sys-color-surface-container-low);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  border-left: 3px solid var(--md-sys-color-primary);
+}
+body.market-ashare .side-rule-bar {
+  border-left-color: var(--md-sys-color-tertiary);
+}
+.side-rule-text {
+  font-weight: var(--md-weight-semibold);
+  color: var(--md-sys-color-on-surface);
+  white-space: nowrap;
+}
+.side-rule-detail {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-type-label-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: help;
+}
+
 .panel-section {
-  padding: var(--md-space-3) var(--md-space-4);
+  padding: var(--md-space-3);
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
+.panel-section--compact {
+  padding: 10px var(--md-space-3);
+}
 .section-title {
-  font-size: var(--md-type-label-sm);
+  font-size: var(--md-type-body-sm);
   font-weight: var(--md-weight-semibold);
   color: var(--md-sys-color-primary);
-  margin-bottom: var(--md-space-3);
+  margin-bottom: var(--md-space-2);
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--md-space-2);
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
 }
 .section-title > span:last-child {
   color: var(--md-sys-color-on-surface-variant);
   font-weight: var(--md-weight-regular);
-  text-transform: none;
-  letter-spacing: 0;
   font-size: var(--md-type-label-sm);
+}
+
+/* Tier 1: Account Summary Strip */
+.account-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stat-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-shape-sm);
+  padding: 8px 12px;
+}
+.stat-label {
+  font-size: var(--md-type-label-sm);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.stat-value-lg {
+  font-size: var(--md-type-title-lg);
+  font-weight: var(--md-weight-bold);
+  color: var(--md-sys-color-on-surface);
+}
+.stat-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--md-space-2);
+}
+.stat-mini {
+  background: var(--md-sys-color-surface-container-high);
+  border-radius: var(--md-shape-sm);
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stat-value {
+  font-size: var(--md-type-body-lg);
+  font-weight: var(--md-weight-bold);
+  color: var(--md-sys-color-on-surface);
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--md-space-3);
-  margin-bottom: var(--md-space-3);
+  gap: var(--md-space-2);
+  margin-bottom: var(--md-space-2);
 }
-/* 下单成本/杠杆读数与反推手数（M9）：读数要跟输入框同一视觉层级，别做成弹窗 */
+.order-grid-3 {
+  display: grid;
+  grid-template-columns: 1.25fr 0.875fr 0.875fr;
+  gap: var(--md-space-2);
+  margin-bottom: var(--md-space-2);
+}
+
+/* Concise pre-trade cost & risk summary */
 .order-cost {
-  font-size: 11px;
-  line-height: 1.75;
+  font-size: var(--md-type-label-sm);
+  line-height: 1.6;
   color: var(--md-sys-color-on-surface-variant);
   background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--md-sys-color-outline);
-  border-radius: var(--md-shape-xs);
-  padding: 8px 10px;
-  margin-bottom: var(--md-space-3);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-shape-sm);
+  padding: 7px 10px;
+  margin-top: var(--md-space-2);
+}
+.order-cost:empty {
+  display: none;
 }
 .order-cost b { color: var(--md-sys-color-on-surface); font-variant-numeric: tabular-nums; }
 .order-cost .oc-warn { color: var(--data-up-text); }
 .order-cost .oc-ok { color: var(--data-down); }
+.order-cost-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .sizer { display: flex; gap: 6px; align-items: center; }
 .sizer .form-input { flex: 1 1 auto; min-width: 0; }
-/* 按钮上的 nowrap 文字压不动：不锁 shrink 的话"占权益%"会被切掉半截，输入框反而留着大片空白。 */
 .sizer .btn { flex-shrink: 0; }
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: var(--md-space-1);
+  gap: 3px;
   min-width: 0;
 }
 .form-label {
@@ -950,12 +1044,72 @@ canvas#chartCanvas {
   border-width: 2px;
   padding: 5px 7px;
 }
-/* Read-only value displayed in a field-shaped slot. */
 .form-input[readonly],
 div.form-input {
   background: var(--md-sys-color-surface-container-high);
   border-color: transparent;
   color: var(--md-sys-color-on-surface);
+}
+.rule-note {
+  font-size: var(--md-type-label-sm);
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.55;
+  padding-top: 2px;
+}
+.cond-order-list {
+  font-size: var(--md-type-label-sm);
+  color: var(--md-sys-color-on-surface-variant);
+  margin-top: 8px;
+  line-height: 1.65;
+}
+
+/* Collapsible Accordions for secondary setup / conditional orders / ledger */
+.panel-accordion {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+.panel-accordion--grow {
+  flex: 1;
+}
+.accordion-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--md-space-2);
+  padding: 10px var(--md-space-3);
+  cursor: pointer;
+  font-size: var(--md-type-body-sm);
+  font-weight: var(--md-weight-semibold);
+  color: var(--md-sys-color-on-surface);
+  user-select: none;
+  transition: background var(--md-motion-short) linear;
+}
+.accordion-summary::-webkit-details-marker {
+  display: none;
+}
+.accordion-summary::before {
+  content: "▸";
+  font-size: 12px;
+  color: var(--md-sys-color-on-surface-variant);
+  transition: transform var(--md-motion-short4) var(--md-motion-standard);
+  margin-right: 4px;
+}
+.panel-accordion[open] > .accordion-summary::before {
+  transform: rotate(90deg);
+}
+.accordion-summary > span:first-child {
+  margin-right: auto;
+}
+.accordion-summary:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+.accordion-hint {
+  font-size: var(--md-type-label-sm);
+  font-weight: var(--md-weight-regular);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.accordion-body {
+  padding: 4px var(--md-space-3) var(--md-space-3);
 }
 
 /* ==========================================================================
@@ -967,20 +1121,24 @@ div.form-input {
   gap: var(--md-space-2);
   margin-top: var(--md-space-1);
 }
+/* When futures-only short button is hidden, long button & close sit cleanly */
+body.market-ashare .trade-actions .btn-trade-long {
+  grid-column: span 2;
+}
 .btn-trade-long,
 .btn-trade-short {
   color: #fff;
   font-family: inherit;
   font-weight: var(--md-weight-bold);
   font-size: var(--md-type-body-lg);
-  padding: var(--md-space-2) var(--md-space-1);
+  padding: 9px var(--md-space-2);
   border-radius: var(--md-shape-sm);
   border: none;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   box-shadow: var(--md-elev-1);
   transition: box-shadow var(--md-motion-short4) var(--md-motion-standard),
     transform var(--md-motion-short) var(--md-motion-standard);
@@ -1003,7 +1161,7 @@ div.form-input {
 .btn-trade-short > span:last-child {
   font-size: var(--md-type-label-sm);
   font-weight: var(--md-weight-medium);
-  opacity: 0.9;
+  opacity: 0.92;
 }
 .btn-trade-close {
   grid-column: span 2;
@@ -1012,11 +1170,11 @@ div.form-input {
   color: var(--md-sys-color-on-surface);
   font-family: inherit;
   font-weight: var(--md-weight-semibold);
-  font-size: var(--md-type-body-lg);
-  padding: var(--md-space-2);
+  font-size: var(--md-type-body-md);
+  padding: 7px var(--md-space-2);
   border-radius: var(--md-shape-full);
   cursor: pointer;
-  margin-top: var(--md-space-1);
+  margin-top: 2px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -1040,13 +1198,12 @@ div.form-input {
 .position-card {
   background: var(--md-sys-color-surface-container-high);
   border-radius: var(--md-shape-md);
-  padding: var(--md-space-3);
+  padding: 8px 12px;
 }
 .position-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--md-space-2);
   gap: var(--md-space-2);
 }
 .pos-badge {
@@ -1071,6 +1228,14 @@ div.form-input {
   color: var(--md-sys-color-on-surface-variant);
   border: 1px solid transparent;
 }
+.pos-metrics-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
 .pos-row {
   display: flex;
   justify-content: space-between;
@@ -1083,7 +1248,7 @@ div.form-input {
   color: var(--md-sys-color-on-surface-variant);
 }
 .pos-pnl {
-  font-size: var(--md-type-title-sm);
+  font-size: var(--md-type-title-md);
   font-weight: var(--md-weight-bold);
   font-variant-numeric: tabular-nums;
 }
@@ -1097,13 +1262,13 @@ div.form-input {
   display: flex;
   flex-direction: column;
   gap: var(--md-space-1);
-  max-height: 180px;
+  max-height: 170px;
   overflow-y: auto;
 }
 .ledger-item {
   background: var(--md-sys-color-surface-container-high);
   border-radius: var(--md-shape-sm);
-  padding: var(--md-space-2);
+  padding: 7px 9px;
   font-size: var(--md-type-label-sm);
   display: flex;
   justify-content: space-between;
@@ -1113,20 +1278,22 @@ div.form-input {
 .ledger-actions {
   display: flex;
   gap: var(--md-space-1);
-  margin-top: var(--md-space-3);
+  margin-top: var(--md-space-2);
 }
 .empty-state {
   text-align: center;
   color: var(--md-sys-color-on-surface-variant);
-  padding: var(--md-space-6) var(--md-space-2);
+  padding: var(--md-space-4) var(--md-space-2);
   font-size: var(--md-type-body-sm);
 }
 
 /* ==========================================================================
-   Bottom dock
+   Bottom dock (resizable)
    ========================================================================== */
 .bottom-panel {
-  height: 250px;
+  height: 256px;
+  min-height: 150px;
+  max-height: 75vh;
   background: var(--md-sys-color-surface-container);
   display: flex;
   flex-direction: column;
@@ -1134,6 +1301,30 @@ div.form-input {
   box-shadow: var(--md-elev-3);
   position: relative;
   z-index: 10;
+}
+.bottom-resizer {
+  height: 6px;
+  cursor: ns-resize;
+  background: var(--md-sys-color-surface-container-low);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  position: relative;
+  flex-shrink: 0;
+}
+.bottom-resizer::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--md-sys-color-outline);
+  opacity: 0.6;
+}
+.bottom-resizer:hover::after {
+  opacity: 1;
+  background: var(--md-sys-color-primary);
 }
 .tab-header {
   height: 44px;
@@ -1143,20 +1334,21 @@ div.form-input {
   align-items: center;
   padding: 0 var(--md-space-3);
   justify-content: space-between;
-  gap: var(--md-space-4);
+  gap: var(--md-space-3);
   flex-shrink: 0;
 }
 .tab-buttons {
   display: flex;
-  gap: var(--md-space-1);
+  gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
+  min-width: 0;
 }
 .tab-buttons::-webkit-scrollbar {
   display: none;
 }
 .tab-btn {
-  padding: 0 var(--md-space-3);
+  padding: 0 12px;
   height: 43px;
   flex-shrink: 0;
   background: transparent;
@@ -1180,6 +1372,12 @@ div.form-input {
   font-weight: var(--md-weight-semibold);
   border-bottom-color: var(--md-sys-color-primary);
 }
+.tab-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--md-space-1);
+  flex-shrink: 0;
+}
 .tab-hint {
   font-size: var(--md-type-label-sm);
   color: var(--md-sys-color-on-surface-variant);
@@ -1200,8 +1398,8 @@ div.form-input {
 .kpi-card {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  min-width: 96px;
+  gap: 2px;
+  min-width: 92px;
   flex-shrink: 0;
 }
 .kpi-title {
@@ -1661,18 +1859,35 @@ kbd {
 }
 
 /* ==========================================================================
-   Narrow windows — the rail and the toolbars reflow; the split layout itself
-   is unchanged. Below ~1180px the 336px rail would crush the plot.
+   Responsive layout
    ========================================================================== */
-@media (max-width: 1760px) {
+.side-drawer-toggle {
+  display: none;
+}
+.side-drawer-backdrop {
+  display: none;
+}
+
+@media (max-width: 1520px) {
   .brand-badge,
-  .tab-hint {
+  .toolbar-hint {
     display: none;
+  }
+}
+@media (max-width: 1380px) {
+  .navbar {
+    flex-wrap: wrap;
+  }
+  .nav-left {
+    flex-wrap: wrap;
+  }
+  .nav-right {
+    margin-left: auto;
   }
 }
 @media (max-width: 1180px) {
   :root {
-    --md-rail-w: 288px;
+    --md-rail-w: 312px;
   }
   .form-grid {
     gap: var(--md-space-2);
@@ -1693,25 +1908,113 @@ kbd {
     order: 3;
     width: 100%;
     justify-content: center;
+    flex-wrap: wrap;
   }
-  .workspace {
-    flex-direction: column;
+  .side-drawer-toggle {
+    display: inline-flex;
+  }
+  .side-drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: var(--md-sys-color-scrim);
+    z-index: 40;
   }
   .side-panel {
-    width: auto;
-    max-height: 44vh;
-    border-top: 1px solid var(--md-sys-color-outline-variant);
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(360px, 92vw);
+    z-index: 50;
+    transform: translateX(100%);
+    transition: transform var(--md-motion-short4) var(--md-motion-standard);
+    box-shadow: var(--md-elev-5);
+  }
+  .side-panel.is-open {
+    transform: translateX(0);
   }
   .bottom-panel {
     height: 210px;
   }
+  .form-input,
+  .contract-selector .form-input {
+    font-size: 16px; /* prevent iOS Safari auto-zoom on focus */
+  }
+}
+
+/* ==========================================================================
+   Backtest panel layout
+   ========================================================================== */
+.bt-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-2);
+  padding: 4px 0 10px;
+}
+.bt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.bt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--md-type-label-sm);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.bt-field-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--md-type-label-sm);
+  color: var(--md-sys-color-on-surface-variant);
+  min-height: 28px;
+}
+.bt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}
+.bt-adv {
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-shape-sm);
+  background: var(--md-sys-color-surface-container-low);
+}
+.bt-adv > summary {
+  cursor: pointer;
+  padding: 6px 10px;
+  font-size: var(--md-type-label-sm);
+  font-weight: var(--md-weight-semibold);
+  color: var(--md-sys-color-on-surface-variant);
+  user-select: none;
+}
+.bt-adv-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+.bt-dq {
+  padding: 6px 2px 0;
+  font-size: var(--md-type-label-sm);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.bt-out {
+  padding: 10px 2px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-type-body-sm);
+  line-height: 1.65;
 }
 
 /* ==========================================================================
    取数失败横幅
-   本项目不接受虚拟K线：拉不到真实行情时图上必须留白，责任改由这块横幅承担。
-   它挂在 .chart-panel 的 flex 列里，会把画布往下挤 —— 这是有意的，
-   错误提示不该浮在K线上遮住数据。
    ========================================================================== */
 .data-error {
   flex: 0 0 auto;
@@ -1779,11 +2082,11 @@ a.brand { text-decoration: none; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 10px;
+  padding: 4px 10px;
   border-radius: var(--md-shape-full);
   border: 1px solid var(--md-sys-color-outline-variant);
   color: var(--md-sys-color-on-surface-variant);
-  font-size: var(--md-type-label-md);
+  font-size: var(--md-type-label-sm);
   text-decoration: none;
   white-space: nowrap;
 }

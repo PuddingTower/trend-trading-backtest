@@ -130,75 +130,88 @@ export class BacktestPanel {
     const selectedValue = STRATEGIES.some(s => s.id === stratId) || listRuleEntries().some(e => strategyValue(e) === stratId)
       ? stratId : st.id;
     this.root.innerHTML = `
-      <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; padding:8px 4px;">
-        <label style="font-size:11px; color:var(--text-muted);">策略
-          <select id="btStrategy" class="form-input" style="width:auto;">
-            ${this.strategyOptions(selectedValue)}
-          </select>
-        </label>
-        <label style="font-size:11px; color:var(--text-muted);">区间
-          <select id="btRange" class="form-input" style="width:auto;">
-            <option value="all">全部已加载K线</option>
-            <option value="visible">仅已揭示部分</option>
-            <option value="y3">最近 3 年</option>
-            <option value="y1">最近 1 年</option>
-          </select>
-        </label>
-        <label style="font-size:11px; color:var(--text-muted);">资金
-          <input id="btCapital" class="form-input" type="number" value="200000" step="10000" style="width:90px;" /></label>
-        <label style="font-size:11px; color:var(--text-muted);">仓位
-          <select id="btSizing" class="form-input" style="width:auto;">
-            <option value="notional">按名义价值</option>
-            <option value="fixed">固定手数</option>
-          </select>
-        </label>
-        <label data-sizing="notional" style="font-size:11px; color:var(--text-muted);">单笔占比%
-          <input id="btNotional" class="form-input" type="number" value="25" min="1" max="100" style="width:56px;" /></label>
-        <label data-sizing="fixed" style="font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:4px;"
-          title="固定手数；A股 1 手 = 100 股">${this.market === 'ashare' ? '固定手数(100股)' : '固定手数'}
-          <input id="btLots" class="form-input" type="number" value="1" min="1" style="width:52px;" /></label>
-        <label style="font-size:11px; color:var(--text-muted);">滑点tick
-          <input id="btSlip" class="form-input" type="number" value="1" min="0" style="width:48px;" /></label>
-        ${this.market === 'ashare' ? '' : `
-        <label style="font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:4px;"
-          title="仅期货有效；A股按 T+1 与仅做多规则处理">
-          <input id="btAllowShort" type="checkbox" checked /> 允许做空</label>
-        <span style="font-size:11px; color:var(--text-muted);"
-          title="期货/杠杆品种强制逐日盯市：每个交易日按结算价划转浮盈、重算占用">
-          逐日盯市：<b style="color:var(--text-main);">期货强制</b></span>
-        <label style="font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:4px;"
-          title="期货/杠杆品种：权益跌破「占用保证金 × 该比例」即在下一根开盘强平">维持比例%
-          <input id="btMaint" class="form-input" type="number" value="75" min="10" max="100" style="width:52px;" /></label>`}
-        <label style="font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:4px;"
-          title="浮盈达到该倍初始风险后，把止损抬到开仓价（保本）。0=不启用；策略没挂初始止损时无法定义 1R，会自动跳过">保本×R
-          <input id="btBe" class="form-input" type="number" value="0" min="0" step="0.5" style="width:48px;" /></label>
-        <label style="font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:4px;"
-          title="持仓超过该根数仍未脱离成本，下一根开盘平仓（趋势不启动就走人）。0=不启用">时间止损(根)
-          <input id="btTimeStop" class="form-input" type="number" value="0" min="0" step="1" style="width:48px;" /></label>
-        <label style="font-size:11px; color:var(--text-muted);"
-          title="L2 冲击成本：ΔP = η·σ·(Q/V)^0.5，订单越大、当日波动越大、成交越清淡，冲击越贵。0=关闭（只用固定滑点）">冲击η
-          <input id="btImpactEta" class="form-input" type="number" value="0" min="0" step="0.5" style="width:48px;" /></label>
-        <label style="font-size:11px; color:var(--text-muted);"
-          title="单根 K 线最多吃掉的成交量占比；手数超过即被砍到上限。期货按手数、A股按股数自动换算">参与率%
-          <input id="btImpactPart" class="form-input" type="number" value="10" min="1" max="100" style="width:48px;" /></label>
-        <button class="btn btn-primary btn-sm" id="btRun">▶ 运行回测</button>
-        <button class="btn btn-sm" id="btImportRule" title="导入策略规则 v1 JSON；校验通过后才可选择">导入规则</button>
-        <button class="btn btn-sm" id="btExportRule" title="导出当前内置策略参数或自定义 JSON 规则">导出规则</button>
-        <input id="btRuleFile" type="file" accept=".json,application/json" hidden />
-        <button class="btn btn-sm" id="btCheck" title="只体检数据不跑策略：停牌缺口、复权断崖、换月跳空">🩺 数据体检</button>
-        <button class="btn btn-sm" id="btStress" title="把当前策略原样投放到 2015 股灾、2016 双十一夜盘、2020 疫情缺口、2024 微盘踩踏等历史极端窗口重放">🧨 压力测试</button>
-        ${this.market === 'futures' ? '' : `
-        <label style="font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:4px;"
-          title="A股专用：把超过涨跌停幅度的隔夜跳空按复权因子接回（前复权本来就该这么做）。默认关闭，勾选后体检和回测都会用修正后的序列；成交额/成交量不改。">
-          <input id="btRepair" type="checkbox" /> 修复杂复权断崖</label>`}
-        <button class="btn btn-sm" id="btClearMarks">清除图上标记</button>
+      <div class="bt-bar">
+        <div class="bt-row">
+          <label class="bt-field">策略
+            <select id="btStrategy" class="form-input" style="width:auto;">
+              ${this.strategyOptions(selectedValue)}
+            </select>
+          </label>
+          <label class="bt-field">区间
+            <select id="btRange" class="form-input" style="width:auto;">
+              <option value="all">全部已加载K线</option>
+              <option value="visible">仅已揭示部分</option>
+              <option value="y3">最近 3 年</option>
+              <option value="y1">最近 1 年</option>
+            </select>
+          </label>
+          <label class="bt-field">资金
+            <input id="btCapital" class="form-input" type="number" value="200000" step="10000" style="width:96px;" />
+          </label>
+          <label class="bt-field">仓位
+            <select id="btSizing" class="form-input" style="width:auto;">
+              <option value="notional">按名义价值</option>
+              <option value="fixed">固定手数</option>
+            </select>
+          </label>
+          <label data-sizing="notional" class="bt-field">单笔占比%
+            <input id="btNotional" class="form-input" type="number" value="25" min="1" max="100" style="width:64px;" />
+          </label>
+          <label data-sizing="fixed" class="bt-field" title="固定手数；A股 1 手 = 100 股">${this.market === 'ashare' ? '固定手数(100股)' : '固定手数'}
+            <input id="btLots" class="form-input" type="number" value="1" min="1" style="width:64px;" />
+          </label>
+          <label class="bt-field">滑点tick
+            <input id="btSlip" class="form-input" type="number" value="1" min="0" style="width:56px;" />
+          </label>
+          <div class="bt-actions">
+            <button class="btn btn-primary btn-sm" id="btRun">▶ 运行回测</button>
+            <button class="btn btn-sm" id="btCheck" title="只体检数据不跑策略：停牌缺口、复权断崖、换月跳空">数据体检</button>
+            <button class="btn btn-sm" id="btStress" title="把当前策略投放到历史极端窗口重放">压力测试</button>
+            <button class="btn btn-sm" id="btClearMarks">清除标记</button>
+          </div>
+        </div>
+        <details class="bt-adv">
+          <summary>风控参数与 JSON 规则导入/导出</summary>
+          <div class="bt-adv-body">
+            ${this.market === 'ashare' ? '' : `
+            <label class="bt-field-inline" title="仅期货有效；A股按 T+1 与仅做多规则处理">
+              <input id="btAllowShort" type="checkbox" checked /> 允许做空
+            </label>
+            <span class="bt-field-inline" title="期货/杠杆品种强制逐日盯市：每个交易日按结算价划转浮盈、重算占用">
+              逐日盯市：<b style="color:var(--md-sys-color-on-surface);">期货强制</b>
+            </span>
+            <label class="bt-field" title="期货/杠杆品种：权益跌破「占用保证金 × 该比例」即在下一根开盘强平">维持比例%
+              <input id="btMaint" class="form-input" type="number" value="75" min="10" max="100" style="width:64px;" />
+            </label>`}
+            <label class="bt-field" title="浮盈达到该倍初始风险后，把止损抬到开仓价（保本）。0=不启用">保本×R
+              <input id="btBe" class="form-input" type="number" value="0" min="0" step="0.5" style="width:58px;" />
+            </label>
+            <label class="bt-field" title="持仓超过该根数仍未脱离成本，下一根开盘平仓。0=不启用">时间止损(根)
+              <input id="btTimeStop" class="form-input" type="number" value="0" min="0" step="1" style="width:58px;" />
+            </label>
+            <label class="bt-field" title="L2 冲击成本：ΔP = η·σ·(Q/V)^0.5。0=关闭">冲击η
+              <input id="btImpactEta" class="form-input" type="number" value="0" min="0" step="0.5" style="width:58px;" />
+            </label>
+            <label class="bt-field" title="单根 K 线最多吃掉的成交量占比">参与率%
+              <input id="btImpactPart" class="form-input" type="number" value="10" min="1" max="100" style="width:58px;" />
+            </label>
+            ${this.market === 'futures' ? '' : `
+            <label class="bt-field-inline" title="A股专用：把超过涨跌停幅度的隔夜跳空按复权因子接回">
+              <input id="btRepair" type="checkbox" /> 修复杂复权断崖
+            </label>`}
+            <div class="bt-actions">
+              <button class="btn btn-sm" id="btImportRule" title="导入策略规则 v1 JSON；校验通过后才可选择">导入规则</button>
+              <button class="btn btn-sm" id="btExportRule" title="导出当前内置策略参数或自定义 JSON 规则">导出规则</button>
+              <input id="btRuleFile" type="file" accept=".json,application/json" hidden />
+            </div>
+          </div>
+        </details>
       </div>
-      <div id="btParams" style="display:flex; flex-wrap:wrap; gap:10px; padding:0 4px 8px; border-bottom:1px solid var(--border-color);"></div>
-      <div id="btDq" style="padding:6px 4px 0; font-size:11px; color:var(--text-muted);"></div>
-      <div id="btOut" style="padding:8px 4px; color:var(--text-muted); font-size:12px;">
-        选策略与参数后点【运行回测】。成交口径为<b style="color:var(--accent-gold);">信号次日开盘成交</b>，
-        含手续费、平今费与滑点；跳空穿透止损按开盘价成交，不做美化。<br>
-        <span style="font-size:11px; opacity:.8;">默认参数只用于跑通口径，不代表策略能赚钱；判断策略请用寻优与 Walk-Forward 的样本外结果。</span>
+      <div id="btParams" style="display:flex; flex-wrap:wrap; gap:10px; padding:0 2px 10px; border-bottom:1px solid var(--border-color);"></div>
+      <div id="btDq" class="bt-dq"></div>
+      <div id="btOut" class="bt-out">
+        选策略与参数后点【▶ 运行回测】。成交口径为 <b style="color:var(--accent-gold);">信号次日开盘成交</b>，含手续费、平今费与滑点；跳空穿透止损按开盘价成交。<br>
+        <span style="opacity:.8;">默认参数只用于跑通口径，判断策略请结合「寻优·组合·报表」的样本外 Walk-Forward 结果。</span>
       </div>`;
     this.renderParams();
     const syncSizing = () => {

@@ -32,6 +32,20 @@ const MarketDataCache = BarStore;
       return price.toFixed(4);
     }
 
+    function decPlaces(x) {
+      if (!Number.isFinite(x)) return 2;
+      const s = String(x);
+      const i = s.indexOf('.');
+      return i === -1 ? 0 : Math.min(4, s.length - i - 1);
+    }
+
+    function fmtSignedDelta(diff, a, b) {
+      if (!Number.isFinite(diff)) return '--';
+      const d = Math.max(decPlaces(a), decPlaces(b));
+      const clean = Math.abs(diff) < 1e-10 ? 0 : diff;
+      return `${clean >= 0 ? '+' : ''}${clean.toFixed(d)}`;
+    }
+
     /**
      * 角色线胶囊上的百分比 = 这条线对应的浮动盈亏，从持仓视角算，不是从价格涨跌算。
      * 空头止损挂在建仓价上方，价格"涨"了但亏的是 9%，所以仍显示 -9.0%。
@@ -1525,7 +1539,7 @@ const MarketDataCache = BarStore;
         // 前复权会把早年价格扣到 ≤0，开盘价为 0 时百分比是 Infinity，图例上会印出 "Infinity%"
         const chgPct = bar.open > 0 ? ` (${chg >= 0 ? '+' : ''}${((chg / bar.open) * 100).toFixed(2)}%)` : '';
         const chgEl = document.getElementById('legendChange');
-        chgEl.textContent = `${chg >= 0 ? '+' : ''}${chg}${chgPct}`;
+        chgEl.textContent = `${fmtSignedDelta(chg, bar.close, bar.open)}${chgPct}`;
         chgEl.style.color = chg >= 0 ? 'var(--up-color)' : 'var(--down-color)';
 
         document.getElementById('legendVol').textContent = bar.volume.toLocaleString();
@@ -1718,6 +1732,7 @@ const MarketDataCache = BarStore;
         const ctl = document.getElementById('blindCtl');
         const exitBtn = document.getElementById('btnBlindExit');
         const posBadge = document.getElementById('posSymbolBadge');
+        if (!this.blind && posBadge) posBadge.textContent = this.currentSymbol || '—';
         if (!badge || !ctl || !exitBtn) return;
         if (!this.blind) {
           badge.style.display = 'none'; ctl.style.display = 'flex'; exitBtn.style.display = 'none';
@@ -2325,7 +2340,6 @@ const MarketDataCache = BarStore;
         const magnetBtn = document.getElementById('btnToggleMagnet');
         magnetBtn.addEventListener('click', () => {
           const on = this.chartModule.drawingModule.toggleMagnet();
-          magnetBtn.textContent = on ? '🧲 磁吸: 开' : '🧲 磁吸: 关';
           magnetBtn.classList.toggle('active', on);
           magnetBtn.setAttribute('aria-pressed', String(on));
           this.showToast(on ? '磁吸已开启 (自动吸附 K 线高低开收)' : '磁吸已关闭');
@@ -2335,7 +2349,6 @@ const MarketDataCache = BarStore;
         const pathsBtn = document.getElementById('btnToggleTradePaths');
         pathsBtn.addEventListener('click', () => {
           const on = this.chartModule.drawingModule.toggleTradePaths();
-          pathsBtn.textContent = on ? '📍 交易连线: 开' : '📍 交易连线: 关';
           pathsBtn.classList.toggle('active', on);
           pathsBtn.setAttribute('aria-pressed', String(on));
           this.showToast(on ? '图表已显示多空平仓连线与盈亏统计' : '图表已隐藏平仓连线');
@@ -2418,11 +2431,11 @@ const MarketDataCache = BarStore;
         anchorBtn.addEventListener('click', () => {
           const on = !this.chartModule.centerLatest;
           this.chartModule.centerLatest = on;
-          anchorBtn.textContent = on ? '🎯 K线末端居中: 开' : '🎯 K线末端居中: 关';
           anchorBtn.classList.toggle('active', on);
           anchorBtn.setAttribute('aria-pressed', String(on));
           this.chartModule.scrollOffset = 0;
           this.chartModule.requestRender();
+          this.showToast(on ? '已开启 K 线末端居中跟随' : '已关闭末端居中');
         });
         // Y 轴对数/线性切换。默认对数，留一个开关只为对照，不作为常规口径。
         const logBtn = document.getElementById('btnToggleLogScale');
@@ -2430,7 +2443,7 @@ const MarketDataCache = BarStore;
           logBtn.addEventListener('click', () => {
             const on = !this.chartModule.logScale;
             this.chartModule.logScale = on;
-            logBtn.textContent = on ? '📏 对数轴: 开' : '📏 对数轴: 线性';
+            logBtn.textContent = on ? '对数轴' : '线性轴';
             logBtn.classList.toggle('active', on);
             logBtn.setAttribute('aria-pressed', String(on));
             this.chartModule.requestRender();
@@ -2522,7 +2535,12 @@ const MarketDataCache = BarStore;
           this.syncUI();
         });
 
-        // 底部 Tab 切换
+        // 底部 Tab 切换（KPI 条仅在手动复盘的交易明细 / 净值曲线页显示，把空间还给研究与自选面板）
+        const kpiBar = document.getElementById('bottomKpiBar');
+        const syncKpiBar = (tabId) => {
+          if (!kpiBar) return;
+          kpiBar.style.display = (tabId === 'tabTrades' || tabId === 'tabEquity') ? 'flex' : 'none';
+        };
         document.querySelectorAll('.tab-btn').forEach(btn => {
           btn.addEventListener('click', () => {
             document.querySelectorAll('.tab-btn').forEach(b => {
@@ -2532,21 +2550,84 @@ const MarketDataCache = BarStore;
             document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
             btn.classList.add('active');
             btn.setAttribute('aria-selected', 'true');
-            const target = document.getElementById(btn.dataset.tab);
+            const tabId = btn.dataset.tab;
+            const target = document.getElementById(tabId);
             if (target) target.classList.add('active');
+            syncKpiBar(tabId);
 
-            if (btn.dataset.tab === 'tabEquity') {
+            if (tabId === 'tabEquity') {
               this.renderEquityCurve();
             }
             // 日志要读 IndexedDB，只在切进去的时候刷新，别挂在每次 syncUI 上拖慢复盘
-            if (btn.dataset.tab === 'tabJournal' && this.journalPanel) {
+            if (tabId === 'tabJournal' && this.journalPanel) {
               this.journalPanel.reload();
             }
-            if (btn.dataset.tab === 'tabResearch' && this.researchPanel) {
+            if (tabId === 'tabResearch' && this.researchPanel) {
               this.researchPanel.render();
             }
           });
         });
+
+        // 底部面板拖拽调高 + 一键放大/恢复
+        const bottomPanel = document.getElementById('bottomPanel');
+        const bottomResizer = document.getElementById('bottomResizer');
+        const heightBtn = document.getElementById('btnToggleBottomHeight');
+        const setBottomHeight = (px) => {
+          if (!bottomPanel) return;
+          const maxH = Math.max(240, Math.round(window.innerHeight * 0.72));
+          const clamped = Math.max(150, Math.min(maxH, Math.round(px)));
+          bottomPanel.style.height = `${clamped}px`;
+          if (heightBtn) {
+            const tall = clamped >= Math.round(window.innerHeight * 0.42);
+            heightBtn.textContent = tall ? '⇕ 恢复' : '⇕ 放大';
+          }
+          requestAnimationFrame(() => this.chartModule.resize());
+        };
+        try {
+          const savedH = parseInt(localStorage.getItem('cl_bottom_h'), 10);
+          if (Number.isFinite(savedH) && savedH >= 150) setBottomHeight(savedH);
+        } catch (_) {}
+        if (bottomResizer && bottomPanel) {
+          bottomResizer.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            const startY = e.clientY;
+            const startH = bottomPanel.getBoundingClientRect().height;
+            const onMove = (ev) => setBottomHeight(startH + (startY - ev.clientY));
+            const onUp = () => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              try { localStorage.setItem('cl_bottom_h', String(Math.round(bottomPanel.getBoundingClientRect().height))); } catch (_) {}
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+          });
+        }
+        if (heightBtn && bottomPanel) {
+          heightBtn.addEventListener('click', () => {
+            const cur = bottomPanel.getBoundingClientRect().height;
+            const tallThreshold = Math.round(window.innerHeight * 0.42);
+            const next = cur >= tallThreshold ? 256 : Math.round(window.innerHeight * 0.54);
+            setBottomHeight(next);
+            try { localStorage.setItem('cl_bottom_h', String(next)); } catch (_) {}
+          });
+        }
+
+        // 窄屏交易面板抽屉开关
+        const drawerBtn = document.getElementById('btnToggleSidePanel');
+        const sidePanel = document.getElementById('sidePanel');
+        const backdrop = document.getElementById('sideDrawerBackdrop');
+        const setDrawer = (open) => {
+          if (!sidePanel || !drawerBtn) return;
+          sidePanel.classList.toggle('is-open', open);
+          drawerBtn.setAttribute('aria-expanded', String(open));
+          if (backdrop) backdrop.hidden = !open;
+        };
+        if (drawerBtn && sidePanel) {
+          drawerBtn.addEventListener('click', () => setDrawer(!sidePanel.classList.contains('is-open')));
+        }
+        if (backdrop) {
+          backdrop.addEventListener('click', () => setDrawer(false));
+        }
 
         // CSV 导入与导出
         document.getElementById('csvFileInput').addEventListener('change', (e) => this.handleCSVUpload(e));
@@ -2909,54 +2990,48 @@ const MarketDataCache = BarStore;
         const m = this.orderCostModel();
         if (!m) { host.innerHTML = ''; return; }
         const f = (v, d = 0) => (Number.isFinite(v) ? v.toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
-        const row = (k, v, cls) => `<div>${k} <b${cls ? ` class="${cls}"` : ''}>${v}</b></div>`;
+        const row = (k, v, cls) => `<span>${k} <b${cls ? ` class="${cls}"` : ''}>${v}</b></span>`;
         const out = [];
         if (m.isStock) {
-          out.push('<div style="display:flex;justify-content:space-between;gap:8px;">'
-            + row('每手(100股)', f(m.perLotNotional) + ' 元') + row(`本单 ${m.lots} 手金额`, f(m.orderMargin) + ' 元') + '</div>');
-          out.push('<div style="display:flex;justify-content:space-between;gap:8px;">'
-            + row('买入佣金', f(m.buyFee, 2) + ' 元') + row(m.hasStamp ? '卖出费用(佣金+印花税)' : '卖出费用(佣金+过户费)', f(m.sellFee, 2) + ' 元') + '</div>');
-          out.push('<div style="display:flex;justify-content:space-between;gap:8px;">'
-            + row('账户权益', f(m.equity) + ' 元') + row('可用现金', f(m.freeCash) + ' 元' + (m.usedMargin ? `（持仓中 ${f(m.usedMargin)}）` : '')) + '</div>');
-          out.push('<div>A股 <b class="oc-ok">全额资金、无杠杆</b>；现金最多买 <b>' + m.maxLots + '</b> 手（1 手 = 100 股）'
-            + '；佣金 ' + (this.tradingEngine.commRate * 10000).toFixed(1) + '‱（最低 5 元），卖出印花税 0.05%</div>');
-          out.push('<div><b class="oc-warn">T+1</b>：当日买入不可当日卖出；涨停封板买不进、跌停封板卖不出'
-            + (m.limitPct ? `（板幅 ${(m.limitPct * 100).toFixed(0)}%）` : '') + '</div>');
-          if (m.riskAmt !== null) out.push('<div>' + row('本单最多亏（按止损）', f(m.riskAmt) + ' 元') + '</div>');
+          out.push('<div class="order-cost-row">'
+            + row('每手', f(m.perLotNotional) + ' 元')
+            + row(`${m.lots}手金额`, f(m.orderMargin) + ' 元')
+            + row('可买上限', `${m.maxLots} 手`, m.lots <= m.maxLots ? 'oc-ok' : 'oc-warn')
+            + '</div>');
+          out.push('<div class="order-cost-row">'
+            + row('买/卖费用', `${f(m.buyFee, 1)} / ${f(m.sellFee, 1)} 元`)
+            + (m.riskAmt !== null ? row('止损风险', f(m.riskAmt) + ' 元') : '')
+            + '</div>');
         } else {
-          out.push('<div style="display:flex;justify-content:space-between;gap:8px;">'
-            + row('每手名义', f(m.perLotNotional) + ' 元') + row('每手占用', f(m.perLotMargin) + ' 元（' + (m.rate * 100).toFixed(0) + '%）') + '</div>');
-          out.push('<div style="display:flex;justify-content:space-between;gap:8px;">'
-            + row(`本单 ${m.lots} 手占用`, f(m.orderMargin) + ' 元') + row('往返手续费', f(m.orderFee, 1) + ' 元') + '</div>');
-          out.push('<div style="display:flex;justify-content:space-between;gap:8px;">'
-            + row('账户权益', f(m.equity) + ' 元') + row('可用现金', f(m.freeCash) + ' 元' + (m.usedMargin ? `（占用中 ${f(m.usedMargin)}）` : '')) + '</div>');
-          out.push('<div style="display:flex;justify-content:space-between;gap:8px;">'
-            + row('总敞口杠杆' + (m.usedMargin ? '（含已持仓）' : ''), m.leverage === null ? '—' : f(m.leverage, 2) + ' 倍', m.leverage > 3 ? 'oc-warn' : 'oc-ok')
-            + row('本单最多亏', m.riskAmt === null ? '未设止损' : f(m.riskAmt) + ' 元', m.riskAmt === null ? 'oc-warn' : '') + '</div>');
-          // 账户里躺着大量闲置现金时，按公式算出来的"爆仓价"会跑到零以下 —— 那种数没有意义，
-          // 直说"打不到维持线"，别把 -390% 这种数字甩到用户脸上。
           const liqReal = m.liqPrice !== null && m.liqPrice > 0 && m.liqPrice < m.price;
           const liqText = m.liqPrice === null ? '—'
-            : liqReal ? `${f(m.liqPrice, 1)} 元（${f((m.liqPrice / m.price - 1) * 100, 2)}%）`
-                      : '按开多估算：跌不到维持线（闲置现金充裕）';
-          out.push('<div style="display:flex;justify-content:space-between;gap:8px;">'
-            + row('维持线价位', liqText, liqReal ? 'oc-warn' : 'oc-ok')
-            + row('资金够开吗', m.lots <= m.maxLots ? '够，上限 ' + m.maxLots + ' 手' : '不够，只能开 ' + m.maxLots + ' 手', m.lots <= m.maxLots ? 'oc-ok' : 'oc-warn') + '</div>');
+            : liqReal ? `${f(m.liqPrice, 1)} (${f((m.liqPrice / m.price - 1) * 100, 1)}%)`
+                      : '闲置资金充裕';
+          out.push('<div class="order-cost-row">'
+            + row(`${m.lots}手占用`, f(m.orderMargin) + ` 元 (${(m.rate * 100).toFixed(0)}%)`)
+            + row('往返费', f(m.orderFee, 1) + ' 元')
+            + row('可开上限', `${m.maxLots} 手`, m.lots <= m.maxLots ? 'oc-ok' : 'oc-warn')
+            + '</div>');
+          out.push('<div class="order-cost-row">'
+            + row('总杠杆', m.leverage === null ? '—' : f(m.leverage, 2) + 'x', m.leverage > 3 ? 'oc-warn' : 'oc-ok')
+            + row('维持线', liqText, liqReal ? 'oc-warn' : 'oc-ok')
+            + row('止损风险', m.riskAmt === null ? '未设' : f(m.riskAmt) + ' 元', m.riskAmt === null ? 'oc-warn' : '')
+            + '</div>');
         }
-        // 当前持仓的实时风险：不是"再开一单的估算"，而是这个账户此刻离强平还有多远。
         const live = this.tradingEngine;
         if (live && live.position) {
           const risk = live.marginState(m.price);
           if (risk) {
-            const state = live.pendingLiquidation ? '已挂强平，下一根开盘执行'
+            const state = live.pendingLiquidation ? '已挂强平，下根开盘执行'
               : risk.equity < risk.maintenance ? '已跌破维持线'
               : risk.equity < risk.marginReq ? '追保区'
               : '安全';
             const cls = state === '安全' ? 'oc-ok' : 'oc-warn';
-            out.push('<div style="display:flex;justify-content:space-between;gap:8px;">'
+            out.push('<div class="order-cost-row">'
               + row('持仓风险度', f(risk.riskRatio * 100, 0) + '%', cls)
-              + row('距维持线', risk.liqPrice === null ? '—' : f(risk.liqPrice, 1) + ' 元', cls) + '</div>');
-            out.push('<div>账户状态 <b class="' + cls + '">' + state + '</b></div>');
+              + row('距维持线', risk.liqPrice === null ? '—' : f(risk.liqPrice, 1) + ' 元', cls)
+              + row('状态', state, cls)
+              + '</div>');
           }
         }
         host.innerHTML = out.join('');
@@ -3091,11 +3166,14 @@ const MarketDataCache = BarStore;
           // 前复权会把早年价格扣到 ≤0，开盘价为 0 时百分比是 Infinity
           const chgPct = bar.open > 0 ? ` (${chg >= 0 ? '+' : ''}${((chg / bar.open) * 100).toFixed(2)}%)` : '';
           const qEl = document.getElementById('quoteChange');
-          qEl.textContent = `${chg >= 0 ? '+' : ''}${chg}${chgPct}`;
+          qEl.textContent = `${fmtSignedDelta(chg, bar.close, bar.open)}${chgPct}`;
           qEl.className = `quote-change ${chg >= 0 ? 'val-up' : 'val-down'}`;
 
           document.getElementById('btnLongPriceLabel').textContent = `@ ${bar.close}`;
           document.getElementById('btnShortPriceLabel').textContent = `@ ${bar.close}`;
+          if (!this.chartModule.lastMousePos) {
+            this.chartModule.updateLegend(bar, this.chartModule.getCurrentIndex());
+          }
         } else {
           // 图上没有K线时，顶栏报价必须一起清空。留着上一个品种的 3076，
           // 会让人以为"拉取失败但行情还在"，而下单按钮上的 @3076 还会被当成可成交价。
@@ -3107,8 +3185,8 @@ const MarketDataCache = BarStore;
           document.getElementById('btnShortPriceLabel').textContent = '@ --';
         }
 
-        document.getElementById('replayBarIndexBadge').textContent = 
-          `进度: ${this.chartModule.visibleDataCount} / ${this.chartModule.data.length}`;
+        document.getElementById('replayBarIndexBadge').textContent =
+          `${this.chartModule.visibleDataCount} / ${this.chartModule.data.length}`;
 
         const totalEquity = this.tradingEngine.getTotalEquity(currentPrice);
         const marginUsed = this.tradingEngine.position ? this.tradingEngine.position.margin : 0;
@@ -3119,6 +3197,8 @@ const MarketDataCache = BarStore;
 
         const pos = this.tradingEngine.position;
         const dirBadge = document.getElementById('posDirectionBadge');
+        const posGrid = document.getElementById('posMetricsGrid');
+        if (posGrid) posGrid.hidden = !pos;
         if (!pos) {
           dirBadge.className = 'pos-badge flat';
           dirBadge.textContent = '空仓观望';
@@ -3139,7 +3219,7 @@ const MarketDataCache = BarStore;
           const diff = pos.direction === 'long' ? (currentPrice - pos.entryPrice) : (pos.entryPrice - currentPrice);
           const diffEl = document.getElementById('posPriceDiff');
           const diffUnit = this.profile.id === 'ashare' ? '元' : '点';
-          diffEl.textContent = `${currentPrice} (${diff >= 0 ? '+' : ''}${diff}${diffUnit})`;
+          diffEl.textContent = `${currentPrice} (${fmtSignedDelta(diff, currentPrice, pos.entryPrice)}${diffUnit})`;
           diffEl.className = diff >= 0 ? 'val-up' : 'val-down';
 
           document.getElementById('posMarginAmount').textContent = `${Math.round(pos.margin).toLocaleString()} 元`;
@@ -3176,8 +3256,8 @@ const MarketDataCache = BarStore;
         const history = this.tradingEngine.tradesHistory;
 
         if (history.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="13" class="cell-empty">
-            暂无已平仓交易。请在上方点击【单步 (Space)】进行复盘，配合【${this.profile.id === 'ashare' ? '买入' : '买入开多'}】/${this.profile.allowShort ? '【卖出开空】/' : ''}【${this.profile.id === 'ashare' ? '卖出清仓' : '平仓'}】体验模拟回测。
+          tbody.innerHTML = `<tr><td colspan="14" class="cell-empty">
+            暂无已平仓交易。点击顶部【⏭ 单步 (Space)】推进 K 线，配合右侧【${this.profile.id === 'ashare' ? '买入' : '买入开多'}】/${this.profile.allowShort ? '【卖出开空】/' : ''}【${this.profile.id === 'ashare' ? '卖出清仓' : '平仓'}】体验模拟回测。
           </td></tr>`;
           return;
         }
