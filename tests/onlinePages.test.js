@@ -182,3 +182,37 @@ test('在线契约 5：全站 HTML 无 http:// 混合内容链接且首页演示
   assert.ok(indexHtml.includes('entryIdx: i + 1, entryRaw: bars[i + 1].o'),
     'index.html 首页交互演示必须在信号次根开盘成交（i + 1），与内核零未来函数口径一致');
 });
+
+test('在线契约 6：耿鬼趋势观测台 PWA 清单、iPad 主屏图标与 Service Worker 接线完整', () => {
+  const rootHtml = read('genggui.html');
+  const subHtml = read('observatory', 'index.html');
+  const manifestRaw = read('genggui.webmanifest');
+  const manifest = JSON.parse(manifestRaw);
+
+  assert.eq(manifest.display, 'standalone', 'PWA manifest 必须声明 standalone 全屏看板模式');
+  assert.eq(manifest.start_url, './genggui.html', 'PWA start_url 必须相对指向 ./genggui.html 以兼容 GitHub Pages 子路径');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 4, 'manifest 至少包含多尺寸 PNG 图标');
+  for (const ic of manifest.icons) {
+    assert.ok(fs.existsSync(path.join(root, ic.src)), `manifest 引用的图标文件缺失：${ic.src}`);
+  }
+  assert.ok(fs.existsSync(path.join(root, 'sw-genggui.js')), '根目录缺少 sw-genggui.js Service Worker');
+
+  assert.ok(rootHtml.includes('href="genggui.webmanifest"'), 'genggui.html 未挂载 genggui.webmanifest');
+  assert.ok(rootHtml.includes('apple-mobile-web-app-capable" content="yes"'), 'genggui.html 缺少 iPadOS standalone meta');
+  assert.ok(rootHtml.includes('viewport-fit=cover'), 'genggui.html 缺少 iPad 全面屏安全区 viewport-fit=cover');
+  assert.ok(rootHtml.includes('href="assets/pwa/genggui-apple-touch-icon.png"'), 'genggui.html 缺少 180x180 apple-touch-icon');
+  assert.ok(rootHtml.includes('href="assets/pwa/genggui-icon-167.png"'), 'genggui.html 缺少 iPad Pro 167x167 touch-icon');
+
+  assert.ok(subHtml.includes('href="../genggui.webmanifest"'), 'observatory/index.html 未正确重写 manifest 相对路径');
+  assert.ok(subHtml.includes('href="../assets/pwa/genggui-apple-touch-icon.png"'), 'observatory/index.html 未正确重写图标相对路径');
+  assert.ok(subHtml.includes("const PWA_SW_PATH = '../sw-genggui.js';"), 'observatory/index.html 未正确重写 SW 路径');
+  assert.ok(subHtml.includes("const DATA_BASE_PATH = 'data';"), 'observatory/index.html 未正确重写 JSON 热刷新路径');
+
+  const domIds = new Set([...rootHtml.matchAll(/id="([^"]+)"/g)].map(m => m[1]));
+  const dynamicGengguiIds = new Set(['btnInlineRunSim', 'btnJumpPrevAligned']);
+  const missingIds = [];
+  for (const m of rootHtml.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)) {
+    if (!domIds.has(m[1]) && !dynamicGengguiIds.has(m[1])) missingIds.push(m[1]);
+  }
+  assert.eq(missingIds.length, 0, 'genggui.html 存在悬空 getElementById：' + missingIds.join(', '));
+});

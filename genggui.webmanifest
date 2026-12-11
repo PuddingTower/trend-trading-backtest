@@ -1,0 +1,92 @@
+{
+  "id": "./genggui.html",
+  "name": "耿鬼趋势观测台 · 烛台簿",
+  "short_name": "耿鬼观测台",
+  "description": "同花顺全A、宽基与商品期货三代趋势系统每日收盘复盘看板",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./genggui.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone"],
+  "orientation": "any",
+  "background_color": "#0B1120",
+  "theme_color": "#0B1120",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {
+      "src": "assets/pwa/genggui-icon-152.png",
+      "sizes": "152x152",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/pwa/genggui-icon-167.png",
+      "sizes": "167x167",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/pwa/genggui-apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/pwa/genggui-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/pwa/genggui-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/pwa/genggui-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "今日盘面",
+      "short_name": "今日盘面",
+      "url": "./genggui.html#dashboard",
+      "icons": [
+        {
+          "src": "assets/pwa/genggui-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "历史信号台账",
+      "short_name": "信号台账",
+      "url": "./genggui.html#ledger",
+      "icons": [
+        {
+          "src": "assets/pwa/genggui-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "系统参数 JSON",
+      "short_name": "参数 JSON",
+      "url": "./genggui.html#skills",
+      "icons": [
+        {
+          "src": "assets/pwa/genggui-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

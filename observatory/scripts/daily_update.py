@@ -485,11 +485,16 @@ def build_pages():
     assert "/*__MARKET_BUNDLE_SLOT__*/" in shell, "Missing MARKET_BUNDLE_SLOT in app_shell.html"
     assert "/*__REVIEWS_BUNDLE_SLOT__*/" in shell, "Missing REVIEWS_BUNDLE_SLOT in app_shell.html"
 
-    html_root = shell.replace("/*__MARKET_BUNDLE_SLOT__*/", f"    const MARKET_BUNDLE = {market_raw};")
-    html_root = html_root.replace("/*__REVIEWS_BUNDLE_SLOT__*/", f"    const REVIEWS_BUNDLE = {reviews_raw};")
+    html_root = shell.replace("/*__MARKET_BUNDLE_SLOT__*/", f"    let MARKET_BUNDLE = {market_raw};")
+    html_root = html_root.replace("/*__REVIEWS_BUNDLE_SLOT__*/", f"    let REVIEWS_BUNDLE = {reviews_raw};")
     OUT_ROOT_HTML.write_text(html_root, encoding="utf-8")
 
     html_sub = html_root.replace('href="assets/favicon.svg"', 'href="../assets/favicon.svg"')
+    html_sub = html_sub.replace('href="assets/pwa/', 'href="../assets/pwa/')
+    html_sub = html_sub.replace('href="genggui.webmanifest"', 'href="../genggui.webmanifest"')
+    html_sub = html_sub.replace("const PWA_SW_PATH = 'sw-genggui.js';", "const PWA_SW_PATH = '../sw-genggui.js';")
+    html_sub = html_sub.replace("const PWA_SW_SCOPE = './';", "const PWA_SW_SCOPE = '../';")
+    html_sub = html_sub.replace("const DATA_BASE_PATH = 'observatory/data';", "const DATA_BASE_PATH = 'data';")
     html_sub = html_sub.replace('href="index.html"', 'href="../index.html"')
     OUT_SUB_HTML.write_text(html_sub, encoding="utf-8")
     print(f"[build] Built {OUT_ROOT_HTML} ({OUT_ROOT_HTML.stat().st_size} bytes) and {OUT_SUB_HTML}")

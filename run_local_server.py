@@ -215,6 +215,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ".js": "text/javascript", ".mjs": "text/javascript",
         ".css": "text/css", ".json": "application/json", ".html": "text/html",
         ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
+        ".webmanifest": "application/manifest+json",
     }
 
     def log_message(self, fmt, *args):

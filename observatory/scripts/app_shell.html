@@ -2,9 +2,33 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta id="metaThemeColor" name="theme-color" content="#FFFFFF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="耿鬼观测台" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="manifest" href="genggui.webmanifest" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/pwa/genggui-apple-touch-icon.png" />
+  <link rel="apple-touch-icon" sizes="167x167" href="assets/pwa/genggui-icon-167.png" />
+  <link rel="apple-touch-icon" sizes="152x152" href="assets/pwa/genggui-icon-152.png" />
   <title>耿鬼趋势观测台 · 烛台簿</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('genggui-theme');
+        var preferDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var isDark = saved ? saved === 'dark' : preferDark;
+        if (isDark) {
+          document.documentElement.classList.add('dark');
+          var m = document.getElementById('metaThemeColor');
+          if (m) m.setAttribute('content', '#0B1120');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     :root {
@@ -313,6 +337,45 @@
       background-color: var(--overlay-bg);
     }
 
+    .hidden {
+      display: none !important;
+    }
+
+    .pwa-safe-header {
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    .pwa-safe-main {
+      padding-left: max(1rem, env(safe-area-inset-left, 0px));
+      padding-right: max(1rem, env(safe-area-inset-right, 0px));
+      padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    }
+    @media (min-width: 640px) {
+      .pwa-safe-main {
+        padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+        padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
+      }
+    }
+
+    .pwa-safe-toast {
+      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+      right: calc(1rem + env(safe-area-inset-right, 0px));
+    }
+
+    button, a, .seg-item, .ctrl-btn, .primary-btn, .ticker-btn {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    #klineCanvas {
+      touch-action: pan-y;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -324,12 +387,12 @@
 <body class="min-h-screen flex flex-col">
 
   <!-- Toast -->
-  <div id="toastBox" role="status" aria-live="polite" class="fixed bottom-4 right-4 z-50 hidden max-w-sm panel-card px-4 py-3 text-xs font-medium text-main" style="box-shadow: var(--shadow-subtle);">
+  <div id="toastBox" role="status" aria-live="polite" class="fixed pwa-safe-toast z-50 hidden max-w-sm panel-card px-4 py-3 text-xs font-medium text-main" style="box-shadow: var(--shadow-subtle);">
     <span id="toastMsg">已更新</span>
   </div>
 
   <!-- Header -->
-  <header class="border-b border-line" style="background-color: var(--surface-0);">
+  <header class="sticky top-0 z-30 border-b border-line pwa-safe-header" style="background-color: var(--surface-0);">
     <div class="mx-auto max-w-[1320px] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-baseline gap-3 flex-wrap">
         <h1 class="text-lg font-semibold tracking-tight text-main">耿鬼趋势观测台</h1>
@@ -337,16 +400,21 @@
         <a id="navBackHome" href="index.html" class="ext-link text-xs">返回烛台簿</a>
       </div>
 
-      <nav aria-label="页面切换" class="seg-bar">
-        <button id="tabBtnDashboard" type="button" class="seg-item is-active">今日盘面</button>
-        <button id="tabBtnSkills" type="button" class="seg-item">系统参数 JSON</button>
-        <button id="tabBtnLedger" type="button" class="seg-item">历史信号台账</button>
-      </nav>
+      <div class="flex flex-wrap items-center gap-2">
+        <nav aria-label="页面切换" class="seg-bar">
+          <button id="tabBtnDashboard" type="button" class="seg-item is-active">今日盘面</button>
+          <button id="tabBtnSkills" type="button" class="seg-item">系统参数 JSON</button>
+          <button id="tabBtnLedger" type="button" class="seg-item">历史信号台账</button>
+        </nav>
+        <button id="btnRefreshData" type="button" class="ctrl-btn" aria-label="同步最新收盘与复盘数据">刷新</button>
+        <button id="btnThemeToggle" type="button" class="ctrl-btn" aria-label="切换深浅色外观">深色</button>
+        <button id="btnInstallPwa" type="button" class="ctrl-btn hidden">添加到主屏幕</button>
+      </div>
     </div>
   </header>
 
   <!-- Main Content -->
-  <main class="mx-auto w-full max-w-[1320px] flex-1 px-4 sm:px-6 py-5 space-y-5">
+  <main class="mx-auto w-full max-w-[1320px] flex-1 pwa-safe-main py-5 space-y-5">
 
     <!-- Date Selector & 22:00 Video Action Bar -->
     <section class="panel-surface px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -541,18 +609,59 @@
     </div>
   </div>
 
+  <!-- Add to Home Screen Guide Modal (iPad / iOS / Desktop) -->
+  <div id="pwaInstallModal" role="dialog" aria-modal="true" aria-labelledby="pwaInstallModalTitle" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="panel-card max-w-lg w-full p-5 space-y-4" style="box-shadow: var(--shadow-subtle);">
+      <div class="flex items-center justify-between border-b border-line pb-3">
+        <h3 style="font-weight: 500;" id="pwaInstallModalTitle" class="text-base font-medium text-main">添加到主屏幕</h3>
+        <button id="btnClosePwaModal" type="button" aria-label="关闭窗口" class="ctrl-btn">关闭</button>
+      </div>
+
+      <ol class="space-y-2.5 text-xs text-sub leading-relaxed list-decimal pl-4">
+        <li><strong class="text-main font-medium">iPad / iPhone (Safari)：</strong>点击浏览器地址栏旁的「分享」按钮（方框向上箭头），在菜单中选择「添加到主屏幕」，点击右上角「添加」。</li>
+        <li><strong class="text-main font-medium">桌面 / Android (Chrome / Edge)：</strong>点击地址栏右侧的「安装应用」图标，或打开浏览器菜单选择「添加到主屏幕」。</li>
+        <li><strong class="text-main font-medium">全屏看盘与同步：</strong>从桌面图标打开即可隐去浏览器地址栏全屏展示；每次唤醒或点击顶部「刷新」会自动同步最新收盘与晚间复盘数据，断网时仍可离线查阅。</li>
+      </ol>
+
+      <div class="flex justify-end pt-1">
+        <button id="btnConfirmPwaModal" type="button" class="primary-btn">知道了</button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    const PWA_SW_PATH = 'sw-genggui.js';
+    const PWA_SW_SCOPE = './';
+    const DATA_BASE_PATH = 'observatory/data';
+
 /*__MARKET_BUNDLE_SLOT__*/
 
 /*__REVIEWS_BUNDLE_SLOT__*/
 
-    const EVENING_REVIEWS = REVIEWS_BUNDLE.eveningReviews || {};
-    const AUDIT_LEDGER = REVIEWS_BUNDLE.auditLedger || [];
-    const MILESTONE_DATES = REVIEWS_BUNDLE.milestoneDates || [];
-    const SUBAGENT_OPINIONS = REVIEWS_BUNDLE.subagentOpinions || {};
-    const LAST_SYNC_LOGS = REVIEWS_BUNDLE.lastSyncLogs || [];
-    const ALL_A_BARS = MARKET_BUNDLE.indices['883421'].bars;
-    const LATEST_DATE = ALL_A_BARS[ALL_A_BARS.length - 1][0];
+    let EVENING_REVIEWS = {};
+    let AUDIT_LEDGER = [];
+    let MILESTONE_DATES = [];
+    let SUBAGENT_OPINIONS = {};
+    let LAST_SYNC_LOGS = [];
+    let ALL_A_BARS = [];
+    let LATEST_DATE = '';
+
+    function syncDerivedBundleRefs(marketObj, reviewsObj) {
+      if (marketObj && marketObj.indices && marketObj.indices['883421']) {
+        MARKET_BUNDLE = marketObj;
+      }
+      if (reviewsObj && typeof reviewsObj === 'object') {
+        REVIEWS_BUNDLE = reviewsObj;
+      }
+      EVENING_REVIEWS = REVIEWS_BUNDLE.eveningReviews || {};
+      AUDIT_LEDGER = REVIEWS_BUNDLE.auditLedger || [];
+      MILESTONE_DATES = REVIEWS_BUNDLE.milestoneDates || [];
+      SUBAGENT_OPINIONS = REVIEWS_BUNDLE.subagentOpinions || {};
+      LAST_SYNC_LOGS = REVIEWS_BUNDLE.lastSyncLogs || [];
+      ALL_A_BARS = MARKET_BUNDLE.indices['883421'].bars;
+      LATEST_DATE = ALL_A_BARS[ALL_A_BARS.length - 1][0];
+    }
+    syncDerivedBundleRefs(MARKET_BUNDLE, REVIEWS_BUNDLE);
 
     const state = {
       activeTab: 'dashboard',
@@ -899,7 +1008,8 @@
       document.getElementById('btnToggleLevels').classList.toggle('is-on', state.showKeyLevels);
       document.getElementById('btnToggleMA').classList.toggle('is-on', state.showMA);
 
-      [['btnRange60', 60], ['btnRange120', 120], ['btnRangeAll', 163]].forEach(([id, val]) => {
+      const totalActiveBars = MARKET_BUNDLE.indices[getActiveKey()].bars.length;
+      [['btnRange60', 60], ['btnRange120', 120], ['btnRangeAll', totalActiveBars]].forEach(([id, val]) => {
         document.getElementById(id).classList.toggle('is-active', state.zoomBars === val);
       });
 
@@ -1577,9 +1687,54 @@
         }
       });
 
+      // iPad / 触屏十字线横向滑动查价（纵向滑动仍自然滚动页面）
+      let touchState = { startX: 0, startY: 0, mode: null, moved: false };
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        touchState = { startX: t.clientX, startY: t.clientY, mode: null, moved: false };
+      }, { passive: true });
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - touchState.startX;
+        const dy = t.clientY - touchState.startY;
+        if (!touchState.mode) {
+          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+          touchState.mode = Math.abs(dx) >= Math.abs(dy) ? 'scrub' : 'scroll';
+        }
+        if (touchState.mode === 'scrub') {
+          if (e.cancelable) e.preventDefault();
+          touchState.moved = true;
+          const bi = idxFromClientX(t.clientX);
+          if (bi !== null && bi !== state.hoverBarIdx) {
+            state.hoverBarIdx = bi;
+            drawKlineCanvas();
+          }
+        }
+      }, { passive: false });
+      canvas.addEventListener('touchend', (e) => {
+        if (!touchState.moved && e.changedTouches && e.changedTouches.length === 1) {
+          const bi = idxFromClientX(e.changedTouches[0].clientX);
+          if (bi !== null) {
+            const ds = MARKET_BUNDLE.indices[getActiveKey()];
+            const clickedDate = ds.bars[bi][0];
+            state.selectedDate = clickedDate;
+            const m = MILESTONE_DATES.find(x => x.date === clickedDate);
+            state.reviewKey = m ? (m.reviewKey || m.date) : clickedDate;
+            state.hoverBarIdx = null;
+            renderAll();
+          }
+        }
+        touchState.mode = null;
+      });
+
       document.getElementById('btnRunEveningSim').addEventListener('click', openAndRunSimulator);
       document.getElementById('btnCloseSimModal').addEventListener('click', () => {
         document.getElementById('simModal').classList.add('hidden');
+      });
+      document.getElementById('simModal').addEventListener('click', (e) => {
+        if (e.target.id === 'simModal') document.getElementById('simModal').classList.add('hidden');
       });
       document.getElementById('btnSimConfirm').addEventListener('click', () => {
         state.selectedDate = LATEST_DATE;
@@ -1617,9 +1772,165 @@
       document.getElementById('ledgerFilterRisk').addEventListener('click', () => setLedgerFilter('risk', 'ledgerFilterRisk'));
       document.getElementById('ledgerFilterBull').addEventListener('click', () => setLedgerFilter('bull', 'ledgerFilterBull'));
 
+      // 深浅色切换与 iPad 状态栏颜色联动
+      syncThemeButtonLabel();
+      document.getElementById('btnThemeToggle').addEventListener('click', () => {
+        const nextDark = !document.documentElement.classList.contains('dark');
+        applyTheme(nextDark, true);
+      });
+      if (window.matchMedia) {
+        const mq = window.matchMedia('(prefers-color-scheme: dark)');
+        const onSchemeChange = (ev) => {
+          try {
+            if (!localStorage.getItem('genggui-theme')) applyTheme(ev.matches, false);
+          } catch (_) {}
+        };
+        if (mq.addEventListener) mq.addEventListener('change', onSchemeChange);
+      }
+
+      // PWA 实时热刷新按钮与主屏幕安装引导
+      document.getElementById('btnRefreshData').addEventListener('click', () => refreshLiveBundles(true));
+      initPwaInstallControls();
+
       window.addEventListener('resize', () => {
         if (state.activeTab === 'dashboard') drawKlineCanvas();
       });
+      window.addEventListener('hashchange', applyHashRoute);
+    }
+
+    function syncThemeButtonLabel() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const btn = document.getElementById('btnThemeToggle');
+      if (btn) btn.textContent = isDark ? '浅色' : '深色';
+      const metaTheme = document.getElementById('metaThemeColor');
+      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B1120' : '#FFFFFF');
+    }
+
+    function applyTheme(isDark, persist) {
+      document.documentElement.classList.toggle('dark', isDark);
+      syncThemeButtonLabel();
+      if (persist) {
+        try { localStorage.setItem('genggui-theme', isDark ? 'dark' : 'light'); } catch (_) {}
+      }
+      if (state.activeTab === 'dashboard') drawKlineCanvas();
+    }
+
+    function isStandalonePwa() {
+      return Boolean(
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true
+      );
+    }
+
+    let deferredInstallPrompt = null;
+    let pwaSwReg = null;
+    let isRefreshingData = false;
+    let lastRefreshCheckTs = Date.now();
+
+    function initPwaInstallControls() {
+      const btnInstall = document.getElementById('btnInstallPwa');
+      const modal = document.getElementById('pwaInstallModal');
+      const closeModal = () => modal.classList.add('hidden');
+
+      document.getElementById('btnClosePwaModal').addEventListener('click', closeModal);
+      document.getElementById('btnConfirmPwaModal').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+      if (!isStandalonePwa()) {
+        btnInstall.classList.remove('hidden');
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (!isStandalonePwa()) btnInstall.classList.remove('hidden');
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        btnInstall.classList.add('hidden');
+        closeModal();
+        showToast('已添加到主屏幕');
+      });
+
+      btnInstall.addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          try { await deferredInstallPrompt.userChoice; } catch (_) {}
+          deferredInstallPrompt = null;
+          return;
+        }
+        modal.classList.remove('hidden');
+      });
+    }
+
+    async function refreshLiveBundles(isManual) {
+      if (isRefreshingData) return;
+      isRefreshingData = true;
+      const btn = document.getElementById('btnRefreshData');
+      if (btn && isManual) {
+        btn.disabled = true;
+        btn.textContent = '同步中';
+      }
+      const prevLatest = LATEST_DATE;
+      const prevMarketTs = MARKET_BUNDLE.updatedAt || '';
+      const prevReviewsTs = REVIEWS_BUNDLE.updatedAt || '';
+      const wasViewingLatest = state.selectedDate === prevLatest;
+      try {
+        const bust = Date.now();
+        const [mRes, rRes] = await Promise.all([
+          fetch(`${DATA_BASE_PATH}/market_bundle.json?t=${bust}`, { cache: 'no-store' }),
+          fetch(`${DATA_BASE_PATH}/reviews_bundle.json?t=${bust}`, { cache: 'no-store' })
+        ]);
+        if (!mRes.ok || !rRes.ok) throw new Error('fetch-failed');
+        const [mJson, rJson] = await Promise.all([mRes.json(), rRes.json()]);
+        syncDerivedBundleRefs(mJson, rJson);
+        lastRefreshCheckTs = Date.now();
+
+        const hasUpdate = (
+          LATEST_DATE !== prevLatest ||
+          (mJson.updatedAt || '') !== prevMarketTs ||
+          (rJson.updatedAt || '') !== prevReviewsTs
+        );
+        if (wasViewingLatest && LATEST_DATE !== prevLatest) {
+          state.selectedDate = LATEST_DATE;
+          state.reviewKey = LATEST_DATE;
+        }
+        renderAll();
+        if (pwaSwReg) pwaSwReg.update().catch(() => {});
+        if (hasUpdate) {
+          showToast(`已同步最新盘面 (${LATEST_DATE})`);
+        } else if (isManual) {
+          showToast(`已是最新数据 (${LATEST_DATE})`);
+        }
+      } catch (_) {
+        if (isManual) {
+          showToast(`当前离线，展示本地缓存 (${LATEST_DATE})`);
+        }
+      } finally {
+        isRefreshingData = false;
+        if (btn && isManual) {
+          btn.disabled = false;
+          btn.textContent = '刷新';
+        }
+      }
+    }
+
+    function registerPwaServiceWorker() {
+      if (!('serviceWorker' in navigator)) return;
+      if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+        return;
+      }
+      navigator.serviceWorker.register(PWA_SW_PATH, { scope: PWA_SW_SCOPE })
+        .then((reg) => { pwaSwReg = reg; })
+        .catch(() => {});
+    }
+
+    function applyHashRoute() {
+      const h = (window.location.hash || '').replace(/^#/, '');
+      if (h === 'dashboard' || h === 'skills' || h === 'ledger') {
+        if (state.activeTab !== h) switchMainTab(h);
+      }
     }
 
     function fallbackCopy(text) {
@@ -1638,9 +1949,20 @@
       document.body.removeChild(ta);
     }
 
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastRefreshCheckTs > 180000) {
+        refreshLiveBundles(false);
+      }
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       initEvents();
+      applyHashRoute();
       renderAll();
+      registerPwaServiceWorker();
+      if (isStandalonePwa()) {
+        setTimeout(() => refreshLiveBundles(false), 600);
+      }
     });
   </script>
 </body>
