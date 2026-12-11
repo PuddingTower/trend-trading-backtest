@@ -17,6 +17,7 @@ import datetime as dt
 import hashlib
 import json
 import pathlib
+import re
 import sys
 import time
 import urllib.parse
@@ -318,17 +319,37 @@ def check_bilibili_latest(out_dir: str, watch_latest: bool = True) -> dict:
                 arc_res = {}
         except Exception:
             arc_res = {}
-            for v in (arc_res.get("data", {}).get("list", {}).get("vlist") or []):
-                pub_ts = v.get("created", 0)
-                pub_bj = dt.datetime.fromtimestamp(pub_ts, tz=dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
-                videos.append({
-                    "bvid": v["bvid"],
-                    "title": v.get("title", ""),
-                    "duration": v.get("length", ""),
-                    "desc": v.get("description", ""),
-                    "pub_ts": pub_ts,
-                    "pub_time_bj": pub_bj,
-                })
+        for v in (arc_res.get("data", {}).get("list", {}).get("vlist") or []):
+            pub_ts = v.get("created", 0)
+            pub_bj = dt.datetime.fromtimestamp(pub_ts, tz=dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+            videos.append({
+                "bvid": v["bvid"],
+                "title": v.get("title", ""),
+                "duration": v.get("length", ""),
+                "desc": v.get("description", ""),
+                "pub_ts": pub_ts,
+                "pub_time_bj": pub_bj,
+            })
+        if not videos and img_k and sub_k:
+            try:
+                kw_signed = _wbi_sign({"search_type": "video", "keyword": "趋势耿鬼", "order": "pubdate", "page": 1}, img_k, sub_k)
+                r_kw = s.get("https://api.bilibili.com/x/web-interface/wbi/search/type", params=kw_signed, timeout=12)
+                kw_res = r_kw.json() if (r_kw.status_code == 200 and r_kw.text.strip().startswith("{")) else {}
+                for v in (kw_res.get("data", {}).get("result") or []):
+                    if str(v.get("mid")) == GENGGUI_UID and v.get("bvid"):
+                        pub_ts = v.get("pubdate", 0)
+                        pub_bj = dt.datetime.fromtimestamp(pub_ts, tz=dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+                        clean_title = re.sub(r"<[^>]+>", "", v.get("title", ""))
+                        videos.append({
+                            "bvid": v["bvid"],
+                            "title": clean_title,
+                            "duration": v.get("duration", ""),
+                            "desc": v.get("description", ""),
+                            "pub_ts": pub_ts,
+                            "pub_time_bj": pub_bj,
+                        })
+            except Exception:
+                pass
 
     result = {"uid": GENGGUI_UID, "checked_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(), "videos": videos[:6]}
     if watch_latest and videos:
