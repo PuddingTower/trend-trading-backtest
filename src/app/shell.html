@@ -60,6 +60,12 @@
       </select>
       <button class="btn btn-sm" id="btnShowAllBars" title="展开全部已加载K线">全部</button>
       <button class="btn btn-sm" id="btnToggleAnchor" aria-pressed="false" title="K线末端居中：最新K线固定在图表中央，推进/播放时视角自动跟随">居中</button>
+      <span id="blindCtl" class="blind-ctl">
+        <input type="number" id="blindLen" class="mini-select blind-len-input" value="120" min="40" max="400" step="10" aria-label="盲复盘K线根数" title="盲复盘区间长度（40–400 根 K 线）" />
+        <button class="btn btn-sm" id="btnBlindStart" title="盲复盘：从自选池（为空时用本台预设池）随机抽一段真实行情，遮住品种与日期">🎲 盲复盘</button>
+      </span>
+      <span id="blindBadge" class="blind-badge" style="display:none;"></span>
+      <button class="btn btn-sm" id="btnBlindExit" style="display:none;" title="退出盲复盘，揭示本题答案并恢复原品种与进度">⏏ 退出盲复盘</button>
     </div>
 
     <!-- Right Quick Actions -->
@@ -536,7 +542,7 @@
         <div class="card">
           <div class="card-title">
             <span>在线真实行情同步</span>
-            <span class="pill-live">东财 / 新浪 · 免 Token</span>
+            <span class="pill-live">东财 / 腾讯 / 新浪 · 免 Token</span>
           </div>
           <div class="muted-block" style="margin-bottom:10px;">
             <span data-profile-text="dataHint">输入代码，一键直连行情接口抓取真实数据，自动解析开高低收成交量，并持久化缓存至本地 IndexedDB 数据库。</span>

@@ -449,10 +449,10 @@
             <a class="btn on-dark-ghost" href="https://github.com/PuddingTower/trend-trading-backtest" rel="noopener">在 GitHub 查看源码</a>
           </div>
           <ul class="chips" aria-label="产品要点">
-            <li><b>真实行情</b> · 免 Token</li>
-            <li><b>静态托管</b> 即可运行</li>
-            <li><b>纯本地</b> · 图片不上传</li>
-            <li><b>9 个</b>内置策略</li>
+            <li><b>多源真实行情</b> · 东财/腾讯/新浪自动兜底</li>
+            <li><b>静态托管</b> · 打开即完整版</li>
+            <li><b>纯本地隐私</b> · 图片与日志不上传</li>
+            <li><b>9 内置策略</b> + 6 条 M1–M5 规则</li>
           </ul>
         </div>
       </div>
@@ -546,7 +546,7 @@
           <label>驱动 B</label>
           <div class="lane-card">
             <b>策略回测</b>
-            <span>9 个内置策略按信号驱动同一撮合器，逐根回放历史。</span>
+            <span>9 个内置策略 + 6 条默认规则模板（支持自定义 JSON），按信号在次根开盘驱动同一撮合器。</span>
           </div>
         </div>
       </div>
@@ -564,9 +564,9 @@
       <div class="section-head">
         <h2 id="online-title">在线就是完整版</h2>
         <p class="section-note">
-          打开 GitHub Pages 就是真实行情：浏览器直连东方财富，不需要 Token、不需要后端。
+          打开 GitHub Pages 就是真实行情：浏览器优先直连东方财富，若遇上游限流自动切换腾讯 <span class="mono">ifzq</span>（A股/ETF/指数）与新浪 <span class="mono">JSONP</span>（期货日线含交易所结算价 + 60m/4h），不需要 Token、不需要后端。
           截图识别用浏览器里的 tesseract.js（模型首次现取一次），图片不会上传到任何第三方。
-          只有本地版额外多两件事：<span class="mono">/api/kline</span> 代理降级，以及可重新抓取的行情夹具。
+          只有本地版额外多两件事：<span class="mono">/api/kline</span> 代理通道，以及可重新抓取的行情夹具。
         </p>
       </div>
 
@@ -577,12 +577,12 @@
             <tr><th scope="col">能力</th><th scope="col">在线（GitHub Pages）</th><th scope="col">本地（python start.py）</th></tr>
           </thead>
           <tbody>
-            <tr><td class="cap"><b>真实行情 · 周期 · 复权</b><span>期货与 A股 分台取数，浏览器直连东财</span></td><td class="ok">✓</td><td class="ok">✓ 另走 /api/kline 代理</td></tr>
-            <tr><td class="cap"><b>手动复盘 · 画线 · 成交标记</b><span>逐根推进、盲测、测量尺、盈亏比</span></td><td class="ok">✓</td><td class="ok">✓</td></tr>
+            <tr><td class="cap"><b>真实行情 · 多源自动兜底 · 复权</b><span>东财直连 + 腾讯(A股) / 新浪(期货)自动降级，日/周/月/4h/60m</span></td><td class="ok">✓</td><td class="ok">✓ 另走 /api/kline 代理</td></tr>
+            <tr><td class="cap"><b>手动复盘 · 盲复盘 · 画线测量</b><span>逐根推进、🎲 随机抽段盲测、测量尺、盈亏比</span></td><td class="ok">✓</td><td class="ok">✓</td></tr>
             <tr><td class="cap"><b>叠加指标</b><span>VP / Supertrend / Pivot / 形态 / 供需区</span></td><td class="ok">✓ 纯前端</td><td class="ok">✓</td></tr>
             <tr><td class="cap"><b>条件单</b><span>止损 / 止盈 / 移动止损 / 括号 / 部分平仓 / 加仓</span></td><td class="ok">✓ 与回测共用</td><td class="ok">✓</td></tr>
-            <tr><td class="cap"><b>策略回测 · 寻优 · Walk-Forward</b><span>9 策略 + 参数矩阵 + 邻域稳健度</span></td><td class="ok">✓</td><td class="ok">✓</td></tr>
-            <tr><td class="cap"><b>组合 · 对比 · 仓位 · 蒙特卡洛 · 成本敏感性</b><span>共享池、相关性、五种仓位算法</span></td><td class="ok">✓</td><td class="ok">✓</td></tr>
+            <tr><td class="cap"><b>策略回测 · 网格/TPE寻优 · Walk-Forward</b><span>9 内置策略 + 6 默认 JSON 规则 + 贝叶斯寻优 + 邻域稳健度</span></td><td class="ok">✓</td><td class="ok">✓</td></tr>
+            <tr><td class="cap"><b>组合 · 因子IC · 蒙特卡洛 · VaR与黑天鹅压测</b><span>共享保证金池、五种仓位算法、历史危机窗口回放</span></td><td class="ok">✓</td><td class="ok">✓</td></tr>
             <tr><td class="cap"><b>扫描器 · 动量轮动 · 数据质量</b><span>趋势模板八条、停牌/复权校验</span></td><td class="ok">✓</td><td class="ok">✓</td></tr>
             <tr><td class="cap"><b>报表与导出</b><span>月度热力图、水下曲线、HTML / CSV / Markdown</span></td><td class="ok">✓ 纯前端</td><td class="ok">✓</td></tr>
             <tr><td class="cap"><b>自选池 · 交易日志</b><span>IndexedDB 持久化</span></td><td class="ok">✓</td><td class="ok">✓ 同一 store</td></tr>
@@ -611,7 +611,7 @@
             <tr><th scope="col">环节</th><th scope="col">能力</th><th scope="col">说明</th></tr>
           </thead>
           <tbody>
-            <tr><td class="stage">数据</td><td class="cap"><b>期货 / A股 分台真实行情</b></td><td>多周期（日/周/月/60m）与复权；代码-名称检索与交叉校验。</td></tr>
+            <tr><td class="stage">数据</td><td class="cap"><b>期货 / A股 多源真实行情</b></td><td>日/周/月/4小时/60m 与复权；东财直连 + 腾讯/新浪自动兜底，代码-名称交叉校验。</td></tr>
             <tr><td class="stage">数据</td><td class="cap"><b>数据质量校验</b></td><td>停牌缺口标注、复权连续性校验、当日无负债结算。</td></tr>
             <tr><td class="stage">复盘</td><td class="cap"><b>逐根推进 / 盲测复盘</b></td><td>隐藏未来行情，从历史起点一根一根验证你的系统。</td></tr>
             <tr><td class="stage">复盘</td><td class="cap"><b>画线与测量</b></td><td>水平线 / 趋势线 / 射线 / 测量尺 / 盈亏比工具 / 磁吸高低点。</td></tr>
@@ -619,13 +619,13 @@
             <tr><td class="stage">复盘</td><td class="cap"><b>叠加指标</b></td><td>成交量分布 VP、Supertrend、Pivot 关键位、形态、供需区。</td></tr>
             <tr><td class="stage">执行</td><td class="cap"><b>条件单全家桶</b></td><td>止损 / 止盈 / 移动止损 / 括号单 / 部分平仓 / 金字塔加仓。</td></tr>
             <tr><td class="stage">执行</td><td class="cap"><b>真实约束</b></td><td>期货：逐日盯市与强平；A股：T+1、整手、涨跌停封板与印花税。</td></tr>
-            <tr><td class="stage">回测</td><td class="cap"><b>9 个内置策略</b></td><td>同一个规则/成本引擎，支持保本止损与时间止损。</td></tr>
-            <tr><td class="stage">研究</td><td class="cap"><b>参数寻优与稳健度</b></td><td>邻域稳健度、参数矩阵热图；Worker 不可用时自动退回主线程分块。</td></tr>
+            <tr><td class="stage">回测</td><td class="cap"><b>9 内置策略 + 策略规则 v1</b></td><td>内置 6 条 M1–M5 默认规则模板并支持导入 JSON 规则，支持分方向平仓、保本与时间止损。</td></tr>
+            <tr><td class="stage">研究</td><td class="cap"><b>网格 / TPE 贝叶斯寻优与因子体检</b></td><td>邻域稳健度、参数热图、TPE 自适应采样与 Rank IC / 五分位单调性检验。</td></tr>
             <tr><td class="stage">研究</td><td class="cap"><b>Walk-Forward</b></td><td>效率比与参数漂移，检验过拟合。</td></tr>
             <tr><td class="stage">研究</td><td class="cap"><b>组合回测</b></td><td>分仓独立与共享保证金池两种口径。</td></tr>
             <tr><td class="stage">研究</td><td class="cap"><b>策略横向对比</b></td><td>同区间多策略并排、收益相关性、等权合成。</td></tr>
             <tr><td class="stage">研究</td><td class="cap"><b>仓位算法</b></td><td>ATR 风险预算 / 名义占比 / 波动率目标 / 半 Kelly / 风险平价。</td></tr>
-            <tr><td class="stage">研究</td><td class="cap"><b>蒙特卡洛与成本敏感性</b></td><td>顺序重排、有放回抽样、逐笔扰动；手续费/滑点逐档放大与盈亏平衡滑点。</td></tr>
+            <tr><td class="stage">研究</td><td class="cap"><b>蒙特卡洛 · VaR/CVaR · 黑天鹅压测</b></td><td>抽样重排、95%/99% 历史与 Cornish-Fisher 尾部风险、A股/期货六大危机情景压测与 L2 冲击成本。</td></tr>
             <tr><td class="stage">研究</td><td class="cap"><b>扫描器与动量轮动</b></td><td>趋势模板八条 + 突破/动量/ADX/量能；风险调整后动量排名定期调仓。</td></tr>
             <tr><td class="stage">报表</td><td class="cap"><b>高级报表</b></td><td>月度热力图、水下曲线、交易分布、基准对比。</td></tr>
             <tr><td class="stage">报表</td><td class="cap"><b>多格式导出</b></td><td>HTML / CSV / Markdown 复盘纪要，纯前端生成下载。</td></tr>
@@ -743,7 +743,7 @@
       </details>
       <details>
         <summary>行情数据从哪来，准不准？</summary>
-        <div class="a">在线走浏览器直连东方财富，本地默认也直连、必要时经本地代理。工具<span class="mono">刻意不造假</span>：不生成虚拟 K 线，标注停牌缺口，校验复权连续性，期货用真实结算价做当日无负债结算。数据仅供学习复盘，不构成投资建议。</div>
+        <div class="a">在线版优先直连东方财富；当东财接口限流或返回空包时，A股/ETF/指数自动降级到腾讯 <span class="mono">ifzq</span>（复权基准独立分键，绝不混拼），期货自动降级到新浪 <span class="mono">JSONP</span>（日线自带交易所结算价，周/月/4小时由真实底料本地严谨合成）。工具<span class="mono">刻意不造假</span>：绝不生成合成 K 线。数据仅供学习复盘，不构成投资建议。</div>
       </details>
       <details>
         <summary>会上传我的截图或交易记录吗？</summary>
@@ -763,7 +763,7 @@
       </details>
       <details>
         <summary>支持哪些品种和周期？</summary>
-        <div class="a">期货工作台：主连（工业品、农产品、贵金属、股指），T+0 双向。A股工作台：A股 / ETF / 指数，T+1 仅做多。周期覆盖日线、周线、月线与 60 分钟；A股支持前/后复权，期货用主连拼接。</div>
+        <div class="a">期货工作台：主连与具体月份合约（工业品、农产品、贵金属、股指），T+0 双向。A股工作台：A股 / ETF / 指数，T+1 仅做多。周期覆盖日线、周线、月线、4 小时（由 60 分钟按交易日合成）与 60 分钟；A股支持后复权/前复权/不复权，期货用主连拼接并补交易所结算价。</div>
       </details>
     </div>
   </section>
@@ -845,14 +845,15 @@
   const trades = [];
   (function () {
     let pos = null;
-    for (let i = 1; i < N; i++) {
+    // 信号在第 i 根收盘确认，成交固定在第 i+1 根开盘 —— 与 src/core 拒绝未来函数的口径完全一致
+    for (let i = 1; i < N - 1; i++) {
       if (fast[i] == null || slow[i] == null || fast[i - 1] == null || slow[i - 1] == null) continue;
       const up = fast[i - 1] <= slow[i - 1] && fast[i] > slow[i];
       const dn = fast[i - 1] >= slow[i - 1] && fast[i] < slow[i];
       if (!pos && up) {
-        pos = { entryIdx: i, entryRaw: bars[i].c };
+        pos = { entryIdx: i + 1, entryRaw: bars[i + 1].o };
       } else if (pos && dn) {
-        pos.exitIdx = i; pos.exitRaw = bars[i].c;
+        pos.exitIdx = i + 1; pos.exitRaw = bars[i + 1].o;
         pos.entryFill = fill(pos.entryRaw, "buy");
         pos.exitFill = fill(pos.exitRaw, "sell");
         trades.push(pos); pos = null;

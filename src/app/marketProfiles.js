@@ -69,7 +69,7 @@ export const MARKET_PROFILES = {
     positionMarginLabel: '持仓市值',
     tradeLongLabel: '买入 (B)',
     tradeCloseLabel: '卖出清仓 (C)',
-    dataHint: '输入 A股 / ETF / 指数代码，一键直连东财抓取真实行情并缓存到本地。默认后复权；前复权把早年价格扣成负数时，对数轴会如实退回线性。',
+    dataHint: '输入 A股 / ETF / 指数代码，一键直连东财/腾讯抓取真实行情并缓存到本地。默认后复权；前复权把早年价格扣成负数时，对数轴会如实退回线性。',
     quickCodes: '贵州茅台 600519 · 平安银行 000001 · 宁德时代 300750 · 沪深300ETF 510300 · 创业板ETF 159915',
     symbolPlaceholder: 'A股代码 如 600519、sh000001、510300',
     symbolGroups: [

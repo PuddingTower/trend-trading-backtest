@@ -1,0 +1,184 @@
+/**
+ * 在线静态站点（GitHub Pages: https://puddingtower.github.io/trend-trading-backtest/）回归守卫。
+ *
+ * 专门锁住纯静态无后端环境下的 5 条关键契约：
+ *   1. 东财 push2his 返回 HTTP 200 但给 { rc: 100, data: null } 时，viaEastmoneyDirect 必须抛错，
+ *      让 fetchBars 自动降级到腾讯 ifzq（A股）或新浪 JSONP（期货），绝不返回空数组把在线图表留白。
+ *   2. 新浪 / 腾讯通道返回分钟线时，fetchBars 不再进 backfillIntraday 空打重复请求。
+ *   3. 识图模块 backendHasOcr 在 GitHub Pages 域名下直接返回 false，绝不打 /api/health 造 404。
+ *   4. shell.html 顶栏完整包含盲复盘控件（#blindCtl / #blindLen / #btnBlindStart / #blindBadge / #btnBlindExit），
+ *      且 replayApp.js 中所有静态 getElementById 都能在 shell.html 或动态模板里找到对应节点。
+ *   5. 全站 HTML 无混合内容（http:// 外链）或根目录硬编码绝对路径，门户演示撮合遵循次根开盘成交。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test, assert } from './harness.js';
+import { viaEastmoneyDirect, fetchBars, mightHaveLocalBackend } from '../src/data/sources.js';
+import { backendHasOcr } from '../src/watchlist/imageImport.js';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
+
+test('在线契约 1：东财返回 HTTP 200 + {rc:100, data:null} 时必须抛错并自动降级到腾讯 ifzq', async () => {
+  const origFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    calls.push(u);
+    if (u.includes('push2his.eastmoney.com')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ rc: 100, rt: 1, data: null })
+      };
+    }
+    if (u.includes('web.ifzq.gtimg.cn')) {
+      // 返回 25 根合法腾讯 hfqday K线：[date, open, close, high, low, volume]
+      const rows = Array.from({ length: 25 }, (_, i) => {
+        const d = `2026-10-${String(i + 1).padStart(2, '0')}`;
+        return [d, '3.900', '3.950', '3.980', '3.880', '120000'];
+      });
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ code: 0, data: { sh510300: { hfqday: rows } } })
+      };
+    }
+    throw new Error('unexpected url: ' + u);
+  };
+
+  try {
+    let threw = false;
+    try {
+      await viaEastmoneyDirect('1.510300', 'daily', 'hfq', null, null);
+    } catch (e) {
+      threw = /eastmoney 未返回有效K线\(rc=100\)/.test(String(e.message || e));
+    }
+    assert.ok(threw, 'viaEastmoneyDirect 遇到 rc=100, data:null 必须显式抛错');
+
+    const out = await fetchBars({
+      market: 'ashare',
+      symbol: '510300',
+      secid: '1.510300',
+      period: 'daily',
+      adjust: 'hfq'
+    });
+    assert.ok(out.ok, '东财空包后 fetchBars 应成功降级到腾讯通道');
+    assert.eq(out.source, 'tencent', '降级源应标记为 tencent');
+    assert.eq(out.bars.length, 25, '应拿到腾讯返回的 25 根真实 K 线');
+    assert.eq(out.basis, 'tx', '复权序列必须标记 tx 基准隔离缓存');
+    assert.ok(out.attempted.some(a => a.channel === 'eastmoney-direct' && /rc=100/.test(a.error)),
+      'attempted 诊断记录里应保留东财 rc=100 原因');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('在线契约 2：新浪 60m JSONP 降级成功后跳过 backfillIntraday 重复请求', async () => {
+  const origFetch = globalThis.fetch;
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+
+  let emCalls = 0;
+  let sinaCalls = 0;
+  globalThis.window = globalThis.window || {};
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('push2his.eastmoney.com')) {
+      emCalls++;
+      return { ok: true, status: 200, json: async () => ({ rc: 100, data: null }) };
+    }
+    throw new Error('unexpected fetch: ' + u);
+  };
+  globalThis.document = {
+    createElement(tag) {
+      assert.eq(tag, 'script');
+      return { src: '', onload: null, onerror: null, parentNode: null };
+    },
+    body: {
+      appendChild(script) {
+        sinaCalls++;
+        const m = /var%20(sina_cb_[a-z0-9]+)=/.exec(script.src);
+        assert.ok(m, '新浪 JSONP URL 应带 var cbName=');
+        globalThis.window[m[1]] = [
+          ['2026-11-10 15:00:00', '4200', '4220', '4190', '4215', '88000'],
+          ['2026-11-10 14:00:00', '4180', '4205', '4175', '4200', '76000']
+        ];
+        script.onload && script.onload();
+      }
+    }
+  };
+
+  try {
+    const out = await fetchBars({
+      market: 'futures',
+      symbol: 'EG0',
+      secid: '113.egm',
+      sinaSymbol: 'EG0',
+      period: '60m',
+      adjust: 'none'
+    });
+    assert.ok(out.ok, '期货 60m 在东财 rc=100 时应降级到新浪 JSONP');
+    assert.eq(out.source, 'sina', '来源应为 sina');
+    assert.eq(out.bars.length, 2, '应拿到升序归一化后的 2 根 60m K线');
+    assert.eq(emCalls, 1, '不应触发 backfillIntraday 再打第二次东财');
+    assert.eq(sinaCalls, 1, '新浪 60m 只应请求 1 次，不重复回填');
+  } finally {
+    globalThis.fetch = origFetch;
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+  }
+});
+
+test('在线契约 3：静态托管域名下 mightHaveLocalBackend 与 backendHasOcr 零网络请求跳过', async () => {
+  const ghPagesLoc = { protocol: 'https:', hostname: 'puddingtower.github.io' };
+  const localLoc = { protocol: 'http:', hostname: 'localhost' };
+  const lanLoc = { protocol: 'http:', hostname: '192.168.1.25' };
+
+  assert.eq(mightHaveLocalBackend(ghPagesLoc), false, 'GitHub Pages 绝不应判定存在本地后端');
+  assert.eq(mightHaveLocalBackend(localLoc), true, 'localhost 应放行本地代理探测');
+  assert.eq(mightHaveLocalBackend(lanLoc), true, '局域网 IP（iPad 访问 start.py）应放行');
+
+  const origFetch = globalThis.fetch;
+  let healthFetched = 0;
+  globalThis.fetch = async () => { healthFetched++; return { ok: false, status: 404 }; };
+  try {
+    const hasOcr = await backendHasOcr(ghPagesLoc);
+    assert.eq(hasOcr, false, 'GitHub Pages 上 backendHasOcr 必须返回 false');
+    assert.eq(healthFetched, 0, 'GitHub Pages 上绝不允许发 /api/health 请求');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('在线契约 4：shell.html 盲复盘控件齐全且所有静态 getElementById 零悬空', () => {
+  const shell = read('src', 'app', 'shell.html');
+  for (const id of ['blindCtl', 'blindLen', 'btnBlindStart', 'blindBadge', 'btnBlindExit']) {
+    assert.ok(shell.includes(`id="${id}"`), `shell.html 缺少盲复盘节点 #${id}`);
+  }
+
+  const shellIds = new Set([...shell.matchAll(/id="([^"]+)"/g)].map(m => m[1]));
+  const appJs = read('src', 'app', 'replayApp.js');
+  const dynamicIds = new Set(['btnSwapToDominant', 'btStrategy', 'btParams']);
+  const missing = [];
+  for (const m of appJs.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)) {
+    const id = m[1];
+    if (!shellIds.has(id) && !dynamicIds.has(id)) missing.push(id);
+  }
+  assert.eq(missing.length, 0, 'replayApp.js 引用了 shell.html 中不存在的 ID：' + missing.join(', '));
+  assert.ok(appJs.includes('this.activeSymbolCode()'), '周期/复权/同步切换应保持当前自定义品种不跳回默认下拉项');
+});
+
+test('在线契约 5：全站 HTML 无 http:// 混合内容链接且首页演示遵循次根开盘成交', () => {
+  for (const page of ['index.html', 'futures.html', 'ashare.html', 'futures_replay_trader.html', 'trendline_algorithms.html']) {
+    const html = read(page);
+    const badHttp = [...html.matchAll(/(?:href|src)=["'](http:\/\/[^"']+)["']/g)].map(m => m[1]);
+    assert.eq(badHttp.length, 0, `${page} 存在不安全的 http:// 资源或外链：${badHttp.join(', ')}`);
+    const rootRel = [...html.matchAll(/(?:href|src)=["'](\/[^/"'][^"']*)["']/g)].map(m => m[1]);
+    assert.eq(rootRel.length, 0, `${page} 存在破坏 GitHub Pages 子路径的根相对引用：${rootRel.join(', ')}`);
+  }
+  const indexHtml = read('index.html');
+  assert.ok(indexHtml.includes('entryIdx: i + 1, entryRaw: bars[i + 1].o'),
+    'index.html 首页交互演示必须在信号次根开盘成交（i + 1），与内核零未来函数口径一致');
+});

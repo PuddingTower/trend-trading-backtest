@@ -1596,6 +1596,34 @@ const MarketDataCache = BarStore;
         return (this.watchlistPanel?.group?.items || []).filter(it => it.market === this.profile.id);
       }
 
+      /** 当前图上生效的品种代码：手输代码/自选池载入的品种不一定在预设下拉框里，切周期/复权/同步时不能跳回下拉框默认值。 */
+      activeSymbolCode() {
+        return this.chartModule.backtestCode
+          || this.currentSymbol
+          || document.getElementById('symbolSelect')?.value
+          || this.profile.defaultSymbol;
+      }
+
+      /** 自选池为空时，从本工作台可交易预设品种里挑最多 maxCount 个作为盲复盘候选池（开箱即用）。 */
+      defaultBlindCandidates(maxCount = 5) {
+        const all = [];
+        for (const g of (this.profile.symbolGroups || [])) {
+          for (const [code, label] of (g.options || [])) {
+            const p = parseSymbol(code, '');
+            if (!p.ok || p.market !== this.profile.id || p.kind === 'index') continue;
+            const sym = p.market === MARKETS.FUTURES ? p.contractCode : p.code;
+            all.push({ market: p.market, symbol: sym, openCode: code, name: p.name || label, secid: p.secid });
+          }
+        }
+        // 用简单洗牌挑子集，避免首次点击盲复盘一次性串行请求全部 20 个预设
+        const rng = makeRng((Date.now() % 1000000) + 7);
+        for (let i = all.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          const tmp = all[i]; all[i] = all[j]; all[j] = tmp;
+        }
+        return all.slice(0, maxCount);
+      }
+
       /** A股涨跌停锚定价：日内序列里往前找到上一个交易日的最后一根收盘。 */
       prevDayCloseFor(index) {
         const data = this.chartModule.data;
@@ -1675,18 +1703,23 @@ const MarketDataCache = BarStore;
         return manual.concat(bt);
       }
 
-      /** 抽一道盲复盘题：从自选池挑品种、截一段、遮身份。 */
+      /** 抽一道盲复盘题：优先从自选池挑品种（为空时用本工作台预设池），截一段、遮身份。 */
       async startBlind() {
-        const items = this.scopedWatchlistItems();
-        if (!items.length) { this.showToast('自选池是空的 —— 盲复盘的抽取池就是自选池，先加几个品种'); return; }
-        const len = Math.max(40, Math.min(400, Number(document.getElementById('blindLen').value) || 120));
+        let items = this.scopedWatchlistItems();
+        let fromPresets = false;
+        if (!items.length) {
+          items = this.defaultBlindCandidates(5);
+          fromPresets = true;
+        }
+        if (!items.length) { this.showToast('当前没有可用于盲复盘的候选品种'); return; }
+        const len = Math.max(40, Math.min(400, Number(document.getElementById('blindLen')?.value) || 120));
         const pool = [];
-        this.showToast(`正在准备 ${items.length} 个品种的历史数据…`);
+        this.showToast(`正在准备${fromPresets ? '预设池' : '自选池'} ${items.length} 个品种的历史数据…`);
         for (const it of items) {
           const bars = await this.loadBarsForSymbol(it);
           if (bars && bars.length >= len + 2) pool.push({ name: `${it.name || ''} ${it.openCode || it.symbol}`.trim(), symbol: it, bars });
         }
-        if (!pool.length) { this.showToast(`自选池里没有够 ${len} 根历史的品种`); return; }
+        if (!pool.length) { this.showToast(`候选池里没有够 ${len} 根历史的品种`); return; }
         const seed = (Date.now() % 1000000) + 1;
         const state = pickBlindSegment(pool, { rangeLen: len, seed });
         if (!state) { this.showToast('抽题失败：可选品种不足'); return; }
@@ -1694,8 +1727,11 @@ const MarketDataCache = BarStore;
         // 先备份现场，退出时原样还回去
         this.blindBackup = {
           data: this.chartModule.data, visible: this.chartModule.visibleDataCount,
-          scroll: this.chartModule.scrollOffset, symbol: this.currentSymbol, market: this.currentMarket
+          scroll: this.chartModule.scrollOffset, symbol: this.currentSymbol,
+          backtestCode: this.chartModule.backtestCode, market: this.currentMarket
         };
+        const chosenParsed = parseSymbol(String(state.symbol?.openCode || state.symbol?.symbol || ''), '');
+        if (chosenParsed.ok) this.applyMarketSpec(chosenParsed);
         this.blind = state;
         this.chartModule.blindMode = true;
         this.chartModule.setData(state.bars);
@@ -1704,7 +1740,7 @@ const MarketDataCache = BarStore;
         this.chartModule.drawingModule.clearAll();
         this.tradingEngine.reset(parseFloat(document.getElementById('inputInitialCapital').value) || 100000);
         this.syncUI();
-        this.showToast(`盲复盘开始：${pool.length} 个候选品种，${state.bars.length} 根，推进到末尾才揭示答案`);
+        this.showToast(`🎲 盲复盘开始（${fromPresets ? '预设池' : '自选池'} ${pool.length} 选 1，共 ${state.bars.length} 根，推进到末尾揭示答案）`);
       }
 
       exitBlind(reveal = false) {
@@ -1718,7 +1754,10 @@ const MarketDataCache = BarStore;
           this.chartModule.setVisibleCount(bak.visible || 120);
           this.chartModule.scrollOffset = bak.scroll || 0;
           this.currentSymbol = bak.symbol || this.currentSymbol;
+          this.chartModule.backtestCode = bak.backtestCode || this.chartModule.backtestCode;
           this.currentMarket = bak.market || this.currentMarket;
+          const bakParsed = parseSymbol(String(this.chartModule.backtestCode || this.currentSymbol || ''), '');
+          if (bakParsed.ok) this.applyMarketSpec(bakParsed);
         }
         this.chartModule.drawingModule.clearAll();
         this.chartModule.requestRender();
@@ -1735,7 +1774,10 @@ const MarketDataCache = BarStore;
         if (!this.blind && posBadge) posBadge.textContent = this.currentSymbol || '—';
         if (!badge || !ctl || !exitBtn) return;
         if (!this.blind) {
-          badge.style.display = 'none'; ctl.style.display = 'flex'; exitBtn.style.display = 'none';
+          badge.style.display = 'none';
+          badge.classList.remove('blind-badge--revealed');
+          ctl.style.display = 'inline-flex';
+          exitBtn.style.display = 'none';
           if (posBadge) posBadge.textContent = this.currentSymbol || '—';
           return;
         }
@@ -1743,8 +1785,7 @@ const MarketDataCache = BarStore;
         ctl.style.display = 'none';
         badge.style.display = 'inline-block';
         badge.textContent = b.answer ? `揭示：${b.answer}` : `${b.symbolText} · ${b.dateText}`;
-        badge.style.borderColor = b.answer ? 'var(--accent-gold)' : 'var(--accent-blue)';
-        badge.style.color = b.answer ? 'var(--accent-gold)' : '#93c5fd';
+        badge.classList.toggle('blind-badge--revealed', !!b.answer);
         exitBtn.style.display = 'inline-flex';
         if (posBadge) posBadge.textContent = b.answer ? b.answer : '🔒 已隐藏';
         if (b.answer && !this._blindRevealed) {
@@ -1958,6 +1999,9 @@ const MarketDataCache = BarStore;
         if (/本地服务器返回 404/.test(all)) {
           return '下一步：当前这个端口只是纯静态服务器，没有 /api/kline 代理。停掉它，改用 python start.py（或 python run_local_server.py）重新打开页面。';
         }
+        if (/腾讯通道没有 .* 这个周期/.test(all)) {
+          return '下一步：东财分钟线此刻受限，而腾讯直连兜底仅提供 A股 日/周/月线（拒绝拿日线冒充分钟线）。可先切回日/周/月线在线复盘，或在本地运行 python start.py / 导入分钟 CSV。';
+        }
         if (/tencent/.test(all)) {
           return '下一步：东财与腾讯两条历史K线通道此刻都不可达（东财已知会按 IP 整段 reset，腾讯偶发限流）。这不是本项目的 bug，稍后再试或换网络；重试按钮会强制走在线通道。';
         }
@@ -2074,11 +2118,23 @@ const MarketDataCache = BarStore;
         // currentSymbol 跟图上的数据走：跨市场被拒或取数失败时，不能把旧图换成新代码。
         this.currentSymbol = symbol;
         this._loadedBars = bars;                       // 全量留存，切换起点时免重新拉取
+        // 正常切品种时若处于盲复盘态，自动退出遮罩以防新行情仍显示隐藏徽章
+        if (this.blind) {
+          this.blind = null;
+          this.chartModule.blindMode = false;
+        }
         // 代码跟数据走：研究面板/回测面板都读 backtestCode 去查合约规格，
         // 数据换了而代码没换，会把上一个品种的乘数/保证金套在新数据上。
         if (code) {
           this.chartModule.backtestCode = code;
           this.chartModule.backtestMarkers = null;
+          const sel = document.getElementById('symbolSelect');
+          const inp = document.getElementById('symbolInput');
+          if (sel) {
+            const match = Array.from(sel.options).find(o => o.value.toUpperCase() === String(code).toUpperCase());
+            if (match) sel.value = match.value;
+            else if (inp && !inp.value.trim()) inp.value = String(code);
+          }
         }
         const offsetEl = document.getElementById('startOffset');
         const mode = offsetEl ? offsetEl.value : '0';
@@ -2245,6 +2301,8 @@ const MarketDataCache = BarStore;
 
       bindEvents() {
         document.getElementById('symbolSelect').addEventListener('change', (e) => {
+          const inp = document.getElementById('symbolInput');
+          if (inp) inp.value = '';
           this.loadSymbolData(e.target.value, false);
         });
 
@@ -2266,23 +2324,20 @@ const MarketDataCache = BarStore;
 
         if (document.getElementById('periodSelect')) {
           document.getElementById('periodSelect').addEventListener('change', () => {
-            const sym = document.getElementById('symbolSelect').value;
-            this.loadSymbolData(sym, false);
+            this.loadSymbolData(this.activeSymbolCode(), false);
           });
         }
 
         // 复权口径一变就是另一份数据，缓存键含 adjust，必须重新载入
         if (document.getElementById('adjustSelect')) {
           document.getElementById('adjustSelect').addEventListener('change', () => {
-            const sym = document.getElementById('symbolSelect').value;
-            this.loadSymbolData(sym, false);
+            this.loadSymbolData(this.activeSymbolCode(), false);
           });
         }
 
         if (document.getElementById('btnSyncOnlineData')) {
           document.getElementById('btnSyncOnlineData').addEventListener('click', () => {
-            const sym = document.getElementById('symbolSelect').value;
-            this.loadSymbolData(sym, true);
+            this.loadSymbolData(this.activeSymbolCode(), true);
           });
         }
 
@@ -2456,6 +2511,10 @@ const MarketDataCache = BarStore;
           this.syncUI();
           this.showToast('已全部展开完整历史行情');
         });
+        const blindStartBtn = document.getElementById('btnBlindStart');
+        if (blindStartBtn) blindStartBtn.addEventListener('click', () => this.startBlind());
+        const blindExitBtn = document.getElementById('btnBlindExit');
+        if (blindExitBtn) blindExitBtn.addEventListener('click', () => this.exitBlind(true));
 
         // 交易操作
         document.getElementById('btnBuyLong').addEventListener('click', () => this.handleTrade('long'));

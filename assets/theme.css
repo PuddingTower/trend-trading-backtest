@@ -513,6 +513,34 @@ input:focus {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.blind-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 2px;
+  padding-left: 5px;
+  border-left: 1px solid var(--md-sys-color-outline-variant);
+}
+.blind-len-input {
+  width: 54px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.blind-badge {
+  font-size: var(--md-type-label-sm);
+  padding: 2px 9px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border: 1px solid var(--md-sys-color-primary);
+  font-weight: var(--md-weight-semibold);
+  white-space: nowrap;
+}
+.blind-badge--revealed {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  border-color: var(--md-sys-color-tertiary);
+}
 
 /* ==========================================================================
    Buttons — M3 emphasis ladder

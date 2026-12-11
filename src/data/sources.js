@@ -59,11 +59,12 @@ async function viaServer(params, timeoutMs = 12000) {
   }
   const json = await res.json();
   if (!json.ok) throw new Error(json.error || '代理返回失败');
+  if (!Array.isArray(json.bars) || !json.bars.length) throw new Error('代理返回空K线序列');
   return json;
 }
 
 /** 通道 2：浏览器直连 eastmoney */
-async function viaEastmoneyDirect(secid, period, adjust, count, end) {
+export async function viaEastmoneyDirect(secid, period, adjust, count, end) {
   // 未知周期不能悄悄退回 klt=101：那样请求 4 小时会给一屏日线，回测跑完都不知道数据是假的
   const klt = KLTL[period];
   if (!klt) throw new Error(`eastmoney 没有 ${period} 这个周期`);
@@ -74,16 +75,23 @@ async function viaEastmoneyDirect(secid, period, adjust, count, end) {
   if (count) { qs.set('end', end || '20500101'); qs.set('lmt', String(count)); }
   else { qs.set('beg', '19700101'); qs.set('end', end || '20500101'); }
   const res = await withTimeout(fetch(`${EM_HOST}/api/qt/stock/kline/get?${qs}`), 12000, 'eastmoney 直连');
+  if (!res.ok) throw new Error(`eastmoney 直连返回 ${res.status}`);
   const json = await res.json();
-  const d = json.data || {};
+  const d = json && json.data;
+  // 静态托管（如 GitHub Pages）直连 push2his 时，上游可能回 HTTP 200 但给 { rc: 100, data: null }；
+  // 这里必须明确抛错，fetchBarsOnce 才会继续降级到腾讯 ifzq（A股）或新浪 JSONP（期货）。
+  if (!d || !Array.isArray(d.klines) || !d.klines.length) {
+    throw new Error(`eastmoney 未返回有效K线(rc=${json?.rc ?? '?'})`);
+  }
   // 字段序是 date,OPEN,CLOSE,HIGH,LOW,volume —— 不是 OHLC，写反会让高低点整体错位
-  const bars = (d.klines || []).map(line => {
+  const bars = d.klines.map(line => {
     const p = line.split(',');
     return {
       date: p[0], open: parseFloat(p[1]), high: parseFloat(p[3]),
       low: parseFloat(p[4]), close: parseFloat(p[2]), volume: parseFloat(p[5]) || 0
     };
   }).filter(b => Number.isFinite(b.open) && Number.isFinite(b.close));
+  if (!bars.length) throw new Error('eastmoney K线解析后为空');
   return { ok: true, source: 'eastmoney-direct', name: d.name, secid, period, adjust,
            count: bars.length, bars: sortByDate(bars) };
 }
@@ -356,8 +364,12 @@ export async function fetchBars({ market = 'futures', symbol, secid, period = 'd
       out.note = `已用新浪日线补全 ${en.merged} 根交易所结算价（仅补 s 字段，不改 OHLC）`;
     }
   }
-  // 回填路上的一页（count 非空）不再递归回填；日线/周线本来就没有深度问题
-  if (!out.ok || !out.bars || !out.bars.length || count || !/^\d+m$/.test(period)) return out;
+  // 回填路上的一页（count 非空）不再递归回填；日线/周线本来就没有深度问题；
+  // 新浪 60m JSONP 固定一次性返回全窗口（不吃 end/lmt），跳过无意义的重复翻页回填。
+  if (!out.ok || !out.bars || !out.bars.length || count || !/^\d+m$/.test(period)
+      || out.source === 'sina' || out.source === 'tencent') {
+    return out.ok && out.bars && !out.depth ? { ...out, depth: depthOf(out.bars) } : out;
+  }
   const merged = await backfillIntraday({ market, symbol, secid: targetSecid, period, adjust,
                                           bars: out.bars, sinaSymbol: sinaTarget });
   return { ...out, bars: attachDefaultMAs(merged.bars), count: merged.bars.length,

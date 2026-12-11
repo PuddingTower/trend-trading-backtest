@@ -18,6 +18,7 @@
  */
 
 import { parseSymbol } from '../markets/symbolMeta.js';
+import { mightHaveLocalBackend } from '../data/sources.js';
 
 /** 明显不是代码的噪声：日期、时间、百分比、带小数的价格、纯千分位数字。 */
 const NOISE = /^\d{4}[-/]\d{1,2}[-/]\d{1,2}$|^\d{1,2}:\d{2}(:\d{2})?$|^-?\d+(\.\d+)?%$|^-?\d+\.\d+$/;
@@ -256,11 +257,16 @@ function loadImage(source) {
   });
 }
 
-/** 有本地后端吗 —— 只在同源的 localhost/局域网主机上问一次。 */
+/** 有本地后端吗 —— 只在同源的 localhost/局域网主机上问一次；静态托管直接跳过避免 404。 */
 let _backendChecked = null;
-async function backendHasOcr() {
-  if (_backendChecked !== null) return _backendChecked;
-  _backendChecked = await (async () => {
+export async function backendHasOcr(loc) {
+  const explicit = loc !== undefined;
+  if (!explicit && _backendChecked !== null) return _backendChecked;
+  if (!mightHaveLocalBackend(loc)) {
+    if (!explicit) _backendChecked = false;
+    return false;
+  }
+  const probe = await (async () => {
     try {
       const res = await fetch('/api/health');
       if (!res.ok) return false;
@@ -268,7 +274,8 @@ async function backendHasOcr() {
       return !!(j && j.ok && j.ocrReady);
     } catch (e) { return false; }
   })();
-  return _backendChecked;
+  if (!explicit) _backendChecked = probe;
+  return probe;
 }
 
 /**
