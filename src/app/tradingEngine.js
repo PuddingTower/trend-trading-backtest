@@ -143,7 +143,8 @@ export class TradingEngine {
       this.pendingExit = { price, reason, tag, lots: qty };
       return { deferred: true, message: 'A股 T+1：当日买入不能当日卖出，平仓已挂到下一交易日开盘' };
     }
-    const fill = this._fillCheck('sell', price, { closing: true });
+    const closeSide = pos.direction === 'long' ? 'sell' : 'buy';
+    const fill = this._fillCheck(closeSide, price, { closing: true });
     if (!fill.ok) {
       this.pendingExit = { price, reason, tag, lots: qty };
       return { deferred: true, message: `封板无法卖出：${fill.reason}；下一根继续尝试` };
@@ -416,8 +417,9 @@ export class TradingEngine {
         if (!this._canCloseAt(exitTime)) {
           throw new Error('A股 T+1：当日买入的股份不能当日卖出，请下一交易日再平仓');
         }
-        const fill = this._fillCheck('sell', exitPrice, { closing: true });
-        if (!fill.ok) throw new Error(`卖不出：${fill.reason}`);
+        const closeSide = this.position.direction === 'long' ? 'sell' : 'buy';
+        const fill = this._fillCheck(closeSide, exitPrice, { closing: true });
+        if (!fill.ok) throw new Error(`${closeSide === 'sell' ? '卖不出' : '买不回'}：${fill.reason}`);
 
         const prevState = this.captureState();
         const pos = this.position;
@@ -584,10 +586,11 @@ export class TradingEngine {
           this.pendingExit = { price, reason, tag, lots: closing };
           return { deferred: true, message: 'A股 T+1：当日买入不能当日卖出，已挂到下一交易日开盘' };
         }
-        const fill = this._fillCheck('sell', price, { closing: true });
+        const closeSide = pos.direction === 'long' ? 'sell' : 'buy';
+        const fill = this._fillCheck(closeSide, price, { closing: true });
         if (!fill.ok) {
           this.pendingExit = { price, reason, tag, lots: closing };
-          return { deferred: true, message: `封板无法卖出：${fill.reason}；下一根继续尝试` };
+          return { deferred: true, message: `封板无法${closeSide === 'sell' ? '卖出' : '买回'}：${fill.reason}；下一根继续尝试` };
         }
         const prevState = this.captureState();
         const frac = closing / pos.lots;
@@ -659,8 +662,9 @@ export class TradingEngine {
         const pos = this.position;
         if (!pos) return { success: false, message: '当前无持仓，先开仓再加仓' };
         if (pos.symbol !== symbol && symbol) return { success: false, message: '持仓品种不同，不能加仓' };
-        const fill = this._fillCheck('buy', price, { closing: false });
-        if (!fill.ok) return { success: false, message: `买不进：${fill.reason}` };
+        const addSide = pos.direction === 'long' ? 'buy' : 'sell';
+        const fill = this._fillCheck(addSide, price, { closing: false });
+        if (!fill.ok) return { success: false, message: `${addSide === 'buy' ? '买不进' : '卖不出'}：${fill.reason}` };
         const add = Math.max(1, Math.round(Number(lots) || 1));
         const marginNeeded = this._marginFor(price, add);
         const fee = this._entryFee(price, add);

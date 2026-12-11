@@ -234,12 +234,16 @@ export function parameterHeatmap(rows, { xDim, yDim, scoreKey = 'score' } = {}) 
 /** 手续费/平今费按比例缩放（返回新的 spec，不改原来的）。 */
 function scaledSpec(spec, feeMult) {
   const s = { ...spec };
-  const scale = (plan) => (!plan ? plan : { ...plan, value: plan.value * feeMult });
+  const scale = (plan) => (!plan ? plan : {
+    ...plan,
+    value: plan.value * feeMult,
+    ...(plan.min !== undefined ? { min: plan.min * feeMult } : {})
+  });
   if (s.fee) s.fee = scale(s.fee);
   if (s.closeTodayFee) s.closeTodayFee = scale(s.closeTodayFee);
   if (s.stampTax) s.stampTax = scale(s.stampTax);
   if (s.transferFee) s.transferFee = scale(s.transferFee);
-  if (s.minFee) s.minFee = s.minFee * feeMult;
+  if (s.minFee !== undefined) s.minFee = s.minFee * feeMult;
   return s;
 }
 

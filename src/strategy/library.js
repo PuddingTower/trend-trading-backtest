@@ -68,10 +68,15 @@ export const donchianBreak = {
     let state = DIR.FLAT;
     return bars.map((b, i) => {
       if (hh[i] === null || ll[i] === null) return null;
-      if (state === DIR.FLAT || state === DIR.SHORT) { if (b.close > hh[i]) state = DIR.LONG; }
-      else if (b.close < exL[i]) state = q.bothWays ? (b.close < ll[i] ? DIR.SHORT : DIR.FLAT) : DIR.FLAT;
-      if (state === DIR.LONG && b.close < exL[i]) state = q.bothWays ? DIR.SHORT : DIR.FLAT;
-      if (state === DIR.SHORT && b.close > exH[i]) state = DIR.FLAT;
+      if (state === DIR.FLAT) {
+        if (b.close > hh[i]) state = DIR.LONG;
+        else if (q.bothWays && b.close < ll[i]) state = DIR.SHORT;
+      } else if (state === DIR.LONG) {
+        if (b.close < exL[i]) state = (q.bothWays && b.close < ll[i]) ? DIR.SHORT : DIR.FLAT;
+      } else if (state === DIR.SHORT) {
+        if (b.close > hh[i]) state = DIR.LONG;
+        else if (b.close > exH[i]) state = DIR.FLAT;
+      }
 
       if (state === DIR.FLAT) return null;
       const sig = { i, dir: state, reason: state === DIR.LONG ? `突破${q.entry}日高` : `跌破${q.entry}日低` };

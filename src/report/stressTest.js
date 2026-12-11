@@ -62,7 +62,9 @@ export const CRISIS_SCENARIOS = [
 
 /** 按市场过滤场景：A股品种跑 aShare/both，期货品种跑 futures/both。 */
 export function scenariosFor(market) {
-  return CRISIS_SCENARIOS.filter(s => s.market === 'both' || s.market === market);
+  const m = String(market || '').toLowerCase();
+  const norm = m === 'ashare' ? 'aShare' : (m === 'futures' ? 'futures' : market);
+  return CRISIS_SCENARIOS.filter(s => s.market === 'both' || s.market === norm);
 }
 
 /** 找日期边界：返回 [startIdx, endIdx)（闭开区间）。找不到返回 null。日期比较只用 YYYY-MM-DD 前缀。 */
@@ -109,8 +111,12 @@ export function runScenario({ bars, spec, strategy, params = {}, engineOpts = {}
     equityCurve: inWindow.length > 1 ? inWindow : res.equityCurve,
     trades: winTrades, capital: base, periodsPerYear, bars: slice
   });
-  const buyHold = firstInWin >= 0
-    ? res.equityCurve[res.equityCurve.length - 1].equity / res.equityCurve[firstInWin].equity - 1
+  const bhCurve = strategy
+    ? new BacktestEngine(slice, spec, { ...engineOpts }).run(slice.map(() => ({ dir: 1 }))).equityCurve
+    : res.equityCurve;
+  const bhFirst = bhCurve.findIndex(p => String(p.date).slice(0, 10) >= scenario.from);
+  const buyHold = bhFirst >= 0 && bhCurve[bhFirst].equity > 0
+    ? bhCurve[bhCurve.length - 1].equity / bhCurve[bhFirst].equity - 1
     : null;
 
   return {

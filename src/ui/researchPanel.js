@@ -405,6 +405,7 @@ export class ResearchPanel {
 
     const w = this.worker();
     if (w) {
+      if (this._workerHandler) w.removeEventListener('message', this._workerHandler);
       this._workerHandler = (e) => {
         const m = e.data || {};
         if (m.type === 'progress') { this.progress = { done: Math.min(m.done, m.total), total: m.total }; this.refreshProgress(); }
@@ -600,7 +601,7 @@ export class ResearchPanel {
     this.tpeTrials = Number(document.getElementById('rsTpeTrials')?.value) || 60;
     this.tpePrune = document.getElementById('rsTpePrune')?.checked !== false;
     this.tpeSeed = Number(document.getElementById('rsTpeSeed')?.value) || 7;
-    const objective = this.tpeObj, engineOpts = this.engineOpts();
+    const objective = this.tpeObj, engineOpts = { ...this.engineOpts(), rules: sp.rules };
     const periodsPerYear = this.api.chart?.periodsPerYear || 252;
     const runner = tpeRunner({
       bars, spec: sp.spec, strategy, space,
@@ -852,7 +853,7 @@ export class ResearchPanel {
       </div>` : '';
     return `
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px;">
-        ${this.builtInStrategySelect('rsPortStrategy')}
+        ${this.strategySelect('rsPortStrategy')}
         <label>核算方式<select id="rsPortMode" style="${INP}">
           <option value="split" ${mode === 'split' ? 'selected' : ''}>分仓独立（各花各的钱）</option>
           <option value="pool" ${mode === 'pool' ? 'selected' : ''}>共享保证金池（一个账户）</option>
@@ -960,7 +961,7 @@ export class ResearchPanel {
     const items = this.api.watchlistItems?.() || [];
     const checked = [...this.root.querySelectorAll('.rsPortPick:checked')].map(el => items[Number(el.value)]).filter(Boolean);
     if (checked.length < 2) { this.api.toast?.('至少勾两个品种'); return; }
-    const strategy = getStrategy(document.getElementById('rsPortStrategy').value);
+    const strategy = this.strategyFromValue(document.getElementById('rsPortStrategy').value) || getStrategy('donchianBreak');
     const weights = document.getElementById('rsWeights').value;
     const capPct = Number(document.getElementById('rsCap').value) / 100;
     const capital = Number(document.getElementById('rsPortCap').value) || 1000000;
@@ -1081,7 +1082,7 @@ export class ResearchPanel {
     }
     const bars = this.bars, sp = this.specFor(this.code);
     if (!sp || bars.length < 60) return { error: '当前图表数据不足 60 根或品种规格无法解析' };
-    const strategy = getStrategy(this.api.currentStrategyId?.() || 'donchianBreak');
+    const strategy = this.strategyFromValue(this.api.currentStrategyId?.() || 'donchianBreak') || getStrategy('donchianBreak');
     const params = this.api.currentParams?.() || { ...strategy.params };
     const res = runOne({ bars, spec: sp.spec, strategy, params,
       engineOpts: { ...this.engineOpts(), rules: sp.rules }, periodsPerYear: this.api.chart?.periodsPerYear || 252 });
@@ -1572,7 +1573,7 @@ export class ResearchPanel {
     const bars = this.bars;
     const sp = this.specFor(this.code);
     if (!sp || bars.length < 60) { this.api.toast?.('数据不足'); return; }
-    const strategy = getStrategy(this.api.currentStrategyId?.() || 'donchianBreak');
+    const strategy = this.strategyFromValue(this.api.currentStrategyId?.() || 'donchianBreak') || getStrategy('donchianBreak');
     const params = this.api.currentParams?.() || { ...strategy.params };
     const engineOpts = { ...this.engineOpts(), rules: sp.rules };
     this.busy = '生成报表';

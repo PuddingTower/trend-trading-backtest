@@ -168,7 +168,7 @@
         }
       },
       "do": {
-        "action": "close",
+        "action": "closeLong",
         "reason": "跌破 20 根反向通道，多头离场"
       }
     },
@@ -183,7 +183,7 @@
         }
       },
       "do": {
-        "action": "close",
+        "action": "closeShort",
         "reason": "越过 20 根反向通道，空头离场"
       }
     }

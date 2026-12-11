@@ -287,9 +287,9 @@ const RAW_RULES = [
       { when: { op: 'lessThan', left: { field: 'close' }, right: { series: 'entryLow' } },
         do: { action: 'short', reason: '跌破 55 根低点(S2 反向)', risk: turtleRisk(-1) } },
       { when: { op: 'lessThan', left: { field: 'close' }, right: { series: 'exitLow' } },
-        do: { action: 'close', reason: '跌破 20 根反向通道，多头离场' } },
+        do: { action: 'closeLong', reason: '跌破 20 根反向通道，多头离场' } },
       { when: { op: 'greaterThan', left: { field: 'close' }, right: { series: 'exitHigh' } },
-        do: { action: 'close', reason: '越过 20 根反向通道，空头离场' } }
+        do: { action: 'closeShort', reason: '越过 20 根反向通道，空头离场' } }
     ],
     metadata: { method: 'M3', layer: '期货战术层', freq: 'daily', markets: ['futures'],
       evidence: '文献规则翻译(C级账户)；本地日线 8/17 正收益、2/17 跑赢持有、平均 Sharpe 0.06，弱于内置 20/10 档' }

@@ -8,7 +8,7 @@ import { sma, ema, rsi, atr, priorExtreme } from './indicators.js';
 import { getStrategy } from './library.js';
 import { normalizeRule, ruleHash, validateRule } from './ruleSchema.js';
 
-const ACTION_DIR = { long: 1, short: -1, close: 0 };
+const ACTION_DIR = { long: 1, short: -1, close: 0, closeLong: 0, closeShort: 0 };
 
 const COMPARISONS = {
   greaterThan: (a, b) => a > b,
@@ -140,14 +140,21 @@ export function compileRule(rule) {
       const params = { ...this.params, ...overrides };
       ensureRequiredFields(rule.requires?.fields, bars, rule.id);
       const series = buildSeries(rule.series, bars, params);
+      let state = 0;
       return bars.map((bar, i) => {
         for (const conditionRule of rule.rules || []) {
           if (!evaluateCondition(conditionRule.when, bars, series, i, params)) continue;
           const action = conditionRule.do.action;
+          if (action === 'closeLong' && state !== 1) continue;
+          if (action === 'closeShort' && state !== -1) continue;
           if (action === 'noop') return null;
-          const signal = { i, dir: ACTION_DIR[action] };
+          const dir = ACTION_DIR[action];
+          state = dir;
+          const signal = { i, dir };
+          if (action === 'closeLong') signal.closeDir = 1;
+          else if (action === 'closeShort') signal.closeDir = -1;
           if (conditionRule.do.reason) signal.reason = conditionRule.do.reason;
-          if (action !== 'close' && conditionRule.do.risk) {
+          if (dir !== 0 && conditionRule.do.risk) {
             for (const [key, ref] of Object.entries(conditionRule.do.risk)) {
               const value = resolveValue(ref, bars, series, i, params);
               if (Number.isFinite(value)) signal[key] = value;

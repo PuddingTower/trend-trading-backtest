@@ -13,7 +13,7 @@ const CROSS_OPS = new Set(['crossUp', 'crossDown']);
 const ARITHMETIC_OPS = new Set(['add', 'subtract', 'multiply', 'divide']);
 const SERIES_OPS = new Set(['sma', 'ema', 'rsi', 'atr', 'priorHigh', 'priorLow']);
 const PARAMETER_TYPES = new Set(['integer', 'number', 'boolean', 'string']);
-const ACTIONS = new Set(['long', 'short', 'close', 'noop']);
+const ACTIONS = new Set(['long', 'short', 'close', 'closeLong', 'closeShort', 'noop']);
 const ACTION_FIELDS = new Set(['action', 'reason', 'risk']);
 const RISK_FIELDS = new Set(['stop', 'target', 'trail']);
 const MAX_RULE_NODES = 2048;
@@ -156,7 +156,7 @@ function validateRulesKind(rule, errors) {
     validateCondition(conditionRule.when, `${itemPath}.when`, parameters, series, errors);
     if (!isRecord(conditionRule.do)) errors.push(error('INVALID_ACTION_OBJECT', `${itemPath}.do`, '动作必须是对象'));
     else {
-      if (!ACTIONS.has(conditionRule.do.action)) errors.push(error('INVALID_ACTION', `${itemPath}.do.action`, 'action 只能是 long、short、close 或 noop'));
+      if (!ACTIONS.has(conditionRule.do.action)) errors.push(error('INVALID_ACTION', `${itemPath}.do.action`, 'action 只能是 long、short、close、closeLong、closeShort 或 noop'));
       for (const field of Object.keys(conditionRule.do)) {
         if (!ACTION_FIELDS.has(field)) errors.push(error('UNKNOWN_ACTION_FIELD', `${itemPath}.do.${field}`, `未知动作字段 ${field}`));
       }

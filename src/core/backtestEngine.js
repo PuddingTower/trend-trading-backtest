@@ -233,7 +233,8 @@ export class BacktestEngine {
         const wantDir = sig.dir ?? 0;
         const curDir = pos ? pos.dir : DIR.FLAT;
 
-        if (pos && wantDir !== curDir) {
+        const skipDirectionalClose = wantDir === DIR.FLAT && sig.closeDir && sig.closeDir !== curDir;
+        if (pos && wantDir !== curDir && !skipDirectionalClose) {
           const px = this._fillPrice(bar.open, i, pos.dir === DIR.LONG ? 'sell' : 'buy', pos.lots);
           const gate = this._closingAllowed(px, i, pos.dir, bar.open);
           if (gate.ok) {
@@ -388,7 +389,9 @@ export class BacktestEngine {
         trough = Math.min(trough, bar.low);
         // 时间止损的判定放在收盘：收盘还没脱离成本才算"没启动"，下一根开盘走。
         if (this.timeStop && this._pendingTimeStop < i && i - pos.entryIdx >= this.timeStop.bars) {
-          const notWorking = this.timeStop.requireLoss ? bar.close <= pos.entryPrice : true;
+          const notWorking = this.timeStop.requireLoss
+            ? (pos.dir === DIR.LONG ? bar.close <= pos.entryPrice : bar.close >= pos.entryPrice)
+            : true;
           if (notWorking) this._pendingTimeStop = i;
         }
       }
@@ -764,16 +767,25 @@ export class BacktestEngine {
     const adds = evalAddOrders(pos.orders, bar, pos.dir);
     for (const a of adds) {
       if (this.pyramid && (pos.addCount || 0) >= this.pyramid.maxAdds) break;
+      if (bar.suspended) {
+        this.rejected.suspended = (this.rejected.suspended || 0) + 1;
+        this.rejects.push({ idx, kind: 'suspended', reason: '停牌日不可加仓' });
+        break;
+      }
       if (this.rules?.tPlus1 && String(bar.date).slice(0, 10) === String(this.bars[pos.entryIdx].date).slice(0, 10)) {
         this.rejects.push({ idx, kind: 'tPlus1', reason: 'T+1：当日买入不可当日加仓' });
         break;
       }
       // 加仓手数先于成交价确定（订单上写着），冲击模型需要它算 Q/V
       const lots = Math.max(1, Math.round(a.order.qtyLots ?? 1));
-      const px = this._fillPrice(a.price, idx, pos.dir === DIR.LONG ? 'buy' : 'sell', lots);
-      const prevClose = idx > 0 ? this.bars[idx - 1].close : null;
       const side = pos.dir === DIR.LONG ? 'buy' : 'sell';
-      const gate = this.rules ? this.rules.canFillAt(side, px, prevClose, { closing: false }) : { ok: true };
+      const px = this._fillPrice(a.price, idx, side, lots);
+      const prevClose = this._limitBaseFor(idx);
+      const boardJudgable = !bar.stalePrevClose || this._leveraged;
+      const sealRef = a.gap ? bar.open : (pos.dir === DIR.LONG ? bar.high : bar.low);
+      const gate = (this.rules && boardJudgable)
+        ? this.rules.canFillAt(side, px, prevClose, { closing: false, sealRef })
+        : { ok: true };
       if (!gate.ok) {
         this.rejected.boardLock = (this.rejected.boardLock || 0) + 1;
         this.rejects.push({ idx, kind: 'boardLock', reason: gate.reason });
@@ -958,7 +970,8 @@ export class BacktestEngine {
     // 平今按**交易日**判：夜盘 21:00 开的仓，次日 09:00 平仍算平今（同一交易日），
     // 用 bar 下标比较会把夜盘和日盘当成两天，平今费整段漏收。
     const sameDay = tradingDayOf(this.bars[idx].date) === tradingDayOf(this.bars[pos.entryIdx].date);
-    const exitFee = this._fee(price, closing, { closeToday: sameDay });
+    const exitSide = pos.dir === DIR.LONG ? 'sell' : 'buy';
+    const exitFee = this._fee(price, closing, { closeToday: sameDay, side: exitSide, sell: exitSide === 'sell' });
     // 建仓时已按整笔手数扣过的开仓费，这里只按比例摊到本次平仓上，避免部分平仓重复扣。
     const entryFeeShare = pos.feePaid * frac;
     const net = gross - entryFeeShare - exitFee;

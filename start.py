@@ -53,7 +53,6 @@ def main():
     url = f"http://localhost:{port}/index.html"
 
     import run_local_server as server
-    import socketserver
 
     print("=== 烛台簿 · Candle Ledger（期货 / A股 双工作台）===")
     print(f"  门户 {url}")
@@ -63,7 +62,7 @@ def main():
     print(f"  期货工作台 /futures.html · A股工作台 /ashare.html")
     print(f"  接口 /api/kline  /api/resolve  /api/ocr  /api/health")
 
-    httpd = socketserver.ThreadingTCPServer(("", port), server.Handler)
+    httpd = server.LocalServer(("", port), server.Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     print("  本地服务器已就绪")
 

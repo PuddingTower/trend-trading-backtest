@@ -63,14 +63,24 @@ export class PortfolioEngine {
    * 平仓侧的板锁/停牌闸门 —— 与单品种引擎同一条口径。
    * 两个引擎对"封死的板上能不能平仓"给出不同答案，组合回测和单品种回测就永远对不上账。
    */
+  _limitBaseFor(entry, i) {
+    if (!Number.isInteger(i) || i <= 0) return null;
+    const prev = entry.bars?.[i - 1];
+    if (!prev) return null;
+    if (entry.spec?.market === 'futures' && Number.isFinite(prev.settlement) && prev.settlement > 0) {
+      return prev.settlement;
+    }
+    return prev.close ?? null;
+  }
+
   _closingAllowed(entry, px, i, dir, sealRef) {
     const bar = entry.bars[i];
     if (!bar) return { ok: false, bucket: 'suspendedClose', reason: '当天没有这根 bar（停牌或未上市），出不了' };
     if (bar.suspended) return { ok: false, bucket: 'suspendedClose', reason: '停牌日不可成交' };
-    if (!entry.rules || bar.stalePrevClose) return { ok: true };
+    if (!entry.rules || (bar.stalePrevClose && entry.spec?.market !== 'futures')) return { ok: true };
     const side = dir === DIR.LONG ? 'sell' : 'buy';
     const ref = Number.isFinite(sealRef) ? sealRef : (side === 'sell' ? bar.low : bar.high);
-    const gate = entry.rules.canFillAt(side, px, entry.bars[i - 1]?.close, { closing: true, sealRef: ref });
+    const gate = entry.rules.canFillAt(side, px, this._limitBaseFor(entry, i), { closing: true, sealRef: ref });
     return gate.ok ? { ok: true } : { ok: false, bucket: 'boardLockClose', reason: gate.reason };
   }
 
@@ -94,7 +104,7 @@ export class PortfolioEngine {
     const bar = entry.bars?.[i];
     if (!bar) return px;
     px = side === 'buy' ? Math.min(px, bar.high) : Math.max(px, bar.low);
-    const base = entry.bars[i - 1]?.close;
+    const base = this._limitBaseFor(entry, i);
     const lim = Number(entry.spec.limitPct);
     if (entry.rules && base && lim > 0 && !(bar.stalePrevClose && entry.spec.market === 'ashare')) {
       const up = roundTick(base * (1 + lim), tick);
@@ -164,6 +174,7 @@ export class PortfolioEngine {
       const t = orders.find(o => o.kind === ORDER_KIND.TARGET);
       if (t && t.qtyLots >= lots) t.qtyLots = Math.max(1, Math.min(lots - 1, Math.floor(lots * frac)));
     }
+    if (sig?.trail !== null && sig?.trail !== undefined) orders.trailPrice = sig.trail;
     if (sig?.trailPct || sig?.trailAtr) orders.trailCfg = { pct: sig.trailPct, atr: sig.trailAtr };
     else if (this.o.trailPct) orders.trailCfg = { pct: this.o.trailPct };
     if (this.pyramid) {
@@ -259,55 +270,13 @@ export class PortfolioEngine {
         s._lastBar = bar;
         const spec = s.spec, rules = s.rules;
 
-        // ---- 1. 出场：条件单先判（止损优先），用本根高低价 ----
-        if (s.pos && i > s.pos.entryIdx) {
-          if (s.pos.orders?.trailCfg) {
-            const base = s.pos.dir === DIR.LONG ? s.pos.peak : s.pos.trough;
-            if (Number.isFinite(base)) {
-              const pct = Number(s.pos.orders.trailCfg.pct);
-              if (Number.isFinite(pct) && pct > 0) {
-                const cand = s.pos.dir === DIR.LONG ? base * (1 - pct) : base * (1 + pct);
-                s.pos.stop = ratchetStop(s.pos.stop ?? null, cand, s.pos.dir);
-                const so = s.pos.orders.find(x => x.kind === ORDER_KIND.STOP);
-                if (so) so.price = s.pos.stop; else s.pos.orders.push({ kind: ORDER_KIND.STOP, price: s.pos.stop, qtyLots: s.pos.lots, label: '移动止损' });
-              }
-            }
-          }
-          const tPlus1Block = rules?.tPlus1 && String(bar.date).slice(0, 10) === String(s.bars[s.pos.entryIdx].date).slice(0, 10);
-          if (!tPlus1Block) {
-            const { hits } = evalExitOrders(s.pos.orders, bar, s.pos.dir);
-            if (hits.length) {
-              for (const h of hits) {
-                if (!s.pos) break;
-                const px = this._fillPrice(s, h.price, i, s.pos.dir === DIR.LONG ? 'sell' : 'buy');
-                const sealRef = h.gap ? bar.open : (s.pos.dir === DIR.LONG ? bar.low : bar.high);
-                const gate = this._closingAllowed(s, px, i, s.pos.dir, sealRef);
-                if (!gate.ok) { this._noteReject(date, s.symbol, gate, h.kind); continue; }
-                const lotsToClose = Math.min(s.pos.lots, Math.max(1, Math.round(h.order.qtyLots ?? s.pos.lots)));
-                cash = this._close(s, px, i, h.gap ? `gap_${h.kind}` : h.kind, cash, date, lotsToClose);
-                h.order.qtyLots = 0;                         // 一次性委托：成交过就作废
-                if (s.pos) {
-                  // 部分平仓后剩余仓位的止损/止盈单不能还挂着原来的手数
-                  for (const other of (s.pos.orders || [])) {
-                    if (other !== h.order && other.qtyLots > 0 && other.qtyLots > s.pos.lots) other.qtyLots = s.pos.lots;
-                  }
-                }
-              }
-            } else {
-              cash = this._settleAdds(s, bar, i, cash, positions, priceOf);
-            }
-          }
-        }
-        if (s.pos) {
-          s.pos.peak = Math.max(s.pos.peak ?? bar.high, bar.high);
-          s.pos.trough = Math.min(s.pos.trough ?? bar.low, bar.low);
-        }
-
-        // ---- 2. 上一根的信号在本根开盘成交 ----
-        const sig = s.signals[i - 1];
-        if (sig && i > 0) {
+        // ---- 1. 上一根的信号在本根开盘成交（严格先于本根盘中高低点条件单与突破加仓） ----
+        const sig = i > 0 ? s.signals[i - 1] : null;
+        const pendingTrail = (sig && sig.trail !== undefined && sig.trail !== null) ? sig.trail : null;
+        if (sig) {
           const want = sig.dir ?? 0;
-          if (s.pos && want !== s.pos.dir) {
+          const skipDirClose = want === 0 && sig.closeDir && s.pos && sig.closeDir !== s.pos.dir;
+          if (s.pos && want !== s.pos.dir && !skipDirClose) {
             const px = this._fillPrice(s, bar.open, i, s.pos.dir === DIR.LONG ? 'sell' : 'buy');
             const gate = this._closingAllowed(s, px, i, s.pos.dir, bar.open);
             if (gate.ok) {
@@ -330,10 +299,9 @@ export class PortfolioEngine {
               else {
                 const side = want === DIR.LONG ? 'buy' : 'sell';
                 const px = this._fillPrice(s, bar.open, i, side);
-                const prevBar = s.bars[i - 1];
-                const prevClose = prevBar ? prevBar.close : null;
-                // 前收盘失效（停牌太久）时不套用板锁：拿三周前的价算今天的涨跌停价是错的
-                const stale = bar.stalePrevClose || bar.gapNaturalDays > 8;
+                const prevClose = this._limitBaseFor(s, i);
+                // 前收盘失效（停牌太久）时不套用板锁：仅适用于 A股复牌；期货按上一日结算价定板
+                const stale = (bar.stalePrevClose || bar.gapNaturalDays > 8) && spec.market !== 'futures';
                 const lock = (rules && !stale) ? rules.canFillAt(side, px, prevClose, { closing: false, sealRef: bar.open }) : { ok: true };
                 if (bar.suspended) { this.rejected.suspended++; this.rejects.push({ date, symbol: s.symbol, kind: 'suspended', reason: '停牌日不可成交' }); }
                 else if (!lock.ok) { this.rejected.boardLock++; this.rejects.push({ date, symbol: s.symbol, kind: 'boardLock', reason: lock.reason }); }
@@ -344,8 +312,6 @@ export class PortfolioEngine {
                   const volValue = s.volSeries[i - 1] ?? null;
                   let lots = this._desiredLots(s, equity, px, atrValue, volValue);
                   const marginRate = spec.marginRate ?? 0.1;
-                  // 每手的占用与手续费：占用 = 价×乘数×保证金率（与手数线性），
-                  // 写成 px*mult*rate*lots 再乘一次 lots 就是二次方，仓位会被莫名压到几手。
                   const marginPerLot = px * spec.multiplier * marginRate;
                   const feePerLot = this._fee(spec, px, 1, {});
                   // 共享池的约束在这里生效：先按"总敞口上限"卡，再按剩余现金卡
@@ -364,13 +330,77 @@ export class PortfolioEngine {
                       margin: px * spec.multiplier * (spec.marginRate ?? 0.1) * lots, feePaid: fee,
                       stop: stopOrder ? stopOrder.price : null,
                       orders,
-                      peak: bar.high, trough: bar.low, reason: sig.reason || 'signal'
+                      peak: -Infinity, trough: Infinity, reason: sig.reason || 'signal'
                     };
                   }
                 }
               }
             }
           }
+        }
+
+        // ---- 2. 盘中：移动止损收紧（仅用截至上一根极值）+ 条件单出场（止损优先）+ 金字塔加仓 ----
+        if (s.pos) {
+          const syncStop = () => {
+            if (s.pos.stop === null || s.pos.stop === undefined) return;
+            const orders = s.pos.orders || (s.pos.orders = []);
+            const so = orders.find(x => x.kind === ORDER_KIND.STOP);
+            if (so) so.price = s.pos.stop;
+            else orders.push({ kind: ORDER_KIND.STOP, price: s.pos.stop, qtyLots: s.pos.lots, label: '移动止损' });
+          };
+          if (i > s.pos.entryIdx) {
+            const cfg = s.pos.orders?.trailCfg || null;
+            let cand = s.pos.orders?.trailPrice ?? null;
+            if (cfg) {
+              const base = s.pos.dir === DIR.LONG ? s.pos.peak : s.pos.trough;
+              const pct = Number(cfg.pct);
+              const atrMult = Number(cfg.atr);
+              const atrVal = s.atrSeries[i - 1] ?? null;
+              if (Number.isFinite(pct) && pct > 0 && Number.isFinite(base)) {
+                cand = s.pos.dir === DIR.LONG ? base * (1 - pct) : base * (1 + pct);
+              } else if (Number.isFinite(atrMult) && atrMult > 0 && Number.isFinite(atrVal) && atrVal > 0 && Number.isFinite(base)) {
+                cand = s.pos.dir === DIR.LONG ? base - atrMult * atrVal : base + atrMult * atrVal;
+              }
+            }
+            if (cand !== null) {
+              s.pos.stop = ratchetStop(s.pos.stop ?? null, cand, s.pos.dir);
+            }
+          }
+          if (pendingTrail !== null) {
+            s.pos.stop = ratchetStop(s.pos.stop ?? null, pendingTrail, s.pos.dir);
+          }
+          syncStop();
+
+          if (i > s.pos.entryIdx) {
+            const tPlus1Block = rules?.tPlus1 && String(bar.date).slice(0, 10) === String(s.bars[s.pos.entryIdx].date).slice(0, 10);
+            if (!tPlus1Block) {
+              const { hits } = evalExitOrders(s.pos.orders, bar, s.pos.dir);
+              if (hits.length) {
+                for (const h of hits) {
+                  if (!s.pos) break;
+                  const px = this._fillPrice(s, h.price, i, s.pos.dir === DIR.LONG ? 'sell' : 'buy');
+                  const sealRef = h.gap ? bar.open : (s.pos.dir === DIR.LONG ? bar.low : bar.high);
+                  const gate = this._closingAllowed(s, px, i, s.pos.dir, sealRef);
+                  if (!gate.ok) { this._noteReject(date, s.symbol, gate, h.kind); continue; }
+                  const lotsToClose = Math.min(s.pos.lots, Math.max(1, Math.round(h.order.qtyLots ?? s.pos.lots)));
+                  cash = this._close(s, px, i, h.gap ? `gap_${h.kind}` : h.kind, cash, date, lotsToClose);
+                  h.order.qtyLots = 0;                         // 一次性委托：成交过就作废
+                  if (s.pos) {
+                    // 部分平仓后剩余仓位的止损/止盈单不能还挂着原来的手数
+                    for (const other of (s.pos.orders || [])) {
+                      if (other !== h.order && other.qtyLots > 0 && other.qtyLots > s.pos.lots) other.qtyLots = s.pos.lots;
+                    }
+                  }
+                }
+              } else {
+                cash = this._settleAdds(s, bar, i, cash, positions, priceOf);
+              }
+            }
+          }
+        }
+        if (s.pos) {
+          s.pos.peak = Math.max(Number.isFinite(s.pos.peak) ? s.pos.peak : -Infinity, bar.high);
+          s.pos.trough = Math.min(Number.isFinite(s.pos.trough) ? s.pos.trough : Infinity, bar.low);
         }
       }
 
@@ -473,9 +503,10 @@ export class PortfolioEngine {
         this.rejects.push({ date: bar.date, symbol: s.symbol, kind: 'suspended', reason: '停牌日不可加仓' });
         continue;
       }
-      const stale = bar.stalePrevClose || bar.gapNaturalDays > 8;
+      const stale = (bar.stalePrevClose || bar.gapNaturalDays > 8) && s.spec?.market !== 'futures';
       if (s.rules && !stale) {
-        const gate = s.rules.canFillAt(side, px, s.bars[idx - 1]?.close, { closing: false, sealRef: bar.open });
+        const sealRef = a.gap ? bar.open : (pos.dir === DIR.LONG ? bar.high : bar.low);
+        const gate = s.rules.canFillAt(side, px, this._limitBaseFor(s, idx), { closing: false, sealRef });
         if (!gate.ok) {
           this.rejected.boardLock++;
           this.rejects.push({ date: bar.date, symbol: s.symbol, kind: 'boardLock', reason: gate.reason });
