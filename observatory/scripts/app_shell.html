@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <title>耿鬼趋势观测台 · 烛台簿</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #FFFFFF;
+      --surface: #F8FAFC;
+      --text: #0F172A;
+      --border: #E2E8F0;
+      --accent: #0F766E;
+      --radius: 10px;
+
+      /* Semantic token architecture */
+      --surface-0: var(--bg);
+      --surface-1: var(--surface);
+      --surface-elevated: var(--bg);
+      --interactive: #F1F5F9;
+      --text-primary: var(--text);
+      --text-muted: #475569;
+      --border-subtle: var(--border);
+      --border-strong: #CBD5E1;
+      --accent-foreground: #FFFFFF;
+      --accent-soft: #F0FDFA;
+      --accent-border: #99F6E4;
+      --focus: var(--accent);
+      --up: #B91C1C;
+      --up-soft: #FEF2F2;
+      --up-border: #FECACA;
+      --down: #0F766E;
+      --down-soft: #F0FDFA;
+      --down-border: #99F6E4;
+      --trendline: #6D28D9;
+      --trendline-soft: #F5F3FF;
+      --warn: #92400E;
+      --warn-soft: #FFFBEB;
+      --warn-border: #FDE68A;
+      --ma5-color: #B45309;
+      --ma60-color: #1D4ED8;
+      --grid-line: #F1F5F9;
+      --overlay-bg: rgba(15, 23, 42, 0.45);
+      --shadow-subtle: 0 1px 2px rgba(15, 23, 42, 0.05);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dark {
+      color-scheme: dark;
+      --bg: #0B1120;
+      --surface: #111827;
+      --text: #F1F5F9;
+      --border: #1E293B;
+      --accent: #14B8A6;
+      --surface-0: var(--bg);
+      --surface-1: var(--surface);
+      --surface-elevated: #1E293B;
+      --interactive: #1E293B;
+      --text-primary: var(--text);
+      --text-muted: #94A3B8;
+      --border-subtle: var(--border);
+      --border-strong: #334155;
+      --accent-foreground: #042F2E;
+      --accent-soft: #042F2E;
+      --accent-border: #115E59;
+      --focus: var(--accent);
+      --up: #F87171;
+      --up-soft: #450A0A;
+      --up-border: #7F1D1D;
+      --down: #2DD4BF;
+      --down-soft: #042F2E;
+      --down-border: #115E59;
+      --trendline: #C084FC;
+      --trendline-soft: #2E1065;
+      --warn: #FBBF24;
+      --warn-soft: #451A03;
+      --warn-border: #78350F;
+      --ma5-color: #F59E0B;
+      --ma60-color: #60A5FA;
+      --grid-line: #1E293B;
+      --overlay-bg: rgba(2, 6, 23, 0.72);
+      --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      font-variant-numeric: tabular-nums;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      background-color: var(--surface-0);
+      color: var(--text-primary);
+      font-weight: 400;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .panel-card {
+      background-color: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+    }
+
+    .panel-surface {
+      background-color: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+    }
+
+    .text-main { color: var(--text-primary); }
+    .text-sub { color: var(--text-muted); }
+    .up-val { color: var(--up); }
+    .down-val { color: var(--down); }
+    .trend-val { color: var(--trendline); }
+    .warn-val { color: var(--warn); }
+    .border-line { border-color: var(--border-subtle); }
+
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 12px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.25rem;
+      color: var(--text-muted);
+      background-color: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, transform 120ms ease-out;
+    }
+    .ctrl-btn:hover {
+      background-color: var(--surface-1);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .ctrl-btn:active {
+      transform: scale(0.98);
+      background-color: var(--interactive);
+    }
+    .ctrl-btn:disabled, .ctrl-btn[aria-disabled="true"] {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .ctrl-btn.is-on {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .primary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 12px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.25rem;
+      color: var(--accent-foreground);
+      background-color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: opacity 150ms ease-out, transform 120ms ease-out;
+    }
+    .primary-btn:hover {
+      opacity: 0.92;
+    }
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+    .primary-btn:disabled, .primary-btn[aria-disabled="true"] {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .seg-bar {
+      display: inline-flex;
+      align-items: center;
+      background-color: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      padding: 4px;
+      gap: 4px;
+    }
+    .seg-item {
+      padding: 4px 12px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.25rem;
+      color: var(--text-muted);
+      background-color: var(--surface-1);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 150ms ease-out, color 150ms ease-out, transform 120ms ease-out;
+    }
+    .seg-item:hover {
+      color: var(--text-primary);
+    }
+    .seg-item:active {
+      transform: scale(0.98);
+    }
+    .seg-item:disabled, .seg-item[aria-disabled="true"] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .seg-item.is-active {
+      background-color: var(--surface-0);
+      color: var(--accent);
+      border-color: var(--border-subtle);
+      font-weight: 600;
+      box-shadow: var(--shadow-subtle);
+    }
+
+    .ticker-btn {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 12px 16px;
+      text-align: left;
+      background-color: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: border-color 150ms ease-out, background-color 150ms ease-out, transform 120ms ease-out;
+    }
+    .ticker-btn:hover {
+      background-color: var(--surface-1);
+      border-color: var(--border-strong);
+    }
+    .ticker-btn:active {
+      transform: scale(0.99);
+    }
+    .ticker-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .ticker-btn.is-selected {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .ext-link {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      font-weight: 500;
+      transition: opacity 150ms ease-out;
+    }
+    .ext-link:hover { opacity: 0.8; }
+    .ext-link:active { opacity: 0.65; }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.25rem;
+    }
+    .chip-up { background-color: var(--up-soft); color: var(--up); border: 1px solid var(--up-border); }
+    .chip-down { background-color: var(--down-soft); color: var(--down); border: 1px solid var(--down-border); }
+    .chip-warn { background-color: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); }
+    .chip-neutral { background-color: var(--surface-1); color: var(--text-muted); border: 1px solid var(--border-subtle); }
+
+    .grid-cell {
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-0);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      text-align: center;
+    }
+    .grid-cell.is-skipped {
+      background-color: var(--surface-1);
+      color: var(--text-muted);
+      text-decoration: line-through;
+    }
+    .grid-cell.is-hit {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .modal-backdrop {
+      background-color: var(--overlay-bg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast -->
+  <div id="toastBox" role="status" aria-live="polite" class="fixed bottom-4 right-4 z-50 hidden max-w-sm panel-card px-4 py-3 text-xs font-medium text-main" style="box-shadow: var(--shadow-subtle);">
+    <span id="toastMsg">已更新</span>
+  </div>
+
+  <!-- Header -->
+  <header class="border-b border-line" style="background-color: var(--surface-0);">
+    <div class="mx-auto max-w-[1320px] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-baseline gap-3 flex-wrap">
+        <h1 class="text-lg font-semibold tracking-tight text-main">耿鬼趋势观测台</h1>
+        <span id="headerDateLabel" class="text-xs mono tabular-nums text-sub">15:00 收盘</span>
+        <a id="navBackHome" href="index.html" class="ext-link text-xs">返回烛台簿</a>
+      </div>
+
+      <nav aria-label="页面切换" class="seg-bar">
+        <button id="tabBtnDashboard" type="button" class="seg-item is-active">今日盘面</button>
+        <button id="tabBtnSkills" type="button" class="seg-item">系统参数 JSON</button>
+        <button id="tabBtnLedger" type="button" class="seg-item">历史信号台账</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="mx-auto w-full max-w-[1320px] flex-1 px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Date Selector & 22:00 Video Action Bar -->
+    <section class="panel-surface px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-xs font-medium text-sub">复盘日期</span>
+        <div id="datePillsContainer" class="flex items-center gap-1.5 flex-wrap"></div>
+        <span id="customDateBadge" class="hidden status-chip chip-down mono tabular-nums"></span>
+      </div>
+
+      <div class="flex items-center gap-3 flex-wrap text-xs">
+        <span id="cronEveningText" class="mono tabular-nums text-sub">晚 22:00 自动检查 B 站更新</span>
+        <button id="btnRunEveningSim" type="button" class="primary-btn">22:00 巡检日志</button>
+      </div>
+    </section>
+
+    <!-- VIEW 1: DASHBOARD -->
+    <div id="viewDashboard" class="space-y-5">
+
+      <!-- 5 Core Indices Strip -->
+      <section aria-label="关键指数行情" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" id="indexCardsStrip"></section>
+
+      <!-- K-Line Chart Section -->
+      <section class="panel-card p-4 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h2 style="font-weight: 500;" id="chartTitle" class="text-base font-medium text-main">同花顺全A(沪深)</h2>
+              <div id="subVariantBox" class="seg-bar"></div>
+            </div>
+            <div id="ohlcReadout" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs mono tabular-nums text-sub"></div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnToggleLog" type="button" class="ctrl-btn">对数坐标 (Log)</button>
+            <button id="btnTogglePressure" type="button" class="ctrl-btn">下降趋势线</button>
+            <button id="btnToggleLevels" type="button" class="ctrl-btn">关键位与缺口</button>
+            <button id="btnToggleMA" type="button" class="ctrl-btn">均线 MA5/60</button>
+            <div class="seg-bar">
+              <button id="btnRange60" type="button" class="seg-item">60日</button>
+              <button id="btnRange120" type="button" class="seg-item">120日</button>
+              <button id="btnRangeAll" type="button" class="seg-item">全景</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="relative w-full h-[380px] sm:h-[430px] select-none rounded-lg border border-line overflow-hidden" style="background-color: var(--surface-0);">
+          <canvas id="klineCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+        </div>
+
+        <!-- Commodity Contracts Strip (when Commodity selected) -->
+        <div id="commoditySubStrip" class="hidden pt-3 border-t border-line space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span id="commoditySnapHeader" class="font-semibold text-main">主力连续合约收盘</span>
+            <span class="text-sub">近 20 日高低点位置</span>
+          </div>
+          <div id="commodityContractsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+        </div>
+      </section>
+
+      <!-- Editorial 7 / 5 Split: Left = 1.0 / 2.0 / 3.0 Evaluations; Right = 22:00 Genggui Video View -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left 7 Columns: Three System Verdicts -->
+        <div class="lg:col-span-7 panel-card p-5 space-y-4">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
+            <h2 style="font-weight: 500;" id="evalSectionTitle" class="text-base font-medium text-main">三代系统今日评估</h2>
+            <span id="overallSummaryTag" class="status-chip chip-warn">总仓位上限 30%</span>
+          </div>
+
+          <p id="consensusSummaryText" class="text-sm text-main max-w-[65ch] leading-relaxed"></p>
+
+          <div id="threeSystemsRows" class="divide-y border-t border-line" style="border-color: var(--border-subtle);"></div>
+
+          <!-- Inline 2.0 Nine-Grid Reference -->
+          <div class="pt-3 border-t border-line space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-main">2.0 九宫格位置（左列大级别未走好直接略过）</span>
+              <span id="nineGridActiveText" class="mono tabular-nums font-semibold" style="color: var(--accent);"></span>
+            </div>
+            <div id="nineGridContainer" class="grid grid-cols-3 gap-2"></div>
+          </div>
+        </div>
+
+        <!-- Right 5 Columns: Evening 22:00 Video Extraction & Comparison -->
+        <div class="lg:col-span-5 panel-card p-5 space-y-4">
+          <div id="eveningVideoPanel" class="space-y-4"></div>
+          <div id="truthComparePanel" class="pt-4 border-t border-line space-y-3"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- VIEW 2: SKILL JSON -->
+    <div id="viewSkills" class="hidden space-y-5">
+      <section class="panel-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+          <h2 style="font-weight: 500;" class="text-base font-medium text-main">子 Agent 输入特征 JSON (<span id="jsonTargetLabel" class="mono tabular-nums" style="color: var(--accent);"></span>)</h2>
+          <button id="btnCopyJson" type="button" class="ctrl-btn">复制当前指数特征 JSON</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 space-y-3 text-xs text-sub leading-relaxed">
+            <div class="panel-surface p-3.5 space-y-1">
+              <div class="font-semibold text-main">1.0 趋势与关键位</div>
+              <p class="max-w-[65ch]">按对数坐标连接阶段高点画下降趋势线。向右横穿趋势线只算止跌整理，放量突破横盘箱体上沿且低点抬高才算转多；单笔止损 7%–13%。</p>
+            </div>
+            <div class="panel-surface p-3.5 space-y-1">
+              <div class="font-semibold text-main">2.0 轮回化势诀</div>
+              <p class="max-w-[65ch]">先看同花顺全A是否在下降压力线下：压力线下总仓位不超过 30% 短线快进快出；压力线上顺势期再按九宫格 5号、6号做波段，一律以收盘价确认。</p>
+            </div>
+            <div class="panel-surface p-3.5 space-y-1">
+              <div class="font-semibold text-main">3.0 双向系统 (Avalon 3.0)</div>
+              <p class="max-w-[65ch]">不画斜线，只取近 20 日水平高低点：收盘突破上沿按 1/10 等权开多，跌破下沿平仓（商品期货反手开空）。</p>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7">
+            <pre id="liveJsonPre" class="mono tabular-nums text-xs text-main panel-surface p-4 overflow-auto max-h-[420px] leading-relaxed"></pre>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- VIEW 3: 2026 HISTORICAL LEDGER -->
+    <div id="viewLedger" class="hidden space-y-5">
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="panel-card p-4">
+          <div class="text-xs text-sub">全年 &gt;12% 主跌段提前预警</div>
+          <div class="text-xl font-semibold mono tabular-nums text-right mt-1 down-val">4 / 4 (100%)</div>
+        </div>
+        <div class="panel-card p-4">
+          <div class="text-xs text-sub">下半年风险提示 20 日兑现率</div>
+          <div class="text-xl font-semibold mono tabular-nums text-right mt-1 text-main">24 / 28 (85.7%)</div>
+        </div>
+        <div class="panel-card p-4">
+          <div class="text-xs text-sub">顺势期 vs 压力线下做多 10 日胜率</div>
+          <div class="text-xl font-semibold mono tabular-nums text-right mt-1 warn-val">88.9% / 11.1%</div>
+        </div>
+        <div class="panel-card p-4">
+          <div class="text-xs text-sub">按 2.0 仓位规则全年 T+1 收益</div>
+          <div class="text-xl font-semibold mono tabular-nums text-right mt-1 up-val">+2.36%</div>
+        </div>
+      </section>
+
+      <section class="panel-card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 style="font-weight: 500;" class="text-base font-medium text-main">2026 代表性视频观点与后续走势记录</h2>
+          <div class="seg-bar">
+            <button id="ledgerFilterAll" type="button" class="seg-item is-active">全部代表信号</button>
+            <button id="ledgerFilterRisk" type="button" class="seg-item">风控/空仓撤退</button>
+            <button id="ledgerFilterBull" type="button" class="seg-item">右侧多头试错</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-line text-sub" style="background-color: var(--surface-1);">
+                <th class="py-2.5 px-3 font-medium">日期</th>
+                <th class="py-2.5 px-3 font-medium">类型</th>
+                <th class="py-2.5 px-3 font-medium">视频标题</th>
+                <th class="py-2.5 px-3 font-medium text-right mono tabular-nums">当日沪指</th>
+                <th class="py-2.5 px-3 font-medium text-right mono tabular-nums">全A点位</th>
+                <th class="py-2.5 px-3 font-medium text-right mono tabular-nums">后10日涨跌</th>
+                <th class="py-2.5 px-3 font-medium text-right mono tabular-nums">20日最大回撤</th>
+                <th class="py-2.5 px-3 font-medium">结果</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerTableBody" class="divide-y" style="border-color: var(--border-subtle);"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- Evening 22:00 Bilibili Pipeline Simulator Modal -->
+  <div id="simModal" role="dialog" aria-modal="true" aria-labelledby="simModalTitle" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="panel-card max-w-2xl w-full p-5 space-y-4" style="box-shadow: var(--shadow-subtle);">
+      <div class="flex items-center justify-between border-b border-line pb-3">
+        <h3 style="font-weight: 500;" id="simModalTitle" class="text-base font-medium text-main">晚 22:00 B 站视频拉取日志</h3>
+        <button id="btnCloseSimModal" type="button" aria-label="关闭窗口" class="ctrl-btn">关闭</button>
+      </div>
+
+      <div id="simStepsList" class="space-y-2 text-xs mono tabular-nums panel-surface p-3.5 max-h-72 overflow-y-auto"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <span class="text-xs text-sub">自动区分日常复盘与软件教学视频</span>
+        <div class="flex items-center gap-2">
+          <button id="btnSimApply1210" type="button" class="ctrl-btn">查看最近一期复盘</button>
+          <button id="btnSimConfirm" type="button" class="primary-btn">返回最新交易日</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+/*__MARKET_BUNDLE_SLOT__*/
+
+/*__REVIEWS_BUNDLE_SLOT__*/
+
+    const EVENING_REVIEWS = REVIEWS_BUNDLE.eveningReviews || {};
+    const AUDIT_LEDGER = REVIEWS_BUNDLE.auditLedger || [];
+    const MILESTONE_DATES = REVIEWS_BUNDLE.milestoneDates || [];
+    const SUBAGENT_OPINIONS = REVIEWS_BUNDLE.subagentOpinions || {};
+    const LAST_SYNC_LOGS = REVIEWS_BUNDLE.lastSyncLogs || [];
+    const ALL_A_BARS = MARKET_BUNDLE.indices['883421'].bars;
+    const LATEST_DATE = ALL_A_BARS[ALL_A_BARS.length - 1][0];
+
+    const state = {
+      activeTab: 'dashboard',
+      primarySlot: 'ths_a',
+      thsVariant: '883421',
+      commVariant: 'comm_fut',
+      selectedDate: LATEST_DATE,
+      reviewKey: LATEST_DATE,
+      logScale: true,
+      showPressureLine: true,
+      showKeyLevels: true,
+      showMA: true,
+      zoomBars: 60,
+      hoverBarIdx: null,
+      eveningLatestSimulated: false,
+      ledgerFilter: 'all'
+    };
+
+    function getActiveKey() {
+      if (state.primarySlot === 'ths_a') return state.thsVariant;
+      if (state.primarySlot === 'sh') return 'sh000001';
+      if (state.primarySlot === 'cyb_ew') return 'sz399635';
+      if (state.primarySlot === 'kc_price') return 'sh000681';
+      if (state.primarySlot === 'comm') return state.commVariant;
+      return '883421';
+    }
+
+    function readToken(name, fallback) {
+      const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return val || fallback;
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      const txt = document.getElementById('toastMsg');
+      if (!box || !txt) return;
+      txt.textContent = msg;
+      box.classList.remove('hidden');
+      if (window._toastTimer) clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    function findBarIndex(bars, dateStr) {
+      if (!bars || !bars.length) return 0;
+      for (let i = bars.length - 1; i >= 0; i--) {
+        if (bars[i][0] <= dateStr) return i;
+      }
+      return 0;
+    }
+
+    function calcLineAt(bars, lineObj, idx, useLog) {
+      if (!lineObj) return null;
+      const i1 = findBarIndex(bars, lineObj.d1);
+      const i2 = findBarIndex(bars, lineObj.d2);
+      if (i2 <= i1) return null;
+      const y1 = lineObj.h1;
+      const y2 = lineObj.h2;
+      if (useLog) {
+        const slope = (Math.log(y2) - Math.log(y1)) / (i2 - i1);
+        return Math.exp(Math.log(y1) + slope * (idx - i1));
+      }
+      const slope = (y2 - y1) / (i2 - i1);
+      return y1 + slope * (idx - i1);
+    }
+
+    function calcSMA(bars, idx, period) {
+      if (idx < period - 1) return null;
+      let sum = 0;
+      for (let i = idx - period + 1; i <= idx; i++) sum += bars[i][4];
+      return sum / period;
+    }
+
+    function evaluateSystems(datasetKey, targetDate) {
+      const ds = MARKET_BUNDLE.indices[datasetKey];
+      const bars = ds.bars;
+      const idx = findBarIndex(bars, targetDate);
+      const cur = bars[idx];
+      const prev = idx > 0 ? bars[idx - 1] : cur;
+      const close = cur[4];
+      const high = cur[2];
+      const low = cur[3];
+      const diffVal = close - prev[4];
+      const chgPct = prev[4] > 0 ? ((close / prev[4] - 1) * 100) : 0;
+
+      const ma5 = calcSMA(bars, idx, 5);
+      const ma20 = calcSMA(bars, idx, 20) || close;
+      const ma60 = calcSMA(bars, idx, 60) || close;
+
+      // Primary broad-market check using 883421 同花顺全A(沪深) MA60 & upper trendline + 883957 pressure line
+      const allADs = MARKET_BUNDLE.indices['883421'];
+      const allAIdx = findBarIndex(allADs.bars, targetDate);
+      const allAClose = allADs.bars[allAIdx][4];
+      const allAMa60 = calcSMA(allADs.bars, allAIdx, 60) || allAClose;
+      const broadWeak = allAClose < allAMa60;
+
+      const pVal = calcLineAt(bars, ds.pLine, idx, state.logScale);
+      const distPressurePct = pVal ? ((close / pVal - 1) * 100) : 0;
+      const exitedShortLine = pVal !== null && close > pVal;
+
+      const start20 = Math.max(0, idx - 20);
+      const endPrior = Math.max(1, idx);
+      let boxHigh20 = -Infinity, boxLow20 = Infinity;
+      for (let i = start20; i < endPrior; i++) {
+        if (bars[i][2] > boxHigh20) boxHigh20 = bars[i][2];
+        if (bars[i][3] < boxLow20) boxLow20 = bars[i][3];
+      }
+      if (!isFinite(boxHigh20)) { boxHigh20 = high; boxLow20 = low; }
+
+      const aboveLevels = ds.keyLevels.filter(k => k.price >= close).sort((a, b) => a.price - b.price);
+      const belowLevels = ds.keyLevels.filter(k => k.price < close).sort((a, b) => b.price - a.price);
+      const nearRes = aboveLevels.length ? aboveLevels[0] : { price: +(boxHigh20 * 1.02).toFixed(2), label: '近20日高点' };
+      const nearSup = belowLevels.length ? belowLevels[0] : { price: +(boxLow20).toFixed(2), label: '近20日低点' };
+
+      // 1.0 Assessment (plain trader Chinese)
+      let sys1Title = '', sys1Chip = 'chip-neutral', sys1Text = '';
+      if (!exitedShortLine) {
+        if (distPressurePct > -3.0) {
+          sys1Title = '贴近下降线受阻';
+          sys1Chip = 'chip-warn';
+          sys1Text = `收盘 ${close.toFixed(2)} 卡在下降趋势线 (${pVal.toFixed(2)}) 下方，上方还有 ${nearRes.label} (${nearRes.price.toFixed(2)}) 压制，追高空间不够，支撑看 ${nearSup.price.toFixed(2)}。`;
+        } else {
+          sys1Title = '下降趋势未走完';
+          sys1Chip = 'chip-down';
+          sys1Text = `价格还在下降趋势线 (${pVal.toFixed(2)}) 下方 ${Math.abs(distPressurePct).toFixed(1)}%，下方留意 ${nearSup.label} (${nearSup.price.toFixed(2)})，不左侧摊平抄底。`;
+        }
+      } else if (close > boxHigh20) {
+        sys1Title = '突破近期箱体上沿';
+        sys1Chip = 'chip-up';
+        sys1Text = `已走出下降线并收在近 20 日高点 ${boxHigh20.toFixed(2)} 上方，可按 10% 首仓跟进，止损放在 ${(close * 0.92).toFixed(2)} 附近。`;
+      } else {
+        sys1Title = '止跌横盘整理';
+        sys1Chip = 'chip-warn';
+        sys1Text = `已横穿短期下降线 (${pVal.toFixed(2)})，说明急跌暂缓转入震荡，但上方 ${nearRes.label} (${nearRes.price.toFixed(2)}) 还没过去，站稳上沿前按箱体震荡对待。`;
+      }
+
+      // 2.0 Nine-Grid & Position Cap
+      let bigLvl = 0;
+      if (exitedShortLine && close > ma60) bigLvl = 2;
+      else if (exitedShortLine || distPressurePct > -3.5) bigLvl = 1;
+
+      let smallLvl = 0;
+      if (close > boxHigh20) smallLvl = 2;
+      else if (close >= (ma5 || close) * 0.995 || (boxHigh20 - close) / close < 0.025) smallLvl = 1;
+
+      const gridMatrix = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+      const cellNo = gridMatrix[smallLvl][bigLvl];
+      const cellLabels = {
+        1: '1号 双级别走弱 (略过)',
+        2: '2号 大临界·小回调',
+        3: '3号 大走强·小回调',
+        4: '4号 大走弱·小横盘 (略过)',
+        5: '5号 大小级别同时临界',
+        6: '6号 大走强·小整理预备',
+        7: '7号 弱势反弹 (略过)',
+        8: '8号 小级别先行突破',
+        9: '9号 双级别放量主升'
+      };
+
+      let posCap = '总仓位 ≤ 30%', sys2Chip = 'chip-warn', sys2Text = '';
+      if (datasetKey === 'comm_fut') {
+        posCap = '单品种 10% 等权';
+        sys2Chip = 'chip-down';
+        sys2Text = `期货独立计仓。今日商品整体回落 (${chgPct.toFixed(2)}%)，按各品种 20 日高低点独立进出，不在区间中间追单。`;
+      } else if (broadWeak) {
+        if (allAClose < (calcSMA(allADs.bars, allAIdx, 20) || allAClose) * 0.97) {
+          posCap = '空仓观望 (0%)';
+          sys2Chip = 'chip-down';
+          sys2Text = `全A仍在 MA60 (${allAMa60.toFixed(2)}) 下方弱势探底，九宫格位于【${cellLabels[cellNo]}】，暂停开新仓。`;
+        } else {
+          posCap = '总仓位 10%–30%';
+          sys2Chip = 'chip-warn';
+          sys2Text = `全A收 ${allAClose.toFixed(2)}，仍在 MA60 (${allAMa60.toFixed(2)}) 下方，九宫格处于【${cellLabels[cellNo]}】；总仓位封顶三成短线快进快出，临近上方 ${nearRes.price.toFixed(2)} 阻力位不加仓。`;
+        }
+      } else {
+        posCap = '顺势持仓 60%–80%';
+        sys2Chip = 'chip-up';
+        sys2Text = `全A站上 MA60 进入顺势区间，当前位于九宫格【${cellLabels[cellNo]}】，可按收盘价突破信号拿波段。`;
+      }
+
+      // 3.0 Horizontal 20-Day Box
+      const isFut = (datasetKey === 'comm_fut');
+      let sys3Title = '区间内观望', sys3Chip = 'chip-neutral', sys3Text = '';
+      if (close > boxHigh20) {
+        sys3Title = '突破上沿开多 (1/10)';
+        sys3Chip = 'chip-up';
+        sys3Text = `收盘 ${close.toFixed(2)} 突破近 20 日高点 ${boxHigh20.toFixed(2)}，按 1/10 仓位跟进，止损设在下沿 ${boxLow20.toFixed(2)}。`;
+      } else if (close < boxLow20) {
+        sys3Title = isFut ? '跌破下沿反手空 (1/10)' : '跌破下沿止损离场';
+        sys3Chip = 'chip-down';
+        sys3Text = isFut
+          ? `收盘 ${close.toFixed(2)} 跌破近 20 日低点 ${boxLow20.toFixed(2)}，多单平仓并按 1/10 仓位反手试空，止损 ${boxHigh20.toFixed(2)}。`
+          : `收盘 ${close.toFixed(2)} 跌破近 20 日低点 ${boxLow20.toFixed(2)}，按规则离场。`;
+      } else {
+        sys3Title = '未出 20 日水平箱体';
+        sys3Chip = 'chip-neutral';
+        sys3Text = `近 20 日高低点区间 [${boxLow20.toFixed(2)}, ${boxHigh20.toFixed(2)}]。收盘站上 ${boxHigh20.toFixed(2)} 才开多，跌破 ${nearSup.price.toFixed(2)} 减仓或离场。`;
+      }
+
+      const baseSys1 = { title: sys1Title, chip: sys1Chip, text: sys1Text };
+      const baseSys2 = { cellNo, cellLabel: cellLabels[cellNo], posCap, chip: sys2Chip, text: sys2Text };
+      const baseSys3 = { title: sys3Title, chip: sys3Chip, text: sys3Text };
+      const override = (SUBAGENT_OPINIONS[cur[0]] && SUBAGENT_OPINIONS[cur[0]][datasetKey]) || null;
+
+      return {
+        datasetKey, name: ds.fullName, shortName: ds.shortName, code: ds.code,
+        barIdx: idx, date: cur[0], open: cur[1], high, low, close, vol: cur[5], diffVal, chgPct,
+        ma5, ma20, ma60, allAClose, allAMa60, broadWeak,
+        pVal, distPressurePct, exitedShortLine,
+        boxHigh20, boxLow20, nearRes, nearSup,
+        consensusOverride: override && override.consensus ? override.consensus : null,
+        sys1: override && override.sys1 ? Object.assign({}, baseSys1, override.sys1) : baseSys1,
+        sys2: override && override.sys2 ? Object.assign({}, baseSys2, override.sys2) : baseSys2,
+        sys3: override && override.sys3 ? Object.assign({}, baseSys3, override.sys3) : baseSys3
+      };
+    }
+
+    function renderDatePills() {
+      const container = document.getElementById('datePillsContainer');
+      const customBadge = document.getElementById('customDateBadge');
+      let matched = false;
+      container.innerHTML = '';
+      MILESTONE_DATES.forEach(m => {
+        const isAct = state.selectedDate === m.date;
+        if (isAct) matched = true;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `ctrl-btn ${isAct ? 'is-on' : ''}`;
+        btn.textContent = m.label;
+        btn.addEventListener('click', () => {
+          state.selectedDate = m.date;
+          state.reviewKey = m.reviewKey || m.date;
+          state.hoverBarIdx = null;
+          renderAll();
+        });
+        container.appendChild(btn);
+      });
+
+      if (!matched) {
+        customBadge.textContent = `自选日期 ${state.selectedDate}`;
+        customBadge.classList.remove('hidden');
+      } else {
+        customBadge.classList.add('hidden');
+      }
+
+      document.getElementById('headerDateLabel').textContent = state.selectedDate === LATEST_DATE
+        ? `${LATEST_DATE} 15:00 收盘`
+        : `${state.selectedDate} 历史复盘截面`;
+
+      const snapHdr = document.getElementById('commoditySnapHeader');
+      if (snapHdr) {
+        const snapDt = (MARKET_BUNDLE.futuresSnap && MARKET_BUNDLE.futuresSnap[0] && MARKET_BUNDLE.futuresSnap[0].date) || LATEST_DATE;
+        snapHdr.textContent = `主力连续合约收盘 (${snapDt} 15:00)`;
+      }
+
+      const txt = document.getElementById('cronEveningText');
+      const curRec = EVENING_REVIEWS[state.reviewKey];
+      if (curRec && curRec.status === 'pending' && !state.eveningLatestSimulated) {
+        txt.textContent = '每晚 22:00 左右自动检查 B 站新视频';
+      } else if (curRec && curRec.status === 'pending' && state.eveningLatestSimulated) {
+        txt.textContent = `${state.reviewKey} 已巡检：暂未发布当日收盘复盘`;
+      } else if (curRec && curRec.status === 'aligned') {
+        txt.textContent = `${state.reviewKey} 晚间复盘视频已同步`;
+      } else {
+        txt.textContent = `${state.selectedDate} 历史截面回放`;
+      }
+    }
+
+    function renderIndexStrip() {
+      const strip = document.getElementById('indexCardsStrip');
+      const slots = [
+        { slot: 'ths_a', key: state.thsVariant },
+        { slot: 'sh', key: 'sh000001' },
+        { slot: 'cyb_ew', key: 'sz399635' },
+        { slot: 'kc_price', key: 'sh000681' },
+        { slot: 'comm', key: state.commVariant }
+      ];
+      strip.innerHTML = '';
+      slots.forEach(item => {
+        const ev = evaluateSystems(item.key, state.selectedDate);
+        const isSel = state.primarySlot === item.slot;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `ticker-btn ${isSel ? 'is-selected' : ''}`;
+        const sign = ev.chgPct >= 0 ? '+' : '';
+        const diffSign = ev.diffVal >= 0 ? '+' : '';
+        const valCls = ev.chgPct >= 0 ? 'up-val' : 'down-val';
+
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-2 w-full">
+            <span class="text-xs font-semibold text-main truncate">${ev.shortName}</span>
+            <span class="text-xs mono tabular-nums text-sub">${ev.code}</span>
+          </div>
+          <div class="flex items-baseline justify-between gap-2 w-full mt-0.5">
+            <span class="text-lg font-semibold mono tabular-nums text-main">${ev.close.toFixed(2)}</span>
+            <span class="text-xs font-semibold mono tabular-nums ${valCls}">${diffSign}${ev.diffVal.toFixed(2)} (${sign}${ev.chgPct.toFixed(2)}%)</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          state.primarySlot = item.slot;
+          state.hoverBarIdx = null;
+          renderAll();
+        });
+        strip.appendChild(btn);
+      });
+    }
+
+    function renderChartHeaderAndSubStrips(ev) {
+      document.getElementById('chartTitle').textContent = `${ev.name} (${ev.code})`;
+
+      const subBox = document.getElementById('subVariantBox');
+      subBox.innerHTML = '';
+      if (state.primarySlot === 'ths_a') {
+        subBox.classList.remove('hidden');
+        [
+          { k: '883421', label: '全A(沪深) 883421' },
+          { k: '883957', label: '全A(沪深京) 883957' }
+        ].forEach(o => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `seg-item ${state.thsVariant === o.k ? 'is-active' : ''}`;
+          b.textContent = o.label;
+          b.addEventListener('click', () => { state.thsVariant = o.k; state.hoverBarIdx = null; renderAll(); });
+          subBox.appendChild(b);
+        });
+      } else if (state.primarySlot === 'comm') {
+        subBox.classList.remove('hidden');
+        [
+          { k: 'comm_fut', label: '期货等权 COMM-10' },
+          { k: 'sh000979', label: '大宗商品股指 000979' }
+        ].forEach(o => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `seg-item ${state.commVariant === o.k ? 'is-active' : ''}`;
+          b.textContent = o.label;
+          b.addEventListener('click', () => { state.commVariant = o.k; state.hoverBarIdx = null; renderAll(); });
+          subBox.appendChild(b);
+        });
+      } else {
+        subBox.classList.add('hidden');
+      }
+
+      document.getElementById('btnToggleLog').classList.toggle('is-on', state.logScale);
+      document.getElementById('btnTogglePressure').classList.toggle('is-on', state.showPressureLine);
+      document.getElementById('btnToggleLevels').classList.toggle('is-on', state.showKeyLevels);
+      document.getElementById('btnToggleMA').classList.toggle('is-on', state.showMA);
+
+      [['btnRange60', 60], ['btnRange120', 120], ['btnRangeAll', 163]].forEach(([id, val]) => {
+        document.getElementById(id).classList.toggle('is-active', state.zoomBars === val);
+      });
+
+      const commStrip = document.getElementById('commoditySubStrip');
+      if (state.primarySlot === 'comm') {
+        commStrip.classList.remove('hidden');
+        document.getElementById('commodityContractsGrid').innerHTML = MARKET_BUNDLE.futuresSnap.map(f => {
+          const cCls = f.chg >= 0 ? 'up-val' : 'down-val';
+          const sign = f.chg >= 0 ? '+' : '';
+          return `
+            <div class="panel-surface p-3 space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-main">${f.name}</span>
+                <span class="mono tabular-nums text-sub">${f.sym}</span>
+              </div>
+              <div class="flex items-baseline justify-between mono tabular-nums">
+                <span class="text-sm font-semibold text-main">${f.close}</span>
+                <span class="text-xs font-medium ${cCls}">${sign}${f.chg}%</span>
+              </div>
+              <div class="text-xs mono tabular-nums text-sub">20日 [${f.lo20}, ${f.hi20}]</div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        commStrip.classList.add('hidden');
+      }
+    }
+
+    function updateOhlcHud(ds, barIdx) {
+      const bars = ds.bars;
+      const b = bars[barIdx];
+      const prev = barIdx > 0 ? bars[barIdx - 1] : b;
+      const diff = b[4] - prev[4];
+      const chg = prev[4] > 0 ? ((b[4] / prev[4] - 1) * 100) : 0;
+      const sign = chg >= 0 ? '+' : '';
+      const cCls = chg >= 0 ? 'up-val' : 'down-val';
+      const ma5 = calcSMA(bars, barIdx, 5);
+      const ma60 = calcSMA(bars, barIdx, 60);
+      const volDisp = ds.id === '883421' ? `${(b[5] / 100).toFixed(2)}亿手` : `${b[5].toFixed(1)}${ds.unit}`;
+
+      document.getElementById('ohlcReadout').innerHTML = `
+        <span class="text-main font-semibold">${b[0]}</span>
+        <span>开 <strong class="text-main font-medium">${b[1].toFixed(2)}</strong></span>
+        <span>高 <strong class="text-main font-medium">${b[2].toFixed(2)}</strong></span>
+        <span>低 <strong class="text-main font-medium">${b[3].toFixed(2)}</strong></span>
+        <span>收 <strong class="${cCls} font-semibold">${b[4].toFixed(2)} (${sign}${diff.toFixed(2)} / ${sign}${chg.toFixed(2)}%)</strong></span>
+        <span>量 <strong class="text-main font-medium">${volDisp}</strong></span>
+        ${state.showMA && ma5 ? `<span style="color: var(--ma5-color);">MA5 ${ma5.toFixed(2)}</span>` : ''}
+        ${state.showMA && ma60 ? `<span style="color: var(--ma60-color);">MA60 ${ma60.toFixed(2)}</span>` : ''}
+      `;
+    }
+
+    let chartHitMap = { startIdx: 0, endIdx: 0, padL: 12, padR: 68, plotW: 100, step: 6 };
+
+    function drawKlineCanvas() {
+      const canvas = document.getElementById('klineCanvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 20) return;
+
+      const cBg = readToken('--surface-0', '#FFFFFF');
+      const cGrid = readToken('--grid-line', '#F1F5F9');
+      const cBorder = readToken('--border-subtle', '#E2E8F0');
+      const cMuted = readToken('--text-muted', '#475569');
+      const cAccent = readToken('--accent', '#0F766E');
+      const cAccentSoft = readToken('--accent-soft', '#F0FDFA');
+      const cUp = readToken('--up', '#B91C1C');
+      const cDown = readToken('--down', '#0F766E');
+      const cTrend = readToken('--trendline', '#6D28D9');
+      const cTrendSoft = readToken('--trendline-soft', '#F5F3FF');
+      const cMa5 = readToken('--ma5-color', '#B45309');
+      const cMa60 = readToken('--ma60-color', '#1D4ED8');
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      ctx.fillStyle = cBg;
+      ctx.fillRect(0, 0, W, H);
+
+      const ds = MARKET_BUNDLE.indices[getActiveKey()];
+      const bars = ds.bars;
+      const selIdx = findBarIndex(bars, state.selectedDate);
+
+      const total = bars.length;
+      const winLen = Math.min(total, state.zoomBars);
+      let endIdx = Math.max(selIdx + Math.min(8, total - 1 - selIdx), winLen - 1);
+      endIdx = Math.min(total - 1, endIdx);
+      const startIdx = Math.max(0, endIdx - winLen + 1);
+      const visCount = endIdx - startIdx + 1;
+
+      const padL = 12;
+      const padR = 68;
+      const padT = 16;
+      const padB = 24;
+      const volH = Math.floor((H - padT - padB) * 0.20);
+      const priceH = (H - padT - padB) - volH - 12;
+      const volTop = padT + priceH + 12;
+      const plotW = Math.max(50, W - padL - padR);
+
+      let minP = Infinity, maxP = -Infinity, maxV = 1;
+      for (let i = startIdx; i <= endIdx; i++) {
+        if (bars[i][3] < minP) minP = bars[i][3];
+        if (bars[i][2] > maxP) maxP = bars[i][2];
+        if (bars[i][5] > maxV) maxV = bars[i][5];
+        if (state.showMA) {
+          const m60 = calcSMA(bars, i, 60);
+          if (m60 && m60 > maxP && m60 < maxP * 1.12) maxP = m60;
+        }
+      }
+      if (state.showKeyLevels) {
+        ds.keyLevels.forEach(kl => {
+          if (kl.price <= maxP * 1.07 && kl.price >= minP * 0.93) {
+            if (kl.price > maxP) maxP = kl.price;
+            if (kl.price < minP) minP = kl.price;
+          }
+        });
+      }
+      const padMargin = (maxP - minP) * 0.06 || 10;
+      minP = Math.max(1, minP - padMargin);
+      maxP = maxP + padMargin;
+
+      const yOf = (price) => {
+        if (state.logScale) {
+          const lMin = Math.log(minP);
+          const lMax = Math.log(maxP);
+          return padT + priceH * (1 - (Math.log(Math.max(1, price)) - lMin) / (lMax - lMin));
+        }
+        return padT + priceH * (1 - (price - minP) / (maxP - minP));
+      };
+
+      const step = plotW / visCount;
+      const xOf = (idx) => padL + (idx - startIdx + 0.5) * step;
+      chartHitMap = { startIdx, endIdx, padL, padR, plotW, step };
+
+      // 1. Hairline Grid & Right Axis Ticks (U15 clean hairline grid)
+      ctx.strokeStyle = cGrid;
+      ctx.lineWidth = 1;
+      ctx.font = '11.5px JetBrains Mono, monospace';
+      for (let g = 0; g <= 4; g++) {
+        const ratio = g / 4;
+        const py = padT + priceH * ratio;
+        const pVal = state.logScale
+          ? Math.exp(Math.log(maxP) - ratio * (Math.log(maxP) - Math.log(minP)))
+          : (maxP - ratio * (maxP - minP));
+        ctx.beginPath();
+        ctx.moveTo(padL, py);
+        ctx.lineTo(padL + plotW, py);
+        ctx.stroke();
+
+        ctx.fillStyle = cMuted;
+        ctx.textAlign = 'right';
+        ctx.fillText(pVal.toFixed(1), W - 8, py + 4);
+      }
+
+      ctx.strokeStyle = cBorder;
+      ctx.beginPath();
+      ctx.moveTo(padL, volTop - 6);
+      ctx.lineTo(padL + plotW, volTop - 6);
+      ctx.stroke();
+
+      // 2. Key Levels & Unfilled Gap Band (e.g. 1245.41-1248.67 on 883421!)
+      if (state.showKeyLevels) {
+        ds.keyLevels.forEach(kl => {
+          if (kl.price < minP || kl.price > maxP) return;
+          ctx.save();
+          if (kl.type === 'gap' && kl.low && kl.high) {
+            const yTop = yOf(kl.high);
+            const yBot = yOf(kl.low);
+            ctx.fillStyle = cAccentSoft;
+            ctx.fillRect(padL, yTop, plotW, Math.max(2, yBot - yTop));
+          }
+          const ky = yOf(kl.price);
+          ctx.strokeStyle = cAccent;
+          ctx.globalAlpha = kl.type === 'major_sup' ? 0.85 : 0.45;
+          ctx.lineWidth = 1;
+          if (kl.type !== 'major_sup') ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(padL, ky);
+          ctx.lineTo(padL + plotW, ky);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+
+          // Direct inline label (U16)
+          ctx.font = '500 11.5px Inter, PingFang SC, sans-serif';
+          const txt = `${kl.label}`;
+          const tw = ctx.measureText(txt).width + 8;
+          ctx.fillStyle = cAccentSoft;
+          ctx.fillRect(padL + 4, ky - 15, tw, 14);
+          ctx.fillStyle = cAccent;
+          ctx.textAlign = 'left';
+          ctx.fillText(txt, padL + 8, ky - 4);
+          ctx.restore();
+        });
+      }
+
+      // 3. MA5 & MA60 (matching Tonghuashun screenshot!)
+      if (state.showMA) {
+        [
+          { p: 5, color: cMa5 },
+          { p: 60, color: cMa60 }
+        ].forEach(cfg => {
+          ctx.save();
+          ctx.strokeStyle = cfg.color;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          let started = false;
+          for (let i = startIdx; i <= endIdx; i++) {
+            const mv = calcSMA(bars, i, cfg.p);
+            if (mv !== null && mv >= minP && mv <= maxP) {
+              const mx = xOf(i), my = yOf(mv);
+              if (!started) { ctx.moveTo(mx, my); started = true; }
+              else ctx.lineTo(mx, my);
+            }
+          }
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      // 4. Candlesticks & Volume Bars
+      const bodyW = Math.max(2.5, Math.min(11, step * 0.68));
+      for (let i = startIdx; i <= endIdx; i++) {
+        const b = bars[i];
+        const o = b[1], h = b[2], l = b[3], c = b[4], v = b[5];
+        const cx = xOf(i);
+        const yo = yOf(o), yh = yOf(h), yl = yOf(l), yc = yOf(c);
+        const isUp = c >= o;
+
+        if (isUp) {
+          ctx.strokeStyle = cUp;
+          ctx.fillStyle = cUp;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(cx, yh);
+          ctx.lineTo(cx, yl);
+          ctx.stroke();
+          const topY = Math.min(yo, yc);
+          const bh = Math.max(1.5, Math.abs(yc - yo));
+          ctx.fillRect(cx - bodyW / 2, topY, bodyW, bh);
+
+          const vh = Math.max(1.5, (v / maxV) * (volH - 4));
+          ctx.fillRect(cx - bodyW / 2, volTop + volH - vh, bodyW, vh);
+        } else {
+          ctx.strokeStyle = cDown;
+          ctx.fillStyle = cDown;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(cx, yh);
+          ctx.lineTo(cx, yl);
+          ctx.stroke();
+          const topY = Math.min(yo, yc);
+          const bh = Math.max(1.5, Math.abs(yc - yo));
+          ctx.fillRect(cx - bodyW / 2, topY, bodyW, bh);
+
+          const vh = Math.max(1.5, (v / maxV) * (volH - 4));
+          ctx.fillRect(cx - bodyW / 2, volTop + volH - vh, bodyW, vh);
+        }
+      }
+
+      // 5. Descending Trendline(s)
+      if (state.showPressureLine) {
+        [ds.pLine, ds.macroLine].forEach((ln, idxLine) => {
+          if (!ln) return;
+          const i1 = findBarIndex(bars, ln.d1);
+          const i2 = findBarIndex(bars, ln.d2);
+          if (i2 <= i1) return;
+          const drawStart = Math.max(startIdx, Math.max(0, i1));
+          if (endIdx < drawStart) return;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(padL, padT, plotW, priceH);
+          ctx.clip();
+
+          ctx.strokeStyle = cTrend;
+          ctx.globalAlpha = idxLine === 0 ? 0.92 : 0.5;
+          ctx.lineWidth = idxLine === 0 ? 1.7 : 1.2;
+          if (idxLine === 1) ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          let firstPt = true;
+          for (let i = drawStart; i <= endIdx; i++) {
+            const pv = calcLineAt(bars, ln, i, state.logScale);
+            if (pv) {
+              const px = xOf(i), py = yOf(pv);
+              if (firstPt) { ctx.moveTo(px, py); firstPt = false; }
+              else ctx.lineTo(px, py);
+            }
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+
+          if (idxLine === 0) {
+            const pSel = calcLineAt(bars, ln, selIdx, state.logScale);
+            if (pSel && pSel >= minP && pSel <= maxP && selIdx >= startIdx && selIdx <= endIdx) {
+              ctx.font = '500 11.5px Inter, PingFang SC, sans-serif';
+              const lbl = `${ln.label} ${pSel.toFixed(1)}`;
+              const lw = ctx.measureText(lbl).width;
+              const lx = Math.min(padL + plotW - lw - 12, Math.max(padL + 32, xOf(selIdx) - lw - 10));
+              const ly = Math.max(padT + 16, Math.min(padT + priceH - 12, yOf(pSel) - 8));
+              ctx.fillStyle = cTrendSoft;
+              ctx.fillRect(lx - 4, ly - 12, lw + 8, 15);
+              ctx.fillStyle = cTrend;
+              ctx.textAlign = 'left';
+              ctx.fillText(lbl, lx, ly);
+            }
+          }
+          ctx.restore();
+        });
+      }
+
+      // 6. Selected Date & Hover Hairlines
+      const drawVLine = (idx, dashed) => {
+        if (idx < startIdx || idx > endIdx) return;
+        const cx = xOf(idx);
+        ctx.save();
+        ctx.strokeStyle = dashed ? cMuted : cAccent;
+        ctx.globalAlpha = dashed ? 0.45 : 0.55;
+        ctx.lineWidth = 1;
+        if (dashed) ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(cx, padT);
+        ctx.lineTo(cx, volTop + volH);
+        ctx.stroke();
+        ctx.restore();
+      };
+      drawVLine(selIdx, false);
+      if (state.hoverBarIdx !== null && state.hoverBarIdx !== selIdx) drawVLine(state.hoverBarIdx, true);
+
+      // 7. X-Axis Date Labels
+      ctx.fillStyle = cMuted;
+      ctx.font = '11.5px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      const tickCount = Math.min(6, visCount);
+      for (let t = 0; t < tickCount; t++) {
+        const bi = Math.min(endIdx, startIdx + Math.round((t / Math.max(1, tickCount - 1)) * (visCount - 1)));
+        const tx = Math.max(padL + 28, Math.min(padL + plotW - 28, xOf(bi)));
+        ctx.fillText(bars[bi][0].slice(5), tx, H - 7);
+      }
+
+      const hudIdx = (state.hoverBarIdx !== null && state.hoverBarIdx >= 0 && state.hoverBarIdx < bars.length)
+        ? state.hoverBarIdx
+        : selIdx;
+      updateOhlcHud(ds, hudIdx);
+    }
+
+    function renderEvaluations(ev) {
+      document.getElementById('evalSectionTitle').textContent = `${ev.shortName} · 三代系统今日观点 (${ev.date})`;
+      const tag = document.getElementById('overallSummaryTag');
+      tag.textContent = ev.sys2.posCap;
+      tag.className = `status-chip ${ev.sys2.chip} mono tabular-nums`;
+
+      const summaryEl = document.getElementById('consensusSummaryText');
+      if (ev.consensusOverride) {
+        summaryEl.textContent = ev.consensusOverride;
+      } else if (ev.datasetKey === 'comm_fut') {
+        const movers = (MARKET_BUNDLE.futuresSnap || [])
+          .slice()
+          .sort((a, b) => Math.abs(b.chg) - Math.abs(a.chg))
+          .slice(0, 3)
+          .map(f => `${f.name.replace('连续', '')} ${f.chg >= 0 ? '+' : ''}${f.chg.toFixed(2)}%`)
+          .join('、');
+        summaryEl.textContent = `商品期货主力代表涨跌（${movers}），等权指数收 ${ev.close.toFixed(2)}。按 3.0 规则只看各品种近 20 日水平高低点破位信号，单品种固定 1/10 仓位。`;
+      } else if (ev.broadWeak) {
+        summaryEl.textContent = `同花顺全A(沪深)收于 ${ev.allAClose.toFixed(2)}，仍位于 MA60 (${ev.allAMa60.toFixed(2)}) 下方，上方临近 ${ev.nearRes.label} (${ev.nearRes.price.toFixed(2)}) 阻力。当前以三成以内轻仓做短线切换为主，不追高加仓。`;
+      } else {
+        summaryEl.textContent = `全A已站上 MA60 (${ev.allAMa60.toFixed(2)}) 进入顺势区间，可围绕九宫格 5号、6号形态按收盘价突破拿波段。`;
+      }
+
+      const rows = [
+        { name: '1.0 关键位与趋势', verdict: ev.sys1.title, chip: ev.sys1.chip, desc: ev.sys1.text },
+        { name: '2.0 轮回化势诀', verdict: ev.sys2.posCap, chip: ev.sys2.chip, desc: ev.sys2.text },
+        { name: '3.0 双向水平箱体', verdict: ev.sys3.title, chip: ev.sys3.chip, desc: ev.sys3.text }
+      ];
+
+      document.getElementById('threeSystemsRows').innerHTML = rows.map(r => `
+        <div class="py-3.5 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-main">${r.name}</span>
+            <span class="status-chip ${r.chip}">${r.verdict}</span>
+          </div>
+          <p class="text-xs text-sub max-w-[65ch] leading-relaxed">${r.desc}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('nineGridActiveText').textContent = ev.sys2.cellLabel;
+      const cells = [
+        { no: 1, txt: '1 大弱·小弱', skip: true },
+        { no: 2, txt: '2 大临·小调', skip: false },
+        { no: 3, txt: '3 大强·小调', skip: false },
+        { no: 4, txt: '4 大弱·小盘', skip: true },
+        { no: 5, txt: '5 双临界共振', skip: false },
+        { no: 6, txt: '6 顺势预备', skip: false },
+        { no: 7, txt: '7 弱势反弹', skip: true },
+        { no: 8, txt: '8 小级别抢跑', skip: false },
+        { no: 9, txt: '9 双级别主升', skip: false }
+      ];
+      document.getElementById('nineGridContainer').innerHTML = cells.map(c => {
+        const cls = ev.sys2.cellNo === c.no ? 'grid-cell is-hit' : (c.skip ? 'grid-cell is-skipped' : 'grid-cell');
+        return `<div class="${cls} mono tabular-nums truncate">${c.txt}</div>`;
+      }).join('');
+    }
+
+    function renderEveningAndTruth(ev) {
+      const vPanel = document.getElementById('eveningVideoPanel');
+      const tPanel = document.getElementById('truthComparePanel');
+      const rec = EVENING_REVIEWS[state.reviewKey] || null;
+
+      if (rec && rec.status === 'pending') {
+        const r = rec;
+        const prevAlignedKey = Object.keys(EVENING_REVIEWS).find(k => EVENING_REVIEWS[k] && EVENING_REVIEWS[k].status === 'aligned') || '2026-12-10';
+        vPanel.innerHTML = `
+          <div class="flex items-center justify-between gap-2 border-b border-line pb-3">
+            <h2 style="font-weight: 500;" class="text-base font-medium text-main">耿鬼晚间视频观点</h2>
+            <span class="status-chip ${state.eveningLatestSimulated ? 'chip-down' : 'chip-warn'}">${state.eveningLatestSimulated ? '22:00 已巡检' : '待 22:00 拉取'}</span>
+          </div>
+
+          <div class="panel-surface p-3.5 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-main">${r.latestNonReview.title}</span>
+              <a href="https://www.bilibili.com/video/${r.latestNonReview.bvid}" target="_blank" rel="noopener noreferrer" class="ext-link mono tabular-nums shrink-0">${r.latestNonReview.bvid} ↗</a>
+            </div>
+            <div class="text-sub">类型：${r.latestNonReview.type}（时长 ${r.latestNonReview.duration}）</div>
+            <p class="text-sub leading-relaxed">${r.latestNonReview.note}</p>
+          </div>
+
+          <div class="space-y-1.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-medium text-main">最近一期收盘复盘参考</span>
+              <a href="https://www.bilibili.com/video/${r.fallbackRef.bvid}" target="_blank" rel="noopener noreferrer" class="ext-link mono tabular-nums">${r.fallbackRef.bvid} ↗</a>
+            </div>
+            <p class="text-sub leading-relaxed">${r.fallbackRef.summary}</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnInlineRunSim" type="button" class="primary-btn">查看晚 22:00 巡检日志</button>
+            <button id="btnJumpPrevAligned" type="button" class="ctrl-btn">查看最近一期复盘</button>
+          </div>
+        `;
+
+        tPanel.innerHTML = `
+          <div class="text-xs font-semibold text-main">今日盘后存档摘要 (${ev.shortName})</div>
+          <div class="space-y-2 text-xs text-sub">
+            <div class="flex justify-between gap-2"><span>1.0 结构判断</span><span class="text-main font-medium">${ev.sys1.title}</span></div>
+            <div class="flex justify-between gap-2"><span>2.0 仓位建议</span><span class="text-main font-medium">${ev.sys2.posCap} · ${ev.sys2.cellLabel}</span></div>
+            <div class="flex justify-between gap-2"><span>3.0 20日高低点</span><span class="text-main mono tabular-nums">[${ev.boxLow20.toFixed(2)}, ${ev.boxHigh20.toFixed(2)}]</span></div>
+          </div>
+        `;
+
+        document.getElementById('btnInlineRunSim').addEventListener('click', openAndRunSimulator);
+        document.getElementById('btnJumpPrevAligned').addEventListener('click', () => {
+          state.selectedDate = prevAlignedKey;
+          state.reviewKey = prevAlignedKey;
+          renderAll();
+        });
+      } else if (rec && rec.status === 'aligned') {
+        vPanel.innerHTML = `
+          <div class="flex items-center justify-between gap-2 border-b border-line pb-3">
+            <h2 style="font-weight: 500;" class="text-base font-medium text-main">当晚复盘视频提炼</h2>
+            <a href="https://www.bilibili.com/video/${rec.bvid}" target="_blank" rel="noopener noreferrer" class="ext-link text-xs mono tabular-nums">${rec.bvid} ↗</a>
+          </div>
+
+          <div class="space-y-2 text-xs">
+            <div class="text-sm font-semibold text-main">${rec.title}</div>
+            <div class="space-y-1.5 text-sub leading-relaxed">
+              <div><strong class="text-main font-medium">走势定性：</strong>${rec.gengguiView.regime}</div>
+              <div><strong class="text-main font-medium">仓位控制：</strong>${rec.gengguiView.positionCap}</div>
+              <div><strong class="text-main font-medium">关键点位：</strong>${rec.gengguiView.keyPoints}</div>
+              <div><strong class="text-main font-medium">跨市场提示：</strong>${rec.gengguiView.crossMarket}</div>
+            </div>
+          </div>
+        `;
+
+        tPanel.innerHTML = `
+          <div class="text-xs font-semibold text-main">盘后系统评估 vs 当晚视频对照</div>
+          <p class="text-xs text-sub leading-relaxed">${rec.diffNote}</p>
+        `;
+      } else {
+        vPanel.innerHTML = `
+          <div class="border-b border-line pb-3">
+            <h2 style="font-weight: 500;" class="text-base font-medium text-main">${ev.date} 历史截面回放</h2>
+          </div>
+          <p class="text-xs text-sub leading-relaxed">左侧三代系统观点已按截至 ${ev.date} 收盘的 K 线重新计算。选择上方预设日期（如 12-10、11-30、11-26、09-06）可查看对应当晚的 B 站视频提炼记录。</p>
+        `;
+        tPanel.innerHTML = `
+          <div class="space-y-2 text-xs text-sub">
+            <div class="flex justify-between gap-2"><span>当日收盘</span><span class="text-main mono tabular-nums font-medium">${ev.close.toFixed(2)} (${ev.chgPct >= 0 ? '+' : ''}${ev.chgPct.toFixed(2)}%)</span></div>
+            <div class="flex justify-between gap-2"><span>20日高低点</span><span class="text-main mono tabular-nums">[${ev.boxLow20.toFixed(2)}, ${ev.boxHigh20.toFixed(2)}]</span></div>
+          </div>
+        `;
+      }
+    }
+
+    function renderSkillJsonInspector(ev) {
+      document.getElementById('jsonTargetLabel').textContent = `${ev.shortName} · ${ev.date}`;
+      const payload = {
+        trade_date: ev.date,
+        symbol: ev.code,
+        name: ev.name,
+        ohlcv: {
+          open: ev.open,
+          high: ev.high,
+          low: ev.low,
+          close: ev.close,
+          change: +ev.diffVal.toFixed(2),
+          change_pct: +ev.chgPct.toFixed(2),
+          ma5: ev.ma5 ? +ev.ma5.toFixed(2) : null,
+          ma60: +ev.ma60.toFixed(2)
+        },
+        all_a_883421_gate: {
+          close: ev.allAClose,
+          ma60: +ev.allAMa60.toFixed(2),
+          below_ma60: ev.broadWeak
+        },
+        structure: {
+          descending_line: ev.pVal ? +ev.pVal.toFixed(2) : null,
+          dist_to_line_pct: +ev.distPressurePct.toFixed(2),
+          crossed_short_line: ev.exitedShortLine,
+          nearest_resistance: ev.nearRes,
+          nearest_support: ev.nearSup,
+          box_20d: [ev.boxLow20, ev.boxHigh20]
+        },
+        verdicts: {
+          sys_1_0: ev.sys1.title,
+          sys_2_0: { nine_grid: ev.sys2.cellLabel, position_cap: ev.sys2.posCap },
+          sys_3_0: ev.sys3.title
+        }
+      };
+      document.getElementById('liveJsonPre').textContent = JSON.stringify(payload, null, 2);
+    }
+
+    function renderLedgerTable() {
+      const tbody = document.getElementById('ledgerTableBody');
+      const rows = AUDIT_LEDGER.filter(r => state.ledgerFilter === 'all' || r.cat === state.ledgerFilter);
+      tbody.innerHTML = rows.map(r => {
+        const chipCls = r.cat === 'risk' ? 'chip-down' : 'chip-up';
+        return `
+          <tr class="cursor-pointer transition-colors hover:opacity-85" data-jump-date="${r.date}">
+            <td class="py-2.5 px-3 mono tabular-nums text-main whitespace-nowrap">${r.date}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap"><span class="status-chip ${chipCls}">${r.catLabel}</span></td>
+            <td class="py-2.5 px-3 text-main">
+              <a href="https://www.bilibili.com/video/${r.bvid}" target="_blank" rel="noopener noreferrer" class="ext-link" onclick="event.stopPropagation()">${r.title} ↗</a>
+            </td>
+            <td class="py-2.5 px-3 text-right mono tabular-nums text-sub">${r.sh}</td>
+            <td class="py-2.5 px-3 text-right mono tabular-nums text-sub">${r.allA}</td>
+            <td class="py-2.5 px-3 text-right mono tabular-nums font-medium ${r.d10.startsWith('+') ? 'up-val' : 'down-val'}">${r.d10}</td>
+            <td class="py-2.5 px-3 text-right mono tabular-nums down-val">${r.dd20}</td>
+            <td class="py-2.5 px-3 font-medium text-main whitespace-nowrap">${r.verdict}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('tr[data-jump-date]').forEach(tr => {
+        tr.addEventListener('click', () => {
+          const dt = tr.getAttribute('data-jump-date');
+          if (dt >= '2026-04-15') {
+            state.selectedDate = dt === '2026-09-06' ? '2026-09-04' : dt;
+            state.reviewKey = EVENING_REVIEWS[dt] ? dt : state.selectedDate;
+            switchMainTab('dashboard');
+            showToast(`已切换至 ${dt}`);
+          }
+        });
+      });
+    }
+
+    function openAndRunSimulator() {
+      const modal = document.getElementById('simModal');
+      const list = document.getElementById('simStepsList');
+      modal.classList.remove('hidden');
+      list.innerHTML = '';
+
+      const logs = LAST_SYNC_LOGS.length ? LAST_SYNC_LOGS : [
+        '[22:00:01] 开始检查 B 站 UP 主 趋势耿鬼 (UID 3546761960360178) 今日投稿',
+        '[22:00:03] 已同步最新五指数与商品期货收盘日 K 线'
+      ];
+
+      if (window._simInterval) clearInterval(window._simInterval);
+      let idx = 0;
+      window._simInterval = setInterval(() => {
+        if (idx >= logs.length) {
+          clearInterval(window._simInterval);
+          return;
+        }
+        const row = document.createElement('div');
+        row.className = idx === 3 ? 'warn-val font-medium' : (idx === 4 ? 'down-val font-medium' : 'text-sub');
+        row.textContent = logs[idx];
+        list.appendChild(row);
+        list.scrollTop = list.scrollHeight;
+        idx++;
+      }, 220);
+    }
+
+    function switchMainTab(tab) {
+      state.activeTab = tab;
+      document.getElementById('viewDashboard').classList.toggle('hidden', tab !== 'dashboard');
+      document.getElementById('viewSkills').classList.toggle('hidden', tab !== 'skills');
+      document.getElementById('viewLedger').classList.toggle('hidden', tab !== 'ledger');
+
+      const map = { dashboard: 'tabBtnDashboard', skills: 'tabBtnSkills', ledger: 'tabBtnLedger' };
+      Object.entries(map).forEach(([k, id]) => {
+        document.getElementById(id).classList.toggle('is-active', k === tab);
+      });
+      renderAll();
+    }
+
+    function renderAll() {
+      const activeKey = getActiveKey();
+      const ev = evaluateSystems(activeKey, state.selectedDate);
+      renderDatePills();
+      if (state.activeTab === 'dashboard') {
+        renderIndexStrip();
+        renderChartHeaderAndSubStrips(ev);
+        drawKlineCanvas();
+        renderEvaluations(ev);
+        renderEveningAndTruth(ev);
+      } else if (state.activeTab === 'skills') {
+        renderSkillJsonInspector(ev);
+      } else if (state.activeTab === 'ledger') {
+        renderLedgerTable();
+      }
+    }
+
+    function initEvents() {
+      document.getElementById('tabBtnDashboard').addEventListener('click', () => switchMainTab('dashboard'));
+      document.getElementById('tabBtnSkills').addEventListener('click', () => switchMainTab('skills'));
+      document.getElementById('tabBtnLedger').addEventListener('click', () => switchMainTab('ledger'));
+
+      document.getElementById('btnToggleLog').addEventListener('click', () => {
+        state.logScale = !state.logScale;
+        renderAll();
+      });
+      document.getElementById('btnTogglePressure').addEventListener('click', () => { state.showPressureLine = !state.showPressureLine; renderAll(); });
+      document.getElementById('btnToggleLevels').addEventListener('click', () => { state.showKeyLevels = !state.showKeyLevels; renderAll(); });
+      document.getElementById('btnToggleMA').addEventListener('click', () => { state.showMA = !state.showMA; renderAll(); });
+
+      document.getElementById('btnRange60').addEventListener('click', () => { state.zoomBars = 60; renderAll(); });
+      document.getElementById('btnRange120').addEventListener('click', () => { state.zoomBars = 120; renderAll(); });
+      document.getElementById('btnRangeAll').addEventListener('click', () => { state.zoomBars = MARKET_BUNDLE.indices[getActiveKey()].bars.length; renderAll(); });
+
+      const canvas = document.getElementById('klineCanvas');
+      const idxFromClientX = (clientX) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        if (x < chartHitMap.padL || x > chartHitMap.padL + chartHitMap.plotW) return null;
+        const offset = Math.floor((x - chartHitMap.padL) / chartHitMap.step);
+        return Math.max(chartHitMap.startIdx, Math.min(chartHitMap.endIdx, chartHitMap.startIdx + offset));
+      };
+
+      canvas.addEventListener('mousemove', (e) => {
+        const bi = idxFromClientX(e.clientX);
+        if (bi !== state.hoverBarIdx) {
+          state.hoverBarIdx = bi;
+          drawKlineCanvas();
+        }
+      });
+      canvas.addEventListener('mouseleave', () => {
+        state.hoverBarIdx = null;
+        drawKlineCanvas();
+      });
+      canvas.addEventListener('click', (e) => {
+        const bi = idxFromClientX(e.clientX);
+        if (bi !== null) {
+          const ds = MARKET_BUNDLE.indices[getActiveKey()];
+          const clickedDate = ds.bars[bi][0];
+          state.selectedDate = clickedDate;
+          const m = MILESTONE_DATES.find(x => x.date === clickedDate);
+          state.reviewKey = m ? (m.reviewKey || m.date) : clickedDate;
+          renderAll();
+        }
+      });
+
+      document.getElementById('btnRunEveningSim').addEventListener('click', openAndRunSimulator);
+      document.getElementById('btnCloseSimModal').addEventListener('click', () => {
+        document.getElementById('simModal').classList.add('hidden');
+      });
+      document.getElementById('btnSimConfirm').addEventListener('click', () => {
+        state.selectedDate = LATEST_DATE;
+        state.reviewKey = LATEST_DATE;
+        state.eveningLatestSimulated = true;
+        document.getElementById('simModal').classList.add('hidden');
+        switchMainTab('dashboard');
+        showToast('已定位至最新交易日记录');
+      });
+      document.getElementById('btnSimApply1210').addEventListener('click', () => {
+        const prevAlignedKey = Object.keys(EVENING_REVIEWS).find(k => EVENING_REVIEWS[k] && EVENING_REVIEWS[k].status === 'aligned') || '2026-12-10';
+        state.selectedDate = prevAlignedKey;
+        state.reviewKey = prevAlignedKey;
+        document.getElementById('simModal').classList.add('hidden');
+        switchMainTab('dashboard');
+      });
+
+      document.getElementById('btnCopyJson').addEventListener('click', () => {
+        const txt = document.getElementById('liveJsonPre').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => showToast('JSON 已复制')).catch(() => fallbackCopy(txt));
+        } else {
+          fallbackCopy(txt);
+        }
+      });
+
+      const setLedgerFilter = (flt, activeId) => {
+        state.ledgerFilter = flt;
+        ['ledgerFilterAll', 'ledgerFilterRisk', 'ledgerFilterBull'].forEach(id => {
+          document.getElementById(id).classList.toggle('is-active', id === activeId);
+        });
+        renderLedgerTable();
+      };
+      document.getElementById('ledgerFilterAll').addEventListener('click', () => setLedgerFilter('all', 'ledgerFilterAll'));
+      document.getElementById('ledgerFilterRisk').addEventListener('click', () => setLedgerFilter('risk', 'ledgerFilterRisk'));
+      document.getElementById('ledgerFilterBull').addEventListener('click', () => setLedgerFilter('bull', 'ledgerFilterBull'));
+
+      window.addEventListener('resize', () => {
+        if (state.activeTab === 'dashboard') drawKlineCanvas();
+      });
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('JSON 已复制');
+      } catch (e) {
+        showToast('请手动复制');
+      }
+      document.body.removeChild(ta);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initEvents();
+      renderAll();
+    });
+  </script>
+</body>
+</html>

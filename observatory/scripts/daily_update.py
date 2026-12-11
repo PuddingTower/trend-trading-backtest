@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+"""
+耿鬼趋势观测台 · 每日收盘行情与晚 22:00 B 站复盘同步构建器 (daily_update.py)
+==========================================================================
+1. --sync-market : 同步同花顺全A(沪深) 883421 (合并 last.js + today.js)、883957、
+                   腾讯日K (000001.SH / 399635.SZ / 000681.SH / 000979.SH)
+                   与新浪十大商品期货主力连续等权指数 (COMM-10) 至 market_bundle.json
+2. --check-bili  : 检查 B 站 UP 主 趋势耿鬼 (UID: 3546761960360178) 最新投稿，
+                   自动调用 bili_agent_toolkit 提取高清分镜关键帧、热评置顶与弹幕
+3. --apply-review: 将当日三系统子 Agent 评估与晚间视频提炼 JSON 写入 reviews_bundle.json
+4. --build       : 将 market_bundle.json + reviews_bundle.json 编译注入静态单页
+                   genggui.html 与 observatory/index.html（零后端，GitHub Pages 秒开）
+"""
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import pathlib
+import sys
+import time
+import urllib.parse
+import requests
+
+GOOGLE_AGENT_UA = (
+    "Mozilla/5.0 (compatible; Google-Agent; "
+    "+https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
+)
+GENGGUI_UID = "3546761960360178"
+
+SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
+OBS_DIR = SCRIPT_DIR.parent
+REPO_ROOT = OBS_DIR.parent
+MARKET_JSON = OBS_DIR / "data" / "market_bundle.json"
+REVIEWS_JSON = OBS_DIR / "data" / "reviews_bundle.json"
+SHELL_HTML = SCRIPT_DIR / "app_shell.html"
+OUT_ROOT_HTML = REPO_ROOT / "genggui.html"
+OUT_SUB_HTML = OBS_DIR / "index.html"
+
+SINA_FUT_TEN = ["AU0", "AG0", "CU0", "AL0", "RB0", "I0", "SC0", "TA0", "M0", "CF0"]
+SINA_SNAP_SIX = [
+    ("AU0", "沪金连续"),
+    ("AG0", "沪银连续"),
+    ("CU0", "沪铜连续"),
+    ("SC0", "原油连续"),
+    ("RB0", "螺纹连续"),
+    ("M0", "豆粕连续"),
+]
+
+
+def fetch_ths_daily(code: str, start_ymd: str = "20260415") -> list:
+    """拉取同花顺指数日K并合并 today.js，确保 15:00 收盘后拿到当日最终 K 线。"""
+    s = requests.Session()
+    s.headers.update({"User-Agent": GOOGLE_AGENT_UA, "Referer": "https://q.10jqka.com.cn/"})
+    bmap = {}
+    for seg in ("2026", "last"):
+        r = s.get(f"https://d.10jqka.com.cn/v4/line/48_{code}/01/{seg}.js", timeout=12)
+        if r.status_code == 200 and "(" in r.text:
+            jd = json.loads(r.text[r.text.find("(") + 1 : r.text.rfind(")")])
+            for row in (jd.get("data") or "").split(";"):
+                if not row:
+                    continue
+                p = row.split(",")
+                if len(p) >= 6 and p[0] >= start_ymd:
+                    d = f"{p[0][:4]}-{p[0][4:6]}-{p[0][6:8]}"
+                    bmap[d] = [
+                        d,
+                        round(float(p[1]), 2),
+                        round(float(p[2]), 2),
+                        round(float(p[3]), 2),
+                        round(float(p[4]), 2),
+                        round(float(p[5]) / 1e8, 2),
+                    ]
+    rt = s.get(f"https://d.10jqka.com.cn/v4/line/48_{code}/01/today.js", timeout=12)
+    if rt.status_code == 200 and "(" in rt.text:
+        tjd = json.loads(rt.text[rt.text.find("(") + 1 : rt.text.rfind(")")]).get(f"48_{code}", {})
+        raw_dt = str(tjd.get("1") or "")
+        if len(raw_dt) == 8 and raw_dt >= start_ymd and tjd.get("11"):
+            d = f"{raw_dt[:4]}-{raw_dt[4:6]}-{raw_dt[6:8]}"
+            bmap[d] = [
+                d,
+                round(float(tjd["7"]), 2),
+                round(float(tjd["8"]), 2),
+                round(float(tjd["9"]), 2),
+                round(float(tjd["11"]), 2),
+                round(float(tjd.get("13") or 0) / 1e8, 2),
+            ]
+    return [bmap[k] for k in sorted(bmap.keys())]
+
+
+def fetch_tencent_daily(sym: str, start_iso: str = "2026-04-15") -> list:
+    """拉取腾讯日K (sh000001 / sz399635 / sh000681 / sh000979)。"""
+    r = requests.get(
+        f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={sym},day,,,320,",
+        headers={"User-Agent": GOOGLE_AGENT_UA},
+        timeout=12,
+    )
+    r.raise_for_status()
+    data = r.json().get("data", {}).get(sym, {})
+    rows = data.get("day") or data.get("qfqday") or []
+    out = []
+    for row in rows:
+        if len(row) >= 6 and row[0] >= start_iso:
+            # Tencent index volume is in 手 or 万手 depending on index; normalize to 亿/千万 scale consistent with bundle
+            vol = round(float(row[5]) / 1e6, 2)
+            out.append([
+                row[0],
+                round(float(row[1]), 2),
+                round(float(row[3]), 2),
+                round(float(row[4]), 2),
+                round(float(row[2]), 2),
+                vol,
+            ])
+    return out
+
+
+def fetch_sina_futures_bundle(existing_comm_bars: list, start_iso: str = "2026-04-15"):
+    """拉取新浪十大商品主力连续日K，更新等权指数 COMM-10 与六大主力合约快照。"""
+    s = requests.Session()
+    s.headers.update({"User-Agent": GOOGLE_AGENT_UA, "Referer": "https://finance.sina.com.cn/"})
+    series = {}
+    for sym in SINA_FUT_TEN:
+        url = (
+            f"https://stock2.finance.sina.com.cn/futures/api/jsonp.php/"
+            f"var%20_{sym}=/InnerFuturesNewService.getDailyKLine?symbol={sym}"
+        )
+        r = s.get(url, timeout=12)
+        if r.status_code == 200 and "(" in r.text:
+            arr = json.loads(r.text[r.text.find("(") + 1 : r.text.rfind(")")])
+            bmap = {}
+            for item in arr:
+                d = item.get("d", "")
+                if d >= start_iso:
+                    bmap[d] = [
+                        d,
+                        float(item["o"]),
+                        float(item["h"]),
+                        float(item["l"]),
+                        float(item["c"]),
+                        float(item.get("v") or 0),
+                    ]
+            series[sym] = bmap
+
+    # Overlay latest realtime/post-close quote from hq.sinajs.cn if newer date exists
+    nf_list = ",".join(f"nf_{sym}" for sym in SINA_FUT_TEN)
+    hq = s.get(f"https://hq.sinajs.cn/list={nf_list}", timeout=10)
+    if hq.status_code == 200:
+        for line in hq.text.splitlines():
+            if '="' not in line:
+                continue
+            lhs, rhs = line.split('="', 1)
+            sym = lhs.split("nf_")[-1].strip()
+            parts = rhs.rstrip('";').split(",")
+            if sym in series and len(parts) > 17:
+                dt_str = parts[17].strip()
+                o, h, l, c = float(parts[2] or 0), float(parts[3] or 0), float(parts[4] or 0), float(parts[8] or 0)
+                v = float(parts[14] or 0)
+                if dt_str >= start_iso and c > 0:
+                    series[sym][dt_str] = [dt_str, o if o > 0 else c, h if h > 0 else c, l if l > 0 else c, c, v]
+
+    # Build equal-weighted COMM-10 index anchored to existing_comm_bars base
+    existing_map = {b[0]: b for b in existing_comm_bars}
+    all_dates = sorted({d for m in series.values() for d in m.keys() if d >= start_iso})
+    if existing_comm_bars and all_dates:
+        anchor_date = existing_comm_bars[-1][0]
+        anchor_val = existing_comm_bars[-1][4]
+        for idx_d, d in enumerate(all_dates):
+            if d <= anchor_date and d in existing_map:
+                continue
+            prev_d = all_dates[idx_d - 1] if idx_d > 0 else None
+            if not prev_d or prev_d not in existing_map:
+                continue
+            prev_close_idx = existing_map[prev_d][4]
+            rels_o, rels_h, rels_l, rels_c, vol_sum = [], [], [], [], 0.0
+            for sym in SINA_FUT_TEN:
+                if d in series[sym] and prev_d in series[sym] and series[sym][prev_d][4] > 0:
+                    pc = series[sym][prev_d][4]
+                    cur = series[sym][d]
+                    rels_o.append(cur[1] / pc)
+                    rels_h.append(cur[2] / pc)
+                    rels_l.append(cur[3] / pc)
+                    rels_c.append(cur[4] / pc)
+                    vol_sum += cur[5] / 1e5
+            if len(rels_c) >= 6:
+                o_v = round(prev_close_idx * (sum(rels_o) / len(rels_o)), 2)
+                c_v = round(prev_close_idx * (sum(rels_c) / len(rels_c)), 2)
+                h_v = round(max(o_v, c_v, prev_close_idx * (sum(rels_h) / len(rels_h))), 2)
+                l_v = round(min(o_v, c_v, prev_close_idx * (sum(rels_l) / len(rels_l))), 2)
+                existing_map[d] = [d, o_v, h_v, l_v, c_v, round(vol_sum, 2)]
+
+    # Build 6-contract snapshot
+    snaps = []
+    for sym, cname in SINA_SNAP_SIX:
+        sbars = [series[sym][k] for k in sorted(series.get(sym, {}).keys())]
+        if len(sbars) >= 2:
+            cur = sbars[-1]
+            prv = sbars[-2]
+            prior20 = sbars[max(0, len(sbars) - 21) : -1] or sbars[-20:]
+            snaps.append({
+                "sym": sym,
+                "name": cname,
+                "date": cur[0],
+                "close": round(cur[4], 2),
+                "chg": round((cur[4] / prv[4] - 1.0) * 100.0, 2) if prv[4] else 0.0,
+                "hi20": round(max(x[2] for x in prior20), 2),
+                "lo20": round(min(x[3] for x in prior20), 2),
+            })
+
+    return [existing_map[k] for k in sorted(existing_map.keys())], snaps
+
+
+def sync_market_data():
+    bundle = json.loads(MARKET_JSON.read_text(encoding="utf-8"))
+    for ths_code in ("883421", "883957"):
+        bars = fetch_ths_daily(ths_code)
+        if bars:
+            existing = {b[0]: b for b in bundle["indices"][ths_code]["bars"]}
+            for b in bars:
+                existing[b[0]] = b
+            bundle["indices"][ths_code]["bars"] = [existing[k] for k in sorted(existing.keys())]
+
+    for tx_code in ("sh000001", "sz399635", "sh000681", "sh000979"):
+        bars = fetch_tencent_daily(tx_code)
+        if bars:
+            existing = {b[0]: b for b in bundle["indices"][tx_code]["bars"]}
+            for b in bars:
+                if b[0] not in existing or b[0] >= bundle["indices"][tx_code]["bars"][-1][0]:
+                    # Preserve volume unit scale on existing historical bars, update latest bars
+                    existing[b[0]] = b
+            bundle["indices"][tx_code]["bars"] = [existing[k] for k in sorted(existing.keys())]
+
+    comm_bars, snaps = fetch_sina_futures_bundle(bundle["indices"]["comm_fut"]["bars"])
+    if comm_bars:
+        bundle["indices"]["comm_fut"]["bars"] = comm_bars
+    if snaps:
+        bundle["futuresSnap"] = snaps
+
+    bundle["updatedAt"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
+    MARKET_JSON.write_text(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    latest_a = bundle["indices"]["883421"]["bars"][-1]
+    print(f"[sync-market] Updated market_bundle.json -> 883421 latest: {latest_a}")
+
+
+def _wbi_sign(params: dict, img_key: str, sub_key: str) -> dict:
+    mixin_key_enc_tab = [
+        46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49,
+        33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13, 37, 48, 7, 16, 24, 55, 40,
+        61, 26, 17, 0, 1, 60, 51, 30, 4, 22, 25, 54, 21, 56, 59, 6, 63, 57, 62, 11,
+        36, 20, 34, 44, 52,
+    ]
+    raw = img_key + sub_key
+    mixin_key = "".join(raw[i] for i in mixin_key_enc_tab)[:32]
+    signed = dict(params, wts=int(time.time()))
+    signed = dict(sorted(signed.items()))
+    signed = {k: "".join(c for c in str(v) if c not in "!'()*") for k, v in signed.items()}
+    query = urllib.parse.urlencode(signed)
+    signed["w_rid"] = hashlib.md5((query + mixin_key).encode("utf-8")).hexdigest()
+    return signed
+
+
+def check_bilibili_latest(out_dir: str, watch_latest: bool = True) -> dict:
+    """检查 UP 主 趋势耿鬼 (UID: 3546761960360178) 最新视频并提取关键帧与评论。"""
+    out_path = pathlib.Path(out_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+    s = requests.Session()
+    s.headers.update({"User-Agent": GOOGLE_AGENT_UA, "Referer": "https://space.bilibili.com/"})
+    try:
+        spi = s.get("https://api.bilibili.com/x/frontend/finger/spi", timeout=10).json().get("data", {})
+        if "b_3" in spi:
+            s.cookies.set("buvid3", spi["b_3"], domain=".bilibili.com")
+        if "b_4" in spi:
+            s.cookies.set("buvid4", spi["b_4"], domain=".bilibili.com")
+    except Exception:
+        pass
+
+    videos = []
+    # Method 1: Polymer dynamic space feed (defensive JSON check)
+    try:
+        r_feed = s.get(
+            "https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/space",
+            params={"host_mid": GENGGUI_UID},
+            timeout=12,
+        )
+        feed = r_feed.json() if (r_feed.status_code == 200 and r_feed.text.strip().startswith("{")) else {}
+    except Exception:
+        feed = {}
+    for item in (feed.get("data", {}).get("items") or []):
+        major = ((item.get("modules") or {}).get("module_dynamic") or {}).get("major") or {}
+        arc = major.get("archive")
+        if arc and arc.get("bvid"):
+            pub_ts = ((item.get("modules") or {}).get("module_author") or {}).get("pub_ts") or 0
+            pub_bj = (
+                dt.datetime.fromtimestamp(pub_ts, tz=dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+                if pub_ts
+                else ""
+            )
+            videos.append({
+                "bvid": arc["bvid"],
+                "title": arc.get("title", ""),
+                "duration": arc.get("duration_text", ""),
+                "desc": arc.get("desc", ""),
+                "pub_ts": pub_ts,
+                "pub_time_bj": pub_bj,
+            })
+
+    # Fallback Method 2: WBI space arc search & WBI keyword search
+    if not videos:
+        try:
+            r_nav = s.get("https://api.bilibili.com/x/web-interface/nav", timeout=10)
+            nav = (r_nav.json().get("data", {}).get("wbi_img", {}) if r_nav.text.strip().startswith("{") else {})
+            img_k = nav.get("img_url", "").rsplit("/", 1)[-1].split(".")[0]
+            sub_k = nav.get("sub_url", "").rsplit("/", 1)[-1].split(".")[0]
+            if img_k and sub_k:
+                signed = _wbi_sign({"mid": GENGGUI_UID, "ps": 6, "pn": 1, "order": "pubdate"}, img_k, sub_k)
+                r_arc = s.get("https://api.bilibili.com/x/space/wbi/arc/search", params=signed, timeout=12)
+                arc_res = r_arc.json() if (r_arc.status_code == 200 and r_arc.text.strip().startswith("{")) else {}
+            else:
+                arc_res = {}
+        except Exception:
+            arc_res = {}
+            for v in (arc_res.get("data", {}).get("list", {}).get("vlist") or []):
+                pub_ts = v.get("created", 0)
+                pub_bj = dt.datetime.fromtimestamp(pub_ts, tz=dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+                videos.append({
+                    "bvid": v["bvid"],
+                    "title": v.get("title", ""),
+                    "duration": v.get("length", ""),
+                    "desc": v.get("description", ""),
+                    "pub_ts": pub_ts,
+                    "pub_time_bj": pub_bj,
+                })
+
+    result = {"uid": GENGGUI_UID, "checked_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(), "videos": videos[:6]}
+    if watch_latest and videos:
+        sys.path.insert(0, str(SCRIPT_DIR))
+        import bili_agent_toolkit as bat
+
+        latest_bvid = videos[0]["bvid"]
+        watch_dir = out_path / latest_bvid
+        meta = bat.watch_video_headless(latest_bvid, str(watch_dir), max_keyframes=12, user_agent=GOOGLE_AGENT_UA)
+        result["latest_watch"] = meta
+
+    summary_file = out_path / "bili_latest_check.json"
+    summary_file.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[check-bili] Found {len(videos)} videos. Latest: {videos[0] if videos else None}")
+    print(f"[check-bili] Saved details to {summary_file}")
+    return result
+
+
+def apply_daily_review(review_json_path: str):
+    """将当日复盘提炼与三系统子 Agent 观点合并入 reviews_bundle.json。"""
+    payload = json.loads(pathlib.Path(review_json_path).read_text(encoding="utf-8"))
+    rb = json.loads(REVIEWS_JSON.read_text(encoding="utf-8"))
+
+    trade_date = payload["date"]
+    if "eveningReview" in payload:
+        # Put newest first
+        new_er = {trade_date: payload["eveningReview"]}
+        for k, v in rb.get("eveningReviews", {}).items():
+            if k != trade_date:
+                new_er[k] = v
+        rb["eveningReviews"] = new_er
+
+    if "subagentOpinions" in payload:
+        rb.setdefault("subagentOpinions", {})[trade_date] = payload["subagentOpinions"]
+
+    if "auditRow" in payload and payload["auditRow"]:
+        existing_ledger = [r for r in rb.get("auditLedger", []) if r.get("date") != payload["auditRow"].get("date")]
+        rb["auditLedger"] = [payload["auditRow"]] + existing_ledger
+
+    if "syncLogs" in payload and payload["syncLogs"]:
+        rb["lastSyncLogs"] = payload["syncLogs"]
+
+    # Update milestoneDates quick-jump pills (keep top 5)
+    label = payload.get("pillLabel") or f"{trade_date[5:]} 最新复盘"
+    milestones = [m for m in rb.get("milestoneDates", []) if m.get("date") != trade_date]
+    for m in milestones:
+        if "今日收盘" in m.get("label", ""):
+            m["label"] = m["label"].replace("今日收盘", "收盘复盘")
+    rb["milestoneDates"] = [{"date": trade_date, "label": label}] + milestones[:4]
+    rb["updatedAt"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
+
+    REVIEWS_JSON.write_text(json.dumps(rb, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[apply-review] Merged review for {trade_date} into {REVIEWS_JSON}")
+
+
+def build_pages():
+    """将 market_bundle.json 与 reviews_bundle.json 编译注入 genggui.html 与 observatory/index.html。"""
+    shell = SHELL_HTML.read_text(encoding="utf-8")
+    market_raw = MARKET_JSON.read_text(encoding="utf-8").strip()
+    reviews_raw = REVIEWS_JSON.read_text(encoding="utf-8").strip()
+
+    assert "/*__MARKET_BUNDLE_SLOT__*/" in shell, "Missing MARKET_BUNDLE_SLOT in app_shell.html"
+    assert "/*__REVIEWS_BUNDLE_SLOT__*/" in shell, "Missing REVIEWS_BUNDLE_SLOT in app_shell.html"
+
+    html_root = shell.replace("/*__MARKET_BUNDLE_SLOT__*/", f"    const MARKET_BUNDLE = {market_raw};")
+    html_root = html_root.replace("/*__REVIEWS_BUNDLE_SLOT__*/", f"    const REVIEWS_BUNDLE = {reviews_raw};")
+    OUT_ROOT_HTML.write_text(html_root, encoding="utf-8")
+
+    html_sub = html_root.replace('href="assets/favicon.svg"', 'href="../assets/favicon.svg"')
+    html_sub = html_sub.replace('href="index.html"', 'href="../index.html"')
+    OUT_SUB_HTML.write_text(html_sub, encoding="utf-8")
+    print(f"[build] Built {OUT_ROOT_HTML} ({OUT_ROOT_HTML.stat().st_size} bytes) and {OUT_SUB_HTML}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="耿鬼趋势观测台每日同步与静态构建工具")
+    ap.add_argument("--sync-market", action="store_true", help="同步五指数与商品期货最新收盘日K线")
+    ap.add_argument("--check-bili", action="store_true", help="检查趋势耿鬼最新 B 站投稿并提取关键帧")
+    ap.add_argument("--watch-bvid", metavar="BVID", help="直接对指定 BVID 提取 4800x2700 分镜关键帧、热评与弹幕")
+    ap.add_argument("--bili-out", default="/tmp/genggui_bili_check", help="B 站视频分镜与摘要输出目录")
+    ap.add_argument("--no-watch", action="store_true", help="仅列出投稿列表，不下载最新视频分镜")
+    ap.add_argument("--apply-review", metavar="JSON_PATH", help="合并当日视频观点与三系统评估 JSON")
+    ap.add_argument("--build", action="store_true", help="编译生成 genggui.html 与 observatory/index.html")
+    args = ap.parse_args()
+
+    if args.sync_market:
+        sync_market_data()
+    if args.check_bili:
+        check_bilibili_latest(args.bili_out, watch_latest=not args.no_watch)
+    if args.watch_bvid:
+        sys.path.insert(0, str(SCRIPT_DIR))
+        import bili_agent_toolkit as bat
+        out_p = pathlib.Path(args.bili_out) / args.watch_bvid
+        meta = bat.watch_video_headless(args.watch_bvid, str(out_p), max_keyframes=12, user_agent=GOOGLE_AGENT_UA)
+        print(f"[watch-bvid] Extracted keyframes & comments for {args.watch_bvid} -> {out_p}")
+    if args.apply_review:
+        apply_daily_review(args.apply_review)
+    if args.build:
+        build_pages()
+    if not (args.sync_market or args.check_bili or args.watch_bvid or args.apply_review or args.build):
+        ap.print_help()
+
+
+if __name__ == "__main__":
+    main()

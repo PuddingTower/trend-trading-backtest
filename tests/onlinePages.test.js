@@ -171,7 +171,7 @@ test('在线契约 4：shell.html 盲复盘控件齐全且所有静态 getElemen
 });
 
 test('在线契约 5：全站 HTML 无 http:// 混合内容链接且首页演示遵循次根开盘成交', () => {
-  for (const page of ['index.html', 'futures.html', 'ashare.html', 'futures_replay_trader.html', 'trendline_algorithms.html']) {
+  for (const page of ['index.html', 'futures.html', 'ashare.html', 'futures_replay_trader.html', 'trendline_algorithms.html', 'genggui.html']) {
     const html = read(page);
     const badHttp = [...html.matchAll(/(?:href|src)=["'](http:\/\/[^"']+)["']/g)].map(m => m[1]);
     assert.eq(badHttp.length, 0, `${page} 存在不安全的 http:// 资源或外链：${badHttp.join(', ')}`);
