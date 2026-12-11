@@ -1,0 +1,168 @@
+name: Genggui Observatory Auto Publish
+
+on:
+  repository_dispatch:
+    types: [genggui-daily-review]
+  workflow_dispatch:
+    inputs:
+      sync_market_only:
+        description: 'Only sync market K-lines and rebuild pages (no review payload)'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build_and_commit:
+    runs-on: ubuntu-latest
+    outputs:
+      trade_date: ${{ steps.decode.outputs.trade_date }}
+      has_review: ${{ steps.decode.outputs.has_review }}
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 5
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: python -m pip install --disable-pip-version-check requests
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Decode & validate incoming review payload
+        id: decode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PAYLOAD_B64: ${{ github.event.client_payload.review_gz_b64 }}
+          PAYLOAD_RAW: ${{ github.event.client_payload.review_json }}
+          PAYLOAD_DATE: ${{ github.event.client_payload.date }}
+        run: |
+          python - <<'PY'
+          import base64, gzip, json, os, pathlib, re
+
+          out_path = pathlib.Path('/tmp/incoming_review.json')
+          gh_out = pathlib.Path(os.environ['GITHUB_OUTPUT'])
+
+          if os.environ.get('EVENT_NAME') != 'repository_dispatch':
+              print('[decode] Non-dispatch run; skipping incoming review JSON.')
+              with gh_out.open('a', encoding='utf-8') as f:
+                  f.write('has_review=false\n')
+                  f.write('trade_date=manual\n')
+              raise SystemExit(0)
+
+          b64 = (os.environ.get('PAYLOAD_B64') or '').strip()
+          raw = (os.environ.get('PAYLOAD_RAW') or '').strip()
+
+          if b64:
+              raw_bytes = gzip.decompress(base64.b64decode(b64))
+              text = raw_bytes.decode('utf-8')
+          elif raw:
+              text = raw
+          else:
+              raise SystemExit('::error::repository_dispatch missing review_gz_b64 / review_json')
+
+          secret_re = re.compile(r'(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,})')
+          if secret_re.search(text):
+              raise SystemExit('::error::Secret-like token detected in incoming review payload; aborted!')
+
+          data = json.loads(text)
+          trade_date = str(data.get('date') or os.environ.get('PAYLOAD_DATE') or '').strip()
+          if not re.match(r'^\d{4}-\d{2}-\d{2}$', trade_date):
+              raise SystemExit(f'::error::Invalid trade_date in payload: {trade_date!r}')
+          data['date'] = trade_date
+
+          if not ('eveningReview' in data or 'subagentOpinions' in data):
+              raise SystemExit('::error::Payload must contain eveningReview or subagentOpinions')
+
+          out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+          print(f'[decode] Validated review payload for {trade_date} ({out_path.stat().st_size} bytes)')
+          with gh_out.open('a', encoding='utf-8') as f:
+              f.write('has_review=true\n')
+              f.write(f'trade_date={trade_date}\n')
+          PY
+
+      - name: Sync latest market K-lines (best-effort)
+        run: |
+          python observatory/scripts/daily_update.py --sync-market || echo "::warning::Market sync partially failed; relying on payload marketPatch if provided"
+
+      - name: Apply daily review & compile observatory HTML
+        run: |
+          if [ "${{ steps.decode.outputs.has_review }}" = "true" ]; then
+            python observatory/scripts/daily_update.py --apply-review /tmp/incoming_review.json --build
+          else
+            python observatory/scripts/daily_update.py --build
+          fi
+
+      - name: Run full regression test suite
+        run: |
+          out=$(node tests/run.js 2>&1)
+          echo "$out" | tail -n 20
+          if echo "$out" | grep -q " 0 failed"; then
+            echo "All unit tests passed."
+          else
+            echo "::error::Unit tests failed!"
+            exit 1
+          fi
+
+      - name: Secret scan & commit to master
+        run: |
+          python - <<'PY'
+          import re, subprocess, sys
+          diff = subprocess.check_output(['git', 'diff', '--', 'observatory/data/market_bundle.json', 'observatory/data/reviews_bundle.json', 'genggui.html', 'observatory/index.html'], text=True, encoding='utf-8', errors='replace')
+          secret_re = re.compile(r'(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,})')
+          if secret_re.search(diff):
+              sys.exit('::error::Potential secret detected in git diff; refusing to commit!')
+          print('[security] Diff clean (0 secrets).')
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add observatory/data/market_bundle.json observatory/data/reviews_bundle.json genggui.html observatory/index.html
+          if git diff --cached --quiet; then
+            echo "No content changes to commit."
+          else
+            TRADE_DATE="${{ steps.decode.outputs.trade_date }}"
+            git commit -m "chore(observatory): auto-publish ${TRADE_DATE} daily review & market sync"
+            git pull --rebase origin master
+            git push origin master
+          fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+  deploy_pages:
+    needs: build_and_commit
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

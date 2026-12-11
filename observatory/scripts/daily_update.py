@@ -210,36 +210,97 @@ def fetch_sina_futures_bundle(existing_comm_bars: list, start_iso: str = "2026-0
     return [existing_map[k] for k in sorted(existing_map.keys())], snaps
 
 
+SECRET_RE = re.compile(r"(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,})")
+
+
+def _assert_no_secrets(text: str, label: str = "payload"):
+    m = SECRET_RE.search(text or "")
+    if m:
+        raise ValueError(f"[security] Potential secret token detected in {label}; aborting.")
+
+
 def sync_market_data():
     bundle = json.loads(MARKET_JSON.read_text(encoding="utf-8"))
+    ok_sources = 0
     for ths_code in ("883421", "883957"):
-        bars = fetch_ths_daily(ths_code)
-        if bars:
-            existing = {b[0]: b for b in bundle["indices"][ths_code]["bars"]}
-            for b in bars:
-                existing[b[0]] = b
-            bundle["indices"][ths_code]["bars"] = [existing[k] for k in sorted(existing.keys())]
+        try:
+            bars = fetch_ths_daily(ths_code)
+            if bars:
+                existing = {b[0]: b for b in bundle["indices"][ths_code]["bars"]}
+                for b in bars:
+                    existing[b[0]] = b
+                bundle["indices"][ths_code]["bars"] = [existing[k] for k in sorted(existing.keys())]
+                ok_sources += 1
+        except Exception as exc:
+            print(f"[sync-market] WARN ths {ths_code} failed: {exc}", file=sys.stderr)
 
     for tx_code in ("sh000001", "sz399635", "sh000681", "sh000979"):
-        bars = fetch_tencent_daily(tx_code)
-        if bars:
-            existing = {b[0]: b for b in bundle["indices"][tx_code]["bars"]}
-            for b in bars:
-                if b[0] not in existing or b[0] >= bundle["indices"][tx_code]["bars"][-1][0]:
-                    # Preserve volume unit scale on existing historical bars, update latest bars
-                    existing[b[0]] = b
-            bundle["indices"][tx_code]["bars"] = [existing[k] for k in sorted(existing.keys())]
+        try:
+            bars = fetch_tencent_daily(tx_code)
+            if bars:
+                existing = {b[0]: b for b in bundle["indices"][tx_code]["bars"]}
+                for b in bars:
+                    if b[0] not in existing or b[0] >= bundle["indices"][tx_code]["bars"][-1][0]:
+                        # Preserve volume unit scale on existing historical bars, update latest bars
+                        existing[b[0]] = b
+                bundle["indices"][tx_code]["bars"] = [existing[k] for k in sorted(existing.keys())]
+                ok_sources += 1
+        except Exception as exc:
+            print(f"[sync-market] WARN tencent {tx_code} failed: {exc}", file=sys.stderr)
 
-    comm_bars, snaps = fetch_sina_futures_bundle(bundle["indices"]["comm_fut"]["bars"])
-    if comm_bars:
-        bundle["indices"]["comm_fut"]["bars"] = comm_bars
-    if snaps:
-        bundle["futuresSnap"] = snaps
+    try:
+        comm_bars, snaps = fetch_sina_futures_bundle(bundle["indices"]["comm_fut"]["bars"])
+        if comm_bars:
+            bundle["indices"]["comm_fut"]["bars"] = comm_bars
+            ok_sources += 1
+        if snaps:
+            bundle["futuresSnap"] = snaps
+    except Exception as exc:
+        print(f"[sync-market] WARN sina futures failed: {exc}", file=sys.stderr)
 
-    bundle["updatedAt"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
-    MARKET_JSON.write_text(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    if ok_sources > 0:
+        bundle["updatedAt"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
+        MARKET_JSON.write_text(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     latest_a = bundle["indices"]["883421"]["bars"][-1]
-    print(f"[sync-market] Updated market_bundle.json -> 883421 latest: {latest_a}")
+    print(f"[sync-market] Sources ok={ok_sources}/7 -> 883421 latest: {latest_a}")
+
+
+def extract_market_patch(out_path: str, tail_bars: int = 3):
+    """导出各指数最近 N 根 K 线与期货快照，作为跨云端发布的行情兜底补丁。"""
+    bundle = json.loads(MARKET_JSON.read_text(encoding="utf-8"))
+    patch = {
+        "updatedAt": bundle.get("updatedAt"),
+        "indices": {
+            code: (info.get("bars") or [])[-tail_bars:]
+            for code, info in (bundle.get("indices") or {}).items()
+        },
+        "futuresSnap": bundle.get("futuresSnap") or [],
+    }
+    pathlib.Path(out_path).write_text(json.dumps(patch, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[extract-market-patch] Wrote compact market patch ({len(patch['indices'])} indices) -> {out_path}")
+
+
+def _merge_market_patch(patch: dict):
+    """将 review payload 中附带的 marketPatch 合并入 market_bundle.json（用于海外 Runner 行情接口不可达兜底）。"""
+    if not isinstance(patch, dict):
+        return
+    bundle = json.loads(MARKET_JSON.read_text(encoding="utf-8"))
+    merged_bars = 0
+    for code, bars in (patch.get("indices") or {}).items():
+        if code not in bundle.get("indices", {}) or not isinstance(bars, list):
+            continue
+        existing = {b[0]: b for b in bundle["indices"][code]["bars"]}
+        for b in bars:
+            if isinstance(b, list) and len(b) >= 6 and isinstance(b[0], str) and re.match(r"^\d{4}-\d{2}-\d{2}$", b[0]):
+                existing[b[0]] = b
+                merged_bars += 1
+        bundle["indices"][code]["bars"] = [existing[k] for k in sorted(existing.keys())]
+    if isinstance(patch.get("futuresSnap"), list) and patch["futuresSnap"]:
+        bundle["futuresSnap"] = patch["futuresSnap"]
+    if merged_bars > 0 or patch.get("futuresSnap"):
+        bundle["updatedAt"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
+        MARKET_JSON.write_text(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"[apply-review] Merged marketPatch ({merged_bars} bars) into {MARKET_JSON}")
 
 
 def _wbi_sign(params: dict, img_key: str, sub_key: str) -> dict:
@@ -369,8 +430,18 @@ def check_bilibili_latest(out_dir: str, watch_latest: bool = True) -> dict:
 
 
 def apply_daily_review(review_json_path: str):
-    """将当日复盘提炼与三系统子 Agent 观点合并入 reviews_bundle.json。"""
-    payload = json.loads(pathlib.Path(review_json_path).read_text(encoding="utf-8"))
+    """将当日复盘提炼与三系统子 Agent 观点合并入 reviews_bundle.json（可选合并 marketPatch）。"""
+    raw_text = pathlib.Path(review_json_path).read_text(encoding="utf-8")
+    _assert_no_secrets(raw_text, review_json_path)
+    payload = json.loads(raw_text)
+    if not isinstance(payload, dict) or not re.match(r"^\d{4}-\d{2}-\d{2}$", str(payload.get("date") or "")):
+        raise ValueError("review payload must be a JSON object with valid 'date' (YYYY-MM-DD)")
+    if not ("eveningReview" in payload or "subagentOpinions" in payload):
+        raise ValueError("review payload must contain at least 'eveningReview' or 'subagentOpinions'")
+
+    if payload.get("marketPatch"):
+        _merge_market_patch(payload["marketPatch"])
+
     rb = json.loads(REVIEWS_JSON.read_text(encoding="utf-8"))
 
     trade_date = payload["date"]
@@ -432,11 +503,14 @@ def main():
     ap.add_argument("--bili-out", default="/tmp/genggui_bili_check", help="B 站视频分镜与摘要输出目录")
     ap.add_argument("--no-watch", action="store_true", help="仅列出投稿列表，不下载最新视频分镜")
     ap.add_argument("--apply-review", metavar="JSON_PATH", help="合并当日视频观点与三系统评估 JSON")
+    ap.add_argument("--extract-market-patch", metavar="OUT_JSON", help="导出最新 3 根日K与期货快照的轻量兜底补丁 JSON")
     ap.add_argument("--build", action="store_true", help="编译生成 genggui.html 与 observatory/index.html")
     args = ap.parse_args()
 
     if args.sync_market:
         sync_market_data()
+    if args.extract_market_patch:
+        extract_market_patch(args.extract_market_patch)
     if args.check_bili:
         check_bilibili_latest(args.bili_out, watch_latest=not args.no_watch)
     if args.watch_bvid:
@@ -449,7 +523,7 @@ def main():
         apply_daily_review(args.apply_review)
     if args.build:
         build_pages()
-    if not (args.sync_market or args.check_bili or args.watch_bvid or args.apply_review or args.build):
+    if not (args.sync_market or args.extract_market_patch or args.check_bili or args.watch_bvid or args.apply_review or args.build):
         ap.print_help()
 
 
