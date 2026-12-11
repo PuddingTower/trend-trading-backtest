@@ -34,6 +34,7 @@ OBS_DIR = SCRIPT_DIR.parent
 REPO_ROOT = OBS_DIR.parent
 MARKET_JSON = OBS_DIR / "data" / "market_bundle.json"
 REVIEWS_JSON = OBS_DIR / "data" / "reviews_bundle.json"
+SECTORS_JSON = OBS_DIR / "data" / "sectors_bundle.json"
 SHELL_HTML = SCRIPT_DIR / "app_shell.html"
 OUT_ROOT_HTML = REPO_ROOT / "genggui.html"
 OUT_SUB_HTML = OBS_DIR / "index.html"
@@ -263,6 +264,60 @@ def sync_market_data():
         MARKET_JSON.write_text(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     latest_a = bundle["indices"]["883421"]["bars"][-1]
     print(f"[sync-market] Sources ok={ok_sources}/7 -> 883421 latest: {latest_a}")
+    if not getattr(sync_market_data, "_skip_auto_sectors", False):
+        try:
+            sync_sectors_data()
+        except Exception as exc:
+            print(f"[sync-market] WARN auto sync_sectors_data failed: {exc}", file=sys.stderr)
+
+
+
+
+def _load_sectors_scanner():
+    sys.path.insert(0, str(SCRIPT_DIR))
+    import sectors_scanner as ss
+    return ss
+
+
+def sync_sectors_data():
+    ss = _load_sectors_scanner()
+    ss.run_full_sync(
+        out_json_path=SECTORS_JSON,
+        market_json_path=MARKET_JSON,
+        reviews_json_path=REVIEWS_JSON,
+    )
+
+
+def align_sectors_with_review():
+    if not SECTORS_JSON.exists():
+        return
+    ss = _load_sectors_scanner()
+    ss.run_align_review(
+        sectors_json_path=SECTORS_JSON,
+        reviews_json_path=REVIEWS_JSON,
+    )
+
+
+def extract_sectors_patch(out_path: str, tail_bars: int = 2):
+    if not SECTORS_JSON.exists():
+        raise FileNotFoundError(f"{SECTORS_JSON} does not exist; run --sync-sectors first.")
+    ss = _load_sectors_scanner()
+    ss.extract_sectors_patch(
+        out_patch_path=out_path,
+        sectors_json_path=SECTORS_JSON,
+        tail_bars=tail_bars,
+    )
+
+
+def _merge_sectors_patch(patch: dict):
+    if not isinstance(patch, dict):
+        return
+    try:
+        ss = _load_sectors_scanner()
+        ss.merge_sectors_patch(patch, SECTORS_JSON, REVIEWS_JSON)
+        print(f"[apply-review] Merged sectorsPatch into {SECTORS_JSON}")
+    except Exception as exc:
+        print(f"[apply-review] WARN merging sectorsPatch failed: {exc}", file=sys.stderr)
 
 
 def extract_market_patch(out_path: str, tail_bars: int = 3):
@@ -436,11 +491,13 @@ def apply_daily_review(review_json_path: str):
     payload = json.loads(raw_text)
     if not isinstance(payload, dict) or not re.match(r"^\d{4}-\d{2}-\d{2}$", str(payload.get("date") or "")):
         raise ValueError("review payload must be a JSON object with valid 'date' (YYYY-MM-DD)")
-    if not ("eveningReview" in payload or "subagentOpinions" in payload):
+    if not any(k in payload for k in ("eveningReview", "subagentOpinions", "sectorsPatch", "marketPatch")):
         raise ValueError("review payload must contain at least 'eveningReview' or 'subagentOpinions'")
 
     if payload.get("marketPatch"):
         _merge_market_patch(payload["marketPatch"])
+    if payload.get("sectorsPatch"):
+        _merge_sectors_patch(payload["sectorsPatch"])
 
     rb = json.loads(REVIEWS_JSON.read_text(encoding="utf-8"))
 
@@ -474,6 +531,11 @@ def apply_daily_review(review_json_path: str):
 
     REVIEWS_JSON.write_text(json.dumps(rb, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[apply-review] Merged review for {trade_date} into {REVIEWS_JSON}")
+    if "eveningReview" in payload and SECTORS_JSON.exists():
+        try:
+            align_sectors_with_review()
+        except Exception as exc:
+            print(f"[apply-review] WARN align_sectors_with_review failed: {exc}", file=sys.stderr)
 
 
 def build_pages():
@@ -481,12 +543,25 @@ def build_pages():
     shell = SHELL_HTML.read_text(encoding="utf-8")
     market_raw = MARKET_JSON.read_text(encoding="utf-8").strip()
     reviews_raw = REVIEWS_JSON.read_text(encoding="utf-8").strip()
+    if SECTORS_JSON.exists():
+        sectors_raw = SECTORS_JSON.read_text(encoding="utf-8").strip()
+    else:
+        sectors_raw = json.dumps(
+            {"tradeDate": "", "sectors": [], "sectorBars": {}, "stockPool": [], "stockBars": {}, "summary": {}},
+            ensure_ascii=False,
+        )
+
+    _assert_no_secrets(market_raw, "market_bundle.json")
+    _assert_no_secrets(reviews_raw, "reviews_bundle.json")
+    _assert_no_secrets(sectors_raw, "sectors_bundle.json")
 
     assert "/*__MARKET_BUNDLE_SLOT__*/" in shell, "Missing MARKET_BUNDLE_SLOT in app_shell.html"
     assert "/*__REVIEWS_BUNDLE_SLOT__*/" in shell, "Missing REVIEWS_BUNDLE_SLOT in app_shell.html"
+    assert "/*__SECTORS_BUNDLE_SLOT__*/" in shell, "Missing SECTORS_BUNDLE_SLOT in app_shell.html"
 
     html_root = shell.replace("/*__MARKET_BUNDLE_SLOT__*/", f"    let MARKET_BUNDLE = {market_raw};")
     html_root = html_root.replace("/*__REVIEWS_BUNDLE_SLOT__*/", f"    let REVIEWS_BUNDLE = {reviews_raw};")
+    html_root = html_root.replace("/*__SECTORS_BUNDLE_SLOT__*/", f"    let SECTORS_BUNDLE = {sectors_raw};")
     OUT_ROOT_HTML.write_text(html_root, encoding="utf-8")
 
     html_sub = html_root.replace('href="assets/favicon.svg"', 'href="../assets/favicon.svg"')
@@ -503,6 +578,9 @@ def build_pages():
 def main():
     ap = argparse.ArgumentParser(description="耿鬼趋势观测台每日同步与静态构建工具")
     ap.add_argument("--sync-market", action="store_true", help="同步五指数与商品期货最新收盘日K线")
+    ap.add_argument("--sync-sectors", action="store_true", help="扫描同花顺全二级行业划线与强势板块成分股 B/S 信号")
+    ap.add_argument("--align-sectors", action="store_true", help="将已有行业数据包与最新晚间视频点名板块重新对齐")
+    ap.add_argument("--extract-sectors-patch", metavar="OUT_JSON", help="导出同花顺二级行业与个股信号轻量兜底补丁 JSON")
     ap.add_argument("--check-bili", action="store_true", help="检查趋势耿鬼最新 B 站投稿并提取关键帧")
     ap.add_argument("--watch-bvid", metavar="BVID", help="直接对指定 BVID 提取 4800x2700 分镜关键帧、热评与弹幕")
     ap.add_argument("--bili-out", default="/tmp/genggui_bili_check", help="B 站视频分镜与摘要输出目录")
@@ -513,7 +591,14 @@ def main():
     args = ap.parse_args()
 
     if args.sync_market:
+        sync_market_data._skip_auto_sectors = bool(args.sync_sectors)
         sync_market_data()
+    if args.sync_sectors:
+        sync_sectors_data()
+    if args.align_sectors:
+        align_sectors_with_review()
+    if args.extract_sectors_patch:
+        extract_sectors_patch(args.extract_sectors_patch)
     if args.extract_market_patch:
         extract_market_patch(args.extract_market_patch)
     if args.check_bili:
@@ -528,7 +613,7 @@ def main():
         apply_daily_review(args.apply_review)
     if args.build:
         build_pages()
-    if not (args.sync_market or args.extract_market_patch or args.check_bili or args.watch_bvid or args.apply_review or args.build):
+    if not (args.sync_market or args.sync_sectors or args.align_sectors or args.extract_market_patch or args.extract_sectors_patch or args.check_bili or args.watch_bvid or args.apply_review or args.build):
         ap.print_help()
 
 

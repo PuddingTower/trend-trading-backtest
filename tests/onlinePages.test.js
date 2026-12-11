@@ -216,3 +216,20 @@ test('在线契约 6：耿鬼趋势观测台 PWA 清单、iPad 主屏图标与 S
   }
   assert.eq(missingIds.length, 0, 'genggui.html 存在悬空 getElementById：' + missingIds.join(', '));
 });
+
+test('在线契约 7：genggui.html 同花顺二级行业划线与个股 B/S 点工作台接线及 PWA 缓存完整', () => {
+  const genggui = read('genggui.html');
+  const sw = read('sw-genggui.js');
+  for (const id of [
+    'sectionSectorsWorkbench', 'sectorFilterBar', 'sectorSearchInput', 'sectorListContainer',
+    'sectorKlineCanvas', 'sectorVerdictGrid', 'sectionStocksWorkbench', 'stockSignalFilterBar',
+    'stockSearchInput', 'stockListContainer', 'stockKlineCanvas', 'stockTradeParamsStrip'
+  ]) {
+    assert.ok(genggui.includes(`id="${id}"`), `genggui.html 缺少工作台关键节点 #${id}`);
+  }
+  assert.ok(genggui.includes('let SECTORS_BUNDLE ='), 'genggui.html 必须静态注入 let SECTORS_BUNDLE 支持离线与热刷新');
+  assert.ok(sw.includes('sectors_bundle.json'), 'sw-genggui.js 必须纳入 sectors_bundle.json 的预缓存与 Network-First 策略');
+  for (const sig of ['data-stk-flt="B1"', 'data-stk-flt="B2"', 'data-stk-flt="PRE_B"', 'data-stk-flt="S"']) {
+    assert.ok(genggui.includes(sig), `genggui.html 缺少个股信号过滤项 ${sig}`);
+  }
+});

@@ -382,6 +382,64 @@
         transition-duration: 0.01ms !important;
       }
     }
+
+    #sectorKlineCanvas, #stockKlineCanvas {
+      touch-action: pan-y;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .sig-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1.15rem;
+      white-space: nowrap;
+    }
+    .sig-b1 { background-color: var(--up); color: #FFFFFF; border: 1px solid var(--up); }
+    .sig-b2 { background-color: var(--up-soft); color: var(--up); border: 1px solid var(--up); }
+    .sig-preb { background-color: var(--warn-soft); color: var(--warn); border: 1px dashed var(--warn); }
+    .sig-s { background-color: var(--down-soft); color: var(--down); border: 1px solid var(--down); }
+    .sig-video { background-color: var(--trendline-soft); color: var(--trendline); border: 1px solid var(--trendline); }
+
+    .list-row-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      background-color: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 140ms ease-out, border-color 140ms ease-out;
+    }
+    .list-row-btn:hover {
+      background-color: var(--surface-1);
+      border-color: var(--border-strong);
+    }
+    .list-row-btn.is-selected {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .search-input {
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      line-height: 1.25rem;
+      color: var(--text-primary);
+      background-color: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      width: 176px;
+    }
+    .search-input:focus {
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -403,6 +461,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <nav aria-label="页面切换" class="seg-bar">
           <button id="tabBtnDashboard" type="button" class="seg-item is-active">今日盘面</button>
+          <button id="tabBtnJumpSectors" type="button" class="seg-item">行业划线与个股 B 点</button>
           <button id="tabBtnSkills" type="button" class="seg-item">系统参数 JSON</button>
           <button id="tabBtnLedger" type="button" class="seg-item">历史信号台账</button>
         </nav>
@@ -501,6 +560,125 @@
         <div class="lg:col-span-5 panel-card p-5 space-y-4">
           <div id="eveningVideoPanel" class="space-y-4"></div>
           <div id="truthComparePanel" class="pt-4 border-t border-line space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- WORKBENCH A: Tonghuashun Secondary Industry Indices (881xxx) 3-System Auto-Lines & Nine-Grid -->
+      <section id="sectionSectorsWorkbench" class="panel-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+          <div class="flex flex-wrap items-baseline gap-2.5">
+            <h2 style="font-weight: 500;" class="text-base font-medium text-main">同花顺二级行业指数划线</h2>
+            <span id="sectorsMetaSummary" class="text-xs mono tabular-nums text-sub"></span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="seg-bar flex-wrap" id="sectorFilterBar">
+              <button type="button" data-sec-flt="all" class="seg-item is-active">全部行业</button>
+              <button type="button" data-sec-flt="g56" class="seg-item">5号/6号 蓄势</button>
+              <button type="button" data-sec-flt="g89" class="seg-item">8号/9号 突破</button>
+              <button type="button" data-sec-flt="video" class="seg-item">耿鬼点名</button>
+              <button type="button" data-sec-flt="hasB" class="seg-item">含个股 B 点</button>
+            </div>
+            <label for="sectorSearchInput" class="sr-only">搜索同花顺二级行业</label>
+            <input id="sectorSearchInput" type="search" placeholder="搜行业或 881 代码" class="search-input" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 space-y-2">
+            <div class="flex items-center justify-between text-xs text-sub px-1">
+              <span id="sectorListCountLabel" class="mono tabular-nums"></span>
+              <span>15:15 收盘划线 · 22:00 视频对齐</span>
+            </div>
+            <div id="sectorListContainer" class="space-y-2 max-h-[500px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="lg:col-span-7 space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 style="font-weight: 500;" id="sectorChartTitle" class="text-sm font-semibold text-main">同花顺二级行业</h3>
+                  <span id="sectorCellChip" class="status-chip chip-neutral mono tabular-nums"></span>
+                  <span id="sectorVideoChip" class="hidden sig-badge sig-video"></span>
+                </div>
+                <div id="sectorOhlcReadout" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mono tabular-nums text-sub"></div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btnSecLog" type="button" class="ctrl-btn is-on">对数坐标</button>
+                <button id="btnSecPLine" type="button" class="ctrl-btn is-on">1.0 高压线</button>
+                <button id="btnSecLevels" type="button" class="ctrl-btn is-on">关键位/缺口</button>
+                <button id="btnSecBox20" type="button" class="ctrl-btn is-on">3.0 20日箱体</button>
+                <button id="btnSecMA" type="button" class="ctrl-btn is-on">MA5/60</button>
+              </div>
+            </div>
+
+            <div class="relative w-full h-[320px] sm:h-[350px] select-none rounded-lg border border-line overflow-hidden" style="background-color: var(--surface-0);">
+              <canvas id="sectorKlineCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+            </div>
+
+            <div id="sectorVerdictGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+            <div id="sectorVideoNoteBox" class="hidden panel-surface p-3 text-xs space-y-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- WORKBENCH B: Penetrated Constituent Stock B1 / B2 / Pre-B / S Signal Highlighter -->
+      <section id="sectionStocksWorkbench" class="panel-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+          <div class="flex flex-wrap items-baseline gap-2.5">
+            <h2 style="font-weight: 500;" class="text-base font-medium text-main">强势板块个股信号高亮</h2>
+            <span id="stocksMetaSummary" class="text-xs mono tabular-nums text-sub">前复权日线 · 收盘价确认</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="seg-bar flex-wrap" id="stockSignalFilterBar">
+              <button type="button" data-stk-flt="ALL" class="seg-item is-active">全部信号</button>
+              <button type="button" data-stk-flt="B1" class="seg-item">B1 右侧突破</button>
+              <button type="button" data-stk-flt="B2" class="seg-item">B2 破底翻 S→B</button>
+              <button type="button" data-stk-flt="PRE_B" class="seg-item">Pre-B #5临界</button>
+              <button type="button" data-stk-flt="S" class="seg-item">S 破位警示</button>
+            </div>
+            <button id="btnFilterBySelectedSector" type="button" class="ctrl-btn">仅看当前选中行业</button>
+            <label for="stockSearchInput" class="sr-only">搜索成分股名称或代码</label>
+            <input id="stockSearchInput" type="search" placeholder="搜股票/代码/行业" class="search-input" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 space-y-2">
+            <div class="flex items-center justify-between text-xs text-sub px-1">
+              <span id="stockListCountLabel" class="mono tabular-nums"></span>
+              <span id="stockSectorScopeLabel" class="text-sub">范围：全部入选板块</span>
+            </div>
+            <div id="stockListContainer" class="space-y-2 max-h-[520px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="lg:col-span-7 space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 style="font-weight: 500;" id="stockChartTitle" class="text-sm font-semibold text-main">成分股前复权 K 线</h3>
+                  <span id="stockSignalBadge" class="sig-badge sig-b1"></span>
+                  <span id="stockBoardLotBadge" class="status-chip chip-neutral mono tabular-nums"></span>
+                </div>
+                <div id="stockOhlcReadout" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mono tabular-nums text-sub"></div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btnStkLog" type="button" class="ctrl-btn is-on">对数坐标</button>
+                <button id="btnStkLines" type="button" class="ctrl-btn is-on">高压线/箱体</button>
+                <button id="btnStkStops" type="button" class="ctrl-btn is-on">触发/止损/心魔位</button>
+              </div>
+            </div>
+
+            <div class="relative w-full h-[320px] sm:h-[350px] select-none rounded-lg border border-line overflow-hidden" style="background-color: var(--surface-0);">
+              <canvas id="stockKlineCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+            </div>
+
+            <div id="stockTradeParamsStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+            <div id="stockSysVerdictBox" class="panel-surface p-3 text-xs text-main leading-relaxed"></div>
+          </div>
         </div>
       </section>
     </div>
@@ -638,6 +816,8 @@
 
 /*__REVIEWS_BUNDLE_SLOT__*/
 
+/*__SECTORS_BUNDLE_SLOT__*/
+
     let EVENING_REVIEWS = {};
     let AUDIT_LEDGER = [];
     let MILESTONE_DATES = [];
@@ -646,7 +826,66 @@
     let ALL_A_BARS = [];
     let LATEST_DATE = '';
 
-    function syncDerivedBundleRefs(marketObj, reviewsObj) {
+    let NORM_SECTORS = [];
+    let SECTOR_BARS_MAP = {};
+    let NORM_STOCKS = [];
+    let STOCK_BARS_MAP = {};
+
+    function normStock(st) {
+      const stype = st.signalType || st.signal || 'PRE_B';
+      const badgeMap = {
+        B1: { cls: 'sig-b1', txt: 'B1 右侧突破' },
+        B2: { cls: 'sig-b2', txt: 'B2 破底翻 S→B' },
+        PRE_B: { cls: 'sig-preb', txt: 'Pre-B #5临界' },
+        S: { cls: 'sig-s', txt: 'S 破位警示' }
+      };
+      const bm = badgeMap[stype] || badgeMap.PRE_B;
+      const isStar = st.board === 'star' || String(st.code || '').startsWith('688');
+      const lotUnit = st.lotUnit || (isStar ? 200 : 100);
+      const minCash = st.minLotCash || Math.round((st.close || 0) * lotUnit);
+      return Object.assign({}, st, {
+        signalType: stype,
+        badgeCls: bm.cls,
+        badgeTxt: st.signalLabel || bm.txt,
+        isStar,
+        lotUnit,
+        minLotCash: minCash
+      });
+    }
+
+    function syncSectorsBundleRefs(sectorsObj) {
+      if (sectorsObj && typeof sectorsObj === 'object') {
+        SECTORS_BUNDLE = sectorsObj;
+      }
+      const rawSec = (typeof SECTORS_BUNDLE !== 'undefined' && Array.isArray(SECTORS_BUNDLE.sectors)) ? SECTORS_BUNDLE.sectors : [];
+      const rawStk = (typeof SECTORS_BUNDLE !== 'undefined' && Array.isArray(SECTORS_BUNDLE.stockPool)) ? SECTORS_BUNDLE.stockPool : [];
+      SECTOR_BARS_MAP = (typeof SECTORS_BUNDLE !== 'undefined' && SECTORS_BUNDLE.sectorBars) ? SECTORS_BUNDLE.sectorBars : {};
+      STOCK_BARS_MAP = (typeof SECTORS_BUNDLE !== 'undefined' && SECTORS_BUNDLE.stockBars) ? SECTORS_BUNDLE.stockBars : {};
+      NORM_STOCKS = rawStk.map(normStock);
+      const sigBySec = {};
+      NORM_STOCKS.forEach(st => {
+        const sc = st.sectorCode || '';
+        if (!sc) return;
+        if (!sigBySec[sc]) sigBySec[sc] = { B1: 0, B2: 0, PRE_B: 0, S: 0 };
+        if (sigBySec[sc][st.signalType] !== undefined) sigBySec[sc][st.signalType] += 1;
+      });
+      NORM_SECTORS = rawSec.map(s => {
+        const sigs = sigBySec[s.code] || s.stockSignals || s.signalCounts || { B1: 0, B2: 0, PRE_B: 0, S: 0 };
+        const vm = s.videoMention || { mentioned: false };
+        const s1 = s.sys1 || {};
+        const s2 = s.sys2 || {};
+        const s3 = s.sys3 || {};
+        return Object.assign({}, s, {
+          stockSignals: { B1: sigs.B1 || 0, B2: sigs.B2 || 0, PRE_B: sigs.PRE_B || 0, S: sigs.S || 0 },
+          videoMention: vm,
+          sys1Norm: { title: s1.title || s1.verdict || '结构观察', chip: s1.chip || 'chip-neutral', text: s1.text || s1.note || '' },
+          sys2Norm: { title: s2.title || s2.verdict || s.cellLabel || '', chip: s2.chip || 'chip-neutral', text: s2.text || s2.note || '' },
+          sys3Norm: { title: s3.title || s3.verdict || '20日箱体', chip: s3.chip || 'chip-neutral', text: s3.text || s3.note || '' }
+        });
+      });
+    }
+
+    function syncDerivedBundleRefs(marketObj, reviewsObj, sectorsObj) {
       if (marketObj && marketObj.indices && marketObj.indices['883421']) {
         MARKET_BUNDLE = marketObj;
       }
@@ -660,8 +899,9 @@
       LAST_SYNC_LOGS = REVIEWS_BUNDLE.lastSyncLogs || [];
       ALL_A_BARS = MARKET_BUNDLE.indices['883421'].bars;
       LATEST_DATE = ALL_A_BARS[ALL_A_BARS.length - 1][0];
+      syncSectorsBundleRefs(sectorsObj || (typeof SECTORS_BUNDLE !== 'undefined' ? SECTORS_BUNDLE : null));
     }
-    syncDerivedBundleRefs(MARKET_BUNDLE, REVIEWS_BUNDLE);
+    syncDerivedBundleRefs(MARKET_BUNDLE, REVIEWS_BUNDLE, typeof SECTORS_BUNDLE !== 'undefined' ? SECTORS_BUNDLE : null);
 
     const state = {
       activeTab: 'dashboard',
@@ -677,7 +917,24 @@
       zoomBars: 60,
       hoverBarIdx: null,
       eveningLatestSimulated: false,
-      ledgerFilter: 'all'
+      ledgerFilter: 'all',
+      sectorFilter: 'all',
+      sectorQuery: '',
+      selectedSectorCode: (NORM_SECTORS.find(s => (s.stockSignals.B1 + s.stockSignals.B2) > 0) || NORM_SECTORS[0] || {}).code || '',
+      secLogScale: true,
+      secShowPLine: true,
+      secShowLevels: true,
+      secShowBox20: true,
+      secShowMA: true,
+      secHoverIdx: null,
+      stockSignalFilter: 'ALL',
+      stockOnlySelectedSector: false,
+      stockQuery: '',
+      selectedStockCode: (NORM_STOCKS.find(s => s.signalType === 'B1' || s.signalType === 'B2') || NORM_STOCKS[0] || {}).code || '',
+      stkLogScale: true,
+      stkShowLines: true,
+      stkShowStops: true,
+      stkHoverIdx: null
     };
 
     function getActiveKey() {
@@ -1621,6 +1878,784 @@
       renderAll();
     }
 
+
+    function getFilteredSectors() {
+      const q = (state.sectorQuery || '').trim().toLowerCase();
+      return NORM_SECTORS.filter(s => {
+        if (q && !(String(s.name).toLowerCase().includes(q) || String(s.code).includes(q))) return false;
+        if (state.sectorFilter === 'g56') return s.cellNo === 5 || s.cellNo === 6;
+        if (state.sectorFilter === 'g89') return s.cellNo === 8 || s.cellNo === 9;
+        if (state.sectorFilter === 'video') return Boolean(s.videoMention && s.videoMention.mentioned);
+        if (state.sectorFilter === 'hasB') return (s.stockSignals.B1 + s.stockSignals.B2 + s.stockSignals.PRE_B) > 0;
+        return true;
+      });
+    }
+
+    function getFilteredStocks() {
+      const q = (state.stockQuery || '').trim().toLowerCase();
+      return NORM_STOCKS.filter(st => {
+        if (state.stockOnlySelectedSector && state.selectedSectorCode && st.sectorCode !== state.selectedSectorCode) return false;
+        if (state.stockSignalFilter !== 'ALL' && st.signalType !== state.stockSignalFilter) return false;
+        if (q && !(String(st.name).toLowerCase().includes(q) || String(st.code).includes(q) || String(st.sectorName || '').toLowerCase().includes(q))) return false;
+        return true;
+      });
+    }
+
+    let secHitMap = { startIdx: 0, endIdx: 0, padL: 12, padR: 72, plotW: 100, step: 6 };
+    let stkHitMap = { startIdx: 0, endIdx: 0, padL: 12, padR: 68, plotW: 100, step: 6 };
+
+    function renderSectorsWorkbench() {
+      const metaEl = document.getElementById('sectorsMetaSummary');
+      if (!metaEl) return;
+      if (!NORM_SECTORS.length) {
+        metaEl.textContent = '暂无行业扫描数据';
+        document.getElementById('sectorListContainer').innerHTML = '<div class="panel-surface p-4 text-xs text-sub">尚未生成同花顺二级行业数据包。</div>';
+        return;
+      }
+
+      const gate = (SECTORS_BUNDLE && SECTORS_BUNDLE.broadGate) || {};
+      const cnt56 = NORM_SECTORS.filter(s => s.cellNo === 5 || s.cellNo === 6).length;
+      const cnt89 = NORM_SECTORS.filter(s => s.cellNo === 8 || s.cellNo === 9).length;
+      const cntVid = NORM_SECTORS.filter(s => s.videoMention && s.videoMention.mentioned).length;
+      metaEl.textContent = `共 ${NORM_SECTORS.length} 个二级行业 · 5/6号 ${cnt56} 个 · 8/9号 ${cnt89} 个 · 视频点名 ${cntVid} 个 · 全A总闸 ${gate.posCap || '≤30%'}`;
+
+      document.querySelectorAll('#sectorFilterBar [data-sec-flt]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-sec-flt') === state.sectorFilter);
+      });
+
+      const filtered = getFilteredSectors();
+      document.getElementById('sectorListCountLabel').textContent = `当前筛选 ${filtered.length} / ${NORM_SECTORS.length} 个行业`;
+
+      if (filtered.length && !filtered.some(s => s.code === state.selectedSectorCode)) {
+        state.selectedSectorCode = filtered[0].code;
+        state.secHoverIdx = null;
+      }
+
+      const listEl = document.getElementById('sectorListContainer');
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="panel-surface p-4 text-xs text-sub">当前筛选条件下无匹配行业，可切换至“全部行业”查看。</div>';
+      } else {
+        listEl.innerHTML = filtered.map(s => {
+          const isSel = s.code === state.selectedSectorCode;
+          const sign = s.chgPct >= 0 ? '+' : '';
+          const cCls = s.chgPct >= 0 ? 'up-val' : 'down-val';
+          const bTotal = s.stockSignals.B1 + s.stockSignals.B2;
+          const preTotal = s.stockSignals.PRE_B;
+          const cellChip = (s.cellNo === 5 || s.cellNo === 6 || s.cellNo === 9) ? 'chip-up' : (s.cellNo === 8 ? 'chip-warn' : 'chip-neutral');
+          const plTxt = s.pLine && typeof s.pLine.distPct === 'number'
+            ? (s.pLine.exited ? `已过高压线 +${Math.abs(s.pLine.distPct).toFixed(1)}%` : `距高压线 ${s.pLine.distPct.toFixed(1)}%`)
+            : '无近端下降线';
+          return `
+            <button type="button" class="list-row-btn ${isSel ? 'is-selected' : ''}" data-sec-code="${s.code}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-sm font-semibold text-main">${s.name}</span>
+                  <span class="text-xs mono tabular-nums text-sub">${s.code}</span>
+                  ${s.videoMention && s.videoMention.mentioned ? '<span class="sig-badge sig-video">耿鬼点名</span>' : ''}
+                  ${bTotal > 0 ? `<span class="sig-badge sig-b1">B点 ×${bTotal}</span>` : ''}
+                  ${bTotal === 0 && preTotal > 0 ? `<span class="sig-badge sig-preb">Pre-B ×${preTotal}</span>` : ''}
+                </div>
+                <span class="text-xs font-semibold mono tabular-nums ${cCls}">${sign}${s.chgPct.toFixed(2)}%</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 mt-1.5 text-xs">
+                <span class="status-chip ${cellChip}">${s.cellLabel || (s.cellNo + '号格')}</span>
+                <span class="mono tabular-nums text-sub">收 ${s.close.toFixed(1)} · ${plTxt}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-sec-code]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedSectorCode = btn.getAttribute('data-sec-code');
+            state.secHoverIdx = null;
+            renderSectorsWorkbench();
+            if (state.stockOnlySelectedSector) renderStocksWorkbench();
+          });
+        });
+      }
+
+      const activeSec = NORM_SECTORS.find(s => s.code === state.selectedSectorCode) || NORM_SECTORS[0];
+      if (!activeSec) return;
+
+      document.getElementById('sectorChartTitle').textContent = `${activeSec.name} (${activeSec.code})`;
+      const cChip = document.getElementById('sectorCellChip');
+      cChip.textContent = activeSec.cellLabel || `${activeSec.cellNo}号格`;
+      cChip.className = `status-chip ${(activeSec.cellNo === 5 || activeSec.cellNo === 6 || activeSec.cellNo === 9) ? 'chip-up' : 'chip-neutral'} mono tabular-nums`;
+
+      const vChip = document.getElementById('sectorVideoChip');
+      const vBox = document.getElementById('sectorVideoNoteBox');
+      if (activeSec.videoMention && activeSec.videoMention.mentioned) {
+        vChip.textContent = `视频点名 · ${activeSec.videoMention.theme || '耿鬼提及'}`;
+        vChip.classList.remove('hidden');
+        vBox.classList.remove('hidden');
+        const bvid = activeSec.videoMention.bvid || '';
+        const stanceLine = [activeSec.videoMention.stance, activeSec.videoMention.align].filter(Boolean).join(' · ');
+        vBox.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold text-main">耿鬼视频板块提及 (${activeSec.videoMention.date || ''})</span>
+            ${bvid ? `<a href="https://www.bilibili.com/video/${bvid}" target="_blank" rel="noopener noreferrer" class="ext-link mono tabular-nums">${bvid} ↗</a>` : ''}
+          </div>
+          <p class="text-sub leading-relaxed">${stanceLine}</p>
+        `;
+      } else {
+        vChip.classList.add('hidden');
+        vBox.classList.add('hidden');
+      }
+
+      document.getElementById('btnSecLog').classList.toggle('is-on', state.secLogScale);
+      document.getElementById('btnSecPLine').classList.toggle('is-on', state.secShowPLine);
+      document.getElementById('btnSecLevels').classList.toggle('is-on', state.secShowLevels);
+      document.getElementById('btnSecBox20').classList.toggle('is-on', state.secShowBox20);
+      document.getElementById('btnSecMA').classList.toggle('is-on', state.secShowMA);
+
+      document.getElementById('sectorVerdictGrid').innerHTML = [
+        { sys: '1.0 主次与关键位', obj: activeSec.sys1Norm },
+        { sys: '2.0 轮回九宫格', obj: activeSec.sys2Norm },
+        { sys: '3.0 20日水平箱体', obj: activeSec.sys3Norm }
+      ].map(item => `
+        <div class="panel-surface p-3 space-y-1">
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="text-xs font-semibold text-main">${item.sys}</span>
+            <span class="status-chip ${item.obj.chip}">${item.obj.title}</span>
+          </div>
+          <p class="text-xs text-sub leading-relaxed">${item.obj.text}</p>
+        </div>
+      `).join('');
+
+      drawSectorKlineCanvas(activeSec);
+    }
+
+    function drawSectorKlineCanvas(sec) {
+      const canvas = document.getElementById('sectorKlineCanvas');
+      if (!canvas || !sec) return;
+      const bars = SECTOR_BARS_MAP[sec.code] || [];
+      if (!bars.length) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 20) return;
+
+      const cBg = readToken('--surface-0', '#FFFFFF');
+      const cGrid = readToken('--grid-line', '#F1F5F9');
+      const cBorder = readToken('--border-subtle', '#E2E8F0');
+      const cMuted = readToken('--text-muted', '#475569');
+      const cAccent = readToken('--accent', '#0F766E');
+      const cAccentSoft = readToken('--accent-soft', '#F0FDFA');
+      const cUp = readToken('--up', '#B91C1C');
+      const cDown = readToken('--down', '#0F766E');
+      const cTrend = readToken('--trendline', '#6D28D9');
+      const cTrendSoft = readToken('--trendline-soft', '#F5F3FF');
+      const cWarn = readToken('--warn', '#92400E');
+      const cWarnSoft = readToken('--warn-soft', '#FFFBEB');
+      const cMa5 = readToken('--ma5-color', '#B45309');
+      const cMa60 = readToken('--ma60-color', '#1D4ED8');
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width, H = rect.height;
+      ctx.fillStyle = cBg;
+      ctx.fillRect(0, 0, W, H);
+
+      const endIdx = bars.length - 1;
+      const startIdx = Math.max(0, endIdx - 79);
+      const visCount = endIdx - startIdx + 1;
+      const padL = 12, padR = 72, padT = 16, padB = 22;
+      const volH = Math.floor((H - padT - padB) * 0.20);
+      const priceH = (H - padT - padB) - volH - 10;
+      const volTop = padT + priceH + 10;
+      const plotW = Math.max(50, W - padL - padR);
+
+      let minP = Infinity, maxP = -Infinity, maxV = 0.01;
+      for (let i = startIdx; i <= endIdx; i++) {
+        if (bars[i][3] < minP) minP = bars[i][3];
+        if (bars[i][2] > maxP) maxP = bars[i][2];
+        if (bars[i][5] > maxV) maxV = bars[i][5];
+      }
+      if (state.secShowBox20 && Array.isArray(sec.box20) && sec.box20.length === 2) {
+        minP = Math.min(minP, sec.box20[0]);
+        maxP = Math.max(maxP, sec.box20[1]);
+      }
+      if (state.secShowPLine && sec.pLine && sec.pLine.proj) {
+        if (sec.pLine.proj <= maxP * 1.15 && sec.pLine.proj >= minP * 0.85) {
+          maxP = Math.max(maxP, sec.pLine.proj);
+        }
+      }
+      const padM = (maxP - minP) * 0.07 || 1;
+      minP = Math.max(0.01, minP - padM);
+      maxP = maxP + padM;
+
+      const yOf = (p) => {
+        if (state.secLogScale) {
+          const lMin = Math.log(minP), lMax = Math.log(maxP);
+          return padT + priceH * (1 - (Math.log(Math.max(0.01, p)) - lMin) / (lMax - lMin));
+        }
+        return padT + priceH * (1 - (p - minP) / (maxP - minP));
+      };
+      const step = plotW / visCount;
+      const xOf = (i) => padL + (i - startIdx + 0.5) * step;
+      secHitMap = { startIdx, endIdx, padL, padR, plotW, step };
+
+      ctx.strokeStyle = cGrid;
+      ctx.lineWidth = 1;
+      ctx.font = '11px JetBrains Mono, monospace';
+      for (let g = 0; g <= 4; g++) {
+        const r = g / 4;
+        const py = padT + priceH * r;
+        const pv = state.secLogScale ? Math.exp(Math.log(maxP) - r * (Math.log(maxP) - Math.log(minP))) : (maxP - r * (maxP - minP));
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+        ctx.fillStyle = cMuted; ctx.textAlign = 'right';
+        ctx.fillText(pv.toFixed(1), W - 6, py + 4);
+      }
+      ctx.strokeStyle = cBorder;
+      ctx.beginPath(); ctx.moveTo(padL, volTop - 5); ctx.lineTo(padL + plotW, volTop - 5); ctx.stroke();
+
+      if (state.secShowBox20 && Array.isArray(sec.box20) && sec.box20.length === 2) {
+        const bLo = sec.box20[0], bHi = sec.box20[1];
+        const yHi = yOf(bHi), yLo = yOf(bLo);
+        const boxStartIdx = Math.max(startIdx, endIdx - 20);
+        const bx = xOf(boxStartIdx) - step * 0.4;
+        const bw = (xOf(endIdx) + step * 0.4) - bx;
+        ctx.save();
+        ctx.fillStyle = cWarnSoft;
+        ctx.globalAlpha = 0.38;
+        ctx.fillRect(bx, yHi, bw, Math.max(2, yLo - yHi));
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = cWarn;
+        ctx.lineWidth = 1.15;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(bx, yHi, bw, Math.max(2, yLo - yHi));
+        ctx.setLineDash([]);
+        ctx.font = '500 11px Inter, PingFang SC, sans-serif';
+        ctx.fillStyle = cWarn;
+        ctx.textAlign = 'right';
+        ctx.fillText(`3.0 上沿 ${bHi.toFixed(1)}`, padL + plotW - 4, Math.max(padT + 11, yHi - 4));
+        ctx.fillText(`3.0 下沿 ${bLo.toFixed(1)}`, padL + plotW - 4, Math.min(padT + priceH - 3, yLo + 12));
+        ctx.restore();
+      }
+
+      if (state.secShowLevels && Array.isArray(sec.keyLevels)) {
+        sec.keyLevels.forEach(kl => {
+          if (!kl || kl.price < minP || kl.price > maxP) return;
+          ctx.save();
+          if (kl.type === 'gap' && kl.low && kl.high) {
+            const yt = yOf(kl.high), yb = yOf(kl.low);
+            ctx.fillStyle = cAccentSoft;
+            ctx.fillRect(padL, yt, plotW, Math.max(2, yb - yt));
+          }
+          const ky = yOf(kl.price);
+          ctx.strokeStyle = cAccent;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(padL, ky); ctx.lineTo(padL + plotW, ky); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+          ctx.font = '500 11px Inter, PingFang SC, sans-serif';
+          const lbl = kl.label || `${kl.price.toFixed(1)}`;
+          const tw = ctx.measureText(lbl).width + 8;
+          ctx.fillStyle = cAccentSoft;
+          ctx.fillRect(padL + 4, ky - 14, tw, 13);
+          ctx.fillStyle = cAccent;
+          ctx.textAlign = 'left';
+          ctx.fillText(lbl, padL + 8, ky - 4);
+          ctx.restore();
+        });
+      }
+
+      if (state.secShowMA) {
+        [{ p: 5, col: cMa5 }, { p: 60, col: cMa60 }].forEach(cfg => {
+          ctx.save();
+          ctx.strokeStyle = cfg.col;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          let st = false;
+          for (let i = startIdx; i <= endIdx; i++) {
+            const mv = calcSMA(bars, i, cfg.p);
+            if (mv !== null && mv >= minP && mv <= maxP) {
+              const mx = xOf(i), my = yOf(mv);
+              if (!st) { ctx.moveTo(mx, my); st = true; } else ctx.lineTo(mx, my);
+            }
+          }
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      const bodyW = Math.max(2.2, Math.min(9.5, step * 0.68));
+      for (let i = startIdx; i <= endIdx; i++) {
+        const b = bars[i];
+        const cx = xOf(i), yo = yOf(b[1]), yh = yOf(b[2]), yl = yOf(b[3]), yc = yOf(b[4]);
+        const col = b[4] >= b[1] ? cUp : cDown;
+        ctx.strokeStyle = col;
+        ctx.fillStyle = col;
+        ctx.lineWidth = 1.15;
+        ctx.beginPath(); ctx.moveTo(cx, yh); ctx.lineTo(cx, yl); ctx.stroke();
+        ctx.fillRect(cx - bodyW / 2, Math.min(yo, yc), bodyW, Math.max(1.5, Math.abs(yc - yo)));
+        const vh = Math.max(1.5, (b[5] / maxV) * (volH - 3));
+        ctx.fillRect(cx - bodyW / 2, volTop + volH - vh, bodyW, vh);
+      }
+
+      if (state.secShowPLine && sec.pLine && sec.pLine.d1 && sec.pLine.d2) {
+        const i1 = findBarIndex(bars, sec.pLine.d1);
+        const i2 = findBarIndex(bars, sec.pLine.d2);
+        if (i2 > i1) {
+          ctx.save();
+          ctx.beginPath(); ctx.rect(padL, padT, plotW, priceH); ctx.clip();
+          ctx.strokeStyle = cTrend;
+          ctx.lineWidth = 1.75;
+          ctx.beginPath();
+          let first = true;
+          for (let i = Math.max(startIdx, i1); i <= endIdx; i++) {
+            const pv = calcLineAt(bars, sec.pLine, i, state.secLogScale);
+            if (pv) {
+              const px = xOf(i), py = yOf(pv);
+              if (first) { ctx.moveTo(px, py); first = false; } else ctx.lineTo(px, py);
+            }
+          }
+          ctx.stroke();
+          const pNow = calcLineAt(bars, sec.pLine, endIdx, state.secLogScale);
+          if (pNow && pNow >= minP && pNow <= maxP) {
+            ctx.font = '500 11px Inter, PingFang SC, sans-serif';
+            const lbl = `${sec.pLine.label || '对数高压线'} ${pNow.toFixed(1)}`;
+            const lw = ctx.measureText(lbl).width;
+            const lx = Math.max(padL + 16, xOf(endIdx) - lw - 12);
+            const ly = Math.max(padT + 14, Math.min(padT + priceH - 10, yOf(pNow) - 7));
+            ctx.fillStyle = cTrendSoft;
+            ctx.fillRect(lx - 4, ly - 11, lw + 8, 14);
+            ctx.fillStyle = cTrend;
+            ctx.textAlign = 'left';
+            ctx.fillText(lbl, lx, ly);
+          }
+          ctx.restore();
+        }
+      }
+
+      if (state.secHoverIdx !== null && state.secHoverIdx >= startIdx && state.secHoverIdx <= endIdx) {
+        const hx = xOf(state.secHoverIdx);
+        ctx.save();
+        ctx.strokeStyle = cMuted; ctx.globalAlpha = 0.45; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, volTop + volH); ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = cMuted;
+      ctx.font = '11px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      for (let t = 0; t < 5; t++) {
+        const bi = Math.min(endIdx, startIdx + Math.round((t / 4) * (visCount - 1)));
+        const tx = Math.max(padL + 24, Math.min(padL + plotW - 24, xOf(bi)));
+        ctx.fillText(bars[bi][0].slice(5), tx, H - 6);
+      }
+
+      const hIdx = (state.secHoverIdx !== null && state.secHoverIdx >= 0 && state.secHoverIdx < bars.length) ? state.secHoverIdx : endIdx;
+      const hb = bars[hIdx];
+      const hPrev = hIdx > 0 ? bars[hIdx - 1] : hb;
+      const hChg = hPrev[4] > 0 ? ((hb[4] / hPrev[4] - 1) * 100) : 0;
+      const hSign = hChg >= 0 ? '+' : '';
+      document.getElementById('sectorOhlcReadout').innerHTML = `
+        <span class="text-main font-semibold">${hb[0]}</span>
+        <span>收 <strong class="${hChg >= 0 ? 'up-val' : 'down-val'} font-semibold">${hb[4].toFixed(2)} (${hSign}${hChg.toFixed(2)}%)</strong></span>
+        <span>高 ${hb[2].toFixed(2)} / 低 ${hb[3].toFixed(2)}</span>
+        <span>量比 <strong class="text-main">${(sec.volRatio || 1).toFixed(2)}x</strong></span>
+        <span>波动收敛 <strong class="text-main">${(sec.atrRatio || 1).toFixed(2)}</strong></span>
+        ${sec.spaceRR ? `<span>空间比 <strong class="text-main">${Number(sec.spaceRR).toFixed(2)}:1</strong></span>` : ''}
+      `;
+    }
+
+    function renderStocksWorkbench() {
+      const metaEl = document.getElementById('stocksMetaSummary');
+      if (!metaEl) return;
+      if (!NORM_STOCKS.length) {
+        metaEl.textContent = '暂无个股穿透信号';
+        document.getElementById('stockListContainer').innerHTML = '<div class="panel-surface p-4 text-xs text-sub">尚未生成强势板块个股信号包。</div>';
+        return;
+      }
+
+      const cB1 = NORM_STOCKS.filter(s => s.signalType === 'B1').length;
+      const cB2 = NORM_STOCKS.filter(s => s.signalType === 'B2').length;
+      const cPre = NORM_STOCKS.filter(s => s.signalType === 'PRE_B').length;
+      const cS = NORM_STOCKS.filter(s => s.signalType === 'S').length;
+      metaEl.textContent = `前复权日线 · B1突破 ${cB1} · B2破底翻 ${cB2} · Pre-B蓄势 ${cPre} · S破位 ${cS}`;
+
+      document.querySelectorAll('#stockSignalFilterBar [data-stk-flt]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-stk-flt') === state.stockSignalFilter);
+      });
+
+      const secBtn = document.getElementById('btnFilterBySelectedSector');
+      secBtn.classList.toggle('is-on', state.stockOnlySelectedSector);
+      const curSecObj = NORM_SECTORS.find(s => s.code === state.selectedSectorCode);
+      document.getElementById('stockSectorScopeLabel').textContent = state.stockOnlySelectedSector && curSecObj
+        ? `范围：${curSecObj.name} (${curSecObj.code})`
+        : '范围：全部入选板块';
+
+      const filtered = getFilteredStocks();
+      document.getElementById('stockListCountLabel').textContent = `匹配个股 ${filtered.length} / ${NORM_STOCKS.length} 只`;
+
+      if (filtered.length && !filtered.some(s => s.code === state.selectedStockCode)) {
+        state.selectedStockCode = filtered[0].code;
+        state.stkHoverIdx = null;
+      }
+
+      const listEl = document.getElementById('stockListContainer');
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="panel-surface p-4 text-xs text-sub">当前信号或行业过滤条件下暂无触发个股，可取消“仅看当前选中行业”或切换至“全部信号”。</div>';
+      } else {
+        listEl.innerHTML = filtered.map(st => {
+          const isSel = st.code === state.selectedStockCode;
+          const sign = st.chgPct >= 0 ? '+' : '';
+          const cCls = st.chgPct >= 0 ? 'up-val' : 'down-val';
+          return `
+            <button type="button" class="list-row-btn ${isSel ? 'is-selected' : ''}" data-stk-code="${st.code}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="sig-badge ${st.badgeCls}">${st.badgeTxt}</span>
+                  <span class="text-sm font-semibold text-main">${st.name}</span>
+                  <span class="text-xs mono tabular-nums text-sub">${st.code}</span>
+                  ${st.isStar ? '<span class="status-chip chip-warn">科创200股</span>' : ''}
+                </div>
+                <span class="text-xs font-semibold mono tabular-nums ${cCls}">${st.close.toFixed(2)} (${sign}${st.chgPct.toFixed(2)}%)</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 mt-1.5 text-xs text-sub">
+                <span>${st.sectorName || ''} · ${st.cellLabel || (st.cellNo + '号格')}</span>
+                <span class="mono tabular-nums">触发 ${Number(st.triggerPrice || st.close).toFixed(2)} · 止损 ${Number(st.stopPrice || 0).toFixed(2)} · 量比 ${Number(st.volRatio || 1).toFixed(2)}x</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-stk-code]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedStockCode = btn.getAttribute('data-stk-code');
+            state.stkHoverIdx = null;
+            renderStocksWorkbench();
+          });
+        });
+      }
+
+      const activeStk = NORM_STOCKS.find(s => s.code === state.selectedStockCode) || NORM_STOCKS[0];
+      if (!activeStk) return;
+
+      document.getElementById('stockChartTitle').textContent = `${activeStk.name} (${activeStk.code}) · ${activeStk.sectorName || ''}`;
+      const sBadge = document.getElementById('stockSignalBadge');
+      sBadge.className = `sig-badge ${activeStk.badgeCls}`;
+      sBadge.textContent = activeStk.badgeTxt;
+
+      const lotBadge = document.getElementById('stockBoardLotBadge');
+      lotBadge.textContent = activeStk.isStar
+        ? `科创板 ${activeStk.lotUnit}股/手 (1手≈¥${activeStk.minLotCash.toLocaleString()})`
+        : `${activeStk.lotUnit}股/手 (1手≈¥${activeStk.minLotCash.toLocaleString()})`;
+      lotBadge.className = `status-chip ${activeStk.isStar ? 'chip-warn' : 'chip-neutral'} mono tabular-nums`;
+
+      document.getElementById('btnStkLog').classList.toggle('is-on', state.stkLogScale);
+      document.getElementById('btnStkLines').classList.toggle('is-on', state.stkShowLines);
+      document.getElementById('btnStkStops').classList.toggle('is-on', state.stkShowStops);
+
+      const rrDisp = activeStk.spaceRR ? `${Number(activeStk.spaceRR).toFixed(2)} : 1` : '阶段新高无套牢';
+      const tgtDisp = activeStk.targetPrice ? Number(activeStk.targetPrice).toFixed(2) : '上方开阔';
+      document.getElementById('stockTradeParamsStrip').innerHTML = `
+        <div class="panel-surface p-2.5">
+          <div class="text-xs text-sub">关键触发颈线</div>
+          <div class="text-sm font-semibold mono tabular-nums text-main mt-0.5">${Number(activeStk.triggerPrice || activeStk.close).toFixed(2)}</div>
+        </div>
+        <div class="panel-surface p-2.5">
+          <div class="text-xs text-sub">物理止损线 (幅度)</div>
+          <div class="text-sm font-semibold mono tabular-nums down-val mt-0.5">${Number(activeStk.stopPrice || 0).toFixed(2)} (-${Number(activeStk.stopPct || 0).toFixed(1)}%)</div>
+        </div>
+        <div class="panel-surface p-2.5">
+          <div class="text-xs text-sub">心魔阻力 / 空间比</div>
+          <div class="text-sm font-semibold mono tabular-nums warn-val mt-0.5">${tgtDisp} (${rrDisp})</div>
+        </div>
+        <div class="panel-surface p-2.5">
+          <div class="text-xs text-sub">2.0 九宫格 / 量比</div>
+          <div class="text-sm font-semibold mono tabular-nums text-main mt-0.5">${activeStk.cellNo}号格 · ${Number(activeStk.volRatio || 1).toFixed(2)}x</div>
+        </div>
+      `;
+
+      document.getElementById('stockSysVerdictBox').textContent = activeStk.sysVerdict || activeStk.reason || '';
+      drawStockKlineCanvas(activeStk);
+    }
+
+    function drawStockKlineCanvas(stk) {
+      const canvas = document.getElementById('stockKlineCanvas');
+      if (!canvas || !stk) return;
+      const bars = STOCK_BARS_MAP[stk.code] || [];
+      if (!bars.length) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 20) return;
+
+      const cBg = readToken('--surface-0', '#FFFFFF');
+      const cGrid = readToken('--grid-line', '#F1F5F9');
+      const cBorder = readToken('--border-subtle', '#E2E8F0');
+      const cMuted = readToken('--text-muted', '#475569');
+      const cAccent = readToken('--accent', '#0F766E');
+      const cAccentSoft = readToken('--accent-soft', '#F0FDFA');
+      const cUp = readToken('--up', '#B91C1C');
+      const cUpSoft = readToken('--up-soft', '#FEF2F2');
+      const cDown = readToken('--down', '#0F766E');
+      const cDownSoft = readToken('--down-soft', '#F0FDFA');
+      const cTrend = readToken('--trendline', '#6D28D9');
+      const cWarn = readToken('--warn', '#92400E');
+      const cWarnSoft = readToken('--warn-soft', '#FFFBEB');
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width, H = rect.height;
+      ctx.fillStyle = cBg;
+      ctx.fillRect(0, 0, W, H);
+
+      const endIdx = bars.length - 1;
+      const startIdx = Math.max(0, endIdx - 74);
+      const visCount = endIdx - startIdx + 1;
+      const padL = 12, padR = 68, padT = 20, padB = 22;
+      const volH = Math.floor((H - padT - padB) * 0.19);
+      const priceH = (H - padT - padB) - volH - 10;
+      const volTop = padT + priceH + 10;
+      const plotW = Math.max(50, W - padL - padR);
+
+      let minP = Infinity, maxP = -Infinity, maxV = 0.01;
+      for (let i = startIdx; i <= endIdx; i++) {
+        if (bars[i][3] < minP) minP = bars[i][3];
+        if (bars[i][2] > maxP) maxP = bars[i][2];
+        if (bars[i][5] > maxV) maxV = bars[i][5];
+      }
+      if (state.stkShowStops) {
+        if (stk.stopPrice && stk.stopPrice > 0) minP = Math.min(minP, stk.stopPrice * 0.985);
+        if (stk.triggerPrice && stk.triggerPrice > 0) {
+          minP = Math.min(minP, stk.triggerPrice);
+          maxP = Math.max(maxP, stk.triggerPrice);
+        }
+        if (stk.targetPrice && stk.targetPrice <= maxP * 1.18) {
+          maxP = Math.max(maxP, stk.targetPrice);
+        }
+      }
+      const padM = (maxP - minP) * 0.09 || 0.5;
+      minP = Math.max(0.01, minP - padM);
+      maxP = maxP + padM;
+
+      const yOf = (p) => {
+        if (state.stkLogScale) {
+          const lMin = Math.log(minP), lMax = Math.log(maxP);
+          return padT + priceH * (1 - (Math.log(Math.max(0.01, p)) - lMin) / (lMax - lMin));
+        }
+        return padT + priceH * (1 - (p - minP) / (maxP - minP));
+      };
+      const step = plotW / visCount;
+      const xOf = (i) => padL + (i - startIdx + 0.5) * step;
+      stkHitMap = { startIdx, endIdx, padL, padR, plotW, step };
+
+      ctx.strokeStyle = cGrid;
+      ctx.lineWidth = 1;
+      ctx.font = '11px JetBrains Mono, monospace';
+      for (let g = 0; g <= 4; g++) {
+        const r = g / 4;
+        const py = padT + priceH * r;
+        const pv = state.stkLogScale ? Math.exp(Math.log(maxP) - r * (Math.log(maxP) - Math.log(minP))) : (maxP - r * (maxP - minP));
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+        ctx.fillStyle = cMuted; ctx.textAlign = 'right';
+        ctx.fillText(pv.toFixed(2), W - 6, py + 4);
+      }
+      ctx.strokeStyle = cBorder;
+      ctx.beginPath(); ctx.moveTo(padL, volTop - 5); ctx.lineTo(padL + plotW, volTop - 5); ctx.stroke();
+
+      if (state.stkShowLines) {
+        if (Array.isArray(stk.box20) && stk.box20.length === 2) {
+          const yHi = yOf(stk.box20[1]), yLo = yOf(stk.box20[0]);
+          const bStart = Math.max(startIdx, endIdx - 20);
+          const bx = xOf(bStart) - step * 0.4;
+          const bw = (xOf(endIdx) + step * 0.4) - bx;
+          ctx.save();
+          ctx.fillStyle = cAccentSoft;
+          ctx.globalAlpha = 0.28;
+          ctx.fillRect(bx, yHi, bw, Math.max(2, yLo - yHi));
+          ctx.restore();
+        }
+        if (stk.pLine && stk.pLine.d1 && stk.pLine.d2) {
+          const i1 = findBarIndex(bars, stk.pLine.d1);
+          const i2 = findBarIndex(bars, stk.pLine.d2);
+          if (i2 > i1) {
+            ctx.save();
+            ctx.beginPath(); ctx.rect(padL, padT, plotW, priceH); ctx.clip();
+            ctx.strokeStyle = cTrend;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([5, 3]);
+            ctx.beginPath();
+            let first = true;
+            for (let i = Math.max(startIdx, i1); i <= endIdx; i++) {
+              const pv = calcLineAt(bars, stk.pLine, i, state.stkLogScale);
+              if (pv) {
+                const px = xOf(i), py = yOf(pv);
+                if (first) { ctx.moveTo(px, py); first = false; } else ctx.lineTo(px, py);
+              }
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      const markers = (Array.isArray(stk.markers) && stk.markers.length)
+        ? stk.markers
+        : [{ date: stk.date, kind: stk.signalType, price: stk.close, label: stk.signalType === 'PRE_B' ? 'Pre-B' : stk.signalType }];
+
+      markers.forEach(m => {
+        const mi = findBarIndex(bars, m.date);
+        if (mi < startIdx || mi > endIdx || bars[mi][0] !== m.date) return;
+        const mx = xOf(mi);
+        const kind = m.kind || m.type || stk.signalType;
+        ctx.save();
+        ctx.fillStyle = (kind === 'B1' || kind === 'B2') ? cUpSoft : (kind === 'S' ? cDownSoft : cWarnSoft);
+        ctx.globalAlpha = 0.65;
+        ctx.fillRect(mx - step * 0.5, padT, step, priceH);
+        ctx.restore();
+      });
+
+      if (state.stkShowStops) {
+        const actionLines = [];
+        if (stk.triggerPrice) actionLines.push({ p: stk.triggerPrice, col: cAccent, bg: cAccentSoft, dash: [4, 3], lbl: `颈线 ${Number(stk.triggerPrice).toFixed(2)}` });
+        if (stk.stopPrice) actionLines.push({ p: stk.stopPrice, col: cDown, bg: cDownSoft, dash: [], lbl: `止损 ${Number(stk.stopPrice).toFixed(2)}` });
+        if (stk.targetPrice && stk.targetPrice >= minP && stk.targetPrice <= maxP) {
+          actionLines.push({ p: stk.targetPrice, col: cWarn, bg: cWarnSoft, dash: [3, 3], lbl: `心魔位 ${Number(stk.targetPrice).toFixed(2)}` });
+        }
+        actionLines.forEach(al => {
+          if (al.p < minP || al.p > maxP) return;
+          const ay = yOf(al.p);
+          ctx.save();
+          ctx.strokeStyle = al.col;
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash(al.dash);
+          ctx.beginPath(); ctx.moveTo(padL, ay); ctx.lineTo(padL + plotW, ay); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = '600 11px Inter, PingFang SC, sans-serif';
+          const tw = ctx.measureText(al.lbl).width + 8;
+          ctx.fillStyle = al.bg;
+          ctx.fillRect(padL + 4, ay - 14, tw, 13);
+          ctx.fillStyle = al.col;
+          ctx.textAlign = 'left';
+          ctx.fillText(al.lbl, padL + 8, ay - 4);
+          ctx.restore();
+        });
+      }
+
+      const bodyW = Math.max(2.5, Math.min(10, step * 0.68));
+      for (let i = startIdx; i <= endIdx; i++) {
+        const b = bars[i];
+        const cx = xOf(i), yo = yOf(b[1]), yh = yOf(b[2]), yl = yOf(b[3]), yc = yOf(b[4]);
+        const col = b[4] >= b[1] ? cUp : cDown;
+        ctx.strokeStyle = col;
+        ctx.fillStyle = col;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(cx, yh); ctx.lineTo(cx, yl); ctx.stroke();
+        ctx.fillRect(cx - bodyW / 2, Math.min(yo, yc), bodyW, Math.max(1.5, Math.abs(yc - yo)));
+        const vh = Math.max(1.5, (b[5] / maxV) * (volH - 3));
+        ctx.fillRect(cx - bodyW / 2, volTop + volH - vh, bodyW, vh);
+      }
+
+      markers.forEach(m => {
+        const mi = findBarIndex(bars, m.date);
+        if (mi < startIdx || mi > endIdx) return;
+        const b = bars[mi];
+        const cx = xOf(mi);
+        const kind = m.kind || m.type || stk.signalType;
+        const txt = m.label || m.text || (kind === 'PRE_B' ? 'Pre-B' : kind);
+        ctx.save();
+        ctx.font = '700 11px Inter, PingFang SC, sans-serif';
+        const pw = Math.max(26, ctx.measureText(txt).width + 12);
+        const ph = 18;
+        const isTop = (kind === 'S');
+        const anchorY = isTop ? yOf(b[2]) : yOf(b[3]);
+        const badgeY = isTop ? Math.max(padT + 2, anchorY - 26) : Math.min(padT + priceH - ph - 2, anchorY + 9);
+        const badgeX = Math.max(padL + 4, Math.min(padL + plotW - pw - 4, cx - pw / 2));
+
+        let fillCol = cUp, txtCol = '#FFFFFF', borderCol = cUp;
+        if (kind === 'PRE_B') { fillCol = cWarnSoft; txtCol = cWarn; borderCol = cWarn; }
+        else if (kind === 'S') { fillCol = cDown; txtCol = '#FFFFFF'; borderCol = cDown; }
+
+        ctx.strokeStyle = borderCol;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(cx, anchorY);
+        ctx.lineTo(cx, isTop ? badgeY + ph : badgeY);
+        ctx.stroke();
+
+        ctx.fillStyle = fillCol;
+        ctx.beginPath();
+        ctx.roundRect(badgeX, badgeY, pw, ph, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = txtCol;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, badgeX + pw / 2, badgeY + ph / 2 + 0.5);
+        ctx.restore();
+      });
+
+      if (state.stkHoverIdx !== null && state.stkHoverIdx >= startIdx && state.stkHoverIdx <= endIdx) {
+        const hx = xOf(state.stkHoverIdx);
+        ctx.save();
+        ctx.strokeStyle = cMuted; ctx.globalAlpha = 0.45; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, volTop + volH); ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = cMuted;
+      ctx.font = '11px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      for (let t = 0; t < 5; t++) {
+        const bi = Math.min(endIdx, startIdx + Math.round((t / 4) * (visCount - 1)));
+        const tx = Math.max(padL + 24, Math.min(padL + plotW - 24, xOf(bi)));
+        ctx.fillText(bars[bi][0].slice(5), tx, H - 6);
+      }
+
+      const hIdx = (state.stkHoverIdx !== null && state.stkHoverIdx >= 0 && state.stkHoverIdx < bars.length) ? state.stkHoverIdx : endIdx;
+      const hb = bars[hIdx];
+      const hPrev = hIdx > 0 ? bars[hIdx - 1] : hb;
+      const hChg = hPrev[4] > 0 ? ((hb[4] / hPrev[4] - 1) * 100) : 0;
+      const hSign = hChg >= 0 ? '+' : '';
+      document.getElementById('stockOhlcReadout').innerHTML = `
+        <span class="text-main font-semibold">${hb[0]}</span>
+        <span>前复权收 <strong class="${hChg >= 0 ? 'up-val' : 'down-val'} font-semibold">${hb[4].toFixed(2)} (${hSign}${hChg.toFixed(2)}%)</strong></span>
+        <span>开 ${hb[1].toFixed(2)} / 高 ${hb[2].toFixed(2)} / 低 ${hb[3].toFixed(2)}</span>
+      `;
+    }
+
+    function bindSubCanvasScrub(canvasEl, getHitMap, onIdx) {
+      let ts = { startX: 0, startY: 0, mode: null };
+      const calcIdx = (clientX) => {
+        const rect = canvasEl.getBoundingClientRect();
+        const hm = getHitMap();
+        const x = clientX - rect.left;
+        if (x < hm.padL || x > hm.padL + hm.plotW) return null;
+        return Math.max(hm.startIdx, Math.min(hm.endIdx, hm.startIdx + Math.floor((x - hm.padL) / hm.step)));
+      };
+      canvasEl.addEventListener('mousemove', (e) => { const bi = calcIdx(e.clientX); if (bi !== null) onIdx(bi); });
+      canvasEl.addEventListener('mouseleave', () => onIdx(null));
+      canvasEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) ts = { startX: e.touches[0].clientX, startY: e.touches[0].clientY, mode: null };
+      }, { passive: true });
+      canvasEl.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - ts.startX, dy = e.touches[0].clientY - ts.startY;
+        if (!ts.mode) {
+          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+          ts.mode = Math.abs(dx) >= Math.abs(dy) ? 'scrub' : 'scroll';
+        }
+        if (ts.mode === 'scrub') {
+          if (e.cancelable) e.preventDefault();
+          const bi = calcIdx(e.touches[0].clientX);
+          if (bi !== null) onIdx(bi);
+        }
+      }, { passive: false });
+      canvasEl.addEventListener('touchend', () => { ts.mode = null; });
+    }
+
     function renderAll() {
       const activeKey = getActiveKey();
       const ev = evaluateSystems(activeKey, state.selectedDate);
@@ -1631,6 +2666,8 @@
         drawKlineCanvas();
         renderEvaluations(ev);
         renderEveningAndTruth(ev);
+        renderSectorsWorkbench();
+        renderStocksWorkbench();
       } else if (state.activeTab === 'skills') {
         renderSkillJsonInspector(ev);
       } else if (state.activeTab === 'ledger') {
@@ -1792,8 +2829,58 @@
       document.getElementById('btnRefreshData').addEventListener('click', () => refreshLiveBundles(true));
       initPwaInstallControls();
 
+      document.getElementById('tabBtnJumpSectors').addEventListener('click', () => {
+        if (state.activeTab !== 'dashboard') switchMainTab('dashboard');
+        const el = document.getElementById('sectionSectorsWorkbench');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      document.querySelectorAll('#sectorFilterBar [data-sec-flt]').forEach(btn => {
+        btn.addEventListener('click', () => { state.sectorFilter = btn.getAttribute('data-sec-flt'); renderSectorsWorkbench(); });
+      });
+      document.getElementById('sectorSearchInput').addEventListener('input', (e) => { state.sectorQuery = e.target.value || ''; renderSectorsWorkbench(); });
+      document.getElementById('btnSecLog').addEventListener('click', () => { state.secLogScale = !state.secLogScale; renderSectorsWorkbench(); });
+      document.getElementById('btnSecPLine').addEventListener('click', () => { state.secShowPLine = !state.secShowPLine; renderSectorsWorkbench(); });
+      document.getElementById('btnSecLevels').addEventListener('click', () => { state.secShowLevels = !state.secShowLevels; renderSectorsWorkbench(); });
+      document.getElementById('btnSecBox20').addEventListener('click', () => { state.secShowBox20 = !state.secShowBox20; renderSectorsWorkbench(); });
+      document.getElementById('btnSecMA').addEventListener('click', () => { state.secShowMA = !state.secShowMA; renderSectorsWorkbench(); });
+
+      bindSubCanvasScrub(document.getElementById('sectorKlineCanvas'), () => secHitMap, (bi) => {
+        if (bi !== state.secHoverIdx) {
+          state.secHoverIdx = bi;
+          const activeSec = NORM_SECTORS.find(s => s.code === state.selectedSectorCode) || NORM_SECTORS[0];
+          if (activeSec) drawSectorKlineCanvas(activeSec);
+        }
+      });
+
+      document.querySelectorAll('#stockSignalFilterBar [data-stk-flt]').forEach(btn => {
+        btn.addEventListener('click', () => { state.stockSignalFilter = btn.getAttribute('data-stk-flt'); renderStocksWorkbench(); });
+      });
+      document.getElementById('btnFilterBySelectedSector').addEventListener('click', () => {
+        state.stockOnlySelectedSector = !state.stockOnlySelectedSector;
+        renderStocksWorkbench();
+      });
+      document.getElementById('stockSearchInput').addEventListener('input', (e) => { state.stockQuery = e.target.value || ''; renderStocksWorkbench(); });
+      document.getElementById('btnStkLog').addEventListener('click', () => { state.stkLogScale = !state.stkLogScale; renderStocksWorkbench(); });
+      document.getElementById('btnStkLines').addEventListener('click', () => { state.stkShowLines = !state.stkShowLines; renderStocksWorkbench(); });
+      document.getElementById('btnStkStops').addEventListener('click', () => { state.stkShowStops = !state.stkShowStops; renderStocksWorkbench(); });
+
+      bindSubCanvasScrub(document.getElementById('stockKlineCanvas'), () => stkHitMap, (bi) => {
+        if (bi !== state.stkHoverIdx) {
+          state.stkHoverIdx = bi;
+          const activeStk = NORM_STOCKS.find(s => s.code === state.selectedStockCode) || NORM_STOCKS[0];
+          if (activeStk) drawStockKlineCanvas(activeStk);
+        }
+      });
+
       window.addEventListener('resize', () => {
-        if (state.activeTab === 'dashboard') drawKlineCanvas();
+        if (state.activeTab === 'dashboard') {
+          drawKlineCanvas();
+          const activeSec = NORM_SECTORS.find(s => s.code === state.selectedSectorCode) || NORM_SECTORS[0];
+          if (activeSec) drawSectorKlineCanvas(activeSec);
+          const activeStk = NORM_STOCKS.find(s => s.code === state.selectedStockCode) || NORM_STOCKS[0];
+          if (activeStk) drawStockKlineCanvas(activeStk);
+        }
       });
       window.addEventListener('hashchange', applyHashRoute);
     }
@@ -1812,7 +2899,13 @@
       if (persist) {
         try { localStorage.setItem('genggui-theme', isDark ? 'dark' : 'light'); } catch (_) {}
       }
-      if (state.activeTab === 'dashboard') drawKlineCanvas();
+      if (state.activeTab === 'dashboard') {
+        drawKlineCanvas();
+        const activeSec = NORM_SECTORS.find(s => s.code === state.selectedSectorCode) || NORM_SECTORS[0];
+        if (activeSec) drawSectorKlineCanvas(activeSec);
+        const activeStk = NORM_STOCKS.find(s => s.code === state.selectedStockCode) || NORM_STOCKS[0];
+        if (activeStk) drawStockKlineCanvas(activeStk);
+      }
     }
 
     function isStandalonePwa() {
@@ -1875,22 +2968,29 @@
       const prevLatest = LATEST_DATE;
       const prevMarketTs = MARKET_BUNDLE.updatedAt || '';
       const prevReviewsTs = REVIEWS_BUNDLE.updatedAt || '';
+      const prevSectorsTs = (typeof SECTORS_BUNDLE !== 'undefined' && SECTORS_BUNDLE.updatedAt) || '';
       const wasViewingLatest = state.selectedDate === prevLatest;
       try {
         const bust = Date.now();
-        const [mRes, rRes] = await Promise.all([
+        const [mRes, rRes, sRes] = await Promise.all([
           fetch(`${DATA_BASE_PATH}/market_bundle.json?t=${bust}`, { cache: 'no-store' }),
-          fetch(`${DATA_BASE_PATH}/reviews_bundle.json?t=${bust}`, { cache: 'no-store' })
+          fetch(`${DATA_BASE_PATH}/reviews_bundle.json?t=${bust}`, { cache: 'no-store' }),
+          fetch(`${DATA_BASE_PATH}/sectors_bundle.json?t=${bust}`, { cache: 'no-store' }).catch(() => null)
         ]);
         if (!mRes.ok || !rRes.ok) throw new Error('fetch-failed');
-        const [mJson, rJson] = await Promise.all([mRes.json(), rRes.json()]);
-        syncDerivedBundleRefs(mJson, rJson);
+        const [mJson, rJson, sJson] = await Promise.all([
+          mRes.json(),
+          rRes.json(),
+          (sRes && sRes.ok) ? sRes.json() : Promise.resolve(null)
+        ]);
+        syncDerivedBundleRefs(mJson, rJson, sJson);
         lastRefreshCheckTs = Date.now();
 
         const hasUpdate = (
           LATEST_DATE !== prevLatest ||
           (mJson.updatedAt || '') !== prevMarketTs ||
-          (rJson.updatedAt || '') !== prevReviewsTs
+          (rJson.updatedAt || '') !== prevReviewsTs ||
+          (sJson && (sJson.updatedAt || '') !== prevSectorsTs)
         );
         if (wasViewingLatest && LATEST_DATE !== prevLatest) {
           state.selectedDate = LATEST_DATE;

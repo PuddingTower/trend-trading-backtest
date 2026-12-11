@@ -7,7 +7,7 @@
  *   2. 静态图标与 Tailwind 运行时脚本：采用 Stale-While-Revalidate，保证离线启动布局不散。
  *   3. 严格作用域隔离：仅接管耿鬼观测台相关资源，绝不拦截烛台簿其他工作台（futures.html / ashare.html / /api/*）。
  */
-const CACHE_NAME = 'genggui-pwa-v1';
+const CACHE_NAME = 'genggui-pwa-v2';
 const TAILWIND_CDN = 'https://cdn.tailwindcss.com/3.4.17';
 
 const PRECACHE_URLS = [
@@ -22,7 +22,8 @@ const PRECACHE_URLS = [
   './assets/pwa/genggui-icon-512.png',
   './assets/pwa/genggui-icon-maskable-512.png',
   './observatory/data/market_bundle.json',
-  './observatory/data/reviews_bundle.json'
+  './observatory/data/reviews_bundle.json',
+  './observatory/data/sectors_bundle.json'
 ];
 
 self.addEventListener('install', (event) => {
@@ -86,7 +87,8 @@ function isDynamicDataOrHtml(url, request) {
     p.endsWith('/observatory') ||
     p.endsWith('/observatory/') ||
     p.endsWith('market_bundle.json') ||
-    p.endsWith('reviews_bundle.json')
+    p.endsWith('reviews_bundle.json') ||
+    p.endsWith('sectors_bundle.json')
   );
 }
 
