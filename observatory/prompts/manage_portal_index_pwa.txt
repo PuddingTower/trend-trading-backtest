@@ -1,0 +1,62 @@
+目标：全面接管并日常托管已翻修上线的 PWA 主中枢页面 `https://puddingtower.github.io/trend-trading-backtest/index.html`（烛台簿 · 趋势交易中枢），完成三件事：① 核验仓库最新 `portal_shell.html` / `portal_bundle.json` / `daily_update.py` / `genggui-publish.yml` 的全自动发布链路；② 使用定时任务工具（`schedules`）原地升级已有的两个定时任务，将 `index.html` 的 `portalBrief` 日更字段正式并入每日 15:15 收盘与 22:00 晚间复盘流水线；③ 立即生成并发布首份带 `portalBrief` 校验的同步包，验证云端全自动更新 `index.html` 与 PWA 数据包。
+
+安全与全自动铁律（必须严格遵守）：
+- 全程严禁读取、搜索或引用任何 `github_token` / 令牌 / Cookie / 凭证文件（包括云端硬盘 `project_TrendTradingBacktest` 中的任何密钥文件）。
+- 全程严禁执行 `git push` 或任何带 GitHub 鉴权头的外部写入操作；所有对线上站点（`index.html` 与 `genggui.html`）的发布均仅通过新建私有 Google Docs（`GengguiObservatoryReview_<YYYY-MM-DD>_...`，严禁共享）交由云端 `GengguiObservatoryAutoPublisher` 自动触发 GitHub Actions。
+
+---
+
+### 第一步：核验仓库新接入的 `index.html` 中枢流水线
+
+1. 免鉴权浅克隆最新公开仓库：`git clone --depth 1 https://github.com/PuddingTower/trend-trading-backtest.git /tmp/ttb_portal`。
+2. 在 `/tmp/ttb_portal` 中检查并了解新结构：
+   - `observatory/data/portal_bundle.json`：控制 `index.html` 顶部 Gemini Task 托管简报、市场状态阀门标签（`regimeTag` / `regimeTone`）、3 条焦点提醒（`focusAlerts`）、4 条每日执行清单（`actionChecklist`）及配套生态链接（`pinnedLinks`）；
+   - `observatory/scripts/portal_shell.html`：已升级为无外部阻塞字体/CDN、明暗双色、支持 iPad/手机/桌面安装（`manifest.webmanifest` + 统一 `sw-genggui.js` v4 + `assets/pwa/ledger-*.png`）的四视图 PWA 应用中枢（`#hub` 今日中枢、`#tools` Avalon 3.0 以损定仓与成本计算器、`#replay` 同引擎撮合沙盘、`#guide` 手册与托管状态）；
+   - `observatory/scripts/daily_update.py`：在 `--apply-review` 中自动解析 `portalBrief`（或 `portalPatch`）写入 `observatory/data/portal_bundle.json`，并在 `--build` 中自动聚合最新 7 指数、6 期货快照、90 二级行业穿透与六大 Skill 虚拟盘排名，编译生成 `index.html`（同时保持 `genggui.html` 与 `observatory/index.html` 同步构建）；
+   - `.github/workflows/genggui-publish.yml`：已放行 `portalBrief`/`portalPatch` 并自动提交发布 `observatory/data/portal_bundle.json` 与 `index.html`。
+
+---
+
+### 第二步：升级两个既有定时任务，正式把 `index.html` 纳入每日托管
+
+使用定时任务工具（`schedules`），原地更新以下两个已启用的定时任务（保留原有任务名、触发时间与已有 `@genggui-trend-trading` v2.0 / 行业扫描 / Arena 全部规则不变）：
+
+1. **`扫描同花顺行业划线与个股B点`**（工作日收盘后 15:15 北京时间）：
+   - 在输出当日单日复盘 JSON（随私有 Google Doc `GengguiObservatoryReview_<YYYY-MM-DD>_1515` 发布）时，**必须同时生成紧凑的 `portalBrief` 对象**，字段规范如下：
+     - `headline`: 18~42 字今日总定调（点明全A对数高压线位置、主基调与核心动作）
+     - `regimeTag`: 简洁阀门标签（例如 `"总仓位 10%–30% · 三档小摸"`）
+     - `regimeTone`: `"up"` | `"down"` | `"warn"` | `"neutral"` | `"accent"` 之一
+     - `summary`: 80~160 字跨市场汇总（涵盖 `883421` 全A点数与涨跌、90 行业九宫格分布、`#6`/`#5` 优先板块及商品期货 `COMM-10`/强弱品种方向）
+     - `focusAlerts`: 3 条结构化重点卡数组，每条 `{"tag":"...", "tone":"warn|up|down|accent|neutral", "text":"35~70字具体数字与规则提示", "href":"genggui.html#dashboard" | "genggui.html#arena" | "#tools"}`
+     - `actionChecklist`: 3~4 条当日盘后/次日开盘前可执行检查项 `[{"id":"chk_gate","text":"..."}, ...]`
+     - `lastSyncNote`: 标注 `"由 Gemini Task 15:15 收盘巡检自动同步 · 零后端静态 PWA"`
+   - 保持现有 `--sync-market --sync-sectors --sync-arena`、3 子 Agent 评估、Arena `arenaDecisions` 与 45KB 以内体积控制不变。
+
+2. **`更新耿鬼趋势观测台每日复盘`**（每晚 22:00 北京时间）：
+   - 在晚间 B 站 UP 主「趋势耿鬼」（UID `3546761960360178`）巡检、防污染门控、`subagentOpinions` 与 `arenaDecisions` 复核之后，**同步更新当日 JSON 中的 `portalBrief` 对象**（若晚间视频有新复盘观点与次日点名板块，将其吸收进 `headline`、`summary`、`focusAlerts` 与 `actionChecklist`；若为软件教程/杂谈非复盘投稿，保持防污染说明并强化次日交易风控清单，`lastSyncNote` 标注 `"由 Gemini Task 22:00 晚间复盘巡检自动同步 · 零后端静态 PWA"`），随私有 Google Doc `GengguiObservatoryReview_<YYYY-MM-DD>_2200` 一并发布。
+
+---
+
+### 第三步：立即运行一次 `portalBrief` 首轮校验发布
+
+1. 在 `/tmp/ttb_portal` 中检查最新行情日期（若为周末/休市无新日K，则沿用最新交易日如 `2026-12-11`）：
+   - 可运行 `python3 observatory/scripts/daily_update.py --sync-market`（如当日无新K线则保持已有真实基准）；
+   - 读取 `observatory/data/market_bundle.json`、`observatory/data/reviews_bundle.json`、`observatory/data/sectors_bundle.json`、`observatory/data/arena_bundle.json` 与 `observatory/data/portal_bundle.json` 的实时数字；
+   - 生成 `/tmp/portal_init.json`，包含：
+     - `"date"`: 最新交易日 `"YYYY-MM-DD"`
+     - `"portalBrief"`: 基于真实收盘数据与最新复盘提炼的完整 `portalBrief`（保留 `pinnedLinks` 指向 `https://puddingtower.github.io/bili-nightwatch/`，并在 `lastSyncNote` 中标注 `"由 Gemini Task 首轮接管校准 · 每日 15:15 / 22:00 自动同步"`）
+     - `"syncLogs"`: 保留现有最新日志并在首条补充 `"[<YYYY-MM-DD HH:MM> CST] Gemini Task 已正式接管根门户 index.html PWA 每日简报与行动清单托管"`。
+2. 本地沙盒端到端验证：
+   - `python3 observatory/scripts/daily_update.py --apply-review /tmp/portal_init.json --build`
+   - `node tests/run.js`（确认 `0 failed`，且无任何密钥或错误）
+   - 检查 `/tmp/ttb_portal/index.html` 确实成功注入了更新后的 `PORTAL_SNAPSHOT` 且格式合法。严禁执行 `git push`。
+3. 使用 Google Docs 工具新建私有纯文本 JSON 文档（严禁共享）：
+   - 标题严格命名为 `GengguiObservatoryReview_<YYYY-MM-DD>_portal`（将 `<YYYY-MM-DD>` 替换为实际最新交易日）；
+   - 正文仅写入 `/tmp/portal_init.json` 的纯文本紧凑标准 ASCII JSON（不加 Markdown 代码块围栏或额外说明），创建后回读验证 JSON 合法且零截断，交由云端 `GengguiObservatoryAutoPublisher` 触发 GitHub Actions 自动部署至 `https://puddingtower.github.io/trend-trading-backtest/index.html`。
+
+---
+
+最终交付请简明汇报：
+1. 两个定时任务（`15:15` 与 `22:00`）升级后包含 `portalBrief` 的确认状态；
+2. 首份发布 `portalBrief` 的核心摘要与新建私有 Google Doc 链接；
+3. 对新版 `index.html` PWA 后续可继续迭代优化的 1–2 条精简建议。

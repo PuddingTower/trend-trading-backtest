@@ -83,18 +83,95 @@ def render_icon(size: int, maskable: bool = False) -> Image.Image:
     return img.resize((size, size), Image.Resampling.LANCZOS)
 
 
+def render_ledger_icon(size: int, maskable: bool = False) -> Image.Image:
+    """
+    烛台簿 · Candle Ledger 主中枢 PWA 图标：
+    全出血深蓝夜色 (#0F172A)，居中高对比度翡翠实心烛体 (#0D5B52) + 琥珀金框/上下影线 (#E8B04B)
+    与账本双横线 (#D7E6E0)，与耿鬼趋势观测台的紫线大阳线图标一眼可辨。
+    """
+    S = 2048
+    img = Image.new("RGB", (S, S), (15, 23, 42))
+    draw = ImageDraw.Draw(img)
+
+    pad = int(S * (0.18 if maskable else 0.125))
+    left, right, top, bottom = pad, S - pad, pad, S - pad
+    W, H = right - left, bottom - top
+    cx = (left + right) // 2
+
+    # 极细坐标底纹线（账本刻度）
+    for gy_r in (0.28, 0.50, 0.72):
+        gy = int(top + H * gy_r)
+        draw.line([(int(left + W * 0.08), gy), (int(right - W * 0.08), gy)], fill=(30, 41, 59), width=10)
+
+    # 外框微弱账本边界（仅非 maskable 时呈现轻量刻度角标，避免双层圆角）
+    body_w = int(W * 0.42)
+    body_top = int(top + H * 0.25)
+    body_bot = int(top + H * 0.75)
+    wick_top = int(top + H * 0.09)
+    wick_bot = int(top + H * 0.91)
+    wick_w = 56
+    r_cap = wick_w // 2
+
+    # 上下影线（暖琥珀金 #E8B04B）
+    gold = (232, 176, 75)
+    teal = (13, 91, 82)
+    teal_hi = (20, 184, 166)
+    ledger_ink = (215, 230, 224)
+
+    draw.line([(cx, wick_top), (cx, body_top)], fill=gold, width=wick_w)
+    draw.line([(cx, body_bot), (cx, wick_bot)], fill=gold, width=wick_w)
+    draw.ellipse([cx - r_cap, wick_top - r_cap, cx + r_cap, wick_top + r_cap], fill=gold)
+    draw.ellipse([cx - r_cap, wick_bot - r_cap, cx + r_cap, wick_bot + r_cap], fill=gold)
+
+    # 烛台实体
+    bx1 = cx - body_w // 2
+    bx2 = cx + body_w // 2
+    draw.rounded_rectangle(
+        [bx1, body_top, bx2, body_bot],
+        radius=int(body_w * 0.20),
+        fill=teal,
+        outline=gold,
+        width=48,
+    )
+
+    # 烛体内账本双横线（对称刻度）
+    bar_x1 = bx1 + int(body_w * 0.23)
+    bar_x2 = bx2 - int(body_w * 0.23)
+    bar_w = 34
+    r_bar = bar_w // 2
+    for by_r in (0.43, 0.57):
+        by = int(top + H * by_r)
+        draw.line([(bar_x1, by), (bar_x2, by)], fill=ledger_ink, width=bar_w)
+        draw.ellipse([bar_x1 - r_bar, by - r_bar, bar_x1 + r_bar, by + r_bar], fill=ledger_ink)
+        draw.ellipse([bar_x2 - r_bar, by - r_bar, bar_x2 + r_bar, by + r_bar], fill=ledger_ink)
+
+    # 右上角实时同步高亮点（翡翠青 #14B8A6，呼应全自动更新）
+    dot_x = int(right - W * 0.14)
+    dot_y = int(top + H * 0.16)
+    draw.ellipse([dot_x - 42, dot_y - 42, dot_x + 42, dot_y + 42], fill=(15, 23, 42))
+    draw.ellipse([dot_x - 28, dot_y - 28, dot_x + 28, dot_y + 28], fill=teal_hi)
+
+    return img.resize((size, size), Image.Resampling.LANCZOS)
+
+
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     specs = [
-        ("genggui-apple-touch-icon.png", 180, False),
-        ("genggui-icon-167.png", 167, False),
-        ("genggui-icon-152.png", 152, False),
-        ("genggui-icon-192.png", 192, False),
-        ("genggui-icon-512.png", 512, False),
-        ("genggui-icon-maskable-512.png", 512, True),
+        ("genggui-apple-touch-icon.png", 180, False, render_icon),
+        ("genggui-icon-167.png", 167, False, render_icon),
+        ("genggui-icon-152.png", 152, False, render_icon),
+        ("genggui-icon-192.png", 192, False, render_icon),
+        ("genggui-icon-512.png", 512, False, render_icon),
+        ("genggui-icon-maskable-512.png", 512, True, render_icon),
+        ("ledger-apple-touch-icon.png", 180, False, render_ledger_icon),
+        ("ledger-icon-167.png", 167, False, render_ledger_icon),
+        ("ledger-icon-152.png", 152, False, render_ledger_icon),
+        ("ledger-icon-192.png", 192, False, render_ledger_icon),
+        ("ledger-icon-512.png", 512, False, render_ledger_icon),
+        ("ledger-icon-maskable-512.png", 512, True, render_ledger_icon),
     ]
-    for fname, sz, is_mask in specs:
-        im = render_icon(sz, maskable=is_mask)
+    for fname, sz, is_mask, renderer in specs:
+        im = renderer(sz, maskable=is_mask)
         p = OUT_DIR / fname
         im.save(p, format="PNG", optimize=True)
         print(f"[pwa-icons] {p.relative_to(REPO_ROOT)} ({sz}x{sz}, {p.stat().st_size} bytes)")

@@ -233,3 +233,47 @@ test('在线契约 7：genggui.html 同花顺二级行业划线与个股 B/S 点
     assert.ok(genggui.includes(sig), `genggui.html 缺少个股信号过滤项 ${sig}`);
   }
 });
+
+test('在线契约 8：根目录 index.html 中枢 PWA 清单、图标、统一 Service Worker、Gemini Task 数据槽与工作台接线完整', () => {
+  const indexHtml = read('index.html');
+  const sw = read('sw-genggui.js');
+  const manifestRaw = read('manifest.webmanifest');
+  const manifest = JSON.parse(manifestRaw);
+  const portalBundle = JSON.parse(read('observatory', 'data', 'portal_bundle.json'));
+
+  assert.eq(manifest.id, './index.html', '根 PWA manifest id 必须为 ./index.html');
+  assert.eq(manifest.display, 'standalone', '根 PWA manifest 必须声明 standalone 全屏模式');
+  assert.eq(manifest.start_url, './index.html', '根 PWA start_url 必须相对指向 ./index.html');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 4, '根 manifest 至少包含 4 个多尺寸 PNG 图标');
+  for (const ic of manifest.icons) {
+    assert.ok(fs.existsSync(path.join(root, ic.src)), `根 manifest 引用的图标文件缺失：${ic.src}`);
+  }
+
+  for (const k of ['tradeDate', 'managedBy', 'headline', 'regimeTag', 'focusAlerts', 'actionChecklist']) {
+    assert.ok(portalBundle[k] !== undefined, `portal_bundle.json 缺少字段 ${k}`);
+  }
+
+  assert.ok(indexHtml.includes('href="manifest.webmanifest"'), 'index.html 未挂载 manifest.webmanifest');
+  assert.ok(indexHtml.includes('apple-mobile-web-app-capable" content="yes"'), 'index.html 缺少 iOS/iPadOS standalone meta');
+  assert.ok(indexHtml.includes('viewport-fit=cover'), 'index.html 缺少 viewport-fit=cover');
+  assert.ok(indexHtml.includes('href="assets/pwa/ledger-apple-touch-icon.png"'), 'index.html 缺少 180x180 apple-touch-icon');
+  assert.ok(indexHtml.includes('href="assets/pwa/ledger-icon-167.png"'), 'index.html 缺少 167x167 iPad Pro icon');
+  assert.ok(indexHtml.includes('sw-genggui.js'), 'index.html 未接线统一 Service Worker sw-genggui.js');
+  assert.ok(indexHtml.includes('let PORTAL_SNAPSHOT ='), 'index.html 必须静态注入 let PORTAL_SNAPSHOT 支持离线秒开');
+
+  assert.ok(sw.includes('portal_bundle.json'), 'sw-genggui.js 必须纳入 portal_bundle.json 的预缓存与 Network-First 策略');
+  assert.ok(sw.includes('manifest.webmanifest'), 'sw-genggui.js 必须纳入 manifest.webmanifest');
+
+  for (const wb of ['futures.html', 'ashare.html']) {
+    const wbHtml = read(wb);
+    assert.ok(wbHtml.includes('href="manifest.webmanifest"'), `${wb} 未挂载 manifest.webmanifest`);
+    assert.ok(wbHtml.includes('apple-mobile-web-app-capable" content="yes"'), `${wb} 缺少 standalone meta`);
+  }
+
+  const domIds = new Set([...indexHtml.matchAll(/id="([^"]+)"/g)].map(m => m[1]));
+  const missingIds = [];
+  for (const m of indexHtml.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)) {
+    if (!domIds.has(m[1])) missingIds.push(m[1]);
+  }
+  assert.eq(missingIds.length, 0, 'index.html 存在悬空 getElementById：' + missingIds.join(', '));
+});

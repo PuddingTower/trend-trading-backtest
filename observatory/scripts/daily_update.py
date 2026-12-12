@@ -36,9 +36,12 @@ MARKET_JSON = OBS_DIR / "data" / "market_bundle.json"
 REVIEWS_JSON = OBS_DIR / "data" / "reviews_bundle.json"
 SECTORS_JSON = OBS_DIR / "data" / "sectors_bundle.json"
 ARENA_JSON = OBS_DIR / "data" / "arena_bundle.json"
+PORTAL_JSON = OBS_DIR / "data" / "portal_bundle.json"
 SHELL_HTML = SCRIPT_DIR / "app_shell.html"
+PORTAL_SHELL_HTML = SCRIPT_DIR / "portal_shell.html"
 OUT_ROOT_HTML = REPO_ROOT / "genggui.html"
 OUT_SUB_HTML = OBS_DIR / "index.html"
+OUT_INDEX_HTML = REPO_ROOT / "index.html"
 
 SINA_FUT_TEN = ["AU0", "AG0", "CU0", "AL0", "RB0", "I0", "SC0", "TA0", "M0", "CF0"]
 SINA_SNAP_SIX = [
@@ -517,15 +520,75 @@ def _apply_arena_decisions(decisions: dict):
         print(f"[apply-review] WARN applying arenaDecisions failed: {exc}", file=sys.stderr)
 
 
+def _merge_portal_brief(trade_date: str, brief, rb: dict):
+    """同步更新 portal_bundle.json，使根目录 index.html PWA 始终与 Gemini Task 日更对齐。"""
+    existing = {}
+    if PORTAL_JSON.exists():
+        try:
+            existing = json.loads(PORTAL_JSON.read_text(encoding="utf-8"))
+        except Exception:
+            existing = {}
+
+    now_iso = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
+    prev_date = str(existing.get("tradeDate") or "")
+    out = dict(existing) if isinstance(existing, dict) else {}
+    out["version"] = "1.0"
+    out["tradeDate"] = trade_date
+    out["updatedAt"] = now_iso
+    out.setdefault("managedBy", "Gemini Web Task (Carbon)")
+
+    if isinstance(brief, dict):
+        for k in (
+            "headline",
+            "regimeTag",
+            "regimeTone",
+            "summary",
+            "focusAlerts",
+            "actionChecklist",
+            "pinnedLinks",
+            "lastSyncNote",
+            "managedBy",
+        ):
+            if k in brief and brief[k] is not None:
+                out[k] = brief[k]
+        if out.get("regimeTone") not in ("up", "down", "warn", "neutral", "accent"):
+            out["regimeTone"] = "warn"
+    else:
+        op_all = (rb.get("subagentOpinions") or {}).get(trade_date) or {}
+        op_a = op_all.get("883421") or {}
+        pos_cap = ((op_a.get("sys2") or {}).get("posCap") or "").strip()
+        if pos_cap and (not out.get("regimeTag") or trade_date > prev_date):
+            out["regimeTag"] = pos_cap
+        cons = (op_a.get("consensus") or "").strip()
+        if cons and (not out.get("summary") or trade_date > prev_date):
+            out["summary"] = cons
+            if not out.get("headline") or trade_date > prev_date:
+                out["headline"] = cons.split("。", 1)[0][:72]
+
+    PORTAL_JSON.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
+    print(f"[apply-review] Updated portal bundle for {trade_date} -> {PORTAL_JSON}")
+
+
 def apply_daily_review(review_json_path: str):
-    """将当日复盘提炼、三系统子 Agent 观点与多 Skill 对决决策合并入数据束。"""
+    """将当日复盘提炼、三系统子 Agent 观点、多 Skill 对决决策与中枢简报合并入数据束。"""
     raw_text = pathlib.Path(review_json_path).read_text(encoding="utf-8")
     _assert_no_secrets(raw_text, review_json_path)
     payload = json.loads(raw_text)
     if not isinstance(payload, dict) or not re.match(r"^\d{4}-\d{2}-\d{2}$", str(payload.get("date") or "")):
         raise ValueError("review payload must be a JSON object with valid 'date' (YYYY-MM-DD)")
-    if not any(k in payload for k in ("eveningReview", "subagentOpinions", "sectorsPatch", "marketPatch", "arenaDecisions")):
-        raise ValueError("review payload must contain at least 'eveningReview', 'subagentOpinions', or 'arenaDecisions'")
+    if not any(
+        k in payload
+        for k in (
+            "eveningReview",
+            "subagentOpinions",
+            "sectorsPatch",
+            "marketPatch",
+            "arenaDecisions",
+            "portalBrief",
+            "portalPatch",
+        )
+    ):
+        raise ValueError("review payload must contain at least 'eveningReview', 'subagentOpinions', 'arenaDecisions', or 'portalBrief'")
 
     if payload.get("marketPatch"):
         _merge_market_patch(payload["marketPatch"])
@@ -560,17 +623,20 @@ def apply_daily_review(review_json_path: str):
     if "syncLogs" in payload and payload["syncLogs"]:
         rb["lastSyncLogs"] = payload["syncLogs"]
 
-    # Update milestoneDates quick-jump pills (keep top 5)
-    label = payload.get("pillLabel") or f"{trade_date[5:]} 最新复盘"
-    milestones = [m for m in rb.get("milestoneDates", []) if m.get("date") != trade_date]
-    for m in milestones:
-        if "今日收盘" in m.get("label", ""):
-            m["label"] = m["label"].replace("今日收盘", "收盘复盘")
-    rb["milestoneDates"] = [{"date": trade_date, "label": label}] + milestones[:4]
+    # Update milestoneDates quick-jump pills (keep top 5) without clobbering existing label on portal-only runs
+    existing_dates = {m.get("date") for m in rb.get("milestoneDates", [])}
+    if payload.get("pillLabel") or trade_date not in existing_dates or "eveningReview" in payload or "subagentOpinions" in payload:
+        label = payload.get("pillLabel") or f"{trade_date[5:]} 最新复盘"
+        milestones = [m for m in rb.get("milestoneDates", []) if m.get("date") != trade_date]
+        for m in milestones:
+            if "今日收盘" in m.get("label", ""):
+                m["label"] = m["label"].replace("今日收盘", "收盘复盘")
+        rb["milestoneDates"] = [{"date": trade_date, "label": label}] + milestones[:4]
     rb["updatedAt"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
 
-    REVIEWS_JSON.write_text(json.dumps(rb, ensure_ascii=False, indent=2), encoding="utf-8")
+    REVIEWS_JSON.write_text(json.dumps(rb, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
     print(f"[apply-review] Merged review for {trade_date} into {REVIEWS_JSON}")
+    _merge_portal_brief(trade_date, payload.get("portalBrief") or payload.get("portalPatch"), rb)
     if "eveningReview" in payload and SECTORS_JSON.exists():
         try:
             align_sectors_with_review()
@@ -578,8 +644,152 @@ def apply_daily_review(review_json_path: str):
             print(f"[apply-review] WARN align_sectors_with_review failed: {exc}", file=sys.stderr)
 
 
+def build_portal_snapshot(market_obj: dict, reviews_obj: dict, sectors_obj: dict, arena_obj: dict, portal_obj: dict) -> dict:
+    """编译根目录 index.html PWA 所需的轻量中枢快照（约 20KB，离线秒开 + 在线热刷新）。"""
+    index_order = [
+        ("883421", "同花顺全A(沪深)"),
+        ("883957", "同花顺全A(沪深京)"),
+        ("sh000001", "上证指数"),
+        ("sz399635", "创业板等权"),
+        ("sh000681", "科创价格"),
+        ("comm_fut", "商品十指 COMM-10"),
+        ("sh000979", "中证商品"),
+    ]
+    indices_map = market_obj.get("indices") or {}
+    indices_out = []
+    replay_real = {}
+    for code, fallback_name in index_order:
+        info = indices_map.get(code) or {}
+        bars = info.get("bars") or []
+        if not bars:
+            continue
+        last = bars[-1]
+        prev = bars[-2] if len(bars) >= 2 else last
+        close = float(last[4])
+        prev_close = float(prev[4])
+        chg_pct = round((close / prev_close - 1.0) * 100.0, 2) if prev_close else 0.0
+        indices_out.append({
+            "code": code,
+            "name": info.get("name") or fallback_name,
+            "date": last[0],
+            "close": round(close, 2),
+            "prevClose": round(prev_close, 2),
+            "chgPct": chg_pct,
+        })
+        if code in ("883421", "comm_fut"):
+            replay_real[code] = [[b[0], b[1], b[2], b[3], b[4]] for b in bars[-90:]]
+
+    trade_date = (
+        portal_obj.get("tradeDate")
+        or (indices_out[0]["date"] if indices_out else "")
+        or sectors_obj.get("tradeDate")
+        or arena_obj.get("tradeDate")
+        or ""
+    )
+
+    sub_opinions = reviews_obj.get("subagentOpinions") or {}
+    op_date = trade_date if trade_date in sub_opinions else (sorted(sub_opinions.keys())[-1] if sub_opinions else "")
+    op_a = (sub_opinions.get(op_date) or {}).get("883421") or {}
+
+    er_all = reviews_obj.get("eveningReviews") or {}
+    er_date = trade_date if trade_date in er_all else (sorted(er_all.keys())[-1] if er_all else "")
+    er_item = er_all.get(er_date) or {}
+
+    priority_sectors = []
+    for sec in sectors_obj.get("sectors") or []:
+        if sec.get("cellNo") in (6, 5, 9):
+            pl = sec.get("pLine") or {}
+            priority_sectors.append({
+                "code": sec.get("code"),
+                "name": sec.get("name"),
+                "cellNo": sec.get("cellNo"),
+                "cellLabel": sec.get("cellLabel"),
+                "chgPct": sec.get("chgPct"),
+                "close": sec.get("close"),
+                "distPct": pl.get("distPct"),
+                "exited": bool(pl.get("exited")),
+            })
+    cell_rank = {6: 0, 5: 1, 9: 2}
+    priority_sectors.sort(key=lambda x: (cell_rank.get(x.get("cellNo"), 9), -(float(x.get("chgPct") or 0))))
+
+    sig_rank = {"B1": 0, "B2": 1, "PRE_B": 2, "S": 3}
+    top_stocks = []
+    for stk in sectors_obj.get("stockPool") or []:
+        top_stocks.append({
+            "code": stk.get("code"),
+            "name": (stk.get("name") or "").replace(" ", ""),
+            "sectorName": stk.get("sectorName"),
+            "boardLabel": stk.get("boardLabel"),
+            "signal": stk.get("signal"),
+            "signalLabel": stk.get("signalLabel"),
+            "close": stk.get("close"),
+            "chgPct": stk.get("chgPct"),
+            "stopPrice": stk.get("stopPrice"),
+            "stopPct": stk.get("stopPct"),
+            "spaceRR": stk.get("spaceRR"),
+        })
+    top_stocks.sort(key=lambda x: (sig_rank.get(x.get("signal"), 9), -(float(x.get("chgPct") or 0))))
+
+    def _compact_players(plist):
+        out_p = []
+        for p in sorted(plist or [], key=lambda item: int(item.get("rank") or 99)):
+            out_p.append({
+                "id": p.get("id"),
+                "shortName": p.get("shortName") or p.get("name"),
+                "name": p.get("name"),
+                "color": p.get("color"),
+                "rank": p.get("rank"),
+                "totalReturnPct": p.get("totalReturnPct"),
+                "dayChangePct": p.get("dayChangePct"),
+                "maxDrawdownPct": p.get("maxDrawdownPct"),
+                "positionCount": p.get("positionCount"),
+                "exposurePct": p.get("exposurePct"),
+                "winRatePct": p.get("winRatePct"),
+                "note": p.get("note"),
+            })
+        return out_p
+
+    arena_mkts = arena_obj.get("markets") or {}
+    return {
+        "version": "1.0",
+        "tradeDate": trade_date,
+        "updatedAt": portal_obj.get("updatedAt") or reviews_obj.get("updatedAt") or market_obj.get("updatedAt") or "",
+        "portal": portal_obj,
+        "indices": indices_out,
+        "futuresSnap": market_obj.get("futuresSnap") or [],
+        "replayReal": replay_real,
+        "gate": {
+            "date": op_date,
+            "consensus": op_a.get("consensus") or "",
+            "sys1": op_a.get("sys1") or {},
+            "sys2": op_a.get("sys2") or {},
+            "sys3": op_a.get("sys3") or {},
+            "lastSyncLogs": (reviews_obj.get("lastSyncLogs") or [])[:6],
+            "latestReview": {
+                "date": er_date,
+                "status": er_item.get("status") or "",
+                "title": er_item.get("title") or ((er_item.get("fallbackRef") or {}).get("title") or ""),
+                "bvid": er_item.get("bvid") or ((er_item.get("fallbackRef") or {}).get("bvid") or ""),
+            },
+        },
+        "sectors": {
+            "tradeDate": sectors_obj.get("tradeDate") or "",
+            "summary": sectors_obj.get("summary") or {},
+            "prioritySectors": priority_sectors[:16],
+            "topStocks": top_stocks[:20],
+        },
+        "arena": {
+            "tradeDate": arena_obj.get("tradeDate") or "",
+            "lastAiDecisionDate": arena_obj.get("lastAiDecisionDate") or "",
+            "aiDecisionSummary": arena_obj.get("aiDecisionSummary") or "",
+            "cn": _compact_players((arena_mkts.get("cn") or {}).get("players")),
+            "futures": _compact_players((arena_mkts.get("futures") or {}).get("players")),
+        },
+    }
+
+
 def build_pages():
-    """将 market_bundle.json 与 reviews_bundle.json 编译注入 genggui.html 与 observatory/index.html。"""
+    """将各数据束编译注入 genggui.html、observatory/index.html 与根目录 index.html。"""
     shell = SHELL_HTML.read_text(encoding="utf-8")
     market_raw = MARKET_JSON.read_text(encoding="utf-8").strip()
     reviews_raw = REVIEWS_JSON.read_text(encoding="utf-8").strip()
@@ -594,11 +804,16 @@ def build_pages():
         arena_raw = ARENA_JSON.read_text(encoding="utf-8").strip()
     else:
         arena_raw = json.dumps({"version": "1.0", "markets": {"cn": {"players": []}, "futures": {"players": []}}}, ensure_ascii=False)
+    if PORTAL_JSON.exists():
+        portal_raw = PORTAL_JSON.read_text(encoding="utf-8").strip()
+    else:
+        portal_raw = json.dumps({"version": "1.0", "managedBy": "Gemini Web Task (Carbon)"}, ensure_ascii=False)
 
     _assert_no_secrets(market_raw, "market_bundle.json")
     _assert_no_secrets(reviews_raw, "reviews_bundle.json")
     _assert_no_secrets(sectors_raw, "sectors_bundle.json")
     _assert_no_secrets(arena_raw, "arena_bundle.json")
+    _assert_no_secrets(portal_raw, "portal_bundle.json")
 
     assert "/*__MARKET_BUNDLE_SLOT__*/" in shell, "Missing MARKET_BUNDLE_SLOT in app_shell.html"
     assert "/*__REVIEWS_BUNDLE_SLOT__*/" in shell, "Missing REVIEWS_BUNDLE_SLOT in app_shell.html"
@@ -609,7 +824,7 @@ def build_pages():
     html_root = html_root.replace("/*__REVIEWS_BUNDLE_SLOT__*/", f"    let REVIEWS_BUNDLE = {reviews_raw};")
     html_root = html_root.replace("/*__SECTORS_BUNDLE_SLOT__*/", f"    let SECTORS_BUNDLE = {sectors_raw};")
     html_root = html_root.replace("/*__ARENA_BUNDLE_SLOT__*/", f"    let ARENA_BUNDLE = {arena_raw};")
-    OUT_ROOT_HTML.write_text(html_root, encoding="utf-8")
+    OUT_ROOT_HTML.write_text(html_root, encoding="utf-8", newline="\n")
 
     html_sub = html_root.replace('href="assets/favicon.svg"', 'href="../assets/favicon.svg"')
     html_sub = html_sub.replace('href="assets/pwa/', 'href="../assets/pwa/')
@@ -618,8 +833,24 @@ def build_pages():
     html_sub = html_sub.replace("const PWA_SW_SCOPE = './';", "const PWA_SW_SCOPE = '../';")
     html_sub = html_sub.replace("const DATA_BASE_PATH = 'observatory/data';", "const DATA_BASE_PATH = 'data';")
     html_sub = html_sub.replace('href="index.html"', 'href="../index.html"')
-    OUT_SUB_HTML.write_text(html_sub, encoding="utf-8")
+    OUT_SUB_HTML.write_text(html_sub, encoding="utf-8", newline="\n")
     print(f"[build] Built {OUT_ROOT_HTML} ({OUT_ROOT_HTML.stat().st_size} bytes) and {OUT_SUB_HTML}")
+
+    if PORTAL_SHELL_HTML.exists():
+        pshell = PORTAL_SHELL_HTML.read_text(encoding="utf-8")
+        assert "/*__PORTAL_SNAPSHOT_SLOT__*/" in pshell, "Missing PORTAL_SNAPSHOT_SLOT in portal_shell.html"
+        snap_obj = build_portal_snapshot(
+            json.loads(market_raw),
+            json.loads(reviews_raw),
+            json.loads(sectors_raw),
+            json.loads(arena_raw),
+            json.loads(portal_raw),
+        )
+        snap_raw = json.dumps(snap_obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+        _assert_no_secrets(snap_raw, "portal_snapshot")
+        portal_html = pshell.replace("/*__PORTAL_SNAPSHOT_SLOT__*/", f"    let PORTAL_SNAPSHOT = {snap_raw};")
+        OUT_INDEX_HTML.write_text(portal_html, encoding="utf-8", newline="\n")
+        print(f"[build] Built {OUT_INDEX_HTML} ({OUT_INDEX_HTML.stat().st_size} bytes)")
 
 
 def main():
