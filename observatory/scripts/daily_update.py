@@ -956,7 +956,8 @@ def build_pages():
     html_root = html_root.replace("/*__REVIEWS_BUNDLE_SLOT__*/", f"    let REVIEWS_BUNDLE = {reviews_raw};")
     html_root = html_root.replace("/*__SECTORS_BUNDLE_SLOT__*/", f"    let SECTORS_BUNDLE = {sectors_raw};")
     html_root = html_root.replace("/*__ARENA_BUNDLE_SLOT__*/", f"    let ARENA_BUNDLE = {arena_raw};")
-    html_root = html_root.replace("/*__VIDEOS_DIGEST_SLOT__*/", f"    let VIDEOS_DIGEST = {videos_raw.replace('</', '<\\/')};")
+    videos_safe = videos_raw.replace("</", "<\\/")
+    html_root = html_root.replace("/*__VIDEOS_DIGEST_SLOT__*/", f"    let VIDEOS_DIGEST = {videos_safe};")
     OUT_ROOT_HTML.write_text(html_root, encoding="utf-8", newline="\n")
 
     html_sub = html_root.replace('href="assets/favicon.svg"', 'href="../assets/favicon.svg"')

@@ -40,6 +40,16 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Verify Python 3.11 syntax compatibility across all scripts
+        run: |
+          python - <<'PY'
+          import pathlib, py_compile
+          files = list(pathlib.Path('.').rglob('*.py'))
+          for p in files:
+              py_compile.compile(str(p), doraise=True)
+          print(f'Compiled {len(files)} Python scripts cleanly under Python 3.11.')
+          PY
+
       - name: Boot server and probe endpoints
         run: |
           python run_local_server.py > /tmp/server.log 2>&1 &

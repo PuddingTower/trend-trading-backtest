@@ -314,4 +314,19 @@ test('在线契约 9：视频精读库、策略规则书、去AI化技能与双�
 
   assert.ok(fs.existsSync(path.join(root, 'observatory', 'skills', 'lieflat-less-ai-tone', 'SKILL.md')), '缺少捆绑去 AI 化技能 SKILL.md');
   assert.ok(fs.existsSync(path.join(root, 'observatory', 'skills', 'lieflat-less-ai-tone', 'scripts', 'detect.py')), '缺少捆绑去 AI 化检测脚本 detect.py');
+
+  // 防止 Python 3.12 PEP 701 f-string 表达式内含反斜杠导致 GitHub Actions Python 3.11 SyntaxError 报错邮件
+  const pyDir = path.join(root, 'observatory', 'scripts');
+  for (const fname of fs.readdirSync(pyDir).filter(f => f.endsWith('.py'))) {
+    const pySrc = fs.readFileSync(path.join(pyDir, fname), 'utf8');
+    const badFstrLines = [];
+    pySrc.split(/\r?\n/).forEach((line, idx) => {
+      if (/\bf["']/.test(line)) {
+        for (const m of line.matchAll(/\{([^{}]+)\}/g)) {
+          if (m[1].includes('\\')) badFstrLines.push(`${fname}:${idx + 1}`);
+        }
+      }
+    });
+    assert.eq(badFstrLines.length, 0, `Python 3.11 兼容契约：f-string 表达式块内禁止直接包含反斜杠 (${badFstrLines.join(', ')})`);
+  }
 });
