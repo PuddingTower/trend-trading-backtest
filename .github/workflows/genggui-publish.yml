@@ -91,8 +91,8 @@ jobs:
               raise SystemExit(f'::error::Invalid trade_date in payload: {trade_date!r}')
           data['date'] = trade_date
 
-          if not ('eveningReview' in data or 'subagentOpinions' in data):
-              raise SystemExit('::error::Payload must contain eveningReview or subagentOpinions')
+          if not any(k in data for k in ('eveningReview', 'subagentOpinions', 'arenaDecisions')):
+              raise SystemExit('::error::Payload must contain eveningReview, subagentOpinions, or arenaDecisions')
 
           out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
           print(f'[decode] Validated review payload for {trade_date} ({out_path.stat().st_size} bytes)')
@@ -110,7 +110,7 @@ jobs:
           if [ "${{ steps.decode.outputs.has_review }}" = "true" ]; then
             python observatory/scripts/daily_update.py --apply-review /tmp/incoming_review.json --build
           else
-            python observatory/scripts/daily_update.py --build
+            python observatory/scripts/daily_update.py --sync-arena --build
           fi
 
       - name: Run full regression test suite
@@ -128,7 +128,7 @@ jobs:
         run: |
           python - <<'PY'
           import re, subprocess, sys
-          diff = subprocess.check_output(['git', 'diff', '--', 'observatory/data/market_bundle.json', 'observatory/data/reviews_bundle.json', 'observatory/data/sectors_bundle.json', 'genggui.html', 'observatory/index.html'], text=True, encoding='utf-8', errors='replace')
+          diff = subprocess.check_output(['git', 'diff', '--', 'observatory/data/market_bundle.json', 'observatory/data/reviews_bundle.json', 'observatory/data/sectors_bundle.json', 'observatory/data/arena_bundle.json', 'genggui.html', 'observatory/index.html'], text=True, encoding='utf-8', errors='replace')
           secret_re = re.compile(r'(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,})')
           if secret_re.search(diff):
               sys.exit('::error::Potential secret detected in git diff; refusing to commit!')
@@ -138,7 +138,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add observatory/data/market_bundle.json observatory/data/reviews_bundle.json observatory/data/sectors_bundle.json genggui.html observatory/index.html
+          git add observatory/data/market_bundle.json observatory/data/reviews_bundle.json observatory/data/sectors_bundle.json observatory/data/arena_bundle.json genggui.html observatory/index.html
           if git diff --cached --quiet; then
             echo "No content changes to commit."
           else

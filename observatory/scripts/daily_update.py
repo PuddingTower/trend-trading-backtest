@@ -35,6 +35,7 @@ REPO_ROOT = OBS_DIR.parent
 MARKET_JSON = OBS_DIR / "data" / "market_bundle.json"
 REVIEWS_JSON = OBS_DIR / "data" / "reviews_bundle.json"
 SECTORS_JSON = OBS_DIR / "data" / "sectors_bundle.json"
+ARENA_JSON = OBS_DIR / "data" / "arena_bundle.json"
 SHELL_HTML = SCRIPT_DIR / "app_shell.html"
 OUT_ROOT_HTML = REPO_ROOT / "genggui.html"
 OUT_SUB_HTML = OBS_DIR / "index.html"
@@ -484,20 +485,59 @@ def check_bilibili_latest(out_dir: str, watch_latest: bool = True) -> dict:
     return result
 
 
+def _load_arena_engine():
+    sys.path.insert(0, str(SCRIPT_DIR))
+    import arena_engine as ae
+    return ae
+
+
+def sync_arena_data(fetch_futures: bool = True):
+    ae = _load_arena_engine()
+    ae.build_arena_bundle(
+        market_json_path=MARKET_JSON,
+        sectors_json_path=SECTORS_JSON,
+        out_arena_path=ARENA_JSON,
+        fetch_futures=fetch_futures,
+        preserve_ai_overlays=True,
+    )
+
+
+def _apply_arena_decisions(decisions: dict):
+    if not isinstance(decisions, dict):
+        return
+    try:
+        ae = _load_arena_engine()
+        ae.apply_arena_decisions(
+            decisions=decisions,
+            arena_json_path=ARENA_JSON,
+            market_json_path=MARKET_JSON,
+            sectors_json_path=SECTORS_JSON,
+        )
+    except Exception as exc:
+        print(f"[apply-review] WARN applying arenaDecisions failed: {exc}", file=sys.stderr)
+
+
 def apply_daily_review(review_json_path: str):
-    """将当日复盘提炼与三系统子 Agent 观点合并入 reviews_bundle.json（可选合并 marketPatch）。"""
+    """将当日复盘提炼、三系统子 Agent 观点与多 Skill 对决决策合并入数据束。"""
     raw_text = pathlib.Path(review_json_path).read_text(encoding="utf-8")
     _assert_no_secrets(raw_text, review_json_path)
     payload = json.loads(raw_text)
     if not isinstance(payload, dict) or not re.match(r"^\d{4}-\d{2}-\d{2}$", str(payload.get("date") or "")):
         raise ValueError("review payload must be a JSON object with valid 'date' (YYYY-MM-DD)")
-    if not any(k in payload for k in ("eveningReview", "subagentOpinions", "sectorsPatch", "marketPatch")):
-        raise ValueError("review payload must contain at least 'eveningReview' or 'subagentOpinions'")
+    if not any(k in payload for k in ("eveningReview", "subagentOpinions", "sectorsPatch", "marketPatch", "arenaDecisions")):
+        raise ValueError("review payload must contain at least 'eveningReview', 'subagentOpinions', or 'arenaDecisions'")
 
     if payload.get("marketPatch"):
         _merge_market_patch(payload["marketPatch"])
     if payload.get("sectorsPatch"):
         _merge_sectors_patch(payload["sectorsPatch"])
+    if payload.get("marketPatch") or payload.get("sectorsPatch"):
+        try:
+            sync_arena_data(fetch_futures=False)
+        except Exception as exc:
+            print(f"[apply-review] WARN refresh arena after patch failed: {exc}", file=sys.stderr)
+    if payload.get("arenaDecisions"):
+        _apply_arena_decisions(payload["arenaDecisions"])
 
     rb = json.loads(REVIEWS_JSON.read_text(encoding="utf-8"))
 
@@ -550,18 +590,25 @@ def build_pages():
             {"tradeDate": "", "sectors": [], "sectorBars": {}, "stockPool": [], "stockBars": {}, "summary": {}},
             ensure_ascii=False,
         )
+    if ARENA_JSON.exists():
+        arena_raw = ARENA_JSON.read_text(encoding="utf-8").strip()
+    else:
+        arena_raw = json.dumps({"version": "1.0", "markets": {"cn": {"players": []}, "futures": {"players": []}}}, ensure_ascii=False)
 
     _assert_no_secrets(market_raw, "market_bundle.json")
     _assert_no_secrets(reviews_raw, "reviews_bundle.json")
     _assert_no_secrets(sectors_raw, "sectors_bundle.json")
+    _assert_no_secrets(arena_raw, "arena_bundle.json")
 
     assert "/*__MARKET_BUNDLE_SLOT__*/" in shell, "Missing MARKET_BUNDLE_SLOT in app_shell.html"
     assert "/*__REVIEWS_BUNDLE_SLOT__*/" in shell, "Missing REVIEWS_BUNDLE_SLOT in app_shell.html"
     assert "/*__SECTORS_BUNDLE_SLOT__*/" in shell, "Missing SECTORS_BUNDLE_SLOT in app_shell.html"
+    assert "/*__ARENA_BUNDLE_SLOT__*/" in shell, "Missing ARENA_BUNDLE_SLOT in app_shell.html"
 
     html_root = shell.replace("/*__MARKET_BUNDLE_SLOT__*/", f"    let MARKET_BUNDLE = {market_raw};")
     html_root = html_root.replace("/*__REVIEWS_BUNDLE_SLOT__*/", f"    let REVIEWS_BUNDLE = {reviews_raw};")
     html_root = html_root.replace("/*__SECTORS_BUNDLE_SLOT__*/", f"    let SECTORS_BUNDLE = {sectors_raw};")
+    html_root = html_root.replace("/*__ARENA_BUNDLE_SLOT__*/", f"    let ARENA_BUNDLE = {arena_raw};")
     OUT_ROOT_HTML.write_text(html_root, encoding="utf-8")
 
     html_sub = html_root.replace('href="assets/favicon.svg"', 'href="../assets/favicon.svg"')
@@ -579,6 +626,7 @@ def main():
     ap = argparse.ArgumentParser(description="耿鬼趋势观测台每日同步与静态构建工具")
     ap.add_argument("--sync-market", action="store_true", help="同步五指数与商品期货最新收盘日K线")
     ap.add_argument("--sync-sectors", action="store_true", help="扫描同花顺全二级行业划线与强势板块成分股 B/S 信号")
+    ap.add_argument("--sync-arena", action="store_true", help="按最新真实收盘行情更新多 Skill 虚拟盘对决数据")
     ap.add_argument("--align-sectors", action="store_true", help="将已有行业数据包与最新晚间视频点名板块重新对齐")
     ap.add_argument("--extract-sectors-patch", metavar="OUT_JSON", help="导出同花顺二级行业与个股信号轻量兜底补丁 JSON")
     ap.add_argument("--check-bili", action="store_true", help="检查趋势耿鬼最新 B 站投稿并提取关键帧")
@@ -595,6 +643,8 @@ def main():
         sync_market_data()
     if args.sync_sectors:
         sync_sectors_data()
+    if args.sync_arena:
+        sync_arena_data(fetch_futures=True)
     if args.align_sectors:
         align_sectors_with_review()
     if args.extract_sectors_patch:
@@ -613,7 +663,7 @@ def main():
         apply_daily_review(args.apply_review)
     if args.build:
         build_pages()
-    if not (args.sync_market or args.sync_sectors or args.align_sectors or args.extract_market_patch or args.extract_sectors_patch or args.check_bili or args.watch_bvid or args.apply_review or args.build):
+    if not (args.sync_market or args.sync_sectors or args.sync_arena or args.align_sectors or args.extract_market_patch or args.extract_sectors_patch or args.check_bili or args.watch_bvid or args.apply_review or args.build):
         ap.print_help()
 
 

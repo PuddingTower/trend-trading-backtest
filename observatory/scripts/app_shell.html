@@ -440,6 +440,104 @@
       outline: 2px solid var(--focus);
       outline-offset: 1px;
     }
+
+    /* Skill Arena (inspired by stockgod.xyz/arena, aligned with observatory tokens) */
+    .arena-rank-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 13px;
+      background-color: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      transition: border-color 150ms ease-out, background-color 150ms ease-out, transform 120ms ease-out;
+    }
+    .arena-rank-card:hover {
+      border-color: var(--border-strong);
+      background-color: var(--surface-1);
+      transform: translateY(-1px);
+    }
+    .arena-rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .arena-rank-1 { background: #F59E0B; color: #1C1917; }
+    .arena-rank-2 { background: #94A3B8; color: #0F172A; }
+    .arena-rank-3 { background: #B45309; color: #FFFFFF; }
+    .arena-rank-other { background: var(--interactive); color: var(--text-muted); border: 1px solid var(--border-subtle); }
+
+    .arena-avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #FFFFFF;
+      flex-shrink: 0;
+      letter-spacing: -0.02em;
+    }
+    .arena-src-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.35;
+      flex-shrink: 0;
+    }
+    .arena-src-ai {
+      background-color: var(--warn-soft);
+      color: var(--warn);
+      border: 1px solid var(--warn-border);
+    }
+    .arena-src-rule {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+    .arena-src-disc {
+      background-color: var(--interactive);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+    }
+    .arena-verdict-cell {
+      max-width: 360px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .arena-verdict-cell.is-expanded {
+      white-space: normal;
+      overflow: visible;
+    }
+    .arena-num-input {
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      color: var(--text-primary);
+      background-color: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      width: 108px;
+    }
+    .arena-num-input:focus {
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -462,6 +560,7 @@
         <nav aria-label="页面切换" class="seg-bar">
           <button id="tabBtnDashboard" type="button" class="seg-item is-active">今日盘面</button>
           <button id="tabBtnJumpSectors" type="button" class="seg-item">行业划线与个股 B 点</button>
+          <button id="tabBtnArena" type="button" class="seg-item">Skill 对决</button>
           <button id="tabBtnSkills" type="button" class="seg-item">系统参数 JSON</button>
           <button id="tabBtnLedger" type="button" class="seg-item">历史信号台账</button>
         </nav>
@@ -677,10 +776,81 @@
             </div>
 
             <div id="stockTradeParamsStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+            <!-- Avalon 3.0 v2.0 以损定仓 + MATLAB g(f) 实时试算抽屉 -->
+            <div id="avalonCalcCard" class="panel-surface p-3 space-y-2.5 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-semibold text-main">Avalon 3.0 以损定仓试算 (v2.0)</span>
+                  <span class="status-chip chip-neutral">按动态总权益 1%~2% 反推整手</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="inline-flex items-center gap-1 text-sub">动态权益
+                    <input id="avalonEquityInput" type="number" step="10000" min="10000" value="300000" class="arena-num-input mono tabular-nums" />
+                  </label>
+                  <div class="seg-bar" id="avalonRiskBar">
+                    <button type="button" class="seg-item" data-risk="0.5">0.5%</button>
+                    <button type="button" class="seg-item is-active" data-risk="1.0">1.0%</button>
+                    <button type="button" class="seg-item" data-risk="1.5">1.5%</button>
+                    <button type="button" class="seg-item" data-risk="2.0">2.0%</button>
+                  </div>
+                </div>
+              </div>
+              <div id="avalonCalcOutput" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mono tabular-nums"></div>
+              <div id="avalonCalcGuard" class="text-xs leading-relaxed"></div>
+            </div>
             <div id="stockSysVerdictBox" class="panel-surface p-3 text-xs text-main leading-relaxed"></div>
           </div>
         </div>
       </section>
+    </div>
+
+    <!-- VIEW 1.5: MULTI-SKILL ARENA (INSPIRED BY STOCKGOD.XYZ/ARENA) -->
+    <div id="viewArena" class="hidden space-y-5">
+      <!-- Arena Header & Market Toggle -->
+      <section class="panel-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <h2 style="font-weight: 600;" class="text-lg text-main tracking-tight">多 Skill 对决</h2>
+            <div class="seg-bar" id="arenaMarketSwitch">
+              <button id="btnArenaMktCn" type="button" class="seg-item is-active">A 股</button>
+              <button id="btnArenaMktFut" type="button" class="seg-item">商品期货</button>
+            </div>
+            <span id="arenaMetaSubtitle" class="text-xs mono tabular-nums text-sub">每人 ¥1,000,000 虚拟资金 · 统一已判读股票池 · 收盘结账</span>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="arenaAiStatusBadge" class="status-chip chip-neutral mono tabular-nums">Gemini Task 托管</span>
+          </div>
+        </div>
+
+        <div class="panel-surface px-3.5 py-2.5 text-xs text-sub leading-relaxed">
+          <strong class="text-main font-medium">AI 方法论模拟</strong> —— 各参赛选手由 Gemini 网页版 Task 挂载对应量化趋势 Skill 独立评注与调仓（带 <span class="arena-src-badge arena-src-ai">AI</span> 徽章），并由确定性引擎按收盘真实行情执行整手撮合与机械止损/移损纪律兜底（<span class="arena-src-badge arena-src-rule">规则</span> / <span class="arena-src-badge arena-src-disc">纪律</span>）。虚拟盘 · 教育验证 · 非投资建议。
+        </div>
+
+        <div id="arenaAiSummaryBox" class="hidden panel-surface px-3.5 py-2.5 text-xs text-main leading-relaxed border-l-2" style="border-left-color: var(--accent);"></div>
+
+        <!-- Ranked Contestant Cards with Sparklines -->
+        <div id="arenaRankCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5"></div>
+      </section>
+
+      <!-- Combined Multi-Skill Equity Curve Comparison -->
+      <section class="panel-card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
+          <div class="space-y-0.5">
+            <h3 style="font-weight: 500;" class="text-sm font-semibold text-main">多 Skill 净值曲线同台对比（累计收益率 %）</h3>
+            <div id="arenaCurveReadout" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mono tabular-nums text-sub"></div>
+          </div>
+          <div id="arenaCurveLegend" class="flex flex-wrap items-center gap-2.5 text-xs"></div>
+        </div>
+        <div class="relative w-full h-[250px] sm:h-[280px] select-none rounded-lg border border-line overflow-hidden" style="background-color: var(--surface-0);">
+          <canvas id="arenaEquityCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+        </div>
+      </section>
+
+      <!-- Detailed Player Panels (Ranked Order: Holdings Table + Verdicts + Trade Log) -->
+      <section id="arenaPlayersContainer" class="space-y-4"></section>
+
+      <!-- Rule Footer -->
+      <section class="panel-surface px-4 py-3 text-xs text-sub leading-relaxed" id="arenaRuleFooter"></section>
     </div>
 
     <!-- VIEW 2: SKILL JSON -->
@@ -818,6 +988,8 @@
 
 /*__SECTORS_BUNDLE_SLOT__*/
 
+/*__ARENA_BUNDLE_SLOT__*/
+
     let EVENING_REVIEWS = {};
     let AUDIT_LEDGER = [];
     let MILESTONE_DATES = [];
@@ -885,12 +1057,15 @@
       });
     }
 
-    function syncDerivedBundleRefs(marketObj, reviewsObj, sectorsObj) {
+    function syncDerivedBundleRefs(marketObj, reviewsObj, sectorsObj, arenaObj) {
       if (marketObj && marketObj.indices && marketObj.indices['883421']) {
         MARKET_BUNDLE = marketObj;
       }
       if (reviewsObj && typeof reviewsObj === 'object') {
         REVIEWS_BUNDLE = reviewsObj;
+      }
+      if (arenaObj && typeof arenaObj === 'object' && arenaObj.markets) {
+        ARENA_BUNDLE = arenaObj;
       }
       EVENING_REVIEWS = REVIEWS_BUNDLE.eveningReviews || {};
       AUDIT_LEDGER = REVIEWS_BUNDLE.auditLedger || [];
@@ -901,10 +1076,21 @@
       LATEST_DATE = ALL_A_BARS[ALL_A_BARS.length - 1][0];
       syncSectorsBundleRefs(sectorsObj || (typeof SECTORS_BUNDLE !== 'undefined' ? SECTORS_BUNDLE : null));
     }
-    syncDerivedBundleRefs(MARKET_BUNDLE, REVIEWS_BUNDLE, typeof SECTORS_BUNDLE !== 'undefined' ? SECTORS_BUNDLE : null);
+    syncDerivedBundleRefs(
+      MARKET_BUNDLE,
+      REVIEWS_BUNDLE,
+      typeof SECTORS_BUNDLE !== 'undefined' ? SECTORS_BUNDLE : null,
+      typeof ARENA_BUNDLE !== 'undefined' ? ARENA_BUNDLE : null
+    );
 
     const state = {
       activeTab: 'dashboard',
+      arenaMarket: 'cn',
+      arenaHoverIdx: null,
+      arenaExpandedTrades: {},
+      arenaExpandedRules: {},
+      avalonEquity: 300000,
+      avalonRiskPct: 1.0,
       primarySlot: 'ths_a',
       thsVariant: '883421',
       commVariant: 'comm_fut',
@@ -1868,12 +2054,14 @@
     function switchMainTab(tab) {
       state.activeTab = tab;
       document.getElementById('viewDashboard').classList.toggle('hidden', tab !== 'dashboard');
+      document.getElementById('viewArena').classList.toggle('hidden', tab !== 'arena');
       document.getElementById('viewSkills').classList.toggle('hidden', tab !== 'skills');
       document.getElementById('viewLedger').classList.toggle('hidden', tab !== 'ledger');
 
-      const map = { dashboard: 'tabBtnDashboard', skills: 'tabBtnSkills', ledger: 'tabBtnLedger' };
+      const map = { dashboard: 'tabBtnDashboard', arena: 'tabBtnArena', skills: 'tabBtnSkills', ledger: 'tabBtnLedger' };
       Object.entries(map).forEach(([k, id]) => {
-        document.getElementById(id).classList.toggle('is-active', k === tab);
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('is-active', k === tab);
       });
       renderAll();
     }
@@ -2375,7 +2563,68 @@
       `;
 
       document.getElementById('stockSysVerdictBox').textContent = activeStk.sysVerdict || activeStk.reason || '';
+      renderAvalonCalc(activeStk);
       drawStockKlineCanvas(activeStk);
+    }
+
+    function renderAvalonCalc(stk) {
+      const outEl = document.getElementById('avalonCalcOutput');
+      const guardEl = document.getElementById('avalonCalcGuard');
+      if (!outEl || !guardEl || !stk) return;
+      const eq = Math.max(10000, Number(state.avalonEquity) || 300000);
+      const rPct = Number(state.avalonRiskPct) || 1.0;
+      const entry = Number(stk.triggerPrice || stk.close || 0);
+      let stop = Number(stk.stopPrice || 0);
+      if (!(stop > 0 && stop < entry)) stop = +(entry * 0.91).toFixed(2);
+      const lotUnit = stk.lotUnit || (stk.isStar ? 200 : 100);
+      const riskPerShare = Math.max(0.01, entry - stop);
+      const stopFrac = riskPerShare / Math.max(entry, 1e-6);
+      const riskBudget = eq * (rPct / 100);
+      const rawLots = Math.floor(riskBudget / (riskPerShare * lotUnit));
+      const shares = rawLots * lotUnit;
+      const notional = shares * entry;
+      const weightFrac = notional / eq;
+      const actualLoss = shares * riskPerShare;
+      const tenLossDd = (1 - Math.pow(1 - rPct / 100, 10)) * 100;
+      const min1LotLoss = riskPerShare * lotUnit;
+      const reqMinEq = Math.ceil(min1LotLoss / (rPct / 100));
+
+      // EP03 MATLAB g(f) at p=0.45, r=2.2
+      const p = 0.45, rr = 2.2, b = stopFrac;
+      const gExact = (1 - weightFrac * b > 1e-6)
+        ? (p * Math.log(1 + weightFrac * rr * b) + (1 - p) * Math.log(1 - weightFrac * b))
+        : -1;
+      const mult300 = gExact > -10 ? Math.exp(gExact * 300) : 0;
+
+      outEl.innerHTML = `
+        <div class="panel-card p-2">
+          <div class="text-sub">Avalon 建议股数</div>
+          <div class="text-sm font-semibold mt-0.5 ${shares === 0 ? 'up-val' : 'text-main'}">${shares > 0 ? shares.toLocaleString() + ' 股' : '0 股 (拒单)'}</div>
+        </div>
+        <div class="panel-card p-2">
+          <div class="text-sub">名义仓位占比 f</div>
+          <div class="text-sm font-semibold mt-0.5 ${weightFrac > 0.2 ? 'up-val' : (weightFrac > 0.105 ? 'warn-val' : 'down-val')}">${(weightFrac * 100).toFixed(2)}% (¥${Math.round(notional).toLocaleString()})</div>
+        </div>
+        <div class="panel-card p-2">
+          <div class="text-sub">实际止损 / 10连损回撤</div>
+          <div class="text-sm font-semibold mt-0.5 text-main">¥${Math.round(actualLoss).toLocaleString()} / -${tenLossDd.toFixed(2)}%</div>
+        </div>
+        <div class="panel-card p-2">
+          <div class="text-sub">EP03 g(f) 300单中位</div>
+          <div class="text-sm font-semibold mt-0.5 ${weightFrac > 0.2 ? 'up-val' : 'text-main'}">${shares > 0 ? mult300.toFixed(2) + 'x' : '—'}</div>
+        </div>
+      `;
+
+      if (shares === 0) {
+        guardEl.className = 'text-xs leading-relaxed up-val font-medium';
+        guardEl.textContent = `Avalon 不足一手拒单保护：按 ${rPct.toFixed(1)}% 风险预算（¥${Math.round(riskBudget).toLocaleString()}），1 手（${lotUnit} 股）计划止损达 ¥${Math.round(min1LotLoss).toLocaleString()}，需动态权益 ≥ ¥${reqMinEq.toLocaleString()}；严禁强开重仓裸奔，建议换配对应 ETF 或中低价标的。`;
+      } else if (weightFrac > 0.20) {
+        guardEl.className = 'text-xs leading-relaxed up-val font-medium';
+        guardEl.textContent = `EP03 波动率税告警：因止损偏窄导致单票名义仓位 ${(weightFrac * 100).toFixed(1)}% > 20% 破产带，建议严格按 3.0 标准 10% 槽位（${Math.floor(eq * 0.1 / (entry * lotUnit)) * lotUnit} 股）封顶。`;
+      } else {
+        guardEl.className = 'text-xs leading-relaxed text-sub';
+        guardEl.textContent = `符合 Avalon 3.0 护栏：以 ${entry.toFixed(2)} 入 / ${stop.toFixed(2)} 损（-${(stopFrac * 100).toFixed(1)}%），触线亏损严格锁在动态权益 ${(actualLoss / eq * 100).toFixed(2)}%，10 连亏理论最大回撤仅 -${tenLossDd.toFixed(2)}%。`;
+      }
     }
 
     function drawStockKlineCanvas(stk) {
@@ -2656,6 +2905,463 @@
       canvasEl.addEventListener('touchend', () => { ts.mode = null; });
     }
 
+    /* ================= MULTI-SKILL ARENA RENDERER ================= */
+    let arenaHitMap = { padL: 48, padR: 16, plotW: 200, n: 0, dates: [] };
+
+    function fmtMoney(val, cur) {
+      const c = cur || '¥';
+      return `${c}${Math.round(Number(val) || 0).toLocaleString('en-US')}`;
+    }
+
+    function fmtSignedPct(val) {
+      const n = Number(val) || 0;
+      return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
+    }
+
+    function buildSparklineSvg(curve, isUp) {
+      if (!curve || curve.length < 2) {
+        return '<svg class="w-full h-[36px]" viewBox="0 0 160 36"></svg>';
+      }
+      const vals = curve.map(pt => Number(pt.retPct || 0));
+      let minV = Math.min(0, ...vals);
+      let maxV = Math.max(0, ...vals);
+      if (maxV - minV < 1e-4) { maxV += 1; minV -= 1; }
+      const padY = 4;
+      const W = 160, H = 36;
+      const xOf = (i) => (i / (vals.length - 1)) * W;
+      const yOf = (v) => padY + ((maxV - v) / (maxV - minV)) * (H - padY * 2);
+      const pts = vals.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+      const y0 = yOf(0).toFixed(1);
+      const strokeVar = isUp ? 'var(--up)' : 'var(--down)';
+      return `
+        <svg class="w-full h-[36px] block overflow-visible" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+          <line x1="0" y1="${y0}" x2="${W}" y2="${y0}" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="2.5 2.5" opacity="0.65"></line>
+          <polyline fill="none" stroke="${strokeVar}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" points="${pts}"></polyline>
+        </svg>
+      `;
+    }
+
+    function escapeHtmlArena(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderArenaView() {
+      const ab = (typeof ARENA_BUNDLE !== 'undefined' && ARENA_BUNDLE && ARENA_BUNDLE.markets) ? ARENA_BUNDLE : null;
+      const mktKey = state.arenaMarket === 'futures' ? 'futures' : 'cn';
+      document.getElementById('btnArenaMktCn').classList.toggle('is-active', mktKey === 'cn');
+      document.getElementById('btnArenaMktFut').classList.toggle('is-active', mktKey === 'futures');
+
+      const mkt = ab ? ab.markets[mktKey] : null;
+      const cardsGrid = document.getElementById('arenaRankCardsGrid');
+      const playersWrap = document.getElementById('arenaPlayersContainer');
+      const footerEl = document.getElementById('arenaRuleFooter');
+
+      if (!mkt || !Array.isArray(mkt.players) || !mkt.players.length) {
+        cardsGrid.innerHTML = '<div class="col-span-full panel-surface p-4 text-xs text-sub">暂无多 Skill 虚拟盘对决数据，请运行 daily_update.py --sync-arena 生成。</div>';
+        playersWrap.innerHTML = '';
+        return;
+      }
+
+      const cur = mkt.currency || '¥';
+      document.getElementById('arenaMetaSubtitle').textContent =
+        `每人 ${fmtMoney(mkt.initialCapital || 1000000, cur)} 虚拟资金 · 股票池 ${mkt.poolSize} 标的 · ${mkt.startDate} 至 ${mkt.tradeDate} 收盘结账 · 非投资建议`;
+
+      const aiBadge = document.getElementById('arenaAiStatusBadge');
+      if (ab.lastAiDecisionDate) {
+        aiBadge.textContent = `Gemini AI 复核 · ${ab.lastAiDecisionDate}`;
+        aiBadge.className = 'status-chip chip-up mono tabular-nums';
+      } else {
+        aiBadge.textContent = `规则实盘演进 · 待 Gemini AI 复核`;
+        aiBadge.className = 'status-chip chip-neutral mono tabular-nums';
+      }
+
+      const aiSumBox = document.getElementById('arenaAiSummaryBox');
+      if (ab.aiDecisionSummary) {
+        aiSumBox.classList.remove('hidden');
+        aiSumBox.innerHTML = `<strong class="font-semibold" style="color: var(--accent);">Gemini 本轮多 Skill 对决总评（${escapeHtmlArena(ab.lastAiDecisionDate || mkt.tradeDate)}）：</strong>${escapeHtmlArena(ab.aiDecisionSummary)}`;
+      } else {
+        aiSumBox.classList.add('hidden');
+      }
+
+      // 1. Render Top Rank Cards with Sparklines (adaptive 5 or 6 columns)
+      cardsGrid.className = mkt.players.length <= 5
+        ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5'
+        : 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5';
+      cardsGrid.innerHTML = mkt.players.map((p) => {
+        const isUp = Number(p.totalReturnPct) >= 0;
+        const retCls = isUp ? 'up-val' : 'down-val';
+        const rCls = p.rank <= 3 ? `arena-rank-${p.rank}` : 'arena-rank-other';
+        return `
+          <a href="#arena-player-${p.id}" class="arena-rank-card" data-arena-jump="${p.id}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="arena-avatar" style="background-color: ${p.color || '#0F766E'};">${escapeHtmlArena(p.avatar)}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-main truncate">${escapeHtmlArena(p.name)}</div>
+                  <div class="text-[11px] text-sub truncate">${escapeHtmlArena(p.tagline)}</div>
+                </div>
+              </div>
+              <span class="arena-rank-badge ${rCls}">${p.rank}</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2 mt-0.5">
+              <div>
+                <div class="text-base font-bold mono tabular-nums text-main">${fmtMoney(p.equity, cur)}</div>
+                <div class="text-xs font-semibold mono tabular-nums ${retCls}">${fmtSignedPct(p.totalReturnPct)}</div>
+              </div>
+              <div class="text-right text-[11px] mono tabular-nums text-sub leading-tight">
+                <div>${p.positionCount} 仓 · ${Number(p.exposurePct || 0).toFixed(0)}%</div>
+                <div>回撤 ${Number(p.maxDrawdownPct || 0).toFixed(1)}%</div>
+              </div>
+            </div>
+            ${buildSparklineSvg(p.equityCurve, isUp)}
+          </a>
+        `;
+      }).join('');
+
+      cardsGrid.querySelectorAll('[data-arena-jump]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          const pid = el.getAttribute('data-arena-jump');
+          const target = document.getElementById(`arena-player-${pid}`);
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+
+      // 2. Render Multi-Skill Equity Curve Comparison Canvas
+      drawArenaEquityCanvas(mkt);
+
+      // 3. Render Detailed Player Panels (Ranked Order)
+      playersWrap.innerHTML = mkt.players.map((p) => {
+        const isUp = Number(p.totalReturnPct) >= 0;
+        const retCls = isUp ? 'up-val' : 'down-val';
+        const rCls = p.rank <= 3 ? `arena-rank-${p.rank}` : 'arena-rank-other';
+        const holdings = p.holdings || [];
+        const trades = p.trades || [];
+        const isTradesExp = Boolean(state.arenaExpandedTrades[`${mktKey}:${p.id}`]);
+        const isRuleExp = Boolean(state.arenaExpandedRules[`${mktKey}:${p.id}`]);
+        const visTrades = isTradesExp ? trades : trades.slice(0, 6);
+        const unitLabel = mktKey === 'futures' ? '手' : '股';
+
+        const holdingsHtml = holdings.length
+          ? `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-line text-sub" style="background-color: var(--surface-1);">
+                    <th class="py-2 px-3 font-medium">持仓</th>
+                    ${mktKey === 'futures' ? '<th class="py-2 px-2 font-medium">方向</th>' : ''}
+                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">${unitLabel}数</th>
+                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">成本</th>
+                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">现价</th>
+                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">止损线</th>
+                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">今日</th>
+                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">盈亏</th>
+                    <th class="py-2 px-3 font-medium">它的判词</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y" style="border-color: var(--border-subtle);">
+                  ${holdings.map(h => {
+                    const pCls = Number(h.pnlPct) >= 0 ? 'up-val' : 'down-val';
+                    const tCls = Number(h.todayPct) >= 0 ? 'up-val' : 'down-val';
+                    const srcCls = h.source === 'AI' ? 'arena-src-ai' : (h.source === '纪律' ? 'arena-src-disc' : 'arena-src-rule');
+                    const dirBadge = h.direction === 'short'
+                      ? '<span class="status-chip chip-down">空</span>'
+                      : '<span class="status-chip chip-up">多</span>';
+                    const clickAttr = mktKey === 'cn' ? `data-arena-open-stock="${escapeHtmlArena(h.code)}"` : '';
+                    return `
+                      <tr class="hover:opacity-95">
+                        <td class="py-2 px-3 whitespace-nowrap">
+                          <span class="${mktKey === 'cn' ? 'cursor-pointer hover:underline' : ''}" ${clickAttr}>
+                            <strong class="mono tabular-nums text-main">${escapeHtmlArena(h.code)}</strong>
+                            <span class="text-main ml-1">${escapeHtmlArena(h.name)}</span>
+                          </span>
+                          ${h.sectorName ? `<span class="text-[11px] text-sub ml-1">${escapeHtmlArena(h.sectorName)}</span>` : ''}
+                        </td>
+                        ${mktKey === 'futures' ? `<td class="py-2 px-2 whitespace-nowrap">${dirBadge}</td>` : ''}
+                        <td class="py-2 px-2.5 text-right mono tabular-nums text-main">${Number(h.shares).toLocaleString()}</td>
+                        <td class="py-2 px-2.5 text-right mono tabular-nums text-sub">${cur}${Number(h.cost).toFixed(2)}</td>
+                        <td class="py-2 px-2.5 text-right mono tabular-nums text-main font-medium">${cur}${Number(h.price).toFixed(2)}</td>
+                        <td class="py-2 px-2.5 text-right mono tabular-nums warn-val">${cur}${Number(h.stopPrice).toFixed(2)}</td>
+                        <td class="py-2 px-2.5 text-right mono tabular-nums ${tCls}">${fmtSignedPct(h.todayPct)}</td>
+                        <td class="py-2 px-2.5 text-right mono tabular-nums font-semibold ${pCls}">${fmtSignedPct(h.pnlPct)}</td>
+                        <td class="py-2 px-3 text-sub">
+                          <div class="flex items-center gap-1.5">
+                            <span class="arena-src-badge ${srcCls}">${escapeHtmlArena(h.source || '规则')}</span>
+                            <span class="arena-verdict-cell" title="${escapeHtmlArena(h.verdict)}" onclick="this.classList.toggle('is-expanded')">${escapeHtmlArena(h.verdict)}</span>
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          `
+          : `<div class="panel-surface px-3.5 py-3 text-xs text-sub">当前空仓观望（现金 ${fmtMoney(p.cash, cur)} · 等待符合本 Skill 触发条件的高胜率机会）。</div>`;
+
+        const tradesHtml = visTrades.length
+          ? `
+            <div class="space-y-1.5 pt-2 border-t border-line">
+              ${visTrades.map(t => {
+                const isBuySide = t.action === 'BUY' || t.action === 'COVER';
+                const actCls = isBuySide ? 'up-val' : 'down-val';
+                const srcCls = t.source === 'AI' ? 'arena-src-ai' : (t.source === '纪律' ? 'arena-src-disc' : 'arena-src-rule');
+                const pnlBadge = (t.pnlPct !== null && t.pnlPct !== undefined)
+                  ? `<span class="mono tabular-nums font-medium ${Number(t.pnlPct) >= 0 ? 'up-val' : 'down-val'}">(${fmtSignedPct(t.pnlPct)})</span>`
+                  : '';
+                return `
+                  <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs leading-relaxed">
+                    <span class="mono tabular-nums text-sub">${escapeHtmlArena(t.date)}</span>
+                    <span class="font-semibold ${actCls}">${escapeHtmlArena(t.actionLabel || t.action)}</span>
+                    <span class="arena-src-badge ${srcCls}">${escapeHtmlArena(t.source || '规则')}</span>
+                    <span class="mono tabular-nums font-medium text-main">${escapeHtmlArena(t.code)} ${escapeHtmlArena(t.name)}</span>
+                    <span class="mono tabular-nums text-sub">${Number(t.shares).toLocaleString()} ${unitLabel} @ ${cur}${Number(t.price).toFixed(2)}</span>
+                    ${pnlBadge}
+                    <span class="text-sub">— ${escapeHtmlArena(t.verdict)}</span>
+                  </div>
+                `;
+              }).join('')}
+              ${trades.length > 6 ? `
+                <div class="pt-1">
+                  <button type="button" class="ctrl-btn" data-arena-toggle-trades="${p.id}">
+                    ${isTradesExp ? '收起流水' : `展开全部 ${trades.length} 笔`}
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          `
+          : '';
+
+        return `
+          <article id="arena-player-${p.id}" class="panel-card p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="arena-avatar" style="background-color: ${p.color || '#0F766E'};">${escapeHtmlArena(p.avatar)}</span>
+                <span class="arena-rank-badge ${rCls}">${p.rank}</span>
+                <h3 style="font-weight: 600;" class="text-base text-main">${escapeHtmlArena(p.name)}</h3>
+                <span class="text-xs text-sub">${escapeHtmlArena(p.tagline)}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs mono tabular-nums">
+                <span class="font-semibold text-main">${fmtMoney(p.equity, cur)}</span>
+                <span class="font-semibold ${retCls}">${fmtSignedPct(p.totalReturnPct)}</span>
+                <span class="text-sub">持仓 ${p.positionCount} · 现金 ${fmtMoney(p.cash, cur)} · 仓位 ${Number(p.exposurePct || 0).toFixed(1)}%</span>
+                <span class="text-sub">${p.winRatePct !== null && p.winRatePct !== undefined ? `胜率 ${p.winRatePct}% (${p.closedTrades}笔)` : '尚无平仓'}</span>
+                <button type="button" class="ctrl-btn" data-arena-toggle-rule="${p.id}">${isRuleExp ? '收起规则' : 'Skill 规则'}</button>
+              </div>
+            </div>
+
+            ${isRuleExp ? `
+              <div class="panel-surface px-3.5 py-2.5 text-xs space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="status-chip chip-neutral mono">${escapeHtmlArena(p.skillRef)}</span>
+                  <span class="status-chip chip-warn">止损纪律：${escapeHtmlArena(p.stopRule)}</span>
+                </div>
+                <div class="text-sub leading-relaxed">${escapeHtmlArena(p.ruleSpec)}</div>
+              </div>
+            ` : ''}
+
+            ${p.note ? `<div class="panel-surface px-3.5 py-2 text-xs text-main"><span class="arena-src-badge arena-src-ai mr-1.5">AI 评注</span>${escapeHtmlArena(p.note)}</div>` : ''}
+
+            ${holdingsHtml}
+            ${tradesHtml}
+          </article>
+        `;
+      }).join('');
+
+      // Bind interactive controls inside player panels
+      playersWrap.querySelectorAll('[data-arena-toggle-trades]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pid = btn.getAttribute('data-arena-toggle-trades');
+          const key = `${mktKey}:${pid}`;
+          state.arenaExpandedTrades[key] = !state.arenaExpandedTrades[key];
+          renderArenaView();
+        });
+      });
+      playersWrap.querySelectorAll('[data-arena-toggle-rule]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pid = btn.getAttribute('data-arena-toggle-rule');
+          const key = `${mktKey}:${pid}`;
+          state.arenaExpandedRules[key] = !state.arenaExpandedRules[key];
+          renderArenaView();
+        });
+      });
+      playersWrap.querySelectorAll('[data-arena-open-stock]').forEach(el => {
+        el.addEventListener('click', () => {
+          const code = el.getAttribute('data-arena-open-stock');
+          if (NORM_STOCKS.some(s => s.code === code)) {
+            state.selectedStockCode = code;
+            state.stockOnlySelectedSector = false;
+            state.stockSignalFilter = 'ALL';
+            state.stockQuery = '';
+            switchMainTab('dashboard');
+            const sec = document.getElementById('sectionStocksWorkbench');
+            if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      });
+
+      if (footerEl) {
+        footerEl.textContent = ab.ruleSummary || '';
+      }
+    }
+
+    function drawArenaEquityCanvas(mkt) {
+      const canvas = document.getElementById('arenaEquityCanvas');
+      const legendEl = document.getElementById('arenaCurveLegend');
+      const readoutEl = document.getElementById('arenaCurveReadout');
+      if (!canvas || !mkt || !mkt.players || !mkt.players.length) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 20) return;
+
+      const refCurve = mkt.players[0].equityCurve || [];
+      const dates = refCurve.map(pt => pt.date);
+      const n = dates.length;
+      if (n < 2) return;
+
+      const cBg = readToken('--surface-0', '#FFFFFF');
+      const cGrid = readToken('--grid-line', '#F1F5F9');
+      const cBorder = readToken('--border-strong', '#CBD5E1');
+      const cMuted = readToken('--text-muted', '#475569');
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width, H = rect.height;
+      ctx.fillStyle = cBg;
+      ctx.fillRect(0, 0, W, H);
+
+      const padL = 48, padR = 16, padT = 16, padB = 26;
+      const plotW = Math.max(40, W - padL - padR);
+      const plotH = Math.max(40, H - padT - padB);
+      arenaHitMap = { padL, padR, plotW, n, dates };
+
+      const benchPts = mkt.benchmarkCurve || [];
+      let minV = 0, maxV = 0;
+      mkt.players.forEach(p => {
+        (p.equityCurve || []).forEach(pt => {
+          if (pt.retPct < minV) minV = pt.retPct;
+          if (pt.retPct > maxV) maxV = pt.retPct;
+        });
+      });
+      benchPts.forEach(pt => {
+        if (pt.retPct < minV) minV = pt.retPct;
+        if (pt.retPct > maxV) maxV = pt.retPct;
+      });
+      const span = Math.max(2, maxV - minV);
+      minV -= span * 0.1;
+      maxV += span * 0.1;
+
+      const xOf = (i) => padL + (i / (n - 1)) * plotW;
+      const yOf = (v) => padT + ((maxV - v) / (maxV - minV)) * plotH;
+
+      // Grid lines
+      ctx.font = '11px JetBrains Mono, monospace';
+      ctx.textAlign = 'right';
+      for (let g = 0; g <= 4; g++) {
+        const val = maxV - (g / 4) * (maxV - minV);
+        const y = yOf(val);
+        ctx.strokeStyle = cGrid;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillStyle = cMuted;
+        ctx.fillText(`${val >= 0 ? '+' : ''}${val.toFixed(1)}%`, padL - 6, y + 3.5);
+      }
+
+      // Zero baseline
+      const y0 = yOf(0);
+      ctx.save();
+      ctx.strokeStyle = cBorder;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke();
+      ctx.restore();
+
+      // Benchmark dashed curve
+      if (benchPts.length === n) {
+        ctx.save();
+        ctx.strokeStyle = cMuted;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 3]);
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        benchPts.forEach((pt, i) => {
+          const x = xOf(i), y = yOf(pt.retPct);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Player curves
+      mkt.players.forEach((p, idx) => {
+        const cPts = p.equityCurve || [];
+        if (cPts.length !== n) return;
+        ctx.save();
+        ctx.strokeStyle = p.color || '#0F766E';
+        ctx.lineWidth = idx === 0 ? 2.4 : 1.7;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        cPts.forEach((pt, i) => {
+          const x = xOf(i), y = yOf(pt.retPct);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // X axis labels
+      ctx.fillStyle = cMuted;
+      ctx.textAlign = 'center';
+      for (let t = 0; t < 5; t++) {
+        const bi = Math.round((t / 4) * (n - 1));
+        ctx.fillText(dates[bi].slice(5), xOf(bi), H - 7);
+      }
+
+      // Hover crosshair + readout
+      const hIdx = (state.arenaHoverIdx !== null && state.arenaHoverIdx >= 0 && state.arenaHoverIdx < n) ? state.arenaHoverIdx : n - 1;
+      if (state.arenaHoverIdx !== null) {
+        const hx = xOf(hIdx);
+        ctx.save();
+        ctx.strokeStyle = cMuted;
+        ctx.globalAlpha = 0.5;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, padT + plotH); ctx.stroke();
+        ctx.restore();
+        mkt.players.forEach(p => {
+          const pt = (p.equityCurve || [])[hIdx];
+          if (!pt) return;
+          ctx.fillStyle = p.color || '#0F766E';
+          ctx.beginPath(); ctx.arc(hx, yOf(pt.retPct), 3.2, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      if (legendEl) {
+        legendEl.innerHTML = mkt.players.map(p =>
+          `<span class="inline-flex items-center gap-1 text-sub"><span style="display:inline-block;width:9px;height:3px;border-radius:2px;background:${p.color};"></span>${escapeHtmlArena(p.shortName || p.name)}</span>`
+        ).join('') + `<span class="inline-flex items-center gap-1 text-sub"><span style="display:inline-block;width:10px;border-top:1.5px dashed var(--text-muted);"></span>${escapeHtmlArena(mkt.benchmarkName || '基准')}</span>`;
+      }
+      if (readoutEl) {
+        const dStr = dates[hIdx];
+        const bPt = benchPts[hIdx];
+        const parts = [`<span class="font-semibold text-main">${dStr}</span>`];
+        mkt.players.forEach(p => {
+          const pt = (p.equityCurve || [])[hIdx];
+          if (!pt) return;
+          const cls = pt.retPct >= 0 ? 'up-val' : 'down-val';
+          parts.push(`<span>${escapeHtmlArena(p.shortName || p.name)} <strong class="${cls}">${fmtSignedPct(pt.retPct)}</strong></span>`);
+        });
+        if (bPt) parts.push(`<span>基准 <strong>${fmtSignedPct(bPt.retPct)}</strong></span>`);
+        readoutEl.innerHTML = parts.join('');
+      }
+    }
+
     function renderAll() {
       const activeKey = getActiveKey();
       const ev = evaluateSystems(activeKey, state.selectedDate);
@@ -2668,6 +3374,8 @@
         renderEveningAndTruth(ev);
         renderSectorsWorkbench();
         renderStocksWorkbench();
+      } else if (state.activeTab === 'arena') {
+        renderArenaView();
       } else if (state.activeTab === 'skills') {
         renderSkillJsonInspector(ev);
       } else if (state.activeTab === 'ledger') {
@@ -2677,8 +3385,61 @@
 
     function initEvents() {
       document.getElementById('tabBtnDashboard').addEventListener('click', () => switchMainTab('dashboard'));
+      document.getElementById('tabBtnArena').addEventListener('click', () => switchMainTab('arena'));
       document.getElementById('tabBtnSkills').addEventListener('click', () => switchMainTab('skills'));
       document.getElementById('tabBtnLedger').addEventListener('click', () => switchMainTab('ledger'));
+
+      document.getElementById('btnArenaMktCn').addEventListener('click', () => {
+        state.arenaMarket = 'cn';
+        state.arenaHoverIdx = null;
+        renderArenaView();
+      });
+      document.getElementById('btnArenaMktFut').addEventListener('click', () => {
+        state.arenaMarket = 'futures';
+        state.arenaHoverIdx = null;
+        renderArenaView();
+      });
+
+      const arenaCanvas = document.getElementById('arenaEquityCanvas');
+      if (arenaCanvas) {
+        const calcArenaIdx = (clientX) => {
+          const rect = arenaCanvas.getBoundingClientRect();
+          const x = clientX - rect.left;
+          if (arenaHitMap.n < 2 || x < arenaHitMap.padL || x > arenaHitMap.padL + arenaHitMap.plotW) return null;
+          const frac = (x - arenaHitMap.padL) / arenaHitMap.plotW;
+          return Math.max(0, Math.min(arenaHitMap.n - 1, Math.round(frac * (arenaHitMap.n - 1))));
+        };
+        arenaCanvas.addEventListener('mousemove', (e) => {
+          const bi = calcArenaIdx(e.clientX);
+          if (bi !== state.arenaHoverIdx) {
+            state.arenaHoverIdx = bi;
+            const mkt = ARENA_BUNDLE && ARENA_BUNDLE.markets && ARENA_BUNDLE.markets[state.arenaMarket];
+            if (mkt) drawArenaEquityCanvas(mkt);
+          }
+        });
+        arenaCanvas.addEventListener('mouseleave', () => {
+          state.arenaHoverIdx = null;
+          const mkt = ARENA_BUNDLE && ARENA_BUNDLE.markets && ARENA_BUNDLE.markets[state.arenaMarket];
+          if (mkt) drawArenaEquityCanvas(mkt);
+        });
+      }
+
+      const eqInput = document.getElementById('avalonEquityInput');
+      if (eqInput) {
+        eqInput.addEventListener('input', () => {
+          state.avalonEquity = Math.max(10000, Number(eqInput.value) || 300000);
+          const activeStk = NORM_STOCKS.find(s => s.code === state.selectedStockCode) || NORM_STOCKS[0];
+          if (activeStk) renderAvalonCalc(activeStk);
+        });
+      }
+      document.querySelectorAll('#avalonRiskBar [data-risk]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.avalonRiskPct = Number(btn.getAttribute('data-risk')) || 1.0;
+          document.querySelectorAll('#avalonRiskBar [data-risk]').forEach(b => b.classList.toggle('is-active', b === btn));
+          const activeStk = NORM_STOCKS.find(s => s.code === state.selectedStockCode) || NORM_STOCKS[0];
+          if (activeStk) renderAvalonCalc(activeStk);
+        });
+      });
 
       document.getElementById('btnToggleLog').addEventListener('click', () => {
         state.logScale = !state.logScale;
@@ -2880,6 +3641,9 @@
           if (activeSec) drawSectorKlineCanvas(activeSec);
           const activeStk = NORM_STOCKS.find(s => s.code === state.selectedStockCode) || NORM_STOCKS[0];
           if (activeStk) drawStockKlineCanvas(activeStk);
+        } else if (state.activeTab === 'arena') {
+          const mkt = ARENA_BUNDLE && ARENA_BUNDLE.markets && ARENA_BUNDLE.markets[state.arenaMarket];
+          if (mkt) drawArenaEquityCanvas(mkt);
         }
       });
       window.addEventListener('hashchange', applyHashRoute);
@@ -2905,6 +3669,9 @@
         if (activeSec) drawSectorKlineCanvas(activeSec);
         const activeStk = NORM_STOCKS.find(s => s.code === state.selectedStockCode) || NORM_STOCKS[0];
         if (activeStk) drawStockKlineCanvas(activeStk);
+      } else if (state.activeTab === 'arena') {
+        const mkt = ARENA_BUNDLE && ARENA_BUNDLE.markets && ARENA_BUNDLE.markets[state.arenaMarket];
+        if (mkt) drawArenaEquityCanvas(mkt);
       }
     }
 
@@ -2969,28 +3736,32 @@
       const prevMarketTs = MARKET_BUNDLE.updatedAt || '';
       const prevReviewsTs = REVIEWS_BUNDLE.updatedAt || '';
       const prevSectorsTs = (typeof SECTORS_BUNDLE !== 'undefined' && SECTORS_BUNDLE.updatedAt) || '';
+      const prevArenaTs = (typeof ARENA_BUNDLE !== 'undefined' && ARENA_BUNDLE.updatedAt) || '';
       const wasViewingLatest = state.selectedDate === prevLatest;
       try {
         const bust = Date.now();
-        const [mRes, rRes, sRes] = await Promise.all([
+        const [mRes, rRes, sRes, aRes] = await Promise.all([
           fetch(`${DATA_BASE_PATH}/market_bundle.json?t=${bust}`, { cache: 'no-store' }),
           fetch(`${DATA_BASE_PATH}/reviews_bundle.json?t=${bust}`, { cache: 'no-store' }),
-          fetch(`${DATA_BASE_PATH}/sectors_bundle.json?t=${bust}`, { cache: 'no-store' }).catch(() => null)
+          fetch(`${DATA_BASE_PATH}/sectors_bundle.json?t=${bust}`, { cache: 'no-store' }).catch(() => null),
+          fetch(`${DATA_BASE_PATH}/arena_bundle.json?t=${bust}`, { cache: 'no-store' }).catch(() => null)
         ]);
         if (!mRes.ok || !rRes.ok) throw new Error('fetch-failed');
-        const [mJson, rJson, sJson] = await Promise.all([
+        const [mJson, rJson, sJson, aJson] = await Promise.all([
           mRes.json(),
           rRes.json(),
-          (sRes && sRes.ok) ? sRes.json() : Promise.resolve(null)
+          (sRes && sRes.ok) ? sRes.json() : Promise.resolve(null),
+          (aRes && aRes.ok) ? aRes.json() : Promise.resolve(null)
         ]);
-        syncDerivedBundleRefs(mJson, rJson, sJson);
+        syncDerivedBundleRefs(mJson, rJson, sJson, aJson);
         lastRefreshCheckTs = Date.now();
 
         const hasUpdate = (
           LATEST_DATE !== prevLatest ||
           (mJson.updatedAt || '') !== prevMarketTs ||
           (rJson.updatedAt || '') !== prevReviewsTs ||
-          (sJson && (sJson.updatedAt || '') !== prevSectorsTs)
+          (sJson && (sJson.updatedAt || '') !== prevSectorsTs) ||
+          (aJson && (aJson.updatedAt || '') !== prevArenaTs)
         );
         if (wasViewingLatest && LATEST_DATE !== prevLatest) {
           state.selectedDate = LATEST_DATE;
@@ -3028,7 +3799,7 @@
 
     function applyHashRoute() {
       const h = (window.location.hash || '').replace(/^#/, '');
-      if (h === 'dashboard' || h === 'skills' || h === 'ledger') {
+      if (h === 'dashboard' || h === 'arena' || h === 'skills' || h === 'ledger') {
         if (state.activeTab !== h) switchMainTab(h);
       }
     }
