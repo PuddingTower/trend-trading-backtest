@@ -282,3 +282,36 @@ test('在线契约 8：根目录 index.html 中枢 PWA 清单、图标、统一 
   }
   assert.eq(missingIds.length, 0, 'index.html 存在悬空 getElementById：' + missingIds.join(', '));
 });
+
+test('在线契约 9：视频精读库、策略规则书、去AI化技能与双端调度带接线完整', () => {
+  const videosRaw = read('observatory', 'data', 'videos_digest.json');
+  const videos = JSON.parse(videosRaw);
+  assert.ok(Array.isArray(videos.episodes) && videos.episodes.length >= 30, 'videos_digest.json 至少应包含 30 期视频精读');
+  const seriesSet = new Set(videos.episodes.map(ep => ep.series));
+  for (const s of ['daily', 'sys1', 'sys2', 'sys3', 'train']) {
+    assert.ok(seriesSet.has(s), `videos_digest.json 缺少系列 ${s}`);
+  }
+
+  const genggui = read('genggui.html');
+  assert.ok(genggui.includes('let VIDEOS_DIGEST ='), 'genggui.html 未静态注入 let VIDEOS_DIGEST =');
+  for (const id of ['dispatchStrip', 'sectionVideoDigest', 'videoDigestList', 'videoDigestReader']) {
+    assert.ok(genggui.includes(`id="${id}"`), `genggui.html 缺少核心节点 #${id}`);
+  }
+  assert.ok(genggui.includes('策略规则书'), 'genggui.html 缺少 策略规则书 标签或标题');
+  for (const term of ['唐奇安', 'Minervini', 'EMA', '轮回化势诀', 'Avalon']) {
+    assert.ok(genggui.includes(term), `genggui.html 策略规则书缺少关键体系说明：${term}`);
+  }
+
+  const indexHtml = read('index.html');
+  assert.ok(indexHtml.includes('id="portalVideoDigestList"'), 'index.html 缺少每日视频精读容器 #portalVideoDigestList');
+  assert.ok(indexHtml.includes('策略规则书'), 'index.html 缺少 策略规则书 入口链接');
+
+  const portalSnap = JSON.parse(read('observatory', 'data', 'portal_snapshot.json'));
+  assert.ok(portalSnap.videoDigests && portalSnap.videoDigests.totalCount >= 30, 'portal_snapshot.json 缺少 videoDigests 或期数不足');
+
+  const sw = read('sw-genggui.js');
+  assert.ok(sw.includes('videos_digest.json'), 'sw-genggui.js 必须缓存 videos_digest.json');
+
+  assert.ok(fs.existsSync(path.join(root, 'observatory', 'skills', 'lieflat-less-ai-tone', 'SKILL.md')), '缺少捆绑去 AI 化技能 SKILL.md');
+  assert.ok(fs.existsSync(path.join(root, 'observatory', 'skills', 'lieflat-less-ai-tone', 'scripts', 'detect.py')), '缺少捆绑去 AI 化检测脚本 detect.py');
+});

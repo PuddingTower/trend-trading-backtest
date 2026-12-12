@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta id="metaThemeColor" name="theme-color" content="#FFFFFF" />
+  <meta id="metaThemeColor" name="theme-color" content="#15181C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="耿鬼观测台" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no" />
   <link rel="manifest" href="genggui.webmanifest" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
@@ -24,105 +24,296 @@
         if (isDark) {
           document.documentElement.classList.add('dark');
           var m = document.getElementById('metaThemeColor');
-          if (m) m.setAttribute('content', '#0B1120');
+          if (m) m.setAttribute('content', '#0B0D10');
         }
       } catch (e) {}
     })();
   </script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
+    /* Swiss Typographic Dispatch & Timetable Sheet */
     :root {
       color-scheme: light;
-      --bg: #FFFFFF;
-      --surface: #F8FAFC;
-      --text: #0F172A;
-      --border: #E2E8F0;
-      --accent: #0F766E;
-      --radius: 10px;
+      --bg: #F3F1EC;
+      --surface: #EAE7DF;
+      --text: #15181C;
+      --border: #DDD9CE;
+      --accent: #0E5A4C;
+      --radius: 8px;
 
-      /* Semantic token architecture */
-      --surface-0: var(--bg);
-      --surface-1: var(--surface);
-      --surface-elevated: var(--bg);
-      --interactive: #F1F5F9;
+      --surface-0: #FCFBF8;
+      --surface-1: #EAE7DF;
+      --surface-elevated: #FCFBF8;
+      --interactive: #E2DED4;
       --text-primary: var(--text);
-      --text-muted: #475569;
+      --text-muted: #52565F;
       --border-subtle: var(--border);
-      --border-strong: #CBD5E1;
-      --accent-foreground: #FFFFFF;
-      --accent-soft: #F0FDFA;
-      --accent-border: #99F6E4;
+      --border-strong: #C4BFB2;
+      --accent-foreground: #FCFBF8;
+      --accent-soft: #E5F0ED;
+      --accent-border: #A8CEC5;
       --focus: var(--accent);
-      --up: #B91C1C;
-      --up-soft: #FEF2F2;
-      --up-border: #FECACA;
-      --down: #0F766E;
-      --down-soft: #F0FDFA;
-      --down-border: #99F6E4;
-      --trendline: #6D28D9;
-      --trendline-soft: #F5F3FF;
-      --warn: #92400E;
-      --warn-soft: #FFFBEB;
-      --warn-border: #FDE68A;
+      --up: #C22E24;
+      --up-soft: #FBECEB;
+      --up-border: #F2BBB7;
+      --down: #0F6A56;
+      --down-soft: #E5F2EE;
+      --down-border: #A9D4CA;
+      --trendline: #5B38B8;
+      --trendline-soft: #EFEBFB;
+      --warn: #9D5308;
+      --warn-soft: #FBF1E3;
+      --warn-border: #EAC593;
       --ma5-color: #B45309;
       --ma60-color: #1D4ED8;
-      --grid-line: #F1F5F9;
-      --overlay-bg: rgba(15, 23, 42, 0.45);
-      --shadow-subtle: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --grid-line: #ECE9E0;
+      --cmd-bg: #15181C;
+      --cmd-surface: #22262D;
+      --cmd-border: #2E343D;
+      --cmd-text: #F5F3EE;
+      --cmd-muted: #A3A8B2;
+      --overlay-bg: rgba(16, 18, 21, 0.56);
+      --shadow-subtle: 0 1px 2px rgba(21, 24, 28, 0.05);
       font-variant-numeric: tabular-nums;
+      caret-color: var(--accent);
     }
 
     .dark {
       color-scheme: dark;
-      --bg: #0B1120;
-      --surface: #111827;
-      --text: #F1F5F9;
-      --border: #1E293B;
-      --accent: #14B8A6;
-      --surface-0: var(--bg);
-      --surface-1: var(--surface);
-      --surface-elevated: #1E293B;
-      --interactive: #1E293B;
+      --bg: #101215;
+      --surface: #1A1D22;
+      --text: #F0EEE9;
+      --border: #272B33;
+      --accent: #2EC4A6;
+      --surface-0: #171A1F;
+      --surface-1: #1E2229;
+      --surface-elevated: #22272F;
+      --interactive: #242933;
       --text-primary: var(--text);
-      --text-muted: #94A3B8;
+      --text-muted: #9BA1AD;
       --border-subtle: var(--border);
-      --border-strong: #334155;
-      --accent-foreground: #042F2E;
-      --accent-soft: #042F2E;
-      --accent-border: #115E59;
+      --border-strong: #373D48;
+      --accent-foreground: #091815;
+      --accent-soft: #102B26;
+      --accent-border: #1D594E;
       --focus: var(--accent);
-      --up: #F87171;
-      --up-soft: #450A0A;
-      --up-border: #7F1D1D;
-      --down: #2DD4BF;
-      --down-soft: #042F2E;
-      --down-border: #115E59;
-      --trendline: #C084FC;
-      --trendline-soft: #2E1065;
-      --warn: #FBBF24;
-      --warn-soft: #451A03;
-      --warn-border: #78350F;
+      --up: #F16359;
+      --up-soft: #3B1715;
+      --up-border: #782C27;
+      --down: #34C7A9;
+      --down-soft: #102B25;
+      --down-border: #1E5C4E;
+      --trendline: #B794F4;
+      --trendline-soft: #261D42;
+      --warn: #E8A63C;
+      --warn-soft: #36250B;
+      --warn-border: #704B15;
       --ma5-color: #F59E0B;
       --ma60-color: #60A5FA;
-      --grid-line: #1E293B;
-      --overlay-bg: rgba(2, 6, 23, 0.72);
-      --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --grid-line: #21252D;
+      --cmd-bg: #0B0D10;
+      --cmd-surface: #171A20;
+      --cmd-border: #282D37;
+      --cmd-text: #F0EEE9;
+      --cmd-muted: #949BA7;
+      --overlay-bg: rgba(5, 7, 10, 0.78);
+      --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.4);
     }
 
     * {
       box-sizing: border-box;
       font-variant-numeric: tabular-nums;
+      scrollbar-color: var(--border-strong) transparent;
+      scrollbar-width: thin;
+    }
+
+    ::selection {
+      background: var(--accent);
+      color: var(--accent-foreground);
     }
 
     body {
       margin: 0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-      background-color: var(--surface-0);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      background-color: var(--bg);
       color: var(--text-primary);
       font-weight: 400;
-      line-height: 1.5;
+      line-height: 1.6;
       -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
+    }
+    h1 { font-size: 20px; line-height: 1.3; }
+    h2 { font-size: 16px; line-height: 1.4; }
+    h3 { font-size: 14px; line-height: 1.45; }
+
+    /* Committed Dark Swiss Command Bar */
+    .cmd-header {
+      background-color: var(--cmd-bg);
+      color: var(--cmd-text);
+      border-bottom: 1px solid var(--cmd-border);
+    }
+    .cmd-seg-bar {
+      display: inline-flex;
+      align-items: center;
+      background-color: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--cmd-border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .cmd-seg-item {
+      padding: 5px 11px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      line-height: 1.25rem;
+      color: var(--cmd-muted);
+      background-color: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease-out, color 140ms ease-out;
+    }
+    .cmd-seg-item:hover {
+      color: var(--cmd-text);
+      background-color: rgba(255, 255, 255, 0.07);
+    }
+    .cmd-seg-item.is-active {
+      background-color: #FCFBF8;
+      color: #15181C;
+      font-weight: 600;
+    }
+    .dark .cmd-seg-item.is-active {
+      background-color: var(--accent);
+      color: #091815;
+    }
+    .cmd-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.25rem;
+      color: var(--cmd-text);
+      background-color: var(--cmd-surface);
+      border: 1px solid var(--cmd-border);
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 140ms ease-out, background-color 140ms ease-out;
+    }
+    .cmd-btn:hover {
+      border-color: #525967;
+      background-color: #2A2F38;
+    }
+    .cmd-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Timetable Dispatch Strip (Signature Move) */
+    .dispatch-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      background-color: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    @media (max-width: 960px) {
+      .dispatch-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .dispatch-cell {
+      padding: 10px 14px;
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .dispatch-cell:last-child {
+      border-right: 0;
+    }
+    @media (max-width: 960px) {
+      .dispatch-cell {
+        border-bottom: 1px solid var(--border-subtle);
+      }
+      .dispatch-cell:nth-child(2n) {
+        border-right: 0;
+      }
+      .dispatch-cell:last-child {
+        grid-column: 1 / -1;
+        border-bottom: 0;
+      }
+    }
+    .dispatch-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .dispatch-val {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dispatch-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Prose & Rulebook typography */
+    .digest-prose {
+      font-size: 14px;
+      line-height: 1.72;
+      color: var(--text-primary);
+      max-width: 68ch;
+    }
+    .rule-card {
+      background-color: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .rule-dl {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 12px;
+    }
+    .rule-row {
+      display: grid;
+      grid-template-columns: 118px 1fr;
+      gap: 12px;
+      font-size: 13.5px;
+      line-height: 1.65;
+      align-items: baseline;
+    }
+    @media (max-width: 640px) {
+      .rule-row {
+        grid-template-columns: 1fr;
+        gap: 3px;
+      }
+      .search-input, .arena-num-input {
+        font-size: 16px !important;
+      }
+    }
+    .rule-key {
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .rule-val {
+      color: var(--text-primary);
     }
 
     .mono {
@@ -494,7 +685,7 @@
       align-items: center;
       padding: 1px 5px;
       border-radius: 4px;
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 600;
       line-height: 1.35;
       flex-shrink: 0;
@@ -547,26 +738,34 @@
     <span id="toastMsg">已更新</span>
   </div>
 
-  <!-- Header -->
-  <header class="sticky top-0 z-30 border-b border-line pwa-safe-header" style="background-color: var(--surface-0);">
-    <div class="mx-auto max-w-[1320px] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-baseline gap-3 flex-wrap">
-        <h1 class="text-lg font-semibold tracking-tight text-main">耿鬼趋势观测台</h1>
-        <span id="headerDateLabel" class="text-xs mono tabular-nums text-sub">15:00 收盘</span>
-        <a id="navBackHome" href="index.html" class="ext-link text-xs">返回烛台簿</a>
+  <!-- Header: Committed Swiss Midnight Command Bar -->
+  <header class="sticky top-0 z-30 cmd-header pwa-safe-header">
+    <div class="mx-auto max-w-[1320px] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 flex-wrap">
+        <span class="inline-grid place-items-center w-7 h-7 rounded-md shrink-0" style="background-color: var(--cmd-surface); border: 1px solid var(--cmd-border);" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 64 64" fill="none">
+            <path d="M18 14v36M32 10v44M46 18v28" stroke="#E8A63C" stroke-width="4" stroke-linecap="round"/>
+            <rect x="14" y="22" width="8" height="20" rx="2" fill="#2EC4A6"/>
+            <rect x="28" y="18" width="8" height="24" rx="2" fill="#F16359"/>
+            <rect x="42" y="24" width="8" height="16" rx="2" fill="#2EC4A6"/>
+          </svg>
+        </span>
+        <h1 class="text-[20px] font-semibold tracking-tight leading-tight" style="color: var(--cmd-text);">耿鬼趋势观测台</h1>
+        <span id="headerDateLabel" class="text-xs mono tabular-nums" style="color: var(--cmd-muted);">15:00 收盘</span>
+        <a id="navBackHome" href="index.html" class="text-xs underline underline-offset-2" style="color: #7ADFD0;">返回烛台簿</a>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <nav aria-label="页面切换" class="seg-bar">
-          <button id="tabBtnDashboard" type="button" class="seg-item is-active">今日盘面</button>
-          <button id="tabBtnJumpSectors" type="button" class="seg-item">行业划线与个股 B 点</button>
-          <button id="tabBtnArena" type="button" class="seg-item">Skill 对决</button>
-          <button id="tabBtnSkills" type="button" class="seg-item">系统参数 JSON</button>
-          <button id="tabBtnLedger" type="button" class="seg-item">历史信号台账</button>
+        <nav aria-label="页面切换" class="cmd-seg-bar flex-wrap">
+          <button id="tabBtnDashboard" type="button" class="cmd-seg-item is-active">今日盘面</button>
+          <button id="tabBtnJumpSectors" type="button" class="cmd-seg-item">行业与 B 点</button>
+          <button id="tabBtnArena" type="button" class="cmd-seg-item">Skill 对决</button>
+          <button id="tabBtnSkills" type="button" class="cmd-seg-item">策略规则书</button>
+          <button id="tabBtnLedger" type="button" class="cmd-seg-item">历史台账</button>
         </nav>
-        <button id="btnRefreshData" type="button" class="ctrl-btn" aria-label="同步最新收盘与复盘数据">刷新</button>
-        <button id="btnThemeToggle" type="button" class="ctrl-btn" aria-label="切换深浅色外观">深色</button>
-        <button id="btnInstallPwa" type="button" class="ctrl-btn hidden">添加到主屏幕</button>
+        <button id="btnRefreshData" type="button" class="cmd-btn" aria-label="同步最新收盘与复盘数据">刷新</button>
+        <button id="btnThemeToggle" type="button" class="cmd-btn" aria-label="切换深浅色外观">深色</button>
+        <button id="btnInstallPwa" type="button" class="cmd-btn hidden">安装</button>
       </div>
     </div>
   </header>
@@ -575,7 +774,7 @@
   <main class="mx-auto w-full max-w-[1320px] flex-1 pwa-safe-main py-5 space-y-5">
 
     <!-- Date Selector & 22:00 Video Action Bar -->
-    <section class="panel-surface px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <section class="panel-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2 flex-wrap">
         <span class="text-xs font-medium text-sub">复盘日期</span>
         <div id="datePillsContainer" class="flex items-center gap-1.5 flex-wrap"></div>
@@ -590,6 +789,35 @@
 
     <!-- VIEW 1: DASHBOARD -->
     <div id="viewDashboard" class="space-y-5">
+
+      <!-- Swiss Timetable Dispatch Strip -->
+      <section id="dispatchStrip" aria-label="当日签派总览" class="dispatch-strip">
+        <div class="dispatch-cell">
+          <span class="dispatch-label">当前截面</span>
+          <span class="dispatch-val mono tabular-nums" id="dispTradeDate">--</span>
+          <span class="dispatch-sub" id="dispEveningStatus">晚间复盘核验中</span>
+        </div>
+        <div class="dispatch-cell">
+          <span class="dispatch-label">全A(883421)</span>
+          <span class="dispatch-val mono tabular-nums" id="dispAllAClose">--</span>
+          <span class="dispatch-sub mono tabular-nums" id="dispAllAPressure">--</span>
+        </div>
+        <div class="dispatch-cell">
+          <span class="dispatch-label">2.0 仓位总闸</span>
+          <span class="dispatch-val" id="dispPosGate">--</span>
+          <span class="dispatch-sub" id="dispGridCell">--</span>
+        </div>
+        <div class="dispatch-cell">
+          <span class="dispatch-label">90 行业 &amp; 信号股</span>
+          <span class="dispatch-val mono tabular-nums" id="dispSectorCounts">--</span>
+          <span class="dispatch-sub mono tabular-nums" id="dispSignalCounts">--</span>
+        </div>
+        <div class="dispatch-cell">
+          <span class="dispatch-label">耿鬼全集精读</span>
+          <span class="dispatch-val mono tabular-nums" id="dispDigestCount">--</span>
+          <a href="#sectionVideoDigest" class="dispatch-sub ext-link" id="dispDigestLink">直达每日视频精读</a>
+        </div>
+      </section>
 
       <!-- 5 Core Indices Strip -->
       <section aria-label="关键指数行情" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" id="indexCardsStrip"></section>
@@ -637,11 +865,11 @@
         <!-- Left 7 Columns: Three System Verdicts -->
         <div class="lg:col-span-7 panel-card p-5 space-y-4">
           <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
-            <h2 style="font-weight: 500;" id="evalSectionTitle" class="text-base font-medium text-main">三代系统今日评估</h2>
+            <h2 style="font-weight: 600;" id="evalSectionTitle" class="text-base text-main">三代系统今日评估</h2>
             <span id="overallSummaryTag" class="status-chip chip-warn">总仓位上限 30%</span>
           </div>
 
-          <p id="consensusSummaryText" class="text-sm text-main max-w-[65ch] leading-relaxed"></p>
+          <p id="consensusSummaryText" class="digest-prose"></p>
 
           <div id="threeSystemsRows" class="divide-y border-t border-line" style="border-color: var(--border-subtle);"></div>
 
@@ -659,6 +887,46 @@
         <div class="lg:col-span-5 panel-card p-5 space-y-4">
           <div id="eveningVideoPanel" class="space-y-4"></div>
           <div id="truthComparePanel" class="pt-4 border-t border-line space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- DAILY VIDEO DIGEST: Distilled Genggui Video Library inside Daily Tab -->
+      <section id="sectionVideoDigest" class="panel-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 style="font-weight: 600;" class="text-base text-main">耿鬼视频精读凝练</h2>
+            <span id="videoDigestTotalChip" class="status-chip chip-neutral mono tabular-nums">36 期</span>
+            <span class="text-xs text-sub">覆盖每日收盘复盘 + 1.0/2.0/3.0 全套课程与盲训精华</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="seg-bar flex-wrap" id="videoDigestSeriesBar">
+              <button type="button" data-vd-series="daily" class="seg-item is-active">每日复盘</button>
+              <button type="button" data-vd-series="sys1" class="seg-item">1.0 体系</button>
+              <button type="button" data-vd-series="sys2" class="seg-item">2.0 轮回化势诀</button>
+              <button type="button" data-vd-series="sys3" class="seg-item">3.0 Avalon</button>
+              <button type="button" data-vd-series="train" class="seg-item">实战盲训</button>
+              <button type="button" data-vd-series="all" class="seg-item">全部</button>
+            </div>
+            <label for="videoDigestSearch" class="sr-only">搜索精读视频标题或要点</label>
+            <input id="videoDigestSearch" type="search" placeholder="搜标题 / 关键词 / BV号" class="search-input" />
+          </div>
+        </div>
+
+        <div id="videoDigestSeriesNote" class="panel-surface px-3.5 py-2.5 text-xs text-sub leading-relaxed"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 space-y-2">
+            <div class="flex items-center justify-between text-xs text-sub px-1">
+              <span id="videoDigestCountLabel" class="mono tabular-nums"></span>
+              <span>点击左侧条目阅读精读</span>
+            </div>
+            <div id="videoDigestList" class="space-y-2 max-h-[520px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="lg:col-span-7">
+            <article id="videoDigestReader" class="panel-surface p-5 space-y-4"></article>
+          </div>
         </div>
       </section>
 
@@ -826,7 +1094,7 @@
           <strong class="text-main font-medium">AI 方法论模拟</strong> —— 各参赛选手由 Gemini 网页版 Task 挂载对应量化趋势 Skill 独立评注与调仓（带 <span class="arena-src-badge arena-src-ai">AI</span> 徽章），并由确定性引擎按收盘真实行情执行整手撮合与机械止损/移损纪律兜底（<span class="arena-src-badge arena-src-rule">规则</span> / <span class="arena-src-badge arena-src-disc">纪律</span>）。虚拟盘 · 教育验证 · 非投资建议。
         </div>
 
-        <div id="arenaAiSummaryBox" class="hidden panel-surface px-3.5 py-2.5 text-xs text-main leading-relaxed border-l-2" style="border-left-color: var(--accent);"></div>
+        <div id="arenaAiSummaryBox" class="hidden panel-surface px-4 py-3 text-sm text-main leading-relaxed border" style="border-color: var(--accent-border); background-color: var(--accent-soft);"></div>
 
         <!-- Ranked Contestant Cards with Sparklines -->
         <div id="arenaRankCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5"></div>
@@ -853,35 +1121,207 @@
       <section class="panel-surface px-4 py-3 text-xs text-sub leading-relaxed" id="arenaRuleFooter"></section>
     </div>
 
-    <!-- VIEW 2: SKILL JSON -->
+    <!-- VIEW 2: STRATEGY & SIZING RULEBOOK -->
     <div id="viewSkills" class="hidden space-y-5">
       <section class="panel-card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-          <h2 style="font-weight: 500;" class="text-base font-medium text-main">子 Agent 输入特征 JSON (<span id="jsonTargetLabel" class="mono tabular-nums" style="color: var(--accent);"></span>)</h2>
-          <button id="btnCopyJson" type="button" class="ctrl-btn">复制当前指数特征 JSON</button>
+          <div>
+            <h2 style="font-weight: 600;" class="text-base text-main">六大交易 Skill 完整规则与仓位分配手册</h2>
+            <p class="text-xs text-sub mt-1">虚拟盘每位选手独立运作 ¥1,000,000 本金，严格执行各自入场条件、仓位分配算法与物理止损纪律。</p>
+          </div>
+          <div class="seg-bar flex-wrap" id="skillRuleFilterBar">
+            <button type="button" data-rule-cat="all" class="seg-item is-active">全部规则</button>
+            <button type="button" data-rule-cat="genggui" class="seg-item">耿鬼三代 (1.0/2.0/3.0)</button>
+            <button type="button" data-rule-cat="classic" class="seg-item">经典趋势 (M3/M4/M5)</button>
+            <button type="button" data-rule-cat="macro" class="seg-item">战略仓位层 (M1/M2)</button>
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div class="lg:col-span-5 space-y-3 text-xs text-sub leading-relaxed">
-            <div class="panel-surface p-3.5 space-y-1">
-              <div class="font-semibold text-main">1.0 趋势与关键位</div>
-              <p class="max-w-[65ch]">按对数坐标连接阶段高点画下降趋势线。向右横穿趋势线只算止跌整理，放量突破横盘箱体上沿且低点抬高才算转多；单笔止损 7%–13%。</p>
-            </div>
-            <div class="panel-surface p-3.5 space-y-1">
-              <div class="font-semibold text-main">2.0 轮回化势诀</div>
-              <p class="max-w-[65ch]">先看同花顺全A是否在下降压力线下：压力线下总仓位不超过 30% 短线快进快出；压力线上顺势期再按九宫格 5号、6号做波段，一律以收盘价确认。</p>
-            </div>
-            <div class="panel-surface p-3.5 space-y-1">
-              <div class="font-semibold text-main">3.0 双向系统 (Avalon 3.0)</div>
-              <p class="max-w-[65ch]">不画斜线，只取近 20 日水平高低点：收盘突破上沿按 1/10 等权开多，跌破下沿平仓（商品期货反手开空）。</p>
-            </div>
-          </div>
-
-          <div class="lg:col-span-7">
-            <pre id="liveJsonPre" class="mono tabular-nums text-xs text-main panel-surface p-4 overflow-auto max-h-[420px] leading-relaxed"></pre>
-          </div>
+        <!-- Comparison Timetable Matrix -->
+        <div class="overflow-x-auto border border-line rounded-lg">
+          <table class="w-full text-left border-collapse text-xs min-w-[780px]">
+            <thead>
+              <tr class="border-b border-line text-sub" style="background-color: var(--surface-1);">
+                <th class="py-2.5 px-3 font-semibold">策略 / Skill</th>
+                <th class="py-2.5 px-3 font-semibold">适用市场</th>
+                <th class="py-2.5 px-3 font-semibold">入场条件</th>
+                <th class="py-2.5 px-3 font-semibold">仓位分配规则</th>
+                <th class="py-2.5 px-3 font-semibold">初始止损与加仓</th>
+                <th class="py-2.5 px-3 font-semibold">离场规则</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color: var(--border-subtle);">
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-main whitespace-nowrap">耿鬼 1.0<br><span class="font-normal text-sub">结构与高压线</span></td>
+                <td class="py-2.5 px-3 text-sub">A股为主<br>期货避险参考</td>
+                <td class="py-2.5 px-3 text-sub">对数下降高压线外移或突破，5m/30m 开盘放量 + 分时成交对比蓝穿黄，大箱体空间 ≥30%</td>
+                <td class="py-2.5 px-3 text-main font-medium">首笔风险 1%–2%（约 10% 仓位试错），单票与单板块均 ≤40%，分散跨 5 个板块</td>
+                <td class="py-2.5 px-3 text-sub">7%–13% 物理硬损盘中零确认秒砍；仅在零本金暴露后再加仓</td>
+                <td class="py-2.5 px-3 text-sub">触物理硬止损或跌破箱体支撑，离场后突破前高可 S→B 重进</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-main whitespace-nowrap">耿鬼 2.0<br><span class="font-normal text-sub">轮回化势诀</span></td>
+                <td class="py-2.5 px-3 text-sub">A股 / 行业轮动<br>期货镜像</td>
+                <td class="py-2.5 px-3 text-sub">先判全A四档总闸，再按 3×3 九宫格定位，收盘价确认突破关键位</td>
+                <td class="py-2.5 px-3 text-main font-medium">四档阀门（0% / 10% / 10%–30% / 100%）；九宫格 #1/#2/#3/#4/#7 强制归 0%，只做 #6(2–4成)、#5(1–2成)</td>
+                <td class="py-2.5 px-3 text-sub">高压线下禁格局加仓；按指数 1%–2%、个股 3% 硬容差防大跌</td>
+                <td class="py-2.5 px-3 text-sub">收盘跌破防守线或盘中击穿容差，B 与 S 级别严格同构</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-main whitespace-nowrap">耿鬼 3.0 Avalon<br><span class="font-normal text-sub">去斜线双向</span></td>
+                <td class="py-2.5 px-3 text-sub">A股做多<br>商品期货多空</td>
+                <td class="py-2.5 px-3 text-sub">彻底废除斜线与滞后指标，纯看近 20 日水平箱体 [L_box, H_box] 边界突破</td>
+                <td class="py-2.5 px-3 text-main font-medium">Avalon 动态总权益 1%–2% 以损定仓反推整手，单票封顶 10%（防 &gt;20% 波动率损耗），科创严卡 200 股</td>
+                <td class="py-2.5 px-3 text-sub">箱宽 &gt;15% 取 50% 中轴半幅初损；稳步趋势按 ≥6 日次级平台棘轮移损</td>
+                <td class="py-2.5 px-3 text-sub">破箱底或移损线机械全平；无形态垂直急拉/急跌按 1/3 分段锁利</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-main whitespace-nowrap">海龟唐奇安 M3<br><span class="font-normal text-sub">trend-donchian</span></td>
+                <td class="py-2.5 px-3 text-sub">商品期货<br>多品种组合</td>
+                <td class="py-2.5 px-3 text-sub">S1 收破前 20 日极值（上笔盈利跳过）；S2 收破前 55 日极值无条件开仓（多空对称）</td>
+                <td class="py-2.5 px-3 text-main font-medium">1 单位 = 净值×1% ÷ (20日ATR × 每点价值)；单品种 ≤4、强相关 ≤4、松相关 ≤6、单向 ≤10、全账户 ≤12</td>
+                <td class="py-2.5 px-3 text-sub">2N 初始硬损；每顺势走 0.5N 加 1 单位，总风险整体收紧 ≤2N</td>
+                <td class="py-2.5 px-3 text-sub">S1 反向 10 日通道出场；S2 反向 20 日通道出场；月回撤 ≥6% 停手</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-main whitespace-nowrap">Minervini VCP M4<br><span class="font-normal text-sub">trend-minervini</span></td>
+                <td class="py-2.5 px-3 text-sub">A股 / ETF<br>右侧多头择股</td>
+                <td class="py-2.5 px-3 text-sub">满足第二阶段 8 条均线与新高模板 + VCP 波动逐级缩窄缩量，放量突破支点且追高 ≤5%</td>
+                <td class="py-2.5 px-3 text-main font-medium">股数 = 账户×单票风险% ÷ (买价×止损%)；单票风险 ≤1%、总风险 ≤20%；A股 T+1 考虑隔夜跳空风险减半</td>
+                <td class="py-2.5 px-3 text-sub">初始硬损 -7% 至 -8%（且不低于收缩底部）；浮亏半档先减半，+1R 移保本</td>
+                <td class="py-2.5 px-3 text-sub">跌破 50 日线且收不回或触硬损离场；熊市全部空仓不做反弹</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 font-semibold text-main whitespace-nowrap">EMA 趋势带 M5<br><span class="font-normal text-sub">trend-ema-band</span></td>
+                <td class="py-2.5 px-3 text-sub">期货 1H/4H 双向<br>A股仅做多兜底</td>
+                <td class="py-2.5 px-3 text-sub">EMA(20) &gt; EMA(89) 且收盘站上慢线×1.01 开多；多空排列相反且跌破慢线×0.99 开空</td>
+                <td class="py-2.5 px-3 text-main font-medium">期货单品种降为 2%–5% 轻仓或按 ATR(14) 反比做多品种风险平价，避免单品种 46% 深回撤</td>
+                <td class="py-2.5 px-3 text-sub">3×ATR 初始止损；前 40 根最高/最低点 ∓ 6×ATR 吊灯移动跟踪（只紧不松）</td>
+                <td class="py-2.5 px-3 text-sub">收盘回到慢线 ±1% 中性带内必须显式平仓离场（不等于继续持有）</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
+
+      <!-- Detailed Rulebook Cards -->
+      <section id="skillRuleCardsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <article class="rule-card" data-rule-item="genggui">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-main">耿鬼 1.0 · 从零构建交易系统</h3>
+            <span class="status-chip chip-warn">A股结构与物理止损</span>
+          </div>
+          <p class="digest-prose mt-2">用对数坐标找真正压制市场的主力压力线，只在空间和赔率划算的箱体右侧动手，靠盘中无条件止损截断大亏。</p>
+          <div class="rule-dl">
+            <div class="rule-row"><span class="rule-key">高压线画法</span><span class="rule-val">切换对数坐标，从历史波段最高点向左包络连接显著高点，必须完整包住所有 K 线实体与影线。一旦创出新低点，原斜线作废立刻外移重画。</span></div>
+            <div class="rule-row"><span class="rule-key">盘面四维过滤</span><span class="rule-val">结合同花顺「A股全景」核验：跌停家数需 ≤10 家，15 档涨跌分布众数在 0% 到 +2% 才算健康；众数掉到 -2% 到 -4% 期间硬性禁买。</span></div>
+            <div class="rule-row"><span class="rule-key">真假放量判定</span><span class="rule-val">废除失真的日线虚拟成交量，看开盘后 5 分钟或 30 分钟实际成交柱较前日明显放大，同时分时副图「成交对比」蓝线上穿黄线形成正开口。</span></div>
+            <div class="rule-row"><span class="rule-key">选股与空间门槛</span><span class="rule-val">优先挑大盘跌时抗跌的斜向上牛旗板块，避开暴跌 50% 后的斜向上熊旗；个股锁定 3 到 10 年水平大箱体，上方保守空间需 ≥30%，一票否决常规回撤超 25%–30% 的慢牛股。</span></div>
+            <div class="rule-row"><span class="rule-key">仓位分配规则</span><span class="rule-val"><strong>单笔风险控制在总资金 1%–2%</strong>，常见以 10% 仓位起步试错；单只股票与单一板块总仓位都不超过 40%，组合最多分散在 5 个不相关板块。没走出利润垫实现零本金暴露前，严禁加仓。</span></div>
+            <div class="rule-row"><span class="rule-key">止损与重进</span><span class="rule-val">没有利润垫时跌破斜线先不乱动，触及 <strong>7%–13% 水平物理止损线</strong> 盘中零确认直接一刀切；离场后如果放量重过前高，丢掉心理包袱按 S→B 买回。</span></div>
+          </div>
+        </article>
+
+        <article class="rule-card" data-rule-item="genggui">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-main">耿鬼 2.0 · 轮回化势诀</h3>
+            <span class="status-chip chip-warn">四档总闸 + 九宫格分配</span>
+          </div>
+          <p class="digest-prose mt-2">把「先看大盘天气、再选九宫格地段」做成刚性制度。压力线下做多 10 日胜率只有 11.1%，顺势期则高达 88.9%。</p>
+          <div class="rule-dl">
+            <div class="rule-row"><span class="rule-key">大盘四档总闸</span><span class="rule-val">一档压制期（深跌高压线下）：<strong>0% 空仓</strong>；二档首次突破反手：<strong>10% 试错</strong>；三档处于高压线下次级反弹：<strong>10%–30% 短线快进快出</strong>，严禁格局；四档站稳主压力线：<strong>开放 100% 顺势波段</strong>。</span></div>
+            <div class="rule-row"><span class="rule-key">九宫格分配律</span><span class="rule-val">大盘/板块定大级别（左弱/中临/右强），个股定小级别（上调/中临/下涨）。<strong>五格清零律</strong>：#1、#2、#3、#4、#7 一律给 0% 仓位跳过；聚焦右侧核心：<strong>#6（大强小临）给 20%–40%</strong>，<strong>#5（双临界）给 10%–20%</strong>，#8 与 #9 留给已有利润垫的持仓奔跑。</span></div>
+            <div class="rule-row"><span class="rule-key">破位与硬容差</span><span class="rule-val">一律以收盘价确认为准，防止盘中毛刺洗盘；但盘中如果暴跌穿破防守线，指数超出 1%–2%、个股超出 3% 硬容差时必须立刻止损，不硬等收盘。</span></div>
+            <div class="rule-row"><span class="rule-key">核心铁律</span><span class="rule-val">同一账户若连续出现两次破位违规扛单，强制降回 0% 停手冷静；B 买点与 S 卖点必须在同一级别周期上完全对齐。</span></div>
+          </div>
+        </article>
+
+        <article class="rule-card" data-rule-item="genggui">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-main">耿鬼 3.0 · Avalon 去斜线双向系统</h3>
+            <span class="status-chip chip-accent">1% 以损定仓 · 10% 上限</span>
+          </div>
+          <p class="digest-prose mt-2">经 MATLAB 万人蒙特卡洛仿真证伪滞后指标与重仓加码：彻底取消斜线和均线/MACD/ATR，只认水平箱体边界与数学风控。</p>
+          <div class="rule-dl">
+            <div class="rule-row"><span class="rule-key">去斜线纯箱体</span><span class="rule-val">只标出近 20 个交易日（或明显震荡结构）的最高价 H_box 与最低价 L_box。箱内属于无操作静默区，只在价格触及上下水平边界时按条件单机械执行；股票只做向上突破，商品期货双向镜像。</span></div>
+            <div class="rule-row"><span class="rule-key">以损定仓公式</span><span class="rule-val">先定止损位，再算手数：<strong>股数/手数 = ⌊(动态总权益 × 1%~2%) ÷ (每股/每手止损亏损额)⌋</strong>，不足 A 股 100 股（科创板 200 股）或期货 1 手直接放弃不开单，严禁强行凑手。</span></div>
+            <div class="rule-row"><span class="rule-key">10% 仓位天花板</span><span class="rule-val">几何增长公式 g(f) ≈ f·E[x] - 0.5·f²·Var(x) 证明单笔仓位超过 20% 会承受平方级波动率税甚至左尾归零，因此 3.0 死守 <strong>单票最高 10%（1/10 等权，或 5% 迷你仓）</strong>，最大回撤压在 5%–10%。</span></div>
+            <div class="rule-row"><span class="rule-key">半幅初损与移损</span><span class="rule-val">箱体振幅超过 15% 的超宽箱体，初始止损收窄到箱体 50% 中轴；走势稳步抬高时，只沿着 ≥6 个交易日的次级水平平台低点单向棘轮上移止损。若出现无形态垂直急拉或期货急跌，按实体 1/3 分段锁定利润。期货主力换月时清旧单重开并立刻补挂止损。</span></div>
+          </div>
+        </article>
+
+        <article class="rule-card" data-rule-item="classic">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-main">海龟唐奇安通道突破 (M3 · Donchian)</h3>
+            <span class="status-chip chip-up">期货机械多空 · 1% ATR 单位</span>
+          </div>
+          <p class="digest-prose mt-2">五套方法里最机械、最不依赖主观判断的一套：提前一晚算好突破价挂条件单，专吃商品期货多品种长右尾趋势。</p>
+          <div class="rule-dl">
+            <div class="rule-row"><span class="rule-key">入场信号</span><span class="rule-val"><strong>系统 S1</strong>：收盘突破前 20 日最高价开多 / 跌破最低价开空（不含当日，若上一次 20 日突破最终盈利则跳过本次）；<strong>系统 S2</strong>：突破前 55 日极值无条件开仓。</span></div>
+            <div class="rule-row"><span class="rule-key">单位手数计算</span><span class="rule-val">取 20 日真实波幅递归均值 N = ATR(20)，<strong>1 单位手数 = 账户净值 × 1% ÷ (N × 合约乘数)</strong>。例：20 万账户做螺纹钢（10 吨/手），N=120 点（每点价值 1200 元），1 单位 = 2000 ÷ 1200 = 1 手。</span></div>
+            <div class="rule-row"><span class="rule-key">金字塔与上限</span><span class="rule-val">价格每顺势走出 <strong>0.5N</strong> 加 1 单位，最多加到 <strong>4 单位</strong>，且每次加仓后把全仓止损整体移高/移低以保证总亏损不超过 2N。敞口上限：单一市场 ≤4 单位、强相关 ≤4、松相关 ≤6、单方向 ≤10、全账户 ≤12。</span></div>
+            <div class="rule-row"><span class="rule-key">止损与出场</span><span class="rule-val">初始硬止损为入场价 <strong>±2N</strong>；离场只认三种情况：S1 触发反向 10 日通道 / S2 触发反向 20 日通道、2N 止损、或账户月内回撤 ≥6% 停手。绝不因震荡而放大 2N 止损，单品种单干极易大回撤，必须多品种分散。</span></div>
+          </div>
+        </article>
+
+        <article class="rule-card" data-rule-item="classic">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-main">Minervini 趋势模板 + VCP 支点 (M4)</h3>
+            <span class="status-chip chip-up">A股强势股择股 · 严卡追高</span>
+          </div>
+          <p class="digest-prose mt-2">只在已经走入第二阶段上升趋势的领涨股里找波动收缩起爆点，宁可错过也不在拉高 5% 之后追高。</p>
+          <div class="rule-dl">
+            <div class="rule-row"><span class="rule-key">第二阶段 8 条</span><span class="rule-val">① 股价 &gt; 150日/200日线 ② 150日线 &gt; 200日线 ③ 200日线向上至少 1 个月 ④ 50日线 &gt; 150日线 &gt; 200日线 ⑤ 股价 &gt; 50日线 ⑥ 高于 52 周低点 ≥25%–30% ⑦ 距 52 周高点 ≤25% ⑧ 相对强度 RS &gt; 70。</span></div>
+            <div class="rule-row"><span class="rule-key">VCP 支点买点</span><span class="rule-val">同一基地内回调幅度逐级收窄（例如 -18% → -10% → -5%）并伴随缩量，放量突破收缩上沿（pivot）且<strong>买入价不超过 pivot × 1.05</strong> 才成交，高开超 5% 或一字涨停板直接作废。</span></div>
+            <div class="rule-row"><span class="rule-key">仓位分配规则</span><span class="rule-val"><strong>股数 = 账户净值 × 单票风险% ÷ (买入价 × 止损%)</strong>。单票净风险 ≤1%，整个组合总风险 ≤20%。由于 A 股 T+1 当天买完不能卖，真实隔夜风险包含次日低开，实操需按隔夜跳空预扣把单票预算减半或改用 T+0 ETF。</span></div>
+            <div class="rule-row"><span class="rule-key">止损与减半</span><span class="rule-val">初始止损放在买入价下方 <strong>7%–8%</strong> 与底座内支撑二者更近处；浮亏到一半风险（约 -3.5% 到 -4%）先砍半仓；浮盈达到 +1R 后止损提到成本保本；熊市 8 条件不成立时直接全仓休息。</span></div>
+          </div>
+        </article>
+
+        <article class="rule-card" data-rule-item="classic">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-main">EMA 趋势带 + 中性区 (M5 · 样本外通过)</h3>
+            <span class="status-chip chip-accent">期货短周期基线 · 回到带内必平</span>
+          </div>
+          <p class="digest-prose mt-2">本仓库唯一通过完整 30% 样本外检验（18 个商品期货中位夏普 1.09）的短周期规则，关键动作是价格回到中性带必须机械平仓。</p>
+          <div class="rule-dl">
+            <div class="rule-row"><span class="rule-key">信号与中性区</span><span class="rule-val">计算快线 EMA(20)、慢线 EMA(89) 与 ATR(14)。当快线 &gt; 慢线且收盘站上 slow × 1.01 开多；排列相反且跌破 slow × 0.99 开空；只要收盘落回 <strong>[0.99×slow, 1.01×slow] 中性带内</strong>，立刻输出平仓指令，不能硬扛。</span></div>
+            <div class="rule-row"><span class="rule-key">仓位分配规则</span><span class="rule-val">高频短周期最怕单品种高杠杆回撤（测试中原油单品种回撤曾达 46.6%），期货单品种仓位应压到 <strong>2%–5%</strong> 或按 <strong>ATR 反比做多品种风险平价</strong>；A 股版本只做多作为防守兜底。</span></div>
+            <div class="rule-row"><span class="rule-key">跟踪止损</span><span class="rule-val">入场初始硬损 <strong>3 × ATR</strong>；持有期间以入场后前 40 根极值（不含当根）向外推 <strong>6 × ATR</strong> 作为吊灯移动止损，只向盈利方向收紧，月内账户回撤 ≥6% 停手。</span></div>
+          </div>
+        </article>
+
+        <article class="rule-card lg:col-span-2" data-rule-item="macro">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-main">战略仓位层参考：月线趋势闸门 (M1) 与时序动量组合 (M2)</h3>
+            <span class="status-chip chip-neutral">大类资产总敞口参考</span>
+          </div>
+          <div class="rule-dl" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+            <div>
+              <div class="font-semibold text-sm text-main mb-1">M1 · 月线均线趋势闸门 (Faber 10 月 SMA / 200 日线)</div>
+              <p class="text-xs text-sub leading-relaxed">每月最后一个交易日收盘判断：资产收盘价在 10 月均线（或 200 日均线）上方就持有，跌破就全部切回现金或短期国债，用来控制跨年熊市的整体账户最大回撤，给短线方法划定大类资产总敞口上限。</p>
+            </div>
+            <div>
+              <div class="font-semibold text-sm text-main mb-1">M2 · 多资产时间序列动量与波动率目标 (TSMOM)</div>
+              <p class="text-xs text-sub leading-relaxed">对一篮子期货或 ETF 统计过去 12 个月超额收益方向决定做多还是做空，并按各品种近期年化波动率倒数分配仓位，让波动大的品种少配、波动小的品种多配，使整体组合年化波动率稳定在目标区间。</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Collapsible Developer Raw JSON Inspector -->
+      <details class="panel-card p-4">
+        <summary class="cursor-pointer text-xs font-semibold text-sub flex items-center justify-between">
+          <span>开发者调试：查看或复制当前指数实时特征 JSON (<span id="jsonTargetLabel" class="mono tabular-nums" style="color: var(--accent);"></span>)</span>
+          <span class="text-[11px] font-normal">点击展开</span>
+        </summary>
+        <div class="mt-3 space-y-2.5 border-t border-line pt-3">
+          <div class="flex justify-end">
+            <button id="btnCopyJson" type="button" class="ctrl-btn">复制当前指数特征 JSON</button>
+          </div>
+          <pre id="liveJsonPre" class="mono tabular-nums text-xs text-main panel-surface p-4 overflow-auto max-h-[400px] leading-relaxed"></pre>
+        </div>
+      </details>
     </div>
 
     <!-- VIEW 3: 2026 HISTORICAL LEDGER -->
@@ -990,6 +1430,8 @@
 
 /*__ARENA_BUNDLE_SLOT__*/
 
+/*__VIDEOS_DIGEST_SLOT__*/
+
     let EVENING_REVIEWS = {};
     let AUDIT_LEDGER = [];
     let MILESTONE_DATES = [];
@@ -1002,6 +1444,8 @@
     let SECTOR_BARS_MAP = {};
     let NORM_STOCKS = [];
     let STOCK_BARS_MAP = {};
+    let VIDEO_EPISODES = [];
+    let VIDEO_SERIES_OVERVIEW = [];
 
     function normStock(st) {
       const stype = st.signalType || st.signal || 'PRE_B';
@@ -1057,7 +1501,16 @@
       });
     }
 
-    function syncDerivedBundleRefs(marketObj, reviewsObj, sectorsObj, arenaObj) {
+    function syncVideoDigestRefs(videosObj) {
+      if (videosObj && typeof videosObj === 'object') {
+        VIDEOS_DIGEST = videosObj;
+      }
+      const vd = (typeof VIDEOS_DIGEST !== 'undefined' && VIDEOS_DIGEST) ? VIDEOS_DIGEST : {};
+      VIDEO_EPISODES = Array.isArray(vd.episodes) ? vd.episodes : [];
+      VIDEO_SERIES_OVERVIEW = Array.isArray(vd.seriesOverview) ? vd.seriesOverview : [];
+    }
+
+    function syncDerivedBundleRefs(marketObj, reviewsObj, sectorsObj, arenaObj, videosObj) {
       if (marketObj && marketObj.indices && marketObj.indices['883421']) {
         MARKET_BUNDLE = marketObj;
       }
@@ -1075,12 +1528,14 @@
       ALL_A_BARS = MARKET_BUNDLE.indices['883421'].bars;
       LATEST_DATE = ALL_A_BARS[ALL_A_BARS.length - 1][0];
       syncSectorsBundleRefs(sectorsObj || (typeof SECTORS_BUNDLE !== 'undefined' ? SECTORS_BUNDLE : null));
+      syncVideoDigestRefs(videosObj || (typeof VIDEOS_DIGEST !== 'undefined' ? VIDEOS_DIGEST : null));
     }
     syncDerivedBundleRefs(
       MARKET_BUNDLE,
       REVIEWS_BUNDLE,
       typeof SECTORS_BUNDLE !== 'undefined' ? SECTORS_BUNDLE : null,
-      typeof ARENA_BUNDLE !== 'undefined' ? ARENA_BUNDLE : null
+      typeof ARENA_BUNDLE !== 'undefined' ? ARENA_BUNDLE : null,
+      typeof VIDEOS_DIGEST !== 'undefined' ? VIDEOS_DIGEST : null
     );
 
     const state = {
@@ -1091,6 +1546,10 @@
       arenaExpandedRules: {},
       avalonEquity: 300000,
       avalonRiskPct: 1.0,
+      videoSeries: 'daily',
+      videoQuery: '',
+      selectedVideoId: (VIDEO_EPISODES[0] && VIDEO_EPISODES[0].id) || '',
+      skillRuleCat: 'all',
       primarySlot: 'ths_a',
       thsVariant: '883421',
       commVariant: 'comm_fut',
@@ -1835,12 +2294,12 @@
       ];
 
       document.getElementById('threeSystemsRows').innerHTML = rows.map(r => `
-        <div class="py-3.5 space-y-1.5">
+        <div class="py-4 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-sm font-semibold text-main">${r.name}</span>
+            <span class="text-[14.5px] font-semibold text-main">${r.name}</span>
             <span class="status-chip ${r.chip}">${r.verdict}</span>
           </div>
-          <p class="text-xs text-sub max-w-[65ch] leading-relaxed">${r.desc}</p>
+          <p class="digest-prose text-sub">${r.desc}</p>
         </div>
       `).join('');
 
@@ -1885,10 +2344,10 @@
             <p class="text-sub leading-relaxed">${r.latestNonReview.note}</p>
           </div>
 
-          <div class="space-y-1.5 text-xs">
+          <div class="space-y-1.5 text-[13.5px]">
             <div class="flex items-center justify-between">
               <span class="font-medium text-main">最近一期收盘复盘参考</span>
-              <a href="https://www.bilibili.com/video/${r.fallbackRef.bvid}" target="_blank" rel="noopener noreferrer" class="ext-link mono tabular-nums">${r.fallbackRef.bvid} ↗</a>
+              <a href="https://www.bilibili.com/video/${r.fallbackRef.bvid}" target="_blank" rel="noopener noreferrer" class="ext-link mono tabular-nums text-xs">${r.fallbackRef.bvid} ↗</a>
             </div>
             <p class="text-sub leading-relaxed">${r.fallbackRef.summary}</p>
           </div>
@@ -1896,6 +2355,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <button id="btnInlineRunSim" type="button" class="primary-btn">查看晚 22:00 巡检日志</button>
             <button id="btnJumpPrevAligned" type="button" class="ctrl-btn">查看最近一期复盘</button>
+            <button type="button" data-jump-digest="1" class="ctrl-btn">全集精读库</button>
           </div>
         `;
 
@@ -1921,20 +2381,23 @@
             <a href="https://www.bilibili.com/video/${rec.bvid}" target="_blank" rel="noopener noreferrer" class="ext-link text-xs mono tabular-nums">${rec.bvid} ↗</a>
           </div>
 
-          <div class="space-y-2 text-xs">
+          <div class="space-y-2.5 text-[13.5px]">
             <div class="text-sm font-semibold text-main">${rec.title}</div>
-            <div class="space-y-1.5 text-sub leading-relaxed">
+            <div class="space-y-2 text-sub leading-relaxed">
               <div><strong class="text-main font-medium">走势定性：</strong>${rec.gengguiView.regime}</div>
               <div><strong class="text-main font-medium">仓位控制：</strong>${rec.gengguiView.positionCap}</div>
               <div><strong class="text-main font-medium">关键点位：</strong>${rec.gengguiView.keyPoints}</div>
               <div><strong class="text-main font-medium">跨市场提示：</strong>${rec.gengguiView.crossMarket}</div>
             </div>
           </div>
+          <div class="pt-1">
+            <button type="button" data-jump-digest="1" class="ctrl-btn">浏览全集精读库</button>
+          </div>
         `;
 
         tPanel.innerHTML = `
           <div class="text-xs font-semibold text-main">盘后系统评估 vs 当晚视频对照</div>
-          <p class="text-xs text-sub leading-relaxed">${rec.diffNote}</p>
+          <p class="text-[13.5px] text-sub leading-relaxed">${rec.diffNote}</p>
         `;
       } else {
         vPanel.innerHTML = `
@@ -3362,21 +3825,233 @@
       }
     }
 
+    function escapeHtmlVd(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderDispatchStrip(ev) {
+      const elDate = document.getElementById('dispTradeDate');
+      if (!elDate || !ev) return;
+      elDate.textContent = ev.date || LATEST_DATE || '--';
+
+      const rec = EVENING_REVIEWS[state.reviewKey] || null;
+      const elEv = document.getElementById('dispEveningStatus');
+      if (elEv) {
+        if (rec && rec.status === 'aligned') {
+          elEv.textContent = '晚评已对齐';
+          elEv.className = 'status-chip chip-up';
+        } else if (state.eveningLatestSimulated) {
+          elEv.textContent = '22:00 已巡检';
+          elEv.className = 'status-chip chip-down';
+        } else {
+          elEv.textContent = '待 22:00 拉取';
+          elEv.className = 'status-chip chip-warn';
+        }
+      }
+
+      const elClose = document.getElementById('dispAllAClose');
+      if (elClose) elClose.textContent = ev.allAClose ? ev.allAClose.toFixed(2) : '--';
+
+      const allADs = MARKET_BUNDLE.indices && MARKET_BUNDLE.indices['883421'];
+      let allAPVal = null;
+      if (allADs && allADs.bars && allADs.bars.length) {
+        const allAIdx = findBarIndex(allADs.bars, ev.date);
+        allAPVal = calcLineAt(allADs.bars, allADs.pLine, allAIdx, true);
+      }
+      const elPres = document.getElementById('dispAllAPressure');
+      if (elPres) {
+        elPres.textContent = `MA60 ${ev.allAMa60 ? ev.allAMa60.toFixed(1) : '--'} · 压 ${allAPVal ? allAPVal.toFixed(1) : '--'}`;
+      }
+
+      const elGate = document.getElementById('dispPosGate');
+      if (elGate) elGate.textContent = ev.sys2 ? ev.sys2.posCap : '--';
+
+      const elGrid = document.getElementById('dispGridCell');
+      if (elGrid && ev.sys2) {
+        elGrid.textContent = `${ev.sys2.cellNo}号格 · ${ev.broadWeak ? 'MA60下' : 'MA60上'}`;
+      }
+
+      const secTotal = NORM_SECTORS.length;
+      const secMentions = NORM_SECTORS.filter(s => s.videoMention && s.videoMention.mentioned).length;
+      const elSec = document.getElementById('dispSectorCounts');
+      if (elSec) elSec.textContent = `重点 ${secTotal} / 提及 ${secMentions}`;
+
+      let bCnt = 0, preCnt = 0, sCnt = 0;
+      NORM_STOCKS.forEach(st => {
+        if (st.signalType === 'B1' || st.signalType === 'B2') bCnt += 1;
+        else if (st.signalType === 'PRE_B') preCnt += 1;
+        else if (st.signalType === 'S') sCnt += 1;
+      });
+      const elSig = document.getElementById('dispSignalCounts');
+      if (elSig) elSig.textContent = `B ${bCnt} · 临界 ${preCnt} · 破 ${sCnt}`;
+
+      const dailyCnt = VIDEO_EPISODES.filter(v => v.series === 'daily').length;
+      const elDig = document.getElementById('dispDigestCount');
+      if (elDig) elDig.textContent = `全库 ${VIDEO_EPISODES.length} 期 · 日评 ${dailyCnt}`;
+    }
+
+    function renderVideoDigestSection() {
+      const listEl = document.getElementById('videoDigestList');
+      const readerEl = document.getElementById('videoDigestReader');
+      if (!listEl || !readerEl) return;
+
+      const totalChip = document.getElementById('videoDigestTotalChip');
+      if (totalChip) totalChip.textContent = `已收录 ${VIDEO_EPISODES.length} 期`;
+
+      document.querySelectorAll('#videoDigestSeriesBar [data-vd-series]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-vd-series') === state.videoSeries);
+      });
+
+      const noteEl = document.getElementById('videoDigestSeriesNote');
+      if (noteEl) {
+        if (state.videoSeries === 'all') {
+          noteEl.textContent = '展示全部 5 个系列视频精读（每日复盘、1.0 从零构建、2.0 轮回化势诀、3.0 Avalon 与 5 期实战盲训）。';
+        } else {
+          const ov = VIDEO_SERIES_OVERVIEW.find(s => s.key === state.videoSeries);
+          noteEl.textContent = ov ? ov.desc : '按时间与课程顺序整理的浓缩精读笔记。';
+        }
+      }
+
+      const q = (state.videoQuery || '').trim().toLowerCase();
+      const filtered = VIDEO_EPISODES.filter(ep => {
+        if (state.videoSeries !== 'all' && ep.series !== state.videoSeries) return false;
+        if (!q) return true;
+        const hay = [
+          ep.title,
+          ep.summary,
+          ep.bvid,
+          ep.date,
+          ep.seriesLabel,
+          Array.isArray(ep.takeaways) ? ep.takeaways.join(' ') : '',
+          Array.isArray(ep.boardEvidence) ? ep.boardEvidence.join(' ') : '',
+          Array.isArray(ep.pitfalls) ? ep.pitfalls.join(' ') : ''
+        ].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+
+      const countEl = document.getElementById('videoDigestCountLabel');
+      if (countEl) countEl.textContent = `显示 ${filtered.length} / ${VIDEO_EPISODES.length} 期`;
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="p-4 text-xs text-sub">没有匹配「${escapeHtmlVd(state.videoQuery)}」的视频记录，试试清空关键词或切换「全部」系列。</div>`;
+        readerEl.innerHTML = `<div class="text-sm text-sub">请选择左侧列表中的视频条目阅读精读要点。</div>`;
+        return;
+      }
+
+      if (!filtered.some(ep => ep.id === state.selectedVideoId)) {
+        state.selectedVideoId = filtered[0].id;
+      }
+      const activeEp = filtered.find(ep => ep.id === state.selectedVideoId) || filtered[0];
+
+      listEl.innerHTML = filtered.map(ep => {
+        const isAct = ep.id === activeEp.id;
+        const epTag = ep.epNo > 0 ? `EP${String(ep.epNo).padStart(2, '0')}` : (ep.date || '日评');
+        return `
+          <button type="button" data-vd-id="${escapeHtmlVd(ep.id)}" class="vd-ep-item ${isAct ? 'is-active' : ''}">
+            <div class="flex items-center justify-between gap-2 text-[11px] mono tabular-nums text-sub">
+              <span>${escapeHtmlVd(ep.seriesLabel || ep.series)} · ${escapeHtmlVd(epTag)}</span>
+              <span>${escapeHtmlVd(ep.duration || '')}</span>
+            </div>
+            <div class="text-xs font-semibold text-main mt-1 line-clamp-1">${escapeHtmlVd(ep.title)}</div>
+            <div class="text-[11px] text-sub mt-0.5 line-clamp-1">${escapeHtmlVd(ep.summary)}</div>
+          </button>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-vd-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedVideoId = btn.getAttribute('data-vd-id');
+          renderVideoDigestSection();
+        });
+      });
+
+      const rawUrl = String(activeEp.url || '');
+      const safeUrl = rawUrl.startsWith('https://')
+        ? rawUrl
+        : (activeEp.bvid ? `https://www.bilibili.com/video/${encodeURIComponent(activeEp.bvid)}` : 'https://space.bilibili.com/3546761960360178');
+      const takeaways = Array.isArray(activeEp.takeaways) ? activeEp.takeaways : [];
+      const evidence = Array.isArray(activeEp.boardEvidence) ? activeEp.boardEvidence : [];
+      const pitfalls = Array.isArray(activeEp.pitfalls) ? activeEp.pitfalls : [];
+      const badgeLabel = activeEp.epNo > 0 ? `${activeEp.seriesLabel} · 第 ${activeEp.epNo} 集` : `${activeEp.seriesLabel} · ${activeEp.date || ''}`;
+
+      readerEl.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="status-chip chip-neutral">${escapeHtmlVd(badgeLabel)}</span>
+              <span class="text-xs mono tabular-nums text-sub">${escapeHtmlVd(activeEp.date || '')}${activeEp.duration ? ' · ' + escapeHtmlVd(activeEp.duration) : ''}</span>
+            </div>
+            <a href="${escapeHtmlVd(safeUrl)}" target="_blank" rel="noopener noreferrer" class="ext-link text-xs mono tabular-nums">${escapeHtmlVd(activeEp.bvid || 'B站原视频')} ↗</a>
+          </div>
+
+          <div class="space-y-2">
+            <h3 class="text-base font-semibold text-main leading-snug">${escapeHtmlVd(activeEp.title)}</h3>
+            <p class="digest-prose text-[13.5px] text-sub leading-relaxed">${escapeHtmlVd(activeEp.summary)}</p>
+          </div>
+
+          ${takeaways.length ? `
+            <div class="space-y-2 pt-1">
+              <div class="text-xs font-semibold text-main">核心拆解要点</div>
+              <ul class="space-y-2 digest-prose text-[13.5px] text-sub leading-relaxed list-disc pl-5">
+                ${takeaways.map(t => `<li>${escapeHtmlVd(t)}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+
+          ${evidence.length ? `
+            <div class="space-y-2 border-t border-line pt-3">
+              <div class="text-xs font-semibold text-main">盘面实证与指标锚点</div>
+              <ul class="space-y-1.5 text-xs text-sub leading-relaxed list-disc pl-5">
+                ${evidence.map(e => `<li>${escapeHtmlVd(e)}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+
+          ${pitfalls.length ? `
+            <div class="space-y-2 border-t border-line pt-3">
+              <div class="text-xs font-semibold up-val">实盘坑点与风控警示</div>
+              <ul class="space-y-1.5 text-xs text-sub leading-relaxed list-disc pl-5">
+                ${pitfalls.map(p => `<li>${escapeHtmlVd(p)}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderSkillRuleFilter() {
+      document.querySelectorAll('#skillRuleFilterBar [data-rule-cat]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-rule-cat') === state.skillRuleCat);
+      });
+      document.querySelectorAll('#skillRuleCardsGrid [data-rule-item]').forEach(card => {
+        const cat = card.getAttribute('data-rule-item');
+        const show = state.skillRuleCat === 'all' || cat === state.skillRuleCat;
+        card.classList.toggle('hidden', !show);
+      });
+    }
+
     function renderAll() {
       const activeKey = getActiveKey();
       const ev = evaluateSystems(activeKey, state.selectedDate);
       renderDatePills();
       if (state.activeTab === 'dashboard') {
+        renderDispatchStrip(ev);
         renderIndexStrip();
         renderChartHeaderAndSubStrips(ev);
         drawKlineCanvas();
         renderEvaluations(ev);
         renderEveningAndTruth(ev);
+        renderVideoDigestSection();
         renderSectorsWorkbench();
         renderStocksWorkbench();
       } else if (state.activeTab === 'arena') {
         renderArenaView();
       } else if (state.activeTab === 'skills') {
+        renderSkillRuleFilter();
         renderSkillJsonInspector(ev);
       } else if (state.activeTab === 'ledger') {
         renderLedgerTable();
@@ -3590,6 +4265,46 @@
       document.getElementById('btnRefreshData').addEventListener('click', () => refreshLiveBundles(true));
       initPwaInstallControls();
 
+      const evPanelEl = document.getElementById('eveningVideoPanel');
+      if (evPanelEl) {
+        evPanelEl.addEventListener('click', (e) => {
+          if (!e.target.closest('[data-jump-digest]')) return;
+          if (state.activeTab !== 'dashboard') switchMainTab('dashboard');
+          state.videoSeries = 'daily';
+          state.videoQuery = '';
+          const vdInput = document.getElementById('videoDigestSearch');
+          if (vdInput) vdInput.value = '';
+          const matchDaily = VIDEO_EPISODES.find(v => v.series === 'daily' && v.date === state.reviewKey)
+            || VIDEO_EPISODES.find(v => v.series === 'daily');
+          if (matchDaily) state.selectedVideoId = matchDaily.id;
+          renderVideoDigestSection();
+          const secEl = document.getElementById('sectionVideoDigest');
+          if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+
+      document.querySelectorAll('#videoDigestSeriesBar [data-vd-series]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.videoSeries = btn.getAttribute('data-vd-series') || 'daily';
+          renderVideoDigestSection();
+        });
+      });
+
+      const vdSearchEl = document.getElementById('videoDigestSearch');
+      if (vdSearchEl) {
+        vdSearchEl.addEventListener('input', (e) => {
+          state.videoQuery = e.target.value || '';
+          renderVideoDigestSection();
+        });
+      }
+
+      document.querySelectorAll('#skillRuleFilterBar [data-rule-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.skillRuleCat = btn.getAttribute('data-rule-cat') || 'all';
+          renderSkillRuleFilter();
+        });
+      });
+
       document.getElementById('tabBtnJumpSectors').addEventListener('click', () => {
         if (state.activeTab !== 'dashboard') switchMainTab('dashboard');
         const el = document.getElementById('sectionSectorsWorkbench');
@@ -3654,7 +4369,7 @@
       const btn = document.getElementById('btnThemeToggle');
       if (btn) btn.textContent = isDark ? '浅色' : '深色';
       const metaTheme = document.getElementById('metaThemeColor');
-      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B1120' : '#FFFFFF');
+      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B0D10' : '#15181C');
     }
 
     function applyTheme(isDark, persist) {
@@ -3737,23 +4452,26 @@
       const prevReviewsTs = REVIEWS_BUNDLE.updatedAt || '';
       const prevSectorsTs = (typeof SECTORS_BUNDLE !== 'undefined' && SECTORS_BUNDLE.updatedAt) || '';
       const prevArenaTs = (typeof ARENA_BUNDLE !== 'undefined' && ARENA_BUNDLE.updatedAt) || '';
+      const prevVideosTs = (typeof VIDEOS_DIGEST !== 'undefined' && VIDEOS_DIGEST.updatedAt) || '';
       const wasViewingLatest = state.selectedDate === prevLatest;
       try {
         const bust = Date.now();
-        const [mRes, rRes, sRes, aRes] = await Promise.all([
+        const [mRes, rRes, sRes, aRes, vRes] = await Promise.all([
           fetch(`${DATA_BASE_PATH}/market_bundle.json?t=${bust}`, { cache: 'no-store' }),
           fetch(`${DATA_BASE_PATH}/reviews_bundle.json?t=${bust}`, { cache: 'no-store' }),
           fetch(`${DATA_BASE_PATH}/sectors_bundle.json?t=${bust}`, { cache: 'no-store' }).catch(() => null),
-          fetch(`${DATA_BASE_PATH}/arena_bundle.json?t=${bust}`, { cache: 'no-store' }).catch(() => null)
+          fetch(`${DATA_BASE_PATH}/arena_bundle.json?t=${bust}`, { cache: 'no-store' }).catch(() => null),
+          fetch(`${DATA_BASE_PATH}/videos_digest.json?t=${bust}`, { cache: 'no-store' }).catch(() => null)
         ]);
         if (!mRes.ok || !rRes.ok) throw new Error('fetch-failed');
-        const [mJson, rJson, sJson, aJson] = await Promise.all([
+        const [mJson, rJson, sJson, aJson, vJson] = await Promise.all([
           mRes.json(),
           rRes.json(),
           (sRes && sRes.ok) ? sRes.json() : Promise.resolve(null),
-          (aRes && aRes.ok) ? aRes.json() : Promise.resolve(null)
+          (aRes && aRes.ok) ? aRes.json() : Promise.resolve(null),
+          (vRes && vRes.ok) ? vRes.json() : Promise.resolve(null)
         ]);
-        syncDerivedBundleRefs(mJson, rJson, sJson, aJson);
+        syncDerivedBundleRefs(mJson, rJson, sJson, aJson, vJson);
         lastRefreshCheckTs = Date.now();
 
         const hasUpdate = (
@@ -3761,7 +4479,8 @@
           (mJson.updatedAt || '') !== prevMarketTs ||
           (rJson.updatedAt || '') !== prevReviewsTs ||
           (sJson && (sJson.updatedAt || '') !== prevSectorsTs) ||
-          (aJson && (aJson.updatedAt || '') !== prevArenaTs)
+          (aJson && (aJson.updatedAt || '') !== prevArenaTs) ||
+          (vJson && (vJson.updatedAt || '') !== prevVideosTs)
         );
         if (wasViewingLatest && LATEST_DATE !== prevLatest) {
           state.selectedDate = LATEST_DATE;
@@ -3801,6 +4520,17 @@
       const h = (window.location.hash || '').replace(/^#/, '');
       if (h === 'dashboard' || h === 'arena' || h === 'skills' || h === 'ledger') {
         if (state.activeTab !== h) switchMainTab(h);
+      } else if (h === 'sectionVideoDigest' || h.startsWith('sectionVideoDigest:')) {
+        if (state.activeTab !== 'dashboard') switchMainTab('dashboard');
+        const sub = h.split(':')[1];
+        if (sub && ['daily', 'sys1', 'sys2', 'sys3', 'train', 'all'].includes(sub)) {
+          state.videoSeries = sub;
+          renderVideoDigestSection();
+        }
+        setTimeout(() => {
+          const el = document.getElementById('sectionVideoDigest');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
       }
     }
 
@@ -3825,6 +4555,8 @@
         refreshLiveBundles(false);
       }
     });
+
+    window.addEventListener('hashchange', applyHashRoute);
 
     window.addEventListener('DOMContentLoaded', () => {
       initEvents();

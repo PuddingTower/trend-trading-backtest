@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta id="metaThemeColor" name="theme-color" content="#FFFFFF" />
+  <meta id="metaThemeColor" name="theme-color" content="#15181C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="烛台簿" />
-  <meta id="metaAppleStatus" name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta id="metaAppleStatus" name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no" />
   <title>烛台簿 · 趋势交易中枢</title>
   <meta name="description" content="烛台簿：期货与 A股双工作台、耿鬼趋势观测台、多 Skill 虚拟盘对决与 Avalon 以损定仓 PWA 中枢，由 Gemini Task 每日自动同步。" />
@@ -26,7 +26,7 @@
         if (isDark) {
           document.documentElement.classList.add('dark');
           var mt = document.getElementById('metaThemeColor');
-          if (mt) mt.setAttribute('content', '#0B1120');
+          if (mt) mt.setAttribute('content', '#0B0D10');
           var ms = document.getElementById('metaAppleStatus');
           if (ms) ms.setAttribute('content', 'black-translucent');
         }
@@ -36,75 +36,85 @@
   <style>
     :root {
       color-scheme: light;
-      --bg: #F8FAFC;
-      --surface-0: #FFFFFF;
-      --surface-1: #F1F5F9;
-      --surface-2: #E2E8F0;
-      --text-primary: #0F172A;
-      --text-secondary: #334155;
-      --text-muted: #475569;
-      --text-faint: #64748B;
-      --border-subtle: #E2E8F0;
-      --border-strong: #CBD5E1;
-      --accent: #0F766E;
-      --accent-ink: #0D5B52;
-      --accent-fg: #FFFFFF;
-      --accent-soft: #F0FDFA;
-      --accent-border: #99F6E4;
-      --up: #B91C1C;
-      --up-soft: #FEF2F2;
-      --up-border: #FECACA;
-      --down: #0F766E;
-      --down-soft: #F0FDFA;
-      --down-border: #99F6E4;
-      --warn: #92400E;
-      --warn-soft: #FFFBEB;
-      --warn-border: #FDE68A;
-      --chart-bg: #0F172A;
-      --chart-grid: rgba(241, 245, 249, 0.08);
-      --chart-axis: #94A3B8;
-      --chart-up: #EF4444;
-      --chart-down: #2DD4BF;
+      --bg: #F3F1EC;
+      --surface-0: #FCFBF8;
+      --surface-1: #EAE7DF;
+      --surface-2: #DDD9CE;
+      --text-primary: #15181C;
+      --text-secondary: #2F333B;
+      --text-muted: #52565F;
+      --text-faint: #555963;
+      --border-subtle: #DDD9CE;
+      --border-strong: #C4BFB2;
+      --accent: #0E5A4C;
+      --accent-ink: #0B493E;
+      --accent-fg: #FCFBF8;
+      --accent-soft: #E5F0ED;
+      --accent-border: #A8CEC5;
+      --up: #C22E24;
+      --up-soft: #FBECEB;
+      --up-border: #F2BBB7;
+      --down: #0F6A56;
+      --down-soft: #E5F2EE;
+      --down-border: #A9D4CA;
+      --warn: #9D5308;
+      --warn-soft: #FBF1E3;
+      --warn-border: #EAC593;
+      --cmd-bg: #15181C;
+      --cmd-surface: #22262D;
+      --cmd-border: #2E343D;
+      --cmd-text: #F5F3EE;
+      --cmd-muted: #A3A8B2;
+      --chart-bg: #15181C;
+      --chart-grid: rgba(234, 231, 223, 0.08);
+      --chart-axis: #A3A8B2;
+      --chart-up: #F16359;
+      --chart-down: #34C7A9;
       --chart-ma1: #F59E0B;
       --chart-ma2: #60A5FA;
-      --overlay-bg: rgba(15, 23, 42, 0.5);
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-      --shadow-md: 0 10px 25px -15px rgba(15, 23, 42, 0.22);
-      --radius: 12px;
+      --overlay-bg: rgba(16, 18, 21, 0.56);
+      --shadow-sm: 0 1px 2px rgba(21, 24, 28, 0.05);
+      --shadow-md: 0 10px 25px -15px rgba(21, 24, 28, 0.22);
+      --radius: 8px;
       --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
     .dark {
       color-scheme: dark;
-      --bg: #0B1120;
-      --surface-0: #111827;
-      --surface-1: #1E293B;
-      --surface-2: #334155;
-      --text-primary: #F1F5F9;
-      --text-secondary: #CBD5E1;
-      --text-muted: #94A3B8;
-      --text-faint: #64748B;
-      --border-subtle: #1E293B;
-      --border-strong: #334155;
-      --accent: #14B8A6;
-      --accent-ink: #2DD4BF;
-      --accent-fg: #042F2E;
-      --accent-soft: #042F2E;
-      --accent-border: #115E59;
-      --up: #F87171;
-      --up-soft: #450A0A;
-      --up-border: #7F1D1D;
-      --down: #2DD4BF;
-      --down-soft: #042F2E;
-      --down-border: #115E59;
-      --warn: #FBBF24;
-      --warn-soft: #451A03;
-      --warn-border: #78350F;
-      --chart-bg: #090E1A;
-      --chart-grid: rgba(148, 163, 184, 0.10);
-      --chart-axis: #94A3B8;
-      --overlay-bg: rgba(2, 6, 23, 0.72);
+      --bg: #101215;
+      --surface-0: #171A1F;
+      --surface-1: #1E2229;
+      --surface-2: #2B303A;
+      --text-primary: #F0EEE9;
+      --text-secondary: #D4D1C9;
+      --text-muted: #9BA1AD;
+      --text-faint: #8F96A3;
+      --border-subtle: #272B33;
+      --border-strong: #373D48;
+      --accent: #2EC4A6;
+      --accent-ink: #47D5B9;
+      --accent-fg: #091815;
+      --accent-soft: #102B26;
+      --accent-border: #1D594E;
+      --up: #F16359;
+      --up-soft: #3B1715;
+      --up-border: #782C27;
+      --down: #34C7A9;
+      --down-soft: #102B25;
+      --down-border: #1E5C4E;
+      --warn: #E8A63C;
+      --warn-soft: #36250B;
+      --warn-border: #704B15;
+      --cmd-bg: #0B0D10;
+      --cmd-surface: #171A20;
+      --cmd-border: #282D37;
+      --cmd-text: #F0EEE9;
+      --cmd-muted: #949BA7;
+      --chart-bg: #0D1014;
+      --chart-grid: rgba(155, 161, 173, 0.10);
+      --chart-axis: #9BA1AD;
+      --overlay-bg: rgba(5, 7, 10, 0.78);
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
       --shadow-md: 0 14px 30px -16px rgba(0, 0, 0, 0.65);
     }
@@ -175,8 +185,9 @@
     /* ===== Top App Header ================================================== */
     .app-header {
       position: sticky; top: 0; z-index: 40;
-      background-color: var(--surface-0);
-      border-bottom: 1px solid var(--border-subtle);
+      background-color: var(--cmd-bg);
+      color: var(--cmd-text);
+      border-bottom: 1px solid var(--cmd-border);
       padding-top: env(safe-area-inset-top);
     }
     .header-inner {
@@ -186,36 +197,35 @@
     }
     .brand {
       display: inline-flex; align-items: center; gap: 10px;
-      text-decoration: none; color: var(--text-primary);
+      text-decoration: none; color: var(--cmd-text);
       margin-right: 4px;
     }
     .brand-mark {
       width: 30px; height: 30px; border-radius: 8px;
       display: inline-grid; place-items: center;
-      background: #0F172A; border: 1px solid #1E293B; flex: none;
+      background: var(--cmd-surface); border: 1px solid var(--cmd-border); flex: none;
     }
     .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
-    .brand-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
-    .brand-sub { font-size: 11px; color: var(--text-muted); }
+    .brand-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; color: var(--cmd-text); }
+    .brand-sub { font-size: 11px; color: var(--cmd-muted); }
 
     .tab-bar {
       display: inline-flex; align-items: center; gap: 4px;
-      padding: 3px; border-radius: 10px;
-      background: var(--surface-1); border: 1px solid var(--border-subtle);
+      padding: 3px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--cmd-border);
     }
     .tab-btn {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 12px; border: 1px solid transparent; border-radius: 7px;
-      background: transparent; color: var(--text-muted);
+      padding: 6px 12px; border: 1px solid transparent; border-radius: 6px;
+      background: transparent; color: var(--cmd-muted);
       font-family: inherit; font-size: 13px; font-weight: 500;
       cursor: pointer; white-space: nowrap;
       transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
     }
-    .tab-btn:hover { color: var(--text-primary); }
+    .tab-btn:hover { color: var(--cmd-text); }
     .tab-btn.is-active {
-      background: var(--surface-0); color: var(--accent-ink);
-      border-color: var(--border-subtle); font-weight: 600;
-      box-shadow: var(--shadow-sm);
+      background: var(--accent); color: var(--accent-fg);
+      border-color: var(--accent); font-weight: 600;
     }
 
     .header-actions {
@@ -224,16 +234,16 @@
     .status-pill {
       display: inline-flex; align-items: center; gap: 6px;
       padding: 4px 10px; border-radius: 999px;
-      background: var(--surface-1); border: 1px solid var(--border-subtle);
-      color: var(--text-muted); font-size: 12px; font-family: var(--font-mono);
+      background: var(--cmd-surface); border: 1px solid var(--cmd-border);
+      color: var(--cmd-text); font-size: 12px; font-family: var(--font-mono);
     }
     .status-dot {
-      width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+      width: 7px; height: 7px; border-radius: 50%; background: #2EC4A6;
     }
 
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 7px 12px; border-radius: 8px;
+      padding: 7px 12px; border-radius: 7px;
       border: 1px solid var(--border-strong); background: var(--surface-0);
       color: var(--text-primary); font-family: inherit; font-size: 13px; font-weight: 500;
       text-decoration: none; cursor: pointer; white-space: nowrap;
@@ -248,6 +258,23 @@
     .btn-primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
     .btn-soft {
       background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-ink); font-weight: 600;
+    }
+    .app-header .btn {
+      background: var(--cmd-surface);
+      border-color: var(--cmd-border);
+      color: var(--cmd-text);
+    }
+    .app-header .btn:hover {
+      background: #2C313A;
+      border-color: #3E4552;
+    }
+    .app-header .btn-soft {
+      background: rgba(46, 196, 166, 0.14);
+      border-color: rgba(46, 196, 166, 0.42);
+      color: #6CE5CD;
+    }
+    .app-header .btn-soft:hover {
+      background: rgba(46, 196, 166, 0.22);
     }
     .btn-sm { padding: 5px 10px; font-size: 12.5px; }
 
@@ -353,6 +380,12 @@
       background: var(--surface-0); color: var(--accent-ink);
       border-color: var(--border-subtle); font-weight: 600; box-shadow: var(--shadow-sm);
     }
+    .chart-box .seg-btn { color: #B4B9C3; }
+    .chart-box .seg-btn:hover { color: #F5F3EE; }
+    .chart-box .seg-btn.is-active {
+      background: var(--accent); color: var(--accent-fg);
+      border-color: var(--accent); box-shadow: none;
+    }
     .pulse-grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px;
     }
@@ -449,6 +482,34 @@
     .arena-ret { font-size: 14px; font-weight: 700; }
     .arena-dd { font-size: 11.5px; color: var(--text-faint); }
 
+    /* ===== Video Digest Grid =============================================== */
+    .vd-portal-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    }
+    @media (max-width: 860px) { .vd-portal-grid { grid-template-columns: 1fr; } }
+    .vd-portal-item {
+      display: flex; flex-direction: column; gap: 7px;
+      padding: 12px 14px; border-radius: 8px;
+      background: var(--surface-1); border: 1px solid var(--border-subtle);
+    }
+    .vd-portal-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .vd-portal-title {
+      font-size: 14px; font-weight: 600; color: var(--text-primary); line-height: 1.4;
+    }
+    .vd-portal-summary {
+      font-size: 13px; color: var(--text-secondary); line-height: 1.55; margin: 0;
+    }
+    .vd-portal-takeaway {
+      font-size: 12px; color: var(--text-muted); line-height: 1.5; margin: 0;
+    }
+    .vd-portal-foot {
+      margin-top: auto; padding-top: 4px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      font-size: 12px;
+    }
+
     /* ===== Checklist & Scratchpad ========================================== */
     .two-col {
       display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
@@ -517,7 +578,7 @@
     .ctrl-bar {
       display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
       padding: 9px 12px; border-radius: 9px;
-      background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(21, 24, 28, 0.88); border: 1px solid rgba(163, 168, 178, 0.24);
     }
     .scrub-wrap { flex: 1; min-width: 150px; display: flex; align-items: center; gap: 10px; }
     input[type="range"] {
@@ -542,7 +603,7 @@
     .proof-box span { font-size: 13px; color: var(--text-muted); }
 
     /* ===== Guide Tab ======================================================= */
-    .table-scroll { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: 10px; }
+    .table-scroll { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 2px; background: var(--surface-0); }
     .spec-table { width: 100%; border-collapse: collapse; min-width: 560px; font-size: 13.5px; }
     .spec-table th {
       text-align: left; font-size: 12px; color: var(--text-faint); font-weight: 600;
@@ -552,8 +613,8 @@
     .spec-table tr:last-child td { border-bottom: 0; }
     .code-cmd {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 11px 14px; border-radius: 9px; background: #0F172A; color: #E2E8F0;
-      font-family: var(--font-mono); font-size: 13px; border: 1px solid #1E293B;
+      padding: 11px 14px; border-radius: 8px; background: #15181C; color: #F5F3EE;
+      font-family: var(--font-mono); font-size: 13px; border: 1px solid #2E343D;
     }
     kbd {
       font-family: var(--font-mono); font-size: 11.5px; padding: 2px 6px; border-radius: 5px;
@@ -580,9 +641,9 @@
     }
     .toast {
       position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 70;
-      transform: translateX(-50%); background: #0F172A; color: #F8FAFC;
+      transform: translateX(-50%); background: #15181C; color: #F5F3EE;
       padding: 9px 15px; border-radius: 999px; font-size: 13px; font-weight: 500;
-      border: 1px solid #334155; box-shadow: var(--shadow-md);
+      border: 1px solid #2E343D; box-shadow: var(--shadow-md);
       pointer-events: none;
     }
     @media (max-width: 820px) {
@@ -710,7 +771,8 @@
             <div class="desk-actions">
               <a class="btn btn-primary" href="genggui.html#dashboard">今日盘面</a>
               <a class="btn btn-soft" href="genggui.html#arena">Skill 对决</a>
-              <a class="btn btn-sm" href="genggui.html#skills">参数 JSON</a>
+              <a class="btn btn-sm" href="genggui.html#sectionVideoDigest">视频精读</a>
+              <a class="btn btn-sm" href="genggui.html#skills">策略规则书</a>
               <a class="btn btn-sm" href="genggui.html#ledger">台账</a>
             </div>
           </article>
@@ -766,6 +828,18 @@
         </div>
       </div>
 
+      <div class="surface-card" id="sectionPortalVideoDigest">
+        <div class="panel-head">
+          <div>
+            <h2>耿鬼视频精读 · 每日复盘与体系课</h2>
+            <div class="panel-meta" id="portalVideoDigestMeta">已收录 -- 期，点击条目可直达观测台全集精读或 B 站原片</div>
+          </div>
+          <a class="btn btn-sm btn-soft" href="genggui.html#sectionVideoDigest">进入全集精读库 →</a>
+        </div>
+        <div class="filter-row" id="portalVideoSeriesLinks"></div>
+        <div class="vd-portal-grid" id="portalVideoDigestList"></div>
+      </div>
+
       <div class="two-col">
         <div class="surface-card">
           <div class="panel-head">
@@ -794,20 +868,19 @@
 
     <!-- ==================== VIEW 2: TOOLS ==================== -->
     <section id="viewTools" class="view-stack hidden" aria-label="仓位与成本计算器">
-      <div class="surface-card">
-        <div class="panel-head">
-          <div>
-            <h1>开仓前先算清楚</h1>
-            <div class="panel-meta">输入自动保存在本地设备，包含 Avalon 3.0 以损定仓、期货 ATR 风险预算与往返摩擦成本表。</div>
-          </div>
+      <div class="panel-head" style="margin-bottom:0;">
+        <div>
+          <h1>开仓前先算清楚</h1>
+          <div class="panel-meta">输入自动保存在本地设备，包含 Avalon 3.0 以损定仓、期货 ATR 风险预算与往返摩擦成本表。</div>
         </div>
+      </div>
 
-        <div class="calc-grid">
+      <div class="calc-grid">
           <!-- Avalon 3.0 以损定仓 -->
-          <div class="surface-card" style="box-shadow:none;">
+          <div class="surface-card">
             <div class="panel-head">
               <div>
-                <h3>Avalon 3.0 以损定仓</h3>
+                <h2 style="font-size:15px;font-weight:700;margin:0;">Avalon 3.0 以损定仓</h2>
                 <div class="panel-meta">按总权益 1%–2% 风险预算反推整手，严防波动率税</div>
               </div>
             </div>
@@ -842,10 +915,10 @@
           </div>
 
           <!-- ATR 风险预算 -->
-          <div class="surface-card" style="box-shadow:none;">
+          <div class="surface-card">
             <div class="panel-head">
               <div>
-                <h3>期货 ATR 风险预算</h3>
+                <h2 style="font-size:15px;font-weight:700;margin:0;">期货 ATR 风险预算</h2>
                 <div class="panel-meta">手数 = ⌊权益 × 单笔风险% ÷ (ATR倍数 × ATR × 乘数)⌋</div>
               </div>
             </div>
@@ -873,10 +946,10 @@
           </div>
 
           <!-- 成本敏感性 -->
-          <div class="surface-card" style="box-shadow:none;">
+          <div class="surface-card">
             <div class="panel-head">
               <div>
-                <h3>往返成本与滑点敏感性</h3>
+                <h2 style="font-size:15px;font-weight:700;margin:0;">往返成本与滑点敏感性</h2>
                 <div class="panel-meta">往返摩擦 = 双边费用 + 双边滑点（A股含 0.05% 卖出印花税）</div>
               </div>
             </div>
@@ -904,7 +977,6 @@
               </table>
             </div>
           </div>
-        </div>
       </div>
     </section>
 
@@ -927,13 +999,13 @@
           <div class="readout-bar" id="readout" aria-live="polite"></div>
           <canvas id="chart" role="img" aria-label="交互式 K 线回放图：支持拖动进度条与切换真实/示例数据"></canvas>
           <div class="ctrl-bar" style="margin-top:10px;">
-            <button class="btn btn-sm" id="play" type="button" aria-label="从头重放" style="background:#1E293B;color:#F8FAFC;border-color:#334155;">▶</button>
+            <button class="btn btn-sm" id="play" type="button" aria-label="从头重放" style="background:#22262D;color:#F5F3EE;border-color:#2E343D;">▶</button>
             <div class="scrub-wrap">
               <label for="scrub" class="sr-only">回放进度</label>
               <input id="scrub" type="range" min="0" max="1" step="1" value="1" aria-label="回放进度，逐根推进 K 线" />
               <span class="mono" id="scrubDate" style="min-width:86px;text-align:right;font-size:12px;"></span>
             </div>
-            <div class="seg-bar" role="group" aria-label="驱动模式演示" style="background:#0F172A;border-color:#334155;">
+            <div class="seg-bar" role="group" aria-label="驱动模式演示" style="background:#101215;border-color:#2E343D;">
               <button class="seg-btn is-active" type="button" id="drvManual" aria-pressed="true">手动复盘</button>
               <button class="seg-btn" type="button" id="drvAuto" aria-pressed="false">策略回测</button>
             </div>
@@ -990,6 +1062,18 @@
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div class="surface-card" id="sectionPortalVideoDigest">
+        <div class="panel-head">
+          <div>
+            <h2>耿鬼视频精读 · 每日复盘与体系课</h2>
+            <div class="panel-meta" id="portalVideoDigestMeta">已收录 -- 期，点击条目可直达观测台全集精读或 B 站原片</div>
+          </div>
+          <a class="btn btn-sm btn-soft" href="genggui.html#sectionVideoDigest">进入全集精读库 →</a>
+        </div>
+        <div class="filter-row" id="portalVideoSeriesLinks"></div>
+        <div class="vd-portal-grid" id="portalVideoDigestList"></div>
       </div>
 
       <div class="two-col">
@@ -1078,13 +1162,13 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script>
-        let PORTAL_SNAPSHOT = {"version":"1.0","tradeDate":"2026-12-11","updatedAt":"2026-12-12T13:55:44+08:00","portal":{"version":"1.0","tradeDate":"2026-12-11","updatedAt":"2026-12-12T13:55:44+08:00","managedBy":"Gemini Web Task (Carbon)","headline":"全A收1205.20受压1223.06高压线 · 总仓锁三档≤30%快进快出","regimeTag":"总仓位 10%–30% · 三档小摸","regimeTone":"warn","summary":"同花顺全A(883421)收1205.20(+0.22%)，距高压线1223.06差1.46%。90行业中75个落入五格清零区，仅#6皇冠(小家电/机场航运/养殖/黑电4个)、#5双临界(8个)与#9右侧(3个)可跟踪；COMM-10跌2.34%，原油SC0夜盘收547.6破555.5箱底试空。","focusAlerts":[{"tag":"全A与板块","tone":"warn","text":"883421未收盘站上1223.06高压线前锁死三档≤30%总仓；35只信号股聚焦#6小家电/机场航运与#9食品饮料右侧突破。","href":"genggui.html#dashboard"},{"tag":"多Skill对决","tone":"accent","text":"A股由耿鬼3.0 Avalon(+4.55%,回撤-4.43%)领跑；期货海龟M3(+15.15%)与EMA M5(+8.46%)做空居前。","href":"genggui.html#arena"},{"tag":"以损定仓风控","tone":"up","text":"新单严守单笔风险≤1%权益、单票封顶10%与科创≥200股整手门禁；SC0原油破位空单按555.5水平箱底严设硬损。","href":"#tools"}],"actionChecklist":[{"id":"chk_gate","text":"核验 883421 (1205.20) 距 1223.06 对数高压线与 1212.10 近端箱顶空间，锁死三档 10%–30% 总敞口"},{"id":"chk_sector","text":"清零 #1/#2/#3/#4/#7 五格（75 行业），仅在 #6 皇冠（4 个）、#5 双临界（8 个）及 #9 合规票中筛 B1/B2"},{"id":"chk_avalon","text":"开仓前切至 #tools 用 Avalon 3.0 以损定仓反推整手（单笔风险 ≤1% 权益、单票 ≤10%、科创 ≥200 股门禁）"},{"id":"chk_replay","text":"周末完成至少 1 轮期货 / A股工作台 120 根盲复盘，检验 S3 边界预埋单与盘中硬损零犹豫执行"}],"pinnedLinks":[{"title":"B站云端夜巡阅览室","desc":"Gemini Task 逐集全模态看片笔记与时间轴证据","href":"https://puddingtower.github.io/bili-nightwatch/","tag":"NightWatch"}],"lastSyncNote":"由 Gemini Task 首轮接管校准 · 每日 15:15 / 22:00 自动同步"},"indices":[{"code":"883421","name":"同花顺全A(沪深)","date":"2026-12-11","close":1205.2,"prevClose":1202.59,"chgPct":0.22},{"code":"883957","name":"同花顺全A(沪深京)","date":"2026-12-11","close":1619.09,"prevClose":1616.65,"chgPct":0.15},{"code":"sh000001","name":"上证指数","date":"2026-12-11","close":3629.1,"prevClose":3652.71,"chgPct":-0.65},{"code":"sz399635","name":"创业板等权","date":"2026-12-11","close":1953.86,"prevClose":1979.28,"chgPct":-1.28},{"code":"sh000681","name":"科创价格","date":"2026-12-11","close":1474.42,"prevClose":1511.81,"chgPct":-2.47},{"code":"comm_fut","name":"商品十指 COMM-10","date":"2026-12-11","close":855.54,"prevClose":876.05,"chgPct":-2.34},{"code":"sh000979","name":"中证商品","date":"2026-12-11","close":5701.08,"prevClose":5745.28,"chgPct":-0.77}],"futuresSnap":[{"sym":"AU0","name":"沪金连续","date":"2026-12-12","close":802.24,"chg":1.59,"hi20":843.06,"lo20":737.92},{"sym":"AG0","name":"沪银连续","date":"2026-12-12","close":10339.0,"chg":1.37,"hi20":12057.0,"lo20":8917.0},{"sym":"CU0","name":"沪铜连续","date":"2026-12-12","close":91830.0,"chg":-0.38,"hi20":105440.0,"lo20":86860.0},{"sym":"SC0","name":"原油连续","date":"2026-12-12","close":547.6,"chg":-1.9,"hi20":630.5,"lo20":555.5},{"sym":"RB0","name":"螺纹连续","date":"2026-12-11","close":2962.0,"chg":-1.1,"hi20":3093.0,"lo20":2955.0},{"sym":"M0","name":"豆粕连续","date":"2026-12-11","close":2908.0,"chg":-0.89,"hi20":3254.0,"lo20":2888.0}],"replayReal":{"883421":[["2026-07-31",1267.19,1293.24,1267.19,1283.07],["2026-08-03",1282.78,1299.32,1282.78,1299.32],["2026-08-04",1306.61,1326.73,1303.53,1323.93],["2026-08-05",1322.7,1349.23,1322.7,1347.05],["2026-08-06",1342.06,1354.92,1335.72,1354.42],["2026-08-07",1353.89,1366.77,1334.93,1366.77],["2026-08-10",1370.09,1386.38,1362.09,1386.36],["2026-08-11",1381.07,1392.09,1371.48,1381.12],["2026-08-12",1380.84,1398.13,1380.84,1397.7],["2026-08-13",1401.99,1404.49,1383.26,1383.26],["2026-08-14",1385.47,1389.58,1371.73,1385.82],["2026-08-17",1388.17,1410.91,1378.86,1410.91],["2026-08-18",1410.54,1412.05,1395.21,1408.21],["2026-08-19",1393.61,1393.97,1346.74,1350.12],["2026-08-20",1362.39,1375.46,1358.49,1369.14],["2026-08-21",1361.66,1371.4,1344.75,1368.67],["2026-08-24",1369.54,1373.15,1338.71,1352.89],["2026-08-25",1344.35,1376.39,1342.07,1373.3],["2026-08-26",1372.81,1382.37,1365.66,1376.89],["2026-08-27",1374.92,1393.49,1373.98,1393.49],["2026-08-28",1393.36,1402.98,1392.41,1396.45],["2026-08-31",1385.76,1407.73,1385.35,1407.45],["2026-09-01",1407.26,1416.39,1405.26,1411.91],["2026-09-02",1403.14,1405.03,1390.41,1399.68],["2026-09-03",1404.77,1410.45,1389.09,1395.4],["2026-09-04",1401.81,1414.58,1383.56,1390.72],["2026-09-07",1394.01,1407.41,1390.94,1404.54],["2026-09-08",1405.97,1416.66,1402.02,1414.35],["2026-09-09",1413.53,1413.97,1401.06,1408.56],["2026-09-10",1403.07,1403.07,1390.1,1390.77],["2026-09-11",1380.15,1380.27,1344.99,1363.23],["2026-09-14",1357.65,1375.89,1355.2,1370.82],["2026-09-15",1369.27,1369.82,1351.1,1352.07],["2026-09-16",1349.94,1373.37,1343.1,1371.49],["2026-09-17",1366.83,1376.07,1360.69,1373.87],["2026-09-18",1381.19,1395.88,1381.19,1395.05],["2026-09-21",1398.4,1421.72,1398.4,1421.51],["2026-09-22",1426.53,1431.68,1419.66,1424.19],["2026-09-23",1423.4,1423.4,1417.22,1418.83],["2026-09-24",1414.86,1419.23,1401.34,1401.45],["2026-09-28",1400.83,1400.83,1363.13,1370.21],["2026-09-29",1366.84,1386.42,1365.14,1380.09],["2026-09-30",1385.63,1386.78,1375.51,1378.2],["2026-10-08",1380.29,1393.57,1355.19,1363.76],["2026-10-09",1360.95,1372.73,1323.41,1370.59],["2026-10-12",1368.68,1369.88,1348.37,1348.62],["2026-10-13",1331.99,1363.46,1309.78,1354.29],["2026-10-14",1351.36,1352.8,1329.19,1330.22],["2026-10-15",1301.53,1313.48,1287.17,1291.38],["2026-10-16",1307.66,1323.02,1287.67,1297.42],["2026-10-19",1289.73,1301.71,1268.88,1294.66],["2026-10-20",1291.22,1315.83,1289.56,1308.67],["2026-10-21",1313.45,1323.8,1302.46,1306.44],["2026-10-22",1306.68,1307.86,1270.21,1270.21],["2026-10-23",1253.22,1296.45,1213.48,1293.85],["2026-10-26",1285.88,1297.26,1275.0,1285.83],["2026-10-27",1288.67,1297.52,1249.57,1249.57],["2026-10-28",1256.37,1280.96,1246.49,1273.21],["2026-10-29",1266.88,1268.4,1239.97,1240.2],["2026-10-30",1220.27,1252.75,1202.6,1202.6],["2026-11-02",1207.26,1236.46,1188.84,1232.0],["2026-11-03",1225.37,1246.4,1210.31,1218.87],["2026-11-04",1220.19,1255.22,1207.82,1253.34],["2026-11-05",1245.9,1284.95,1245.11,1281.98],["2026-11-06",1243.39,1271.62,1243.22,1257.97],["2026-11-09",1271.83,1278.73,1258.25,1259.08],["2026-11-10",1274.08,1283.03,1272.27,1281.58],["2026-11-11",1278.95,1298.69,1277.92,1296.98],["2026-11-12",1297.21,1303.38,1276.88,1277.59],["2026-11-13",1280.0,1283.21,1248.67,1251.34],["2026-11-16",1245.41,1245.41,1216.3,1221.69],["2026-11-17",1212.89,1229.77,1196.13,1202.43],["2026-11-18",1206.48,1207.77,1177.29,1189.89],["2026-11-19",1186.16,1186.16,1155.75,1160.71],["2026-11-20",1138.05,1146.02,1105.52,1105.52],["2026-11-23",1089.04,1139.63,1078.03,1136.38],["2026-11-24",1159.37,1168.18,1130.13,1135.32],["2026-11-25",1123.72,1145.29,1094.79,1094.97],["2026-11-26",1104.98,1109.35,1075.42,1089.48],["2026-11-27",1093.25,1167.71,1087.72,1167.71],["2026-11-30",1173.07,1211.35,1163.4,1209.56],["2026-12-01",1202.78,1210.61,1189.13,1197.96],["2026-12-02",1201.68,1218.59,1199.74,1213.21],["2026-12-03",1211.12,1230.19,1209.4,1222.2],["2026-12-04",1225.62,1230.62,1173.99,1173.99],["2026-12-07",1163.33,1182.96,1148.31,1157.27],["2026-12-08",1158.19,1197.83,1151.68,1197.83],["2026-12-09",1192.55,1197.14,1175.25,1184.44],["2026-12-10",1190.59,1212.1,1182.39,1202.59],["2026-12-11",1182.32,1207.51,1181.06,1205.2]],"comm_fut":[["2026-07-31",933.48,939.78,926.44,930.69],["2026-08-03",933.98,939.73,916.52,925.55],["2026-08-04",925.58,939.39,920.98,933.2],["2026-08-05",930.69,941.85,921.18,934.11],["2026-08-06",935.95,947.52,930.21,941.22],["2026-08-07",942.71,956.26,938.41,952.28],["2026-08-10",950.31,956.64,941.14,949.52],["2026-08-11",950.58,965.44,945.98,958.84],["2026-08-12",961.36,967.72,954.04,964.34],["2026-08-13",963.93,970.35,953.64,958.87],["2026-08-14",956.46,966.28,948.87,959.32],["2026-08-17",960.58,974.27,957.34,967.91],["2026-08-18",968.11,979.83,961.07,974.17],["2026-08-19",971.62,976.45,959.68,965.08],["2026-08-20",968.99,979.73,963.06,973.81],["2026-08-21",974.35,984.77,967.86,979.22],["2026-08-24",981.88,991.16,973.79,982.31],["2026-08-25",983.89,993.96,975.39,980.57],["2026-08-26",976.51,988.11,966.97,975.92],["2026-08-27",975.08,988.43,970.61,981.23],["2026-08-28",982.87,997.81,979.11,992.83],["2026-08-31",995.19,1011.73,978.71,997.93],["2026-09-01",998.61,1006.08,991.06,999.65],["2026-09-02",996.9,1013.72,984.49,997.93],["2026-09-03",996.77,1014.11,990.81,1003.48],["2026-09-04",1009.84,1017.29,999.21,1007.59],["2026-09-07",1002.47,1015.27,995.65,1007.54],["2026-09-08",1007.87,1025.56,1005.05,1020.65],["2026-09-09",1019.37,1027.01,1009.58,1023.28],["2026-09-10",1024.42,1037.3,1018.04,1026.67],["2026-09-11",1023.8,1032.81,1008.47,1018.26],["2026-09-14",1017.7,1038.64,1006.61,1024.4],["2026-09-15",1012.58,1025.44,1007.0,1017.08],["2026-09-16",1014.71,1033.36,1009.74,1025.07],["2026-09-17",1026.71,1031.15,1008.72,1014.69],["2026-09-18",1016.09,1024.64,1002.99,1010.12],["2026-09-21",1011.08,1019.91,1000.62,1008.98],["2026-09-22",1010.58,1017.25,1000.44,1007.53],["2026-09-23",1004.07,1011.2,996.52,1001.16],["2026-09-24",1002.84,1014.36,996.81,1009.35],["2026-09-28",1006.33,1008.98,990.64,994.88],["2026-09-29",994.6,1000.06,982.32,990.76],["2026-09-30",986.09,997.53,980.12,991.42],["2026-10-08",985.63,1008.23,977.77,995.37],["2026-10-09",996.34,1006.58,983.89,996.06],["2026-10-12",996.58,1005.86,987.53,996.88],["2026-10-13",997.97,1001.86,986.78,992.78],["2026-10-14",992.36,1001.65,985.29,990.7],["2026-10-15",988.56,992.0,968.88,974.69],["2026-10-16",976.84,987.24,971.68,978.91],["2026-10-19",977.12,988.59,970.09,977.44],["2026-10-20",977.5,985.36,968.58,978.2],["2026-10-21",976.97,986.73,961.49,974.28],["2026-10-22",970.86,980.77,958.7,969.08],["2026-10-23",969.12,978.09,956.59,969.23],["2026-10-26",970.64,980.04,960.29,966.8],["2026-10-27",967.04,973.06,955.19,962.14],["2026-10-28",964.26,973.96,957.42,967.71],["2026-10-29",969.77,976.63,957.14,963.07],["2026-10-30",960.96,971.94,946.96,958.35],["2026-11-02",957.0,964.25,940.55,949.53],["2026-11-03",946.95,954.19,930.6,938.29],["2026-11-04",938.09,951.93,927.5,944.08],["2026-11-05",943.09,955.08,924.3,940.18],["2026-11-06",943.43,949.96,928.9,936.45],["2026-11-09",934.75,947.19,929.93,937.09],["2026-11-10",934.48,941.27,922.18,926.49],["2026-11-11",922.22,934.39,913.71,931.26],["2026-11-12",930.33,934.73,916.85,923.86],["2026-11-13",920.65,932.36,912.49,925.75],["2026-11-16",925.69,928.92,904.92,911.53],["2026-11-17",910.61,916.27,894.41,901.29],["2026-11-18",900.73,907.07,883.2,887.06],["2026-11-19",885.58,892.73,870.19,883.55],["2026-11-20",885.92,894.47,864.18,874.52],["2026-11-23",874.76,884.54,861.35,876.19],["2026-11-24",872.82,891.75,865.24,874.92],["2026-11-25",875.27,881.93,855.02,860.28],["2026-11-26",862.59,888.89,853.48,874.0],["2026-11-27",875.98,900.22,867.9,892.74],["2026-11-30",888.75,897.46,878.65,890.54],["2026-12-01",886.37,894.03,877.01,890.69],["2026-12-02",891.08,901.99,881.29,895.29],["2026-12-03",897.0,908.13,887.28,900.62],["2026-12-04",897.28,906.19,880.45,883.56],["2026-12-07",881.89,899.76,873.26,889.25],["2026-12-08",885.47,893.9,876.34,885.78],["2026-12-09",875.82,882.53,867.53,876.93],["2026-12-10",879.19,886.99,868.78,876.05],["2026-12-11",877.89,887.18,852.13,855.54]]},"gate":{"date":"2026-12-11","consensus":"同花顺全A(沪深)收 1205.20 (+0.22%)，站稳 MA5(1189.47)/MA20(1173.42)，上方受 1212.10 近端箱顶、1223.06 对数左包高压线及 1245.4-1248.7 缺口压制。v2.0 三系统共振锁定三档总仓位 10%-30% 小偷小摸（禁死格局与加仓）：1.0 待 5m/30m 真倍量+成交对比蓝穿黄破线，3.0 宽箱 [1075.42, 1283.21] 内 S1 静默巡航、底仓按 >=6 日次级底 1148.31 移损。","sys1":{"title":"高压线下蓄势待真量破颈","chip":"chip-warn","text":"受对数左包高压线1223.06(-1.46%)及箱顶1212.1压制，至缺口1248.67与高点1303.38空间仅8.2%未达30%，对1148.31盈亏比<2:1。须跌停<=10且众数0~2%，5m/30m真倍量配成交对比蓝穿黄破线才10%试错，触7%-13%水平止损盘中零确认秒砍。"},"sys2":{"posCap":"总仓位 10%–30% [三档小摸]","chip":"chip-warn","cellNo":5,"cellLabel":"5号 双临界格","text":"受高压线1223.06(线下胜率11.1%)与1212.1压制，锁三档<=30%总闸(账户二次破位封号0%)。居#5双临界，清零五格仅按#6(2-4成)>#5(1-2成)小摸禁格局；收盘破1223.06/1248.7方切四档格局。破1148.31收盘或穿1%-2%硬容差秒砍，B~S同构。"},"sys3":{"title":"宽箱中轴之上静默巡航","chip":"chip-neutral","text":"废除斜线与均线指标，锚定20日水平箱体[1075.42,1283.21]。收1205.20处S1零操作快跳区，禁手开；仅于1283.21按T键预埋1%以损定仓单。箱宽19.32%>15%，触发后取50%中轴1179.32半幅初损，底仓依>=6日底1148.31阶梯移损。"},"lastSyncLogs":["[2026-12-12 11:23 CST] Gemini Task 已正式接管根门户 index.html PWA 每日简报与行动清单托管","[2026-12-12 09:35 CST] 已安装并激活 trend-donchian-atr-units (M3)、trend-minervini-pivot (M4)、trend-ema-band-intraday (M5) 三大对决 Skill","[2026-12-12 09:38 CST] 已应用 genggui-trend-trading v2.0 + 六大趋势 Skill 完成盘面重评与多 Skill 虚拟盘 AI 判词复核","[2026-12-12 09:38 CST] 首轮 AI 调仓复核落地：genggui_3_0 期货新开 SC0 原油空单 1 手(损 558.10)、genggui_1_0 A股清退 601939 弱势单、minervini_m4 A股买入 002032 苏泊尔 VCP 突破仓"],"latestReview":{"date":"2026-12-11","status":"pending","title":"261210 周四复盘 & 实盘公开","bvid":"BV1RrCjzhEcL"}},"sectors":{"tradeDate":"2026-12-11","summary":{"totalSectors":90,"upCount":54,"downCount":36,"flatCount":0,"exitedPLineCount":21,"boxBreakoutCount":4,"boxBreakdownCount":0,"videoMentionCount":11,"alignedVideo":{"alignedDate":"2026-12-10","bvid":"BV1RrCjzhEcL","title":"261210 周四复盘 & 实盘公开","matchedCount":11},"gridCounts":{"1":44,"2":26,"3":2,"4":2,"5":8,"6":4,"7":1,"8":0,"9":3},"prioritySectors":[{"code":"881178","name":"教育","cellNo":5,"chgPct":3.69},{"code":"881131","name":"白色家电","cellNo":5,"chgPct":1.48},{"code":"881148","name":"港口航运","cellNo":5,"chgPct":-0.05},{"code":"881268","name":"工程机械","cellNo":5,"chgPct":0.24},{"code":"881263","name":"农化制品","cellNo":5,"chgPct":1.08},{"code":"881155","name":"银行","cellNo":5,"chgPct":-0.01},{"code":"881283","name":"多元金融","cellNo":5,"chgPct":0.03},{"code":"881157","name":"证券","cellNo":5,"chgPct":-0.22},{"code":"881173","name":"小家电","cellNo":6,"chgPct":4.0},{"code":"881151","name":"机场航运","cellNo":6,"chgPct":1.7},{"code":"881102","name":"养殖业","cellNo":6,"chgPct":1.72},{"code":"881132","name":"黑色家电","cellNo":6,"chgPct":-0.54},{"code":"881160","name":"旅游及酒店","cellNo":9,"chgPct":2.76},{"code":"881134","name":"食品加工制造","cellNo":9,"chgPct":1.91},{"code":"881133","name":"饮料制造","cellNo":9,"chgPct":1.37}],"signalCounts":{"B1":11,"B2":7,"PRE_B":11,"S":5,"total":34}},"prioritySectors":[{"code":"881173","name":"小家电","cellNo":6,"cellLabel":"6号 大走强·小整理预备","chgPct":4.0,"close":4339.85,"distPct":null,"exited":false},{"code":"881102","name":"养殖业","cellNo":6,"cellLabel":"6号 大走强·小整理预备","chgPct":1.72,"close":2778.71,"distPct":5.76,"exited":true},{"code":"881151","name":"机场航运","cellNo":6,"cellLabel":"6号 大走强·小整理预备","chgPct":1.7,"close":1748.77,"distPct":9.11,"exited":true},{"code":"881132","name":"黑色家电","cellNo":6,"cellLabel":"6号 大走强·小整理预备","chgPct":-0.54,"close":4433.59,"distPct":8.16,"exited":true},{"code":"881178","name":"教育","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":3.69,"close":3789.88,"distPct":-3.57,"exited":false},{"code":"881131","name":"白色家电","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":1.48,"close":7187.65,"distPct":5.49,"exited":true},{"code":"881263","name":"农化制品","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":1.08,"close":4110.44,"distPct":6.94,"exited":true},{"code":"881268","name":"工程机械","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":0.24,"close":2817.56,"distPct":-7.51,"exited":false},{"code":"881283","name":"多元金融","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":0.03,"close":958.27,"distPct":-0.39,"exited":false},{"code":"881155","name":"银行","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":-0.01,"close":1452.98,"distPct":-1.02,"exited":false},{"code":"881148","name":"港口航运","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":-0.05,"close":1191.02,"distPct":-0.9,"exited":false},{"code":"881157","name":"证券","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":-0.22,"close":1287.09,"distPct":0.16,"exited":true},{"code":"881160","name":"旅游及酒店","cellNo":9,"cellLabel":"9号 双级别放量主升","chgPct":2.76,"close":2751.38,"distPct":12.94,"exited":true},{"code":"881134","name":"食品加工制造","cellNo":9,"cellLabel":"9号 双级别放量主升","chgPct":1.91,"close":4682.93,"distPct":2.97,"exited":true},{"code":"881133","name":"饮料制造","cellNo":9,"cellLabel":"9号 双级别放量主升","chgPct":1.37,"close":4893.39,"distPct":null,"exited":false}],"topStocks":[{"code":"300146","name":"汤臣倍健","sectorName":"食品加工制造","boardLabel":"创业板","signal":"B1","signalLabel":"B1 右侧突破","close":11.6,"chgPct":8.92,"stopPrice":9.99,"stopPct":13.88,"spaceRR":1.3},{"code":"600777","name":"新潮能源","sectorName":"油气开采及服务","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":4.25,"chgPct":6.78,"stopPrice":3.79,"stopPct":10.82,"spaceRR":1.17},{"code":"600726","name":"华电能源","sectorName":"煤炭开采加工","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":4.18,"chgPct":5.82,"stopPrice":3.75,"stopPct":10.29,"spaceRR":4.02},{"code":"600749","name":"西藏旅游","sectorName":"旅游及酒店","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":13.62,"chgPct":5.5,"stopPrice":12.01,"stopPct":11.82,"spaceRR":1.32},{"code":"300859","name":"西域旅游","sectorName":"旅游及酒店","boardLabel":"创业板","signal":"B1","signalLabel":"B1 右侧突破","close":25.12,"chgPct":2.41,"stopPrice":22.81,"stopPct":9.2,"spaceRR":2.68},{"code":"002507","name":"涪陵榨菜","sectorName":"食品加工制造","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":12.45,"chgPct":2.22,"stopPrice":11.3,"stopPct":9.24,"spaceRR":1.95},{"code":"603899","name":"晨光股份","sectorName":"家居用品","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":24.96,"chgPct":2.21,"stopPrice":21.86,"stopPct":12.42,"spaceRR":1.45},{"code":"605098","name":"行动教育","sectorName":"教育","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":59.0,"chgPct":2.04,"stopPrice":53.92,"stopPct":8.61,"spaceRR":2.09},{"code":"002570","name":"贝因美","sectorName":"饮料制造","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":4.92,"chgPct":1.86,"stopPrice":4.49,"stopPct":8.74,"spaceRR":2.07},{"code":"600583","name":"海油工程","sectorName":"油气开采及服务","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":7.32,"chgPct":1.39,"stopPrice":6.73,"stopPct":8.06,"spaceRR":2.24},{"code":"000796","name":"凯撒旅业","sectorName":"旅游及酒店","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":3.33,"chgPct":0.91,"stopPrice":3.09,"stopPct":7.21,"spaceRR":5.29},{"code":"600261","name":"阳光照明","sectorName":"光学光电子","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":3.74,"chgPct":3.03,"stopPrice":3.4,"stopPct":9.09,"spaceRR":3.09},{"code":"601187","name":"厦门银行","sectorName":"银行","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":6.42,"chgPct":2.07,"stopPrice":6.1,"stopPct":4.98,"spaceRR":1.47},{"code":"002594","name":"比亚迪","sectorName":"汽车整车","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":73.36,"chgPct":0.92,"stopPrice":70.63,"stopPct":3.72,"spaceRR":2.74},{"code":"601633","name":"长城汽车","sectorName":"汽车整车","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":11.62,"chgPct":0.87,"stopPrice":11.38,"stopPct":2.07,"spaceRR":4.91},{"code":"000825","name":"太钢不锈","sectorName":"钢铁","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":3.03,"chgPct":0.66,"stopPrice":2.92,"stopPct":3.63,"spaceRR":5.18},{"code":"601939","name":"建设银行","sectorName":"银行","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":12.04,"chgPct":0.5,"stopPrice":11.62,"stopPct":3.49,"spaceRR":1.76},{"code":"601288","name":"农业银行","sectorName":"银行","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":7.47,"chgPct":0.13,"stopPrice":7.2,"stopPct":3.61,"spaceRR":2.19},{"code":"000070","name":"特发信息","sectorName":"通信设备","boardLabel":"主板","signal":"PRE_B","signalLabel":"Pre-B #5临界","close":12.63,"chgPct":3.95,"stopPrice":11.41,"stopPct":9.66,"spaceRR":1.57},{"code":"300201","name":"海伦哲","sectorName":"工程机械","boardLabel":"创业板","signal":"PRE_B","signalLabel":"Pre-B #5临界","close":11.72,"chgPct":2.27,"stopPrice":9.99,"stopPct":14.76,"spaceRR":1.42}]},"arena":{"tradeDate":"2026-12-11","lastAiDecisionDate":"2026-12-11","aiDecisionSummary":"A股处于全A对数高压线(1223.06)下震荡分化期：Minervini M4(-3.75%回撤)与耿鬼1.0/2.0严控回撤守住下限，EMA M5(+16.56%)与耿鬼3.0 Avalon(+12.98%，回撤-4.57%)靠家电/IT右侧龙头领跑；商品期货COMM-10破位主跌期，单向1.0机械止损空仓避险(-5.08%)，海龟M3(+15.15%)、EMA M5(+8.46%)与耿鬼3.0双向系统(补齐SC0原油1%定仓空单)顺势做空大幅拉开身位。","cn":[{"id":"genggui_3_0","shortName":"耿鬼 3.0","name":"耿鬼 3.0 · Avalon","color":"#0F766E","rank":1,"totalReturnPct":4.55,"dayChangePct":1.02,"maxDrawdownPct":-4.43,"positionCount":8,"exposurePct":76.04,"winRatePct":50.0,"note":"全关斜线与均线指标，Avalon 1%以损定仓跨家电/IT/海工8槽分散复利，浮盈视同本金按≥6日次级平台阶梯移损。"},{"id":"genggui_1_0","shortName":"耿鬼 1.0","name":"耿鬼 1.0","color":"#D97706","rank":2,"totalReturnPct":2.72,"dayChangePct":0.81,"maxDrawdownPct":-3.69,"positionCount":6,"exposurePct":62.65,"winRatePct":33.3,"note":"按EP06剔除深回撤慢牛、死拿家电IT主升肥尾；主动清退15日不脱成本的左列银行弱势单601939，严守7%-13%硬损。"},{"id":"ema_band_m5","shortName":"EMA M5","name":"EMA 趋势带","color":"#0891B2","rank":3,"totalReturnPct":2.65,"dayChangePct":1.38,"maxDrawdownPct":-7.61,"positionCount":6,"exposurePct":73.23,"winRatePct":47.6,"note":"EMA快慢带多头开口未收窄，家电与IT六仓仍在带外顺势持有，收盘一旦滑回±1%中性区立即机械平仓。"},{"id":"minervini_m4","shortName":"VCP M4","name":"Minervini VCP","color":"#DC2626","rank":4,"totalReturnPct":1.03,"dayChangePct":0.45,"maxDrawdownPct":-2.77,"positionCount":4,"exposurePct":56.43,"winRatePct":40.0,"note":"严卡二阶段8条与VCP收敛，全场最低回撤-3.75%；趁002032放3.59x倍量破54.90支点且未超5%追高限，新开12.5%标准仓。"},{"id":"turtle_m3","shortName":"海龟 M3","name":"海龟 Donchian","color":"#2563EB","rank":5,"totalReturnPct":-1.86,"dayChangePct":1.66,"maxDrawdownPct":-9.13,"positionCount":6,"exposurePct":87.41,"winRatePct":26.7,"note":"20日唐奇安突破低胜率(13.3%)换右尾高赔率，荣联+78%/苏泊尔+35%单骑扛起组合，未破10日反向通道绝不手软止盈。"},{"id":"genggui_2_0","shortName":"耿鬼 2.0","name":"耿鬼 2.0","color":"#7C3AED","rank":6,"totalReturnPct":-4.71,"dayChangePct":0.54,"maxDrawdownPct":-6.76,"positionCount":3,"exposurePct":30.21,"winRatePct":0.0,"note":"同花顺全A受压1223.06高压线下(历史胜率仅11.1%)，死锁三档≤30%总闸仅留3只#6小家电精锐小摸，保下限不死格局。"}],"futures":[{"id":"turtle_m3","shortName":"海龟 M3","name":"海龟 Donchian","color":"#2563EB","rank":1,"totalReturnPct":15.15,"dayChangePct":3.18,"maxDrawdownPct":-6.52,"positionCount":6,"exposurePct":31.22,"winRatePct":25.0,"note":"商品破位主跌正是20/55日唐奇安双向主场：沪铝+19.3%/沪铜+13.1%空单吃尽右尾，2N硬止损与10日反向通道全自动护航。"},{"id":"ema_band_m5","shortName":"EMA M5","name":"EMA 趋势带","color":"#0891B2","rank":2,"totalReturnPct":8.46,"dayChangePct":2.23,"maxDrawdownPct":-3.5,"positionCount":6,"exposurePct":26.62,"winRatePct":43.8,"note":"六大工业品收盘稳居慢线-1%空头带下方且快慢死叉完好，3ATR初损+6ATR吊灯跟踪将回撤压至全场最低-3.50%。"},{"id":"genggui_3_0","shortName":"耿鬼 3.0","name":"耿鬼 3.0 · Avalon","color":"#0F766E","rank":3,"totalReturnPct":5.93,"dayChangePct":2.0,"maxDrawdownPct":-4.98,"positionCount":5,"exposurePct":32.46,"winRatePct":33.3,"note":"裸K水平箱体双向镜像：在沪铝/铁矿/豆粕/PTA空单基础上，按Avalon 1%以损定仓补开SC0原油破555.5箱底空单1手。"},{"id":"genggui_2_0","shortName":"耿鬼 2.0","name":"耿鬼 2.0","color":"#7C3AED","rank":4,"totalReturnPct":-3.23,"dayChangePct":0.49,"maxDrawdownPct":-5.29,"positionCount":3,"exposurePct":7.02,"winRatePct":27.3,"note":"COMM-10处高压线909.42下#1多头清零格，按三维同构仅用7%轻仓顺空沪铝/豆粕/铁矿保下限，不重仓赌单边。"},{"id":"genggui_1_0","shortName":"耿鬼 1.0","name":"耿鬼 1.0","color":"#D97706","rank":5,"totalReturnPct":-5.08,"dayChangePct":0.0,"maxDrawdownPct":-5.08,"positionCount":0,"exposurePct":0.0,"winRatePct":0.0,"note":"1.0原教旨单向只做多：豆粕与螺纹多单触结构硬损后一刀切清零，当前0%空仓休眠，静待穿高压线+破次级颈线二阶转牛。"}]}};
+        let PORTAL_SNAPSHOT = {"version":"1.0","tradeDate":"2026-12-11","updatedAt":"2026-12-12T13:55:44+08:00","portal":{"version":"1.0","tradeDate":"2026-12-11","updatedAt":"2026-12-12T13:55:44+08:00","managedBy":"Gemini Web Task (Carbon)","headline":"全A收1205.20紧贴高压线，总仓锁三成做短差","regimeTag":"总仓位 10%–30% · 三档小摸","regimeTone":"warn","summary":"同花顺全A收1205.20(+0.22%)，离1223.06下降压力线只差1.46%。全市场90个行业里75个还在弱势清零区，眼下只有#6顺势预备(4个行业)、#5双临界(8个)和#9右侧突破(3个)值得留意。商品期货这边COMM-10跌2.34%，原油SC0夜盘收547.6跌破555.5箱底触发顺势做空。","focusAlerts":[{"tag":"全A与板块","tone":"warn","text":"883421收盘没站上1223.06之前总仓别超过三成，35只信号股里优先挑#6小家电/机场航运和#9食品饮料的右侧买点。","href":"genggui.html#dashboard"},{"tag":"多Skill对决","tone":"accent","text":"A股虚拟盘目前耿鬼3.0 Avalon(+4.55%，最大回撤-4.43%)排第一，期货这边海龟M3(+15.15%)和EMA M5(+8.46%)靠空单领跑。","href":"genggui.html#arena"},{"tag":"以损定仓风控","tone":"up","text":"开新仓按总权益1%以内定风险、单票封顶10%，科创板严卡200股起买门槛，原油SC0空单盯死558.10止损线。","href":"#tools"}],"actionChecklist":[{"id":"chk_gate","text":"先看全A(1205.20)到1223.06高压线有没有空间，没突破前总敞口压在10%–30%以内"},{"id":"chk_sector","text":"只看#6(4个)、#5(8个)和#9右侧板块里的B1/B2信号，避开左列75个弱势行业和常规回撤超25%的慢牛"},{"id":"chk_avalon","text":"下单前用#tools算清楚整手股数，保证单笔满损不超总权益1%、单票仓位不超10%"},{"id":"chk_replay","text":"周末去期货或A股工作台跑完一轮120根盲复盘，练熟挂单和触发硬止损不犹豫"}],"pinnedLinks":[{"title":"B站云端夜巡阅览室","desc":"Gemini Task 逐集全模态看片笔记与时间轴证据","href":"https://puddingtower.github.io/bili-nightwatch/","tag":"NightWatch"}],"lastSyncNote":"由 Gemini Task 首轮接管校准 · 每日 15:15 / 22:00 自动同步"},"indices":[{"code":"883421","name":"同花顺全A(沪深)","date":"2026-12-11","close":1205.2,"prevClose":1202.59,"chgPct":0.22},{"code":"883957","name":"同花顺全A(沪深京)","date":"2026-12-11","close":1619.09,"prevClose":1616.65,"chgPct":0.15},{"code":"sh000001","name":"上证指数","date":"2026-12-11","close":3629.1,"prevClose":3652.71,"chgPct":-0.65},{"code":"sz399635","name":"创业板等权","date":"2026-12-11","close":1953.86,"prevClose":1979.28,"chgPct":-1.28},{"code":"sh000681","name":"科创价格","date":"2026-12-11","close":1474.42,"prevClose":1511.81,"chgPct":-2.47},{"code":"comm_fut","name":"商品十指 COMM-10","date":"2026-12-11","close":855.54,"prevClose":876.05,"chgPct":-2.34},{"code":"sh000979","name":"中证商品","date":"2026-12-11","close":5701.08,"prevClose":5745.28,"chgPct":-0.77}],"futuresSnap":[{"sym":"AU0","name":"沪金连续","date":"2026-12-12","close":802.24,"chg":1.59,"hi20":843.06,"lo20":737.92},{"sym":"AG0","name":"沪银连续","date":"2026-12-12","close":10339.0,"chg":1.37,"hi20":12057.0,"lo20":8917.0},{"sym":"CU0","name":"沪铜连续","date":"2026-12-12","close":91830.0,"chg":-0.38,"hi20":105440.0,"lo20":86860.0},{"sym":"SC0","name":"原油连续","date":"2026-12-12","close":547.6,"chg":-1.9,"hi20":630.5,"lo20":555.5},{"sym":"RB0","name":"螺纹连续","date":"2026-12-11","close":2962.0,"chg":-1.1,"hi20":3093.0,"lo20":2955.0},{"sym":"M0","name":"豆粕连续","date":"2026-12-11","close":2908.0,"chg":-0.89,"hi20":3254.0,"lo20":2888.0}],"replayReal":{"883421":[["2026-07-31",1267.19,1293.24,1267.19,1283.07],["2026-08-03",1282.78,1299.32,1282.78,1299.32],["2026-08-04",1306.61,1326.73,1303.53,1323.93],["2026-08-05",1322.7,1349.23,1322.7,1347.05],["2026-08-06",1342.06,1354.92,1335.72,1354.42],["2026-08-07",1353.89,1366.77,1334.93,1366.77],["2026-08-10",1370.09,1386.38,1362.09,1386.36],["2026-08-11",1381.07,1392.09,1371.48,1381.12],["2026-08-12",1380.84,1398.13,1380.84,1397.7],["2026-08-13",1401.99,1404.49,1383.26,1383.26],["2026-08-14",1385.47,1389.58,1371.73,1385.82],["2026-08-17",1388.17,1410.91,1378.86,1410.91],["2026-08-18",1410.54,1412.05,1395.21,1408.21],["2026-08-19",1393.61,1393.97,1346.74,1350.12],["2026-08-20",1362.39,1375.46,1358.49,1369.14],["2026-08-21",1361.66,1371.4,1344.75,1368.67],["2026-08-24",1369.54,1373.15,1338.71,1352.89],["2026-08-25",1344.35,1376.39,1342.07,1373.3],["2026-08-26",1372.81,1382.37,1365.66,1376.89],["2026-08-27",1374.92,1393.49,1373.98,1393.49],["2026-08-28",1393.36,1402.98,1392.41,1396.45],["2026-08-31",1385.76,1407.73,1385.35,1407.45],["2026-09-01",1407.26,1416.39,1405.26,1411.91],["2026-09-02",1403.14,1405.03,1390.41,1399.68],["2026-09-03",1404.77,1410.45,1389.09,1395.4],["2026-09-04",1401.81,1414.58,1383.56,1390.72],["2026-09-07",1394.01,1407.41,1390.94,1404.54],["2026-09-08",1405.97,1416.66,1402.02,1414.35],["2026-09-09",1413.53,1413.97,1401.06,1408.56],["2026-09-10",1403.07,1403.07,1390.1,1390.77],["2026-09-11",1380.15,1380.27,1344.99,1363.23],["2026-09-14",1357.65,1375.89,1355.2,1370.82],["2026-09-15",1369.27,1369.82,1351.1,1352.07],["2026-09-16",1349.94,1373.37,1343.1,1371.49],["2026-09-17",1366.83,1376.07,1360.69,1373.87],["2026-09-18",1381.19,1395.88,1381.19,1395.05],["2026-09-21",1398.4,1421.72,1398.4,1421.51],["2026-09-22",1426.53,1431.68,1419.66,1424.19],["2026-09-23",1423.4,1423.4,1417.22,1418.83],["2026-09-24",1414.86,1419.23,1401.34,1401.45],["2026-09-28",1400.83,1400.83,1363.13,1370.21],["2026-09-29",1366.84,1386.42,1365.14,1380.09],["2026-09-30",1385.63,1386.78,1375.51,1378.2],["2026-10-08",1380.29,1393.57,1355.19,1363.76],["2026-10-09",1360.95,1372.73,1323.41,1370.59],["2026-10-12",1368.68,1369.88,1348.37,1348.62],["2026-10-13",1331.99,1363.46,1309.78,1354.29],["2026-10-14",1351.36,1352.8,1329.19,1330.22],["2026-10-15",1301.53,1313.48,1287.17,1291.38],["2026-10-16",1307.66,1323.02,1287.67,1297.42],["2026-10-19",1289.73,1301.71,1268.88,1294.66],["2026-10-20",1291.22,1315.83,1289.56,1308.67],["2026-10-21",1313.45,1323.8,1302.46,1306.44],["2026-10-22",1306.68,1307.86,1270.21,1270.21],["2026-10-23",1253.22,1296.45,1213.48,1293.85],["2026-10-26",1285.88,1297.26,1275.0,1285.83],["2026-10-27",1288.67,1297.52,1249.57,1249.57],["2026-10-28",1256.37,1280.96,1246.49,1273.21],["2026-10-29",1266.88,1268.4,1239.97,1240.2],["2026-10-30",1220.27,1252.75,1202.6,1202.6],["2026-11-02",1207.26,1236.46,1188.84,1232.0],["2026-11-03",1225.37,1246.4,1210.31,1218.87],["2026-11-04",1220.19,1255.22,1207.82,1253.34],["2026-11-05",1245.9,1284.95,1245.11,1281.98],["2026-11-06",1243.39,1271.62,1243.22,1257.97],["2026-11-09",1271.83,1278.73,1258.25,1259.08],["2026-11-10",1274.08,1283.03,1272.27,1281.58],["2026-11-11",1278.95,1298.69,1277.92,1296.98],["2026-11-12",1297.21,1303.38,1276.88,1277.59],["2026-11-13",1280.0,1283.21,1248.67,1251.34],["2026-11-16",1245.41,1245.41,1216.3,1221.69],["2026-11-17",1212.89,1229.77,1196.13,1202.43],["2026-11-18",1206.48,1207.77,1177.29,1189.89],["2026-11-19",1186.16,1186.16,1155.75,1160.71],["2026-11-20",1138.05,1146.02,1105.52,1105.52],["2026-11-23",1089.04,1139.63,1078.03,1136.38],["2026-11-24",1159.37,1168.18,1130.13,1135.32],["2026-11-25",1123.72,1145.29,1094.79,1094.97],["2026-11-26",1104.98,1109.35,1075.42,1089.48],["2026-11-27",1093.25,1167.71,1087.72,1167.71],["2026-11-30",1173.07,1211.35,1163.4,1209.56],["2026-12-01",1202.78,1210.61,1189.13,1197.96],["2026-12-02",1201.68,1218.59,1199.74,1213.21],["2026-12-03",1211.12,1230.19,1209.4,1222.2],["2026-12-04",1225.62,1230.62,1173.99,1173.99],["2026-12-07",1163.33,1182.96,1148.31,1157.27],["2026-12-08",1158.19,1197.83,1151.68,1197.83],["2026-12-09",1192.55,1197.14,1175.25,1184.44],["2026-12-10",1190.59,1212.1,1182.39,1202.59],["2026-12-11",1182.32,1207.51,1181.06,1205.2]],"comm_fut":[["2026-07-31",933.48,939.78,926.44,930.69],["2026-08-03",933.98,939.73,916.52,925.55],["2026-08-04",925.58,939.39,920.98,933.2],["2026-08-05",930.69,941.85,921.18,934.11],["2026-08-06",935.95,947.52,930.21,941.22],["2026-08-07",942.71,956.26,938.41,952.28],["2026-08-10",950.31,956.64,941.14,949.52],["2026-08-11",950.58,965.44,945.98,958.84],["2026-08-12",961.36,967.72,954.04,964.34],["2026-08-13",963.93,970.35,953.64,958.87],["2026-08-14",956.46,966.28,948.87,959.32],["2026-08-17",960.58,974.27,957.34,967.91],["2026-08-18",968.11,979.83,961.07,974.17],["2026-08-19",971.62,976.45,959.68,965.08],["2026-08-20",968.99,979.73,963.06,973.81],["2026-08-21",974.35,984.77,967.86,979.22],["2026-08-24",981.88,991.16,973.79,982.31],["2026-08-25",983.89,993.96,975.39,980.57],["2026-08-26",976.51,988.11,966.97,975.92],["2026-08-27",975.08,988.43,970.61,981.23],["2026-08-28",982.87,997.81,979.11,992.83],["2026-08-31",995.19,1011.73,978.71,997.93],["2026-09-01",998.61,1006.08,991.06,999.65],["2026-09-02",996.9,1013.72,984.49,997.93],["2026-09-03",996.77,1014.11,990.81,1003.48],["2026-09-04",1009.84,1017.29,999.21,1007.59],["2026-09-07",1002.47,1015.27,995.65,1007.54],["2026-09-08",1007.87,1025.56,1005.05,1020.65],["2026-09-09",1019.37,1027.01,1009.58,1023.28],["2026-09-10",1024.42,1037.3,1018.04,1026.67],["2026-09-11",1023.8,1032.81,1008.47,1018.26],["2026-09-14",1017.7,1038.64,1006.61,1024.4],["2026-09-15",1012.58,1025.44,1007.0,1017.08],["2026-09-16",1014.71,1033.36,1009.74,1025.07],["2026-09-17",1026.71,1031.15,1008.72,1014.69],["2026-09-18",1016.09,1024.64,1002.99,1010.12],["2026-09-21",1011.08,1019.91,1000.62,1008.98],["2026-09-22",1010.58,1017.25,1000.44,1007.53],["2026-09-23",1004.07,1011.2,996.52,1001.16],["2026-09-24",1002.84,1014.36,996.81,1009.35],["2026-09-28",1006.33,1008.98,990.64,994.88],["2026-09-29",994.6,1000.06,982.32,990.76],["2026-09-30",986.09,997.53,980.12,991.42],["2026-10-08",985.63,1008.23,977.77,995.37],["2026-10-09",996.34,1006.58,983.89,996.06],["2026-10-12",996.58,1005.86,987.53,996.88],["2026-10-13",997.97,1001.86,986.78,992.78],["2026-10-14",992.36,1001.65,985.29,990.7],["2026-10-15",988.56,992.0,968.88,974.69],["2026-10-16",976.84,987.24,971.68,978.91],["2026-10-19",977.12,988.59,970.09,977.44],["2026-10-20",977.5,985.36,968.58,978.2],["2026-10-21",976.97,986.73,961.49,974.28],["2026-10-22",970.86,980.77,958.7,969.08],["2026-10-23",969.12,978.09,956.59,969.23],["2026-10-26",970.64,980.04,960.29,966.8],["2026-10-27",967.04,973.06,955.19,962.14],["2026-10-28",964.26,973.96,957.42,967.71],["2026-10-29",969.77,976.63,957.14,963.07],["2026-10-30",960.96,971.94,946.96,958.35],["2026-11-02",957.0,964.25,940.55,949.53],["2026-11-03",946.95,954.19,930.6,938.29],["2026-11-04",938.09,951.93,927.5,944.08],["2026-11-05",943.09,955.08,924.3,940.18],["2026-11-06",943.43,949.96,928.9,936.45],["2026-11-09",934.75,947.19,929.93,937.09],["2026-11-10",934.48,941.27,922.18,926.49],["2026-11-11",922.22,934.39,913.71,931.26],["2026-11-12",930.33,934.73,916.85,923.86],["2026-11-13",920.65,932.36,912.49,925.75],["2026-11-16",925.69,928.92,904.92,911.53],["2026-11-17",910.61,916.27,894.41,901.29],["2026-11-18",900.73,907.07,883.2,887.06],["2026-11-19",885.58,892.73,870.19,883.55],["2026-11-20",885.92,894.47,864.18,874.52],["2026-11-23",874.76,884.54,861.35,876.19],["2026-11-24",872.82,891.75,865.24,874.92],["2026-11-25",875.27,881.93,855.02,860.28],["2026-11-26",862.59,888.89,853.48,874.0],["2026-11-27",875.98,900.22,867.9,892.74],["2026-11-30",888.75,897.46,878.65,890.54],["2026-12-01",886.37,894.03,877.01,890.69],["2026-12-02",891.08,901.99,881.29,895.29],["2026-12-03",897.0,908.13,887.28,900.62],["2026-12-04",897.28,906.19,880.45,883.56],["2026-12-07",881.89,899.76,873.26,889.25],["2026-12-08",885.47,893.9,876.34,885.78],["2026-12-09",875.82,882.53,867.53,876.93],["2026-12-10",879.19,886.99,868.78,876.05],["2026-12-11",877.89,887.18,852.13,855.54]]},"gate":{"date":"2026-12-11","consensus":"全A(沪深)今天微涨0.22%收在1205.20，站稳了5日线(1189.47)和20日线(1173.42)，但头顶紧挨着1212.10箱顶、1223.06下降压力线和1245.4到1248.7的缺口。三套系统结论一致，总仓位最多给到三成，只打快进快出的短差，不追高、不死拿，真突破站稳1223.06上面再谈加仓。","sys1":{"title":"头顶压着压力线，先等真放量","chip":"chip-warn","text":"离1223.06那条下降压力线只剩1.46%，就算过了1212.10，往上到1248.67缺口和1303.38前高也只有约8.2%空间，达不到1.0要求的30%安全垫。手里没利润垫时，非要试错就等开盘5分钟或30分钟真放倍量、分时成交对比蓝线穿黄线，并且跌停少于10家、涨跌分布众数在0%到+2%之间才拿一成仓位，打到7%到13%止损线盘中直接砍。"},"sys2":{"posCap":"总仓位 10%–30% [三档小摸]","chip":"chip-warn","cellNo":5,"cellLabel":"5号 双临界格","text":"还在1223.06压力线下面，按以往统计线下做多10日胜率只有11.1%，所以全市场总闸锁死三成上限。全A排在#5双临界格，左列五个弱势格全部空仓跳过，只留少量资金盯#6顺势预备队(给两到四成)和#5收敛标的(给一到两成)，绝不做格局加仓。哪天收盘站稳1223.06并回踩守住，再切换四档多头；要是收盘破了1148.31或盘中超出1%到2%容差，立刻清仓。"},"sys3":{"title":"宽箱里面不动手，等突破再说","chip":"chip-neutral","text":"3.0不看斜线和均线，只看20日水平箱体[1075.42, 1283.21]。今天收1205.20卡在箱体偏上半区，离上下沿都远，空仓继续管住手，只在1283.21上方按总权益1%以损定仓挂好条件买单。因为这只箱子振幅达到19.32%(超过15%阈值)，真触发买入后初期止损放到箱体中轴1179.32，老仓则跟着6日次级低点1148.31往上移动。"},"lastSyncLogs":["[2026-12-12 11:23 CST] Gemini Task 已正式接管根门户 index.html PWA 每日简报与行动清单托管","[2026-12-12 09:35 CST] 已安装并激活 trend-donchian-atr-units (M3)、trend-minervini-pivot (M4)、trend-ema-band-intraday (M5) 三大对决 Skill","[2026-12-12 09:38 CST] 已应用 genggui-trend-trading v2.0 + 六大趋势 Skill 完成盘面重评与多 Skill 虚拟盘 AI 判词复核","[2026-12-12 09:38 CST] 首轮 AI 调仓复核落地：genggui_3_0 期货新开 SC0 原油空单 1 手(损 558.10)、genggui_1_0 A股清退 601939 弱势单、minervini_m4 A股买入 002032 苏泊尔 VCP 突破仓"],"latestReview":{"date":"2026-12-11","status":"pending","title":"261210 周四复盘 & 实盘公开","bvid":"BV1RrCjzhEcL"}},"sectors":{"tradeDate":"2026-12-11","summary":{"totalSectors":90,"upCount":54,"downCount":36,"flatCount":0,"exitedPLineCount":21,"boxBreakoutCount":4,"boxBreakdownCount":0,"videoMentionCount":11,"alignedVideo":{"alignedDate":"2026-12-10","bvid":"BV1RrCjzhEcL","title":"261210 周四复盘 & 实盘公开","matchedCount":11},"gridCounts":{"1":44,"2":26,"3":2,"4":2,"5":8,"6":4,"7":1,"8":0,"9":3},"prioritySectors":[{"code":"881178","name":"教育","cellNo":5,"chgPct":3.69},{"code":"881131","name":"白色家电","cellNo":5,"chgPct":1.48},{"code":"881148","name":"港口航运","cellNo":5,"chgPct":-0.05},{"code":"881268","name":"工程机械","cellNo":5,"chgPct":0.24},{"code":"881263","name":"农化制品","cellNo":5,"chgPct":1.08},{"code":"881155","name":"银行","cellNo":5,"chgPct":-0.01},{"code":"881283","name":"多元金融","cellNo":5,"chgPct":0.03},{"code":"881157","name":"证券","cellNo":5,"chgPct":-0.22},{"code":"881173","name":"小家电","cellNo":6,"chgPct":4.0},{"code":"881151","name":"机场航运","cellNo":6,"chgPct":1.7},{"code":"881102","name":"养殖业","cellNo":6,"chgPct":1.72},{"code":"881132","name":"黑色家电","cellNo":6,"chgPct":-0.54},{"code":"881160","name":"旅游及酒店","cellNo":9,"chgPct":2.76},{"code":"881134","name":"食品加工制造","cellNo":9,"chgPct":1.91},{"code":"881133","name":"饮料制造","cellNo":9,"chgPct":1.37}],"signalCounts":{"B1":11,"B2":7,"PRE_B":11,"S":5,"total":34}},"prioritySectors":[{"code":"881173","name":"小家电","cellNo":6,"cellLabel":"6号 大走强·小整理预备","chgPct":4.0,"close":4339.85,"distPct":null,"exited":false},{"code":"881102","name":"养殖业","cellNo":6,"cellLabel":"6号 大走强·小整理预备","chgPct":1.72,"close":2778.71,"distPct":5.76,"exited":true},{"code":"881151","name":"机场航运","cellNo":6,"cellLabel":"6号 大走强·小整理预备","chgPct":1.7,"close":1748.77,"distPct":9.11,"exited":true},{"code":"881132","name":"黑色家电","cellNo":6,"cellLabel":"6号 大走强·小整理预备","chgPct":-0.54,"close":4433.59,"distPct":8.16,"exited":true},{"code":"881178","name":"教育","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":3.69,"close":3789.88,"distPct":-3.57,"exited":false},{"code":"881131","name":"白色家电","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":1.48,"close":7187.65,"distPct":5.49,"exited":true},{"code":"881263","name":"农化制品","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":1.08,"close":4110.44,"distPct":6.94,"exited":true},{"code":"881268","name":"工程机械","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":0.24,"close":2817.56,"distPct":-7.51,"exited":false},{"code":"881283","name":"多元金融","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":0.03,"close":958.27,"distPct":-0.39,"exited":false},{"code":"881155","name":"银行","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":-0.01,"close":1452.98,"distPct":-1.02,"exited":false},{"code":"881148","name":"港口航运","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":-0.05,"close":1191.02,"distPct":-0.9,"exited":false},{"code":"881157","name":"证券","cellNo":5,"cellLabel":"5号 大小级别同时临界","chgPct":-0.22,"close":1287.09,"distPct":0.16,"exited":true},{"code":"881160","name":"旅游及酒店","cellNo":9,"cellLabel":"9号 双级别放量主升","chgPct":2.76,"close":2751.38,"distPct":12.94,"exited":true},{"code":"881134","name":"食品加工制造","cellNo":9,"cellLabel":"9号 双级别放量主升","chgPct":1.91,"close":4682.93,"distPct":2.97,"exited":true},{"code":"881133","name":"饮料制造","cellNo":9,"cellLabel":"9号 双级别放量主升","chgPct":1.37,"close":4893.39,"distPct":null,"exited":false}],"topStocks":[{"code":"300146","name":"汤臣倍健","sectorName":"食品加工制造","boardLabel":"创业板","signal":"B1","signalLabel":"B1 右侧突破","close":11.6,"chgPct":8.92,"stopPrice":9.99,"stopPct":13.88,"spaceRR":1.3},{"code":"600777","name":"新潮能源","sectorName":"油气开采及服务","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":4.25,"chgPct":6.78,"stopPrice":3.79,"stopPct":10.82,"spaceRR":1.17},{"code":"600726","name":"华电能源","sectorName":"煤炭开采加工","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":4.18,"chgPct":5.82,"stopPrice":3.75,"stopPct":10.29,"spaceRR":4.02},{"code":"600749","name":"西藏旅游","sectorName":"旅游及酒店","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":13.62,"chgPct":5.5,"stopPrice":12.01,"stopPct":11.82,"spaceRR":1.32},{"code":"300859","name":"西域旅游","sectorName":"旅游及酒店","boardLabel":"创业板","signal":"B1","signalLabel":"B1 右侧突破","close":25.12,"chgPct":2.41,"stopPrice":22.81,"stopPct":9.2,"spaceRR":2.68},{"code":"002507","name":"涪陵榨菜","sectorName":"食品加工制造","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":12.45,"chgPct":2.22,"stopPrice":11.3,"stopPct":9.24,"spaceRR":1.95},{"code":"603899","name":"晨光股份","sectorName":"家居用品","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":24.96,"chgPct":2.21,"stopPrice":21.86,"stopPct":12.42,"spaceRR":1.45},{"code":"605098","name":"行动教育","sectorName":"教育","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":59.0,"chgPct":2.04,"stopPrice":53.92,"stopPct":8.61,"spaceRR":2.09},{"code":"002570","name":"贝因美","sectorName":"饮料制造","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":4.92,"chgPct":1.86,"stopPrice":4.49,"stopPct":8.74,"spaceRR":2.07},{"code":"600583","name":"海油工程","sectorName":"油气开采及服务","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":7.32,"chgPct":1.39,"stopPrice":6.73,"stopPct":8.06,"spaceRR":2.24},{"code":"000796","name":"凯撒旅业","sectorName":"旅游及酒店","boardLabel":"主板","signal":"B1","signalLabel":"B1 右侧突破","close":3.33,"chgPct":0.91,"stopPrice":3.09,"stopPct":7.21,"spaceRR":5.29},{"code":"600261","name":"阳光照明","sectorName":"光学光电子","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":3.74,"chgPct":3.03,"stopPrice":3.4,"stopPct":9.09,"spaceRR":3.09},{"code":"601187","name":"厦门银行","sectorName":"银行","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":6.42,"chgPct":2.07,"stopPrice":6.1,"stopPct":4.98,"spaceRR":1.47},{"code":"002594","name":"比亚迪","sectorName":"汽车整车","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":73.36,"chgPct":0.92,"stopPrice":70.63,"stopPct":3.72,"spaceRR":2.74},{"code":"601633","name":"长城汽车","sectorName":"汽车整车","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":11.62,"chgPct":0.87,"stopPrice":11.38,"stopPct":2.07,"spaceRR":4.91},{"code":"000825","name":"太钢不锈","sectorName":"钢铁","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":3.03,"chgPct":0.66,"stopPrice":2.92,"stopPct":3.63,"spaceRR":5.18},{"code":"601939","name":"建设银行","sectorName":"银行","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":12.04,"chgPct":0.5,"stopPrice":11.62,"stopPct":3.49,"spaceRR":1.76},{"code":"601288","name":"农业银行","sectorName":"银行","boardLabel":"主板","signal":"B2","signalLabel":"B2 破底翻 S→B","close":7.47,"chgPct":0.13,"stopPrice":7.2,"stopPct":3.61,"spaceRR":2.19},{"code":"000070","name":"特发信息","sectorName":"通信设备","boardLabel":"主板","signal":"PRE_B","signalLabel":"Pre-B #5临界","close":12.63,"chgPct":3.95,"stopPrice":11.41,"stopPct":9.66,"spaceRR":1.57},{"code":"300201","name":"海伦哲","sectorName":"工程机械","boardLabel":"创业板","signal":"PRE_B","signalLabel":"Pre-B #5临界","close":11.72,"chgPct":2.27,"stopPrice":9.99,"stopPct":14.76,"spaceRR":1.42}]},"arena":{"tradeDate":"2026-12-11","lastAiDecisionDate":"2026-12-11","aiDecisionSummary":"A股处于全A对数高压线(1223.06)下震荡分化期：Minervini M4(-3.75%回撤)与耿鬼1.0/2.0严控回撤守住下限，EMA M5(+16.56%)与耿鬼3.0 Avalon(+12.98%，回撤-4.57%)靠家电/IT右侧龙头领跑；商品期货COMM-10破位主跌期，单向1.0机械止损空仓避险(-5.08%)，海龟M3(+15.15%)、EMA M5(+8.46%)与耿鬼3.0双向系统(补齐SC0原油1%定仓空单)顺势做空大幅拉开身位。","cn":[{"id":"genggui_3_0","shortName":"耿鬼 3.0","name":"耿鬼 3.0 · Avalon","color":"#0F766E","rank":1,"totalReturnPct":4.55,"dayChangePct":1.02,"maxDrawdownPct":-4.43,"positionCount":8,"exposurePct":76.04,"winRatePct":50.0,"note":"全关斜线与均线指标，Avalon 1%以损定仓跨家电/IT/海工8槽分散复利，浮盈视同本金按≥6日次级平台阶梯移损。"},{"id":"genggui_1_0","shortName":"耿鬼 1.0","name":"耿鬼 1.0","color":"#D97706","rank":2,"totalReturnPct":2.72,"dayChangePct":0.81,"maxDrawdownPct":-3.69,"positionCount":6,"exposurePct":62.65,"winRatePct":33.3,"note":"按EP06剔除深回撤慢牛、死拿家电IT主升肥尾；主动清退15日不脱成本的左列银行弱势单601939，严守7%-13%硬损。"},{"id":"ema_band_m5","shortName":"EMA M5","name":"EMA 趋势带","color":"#0891B2","rank":3,"totalReturnPct":2.65,"dayChangePct":1.38,"maxDrawdownPct":-7.61,"positionCount":6,"exposurePct":73.23,"winRatePct":47.6,"note":"EMA快慢带多头开口未收窄，家电与IT六仓仍在带外顺势持有，收盘一旦滑回±1%中性区立即机械平仓。"},{"id":"minervini_m4","shortName":"VCP M4","name":"Minervini VCP","color":"#DC2626","rank":4,"totalReturnPct":1.03,"dayChangePct":0.45,"maxDrawdownPct":-2.77,"positionCount":4,"exposurePct":56.43,"winRatePct":40.0,"note":"严卡二阶段8条与VCP收敛，全场最低回撤-3.75%；趁002032放3.59x倍量破54.90支点且未超5%追高限，新开12.5%标准仓。"},{"id":"turtle_m3","shortName":"海龟 M3","name":"海龟 Donchian","color":"#2563EB","rank":5,"totalReturnPct":-1.86,"dayChangePct":1.66,"maxDrawdownPct":-9.13,"positionCount":6,"exposurePct":87.41,"winRatePct":26.7,"note":"20日唐奇安突破低胜率(13.3%)换右尾高赔率，荣联+78%/苏泊尔+35%单骑扛起组合，未破10日反向通道绝不手软止盈。"},{"id":"genggui_2_0","shortName":"耿鬼 2.0","name":"耿鬼 2.0","color":"#7C3AED","rank":6,"totalReturnPct":-4.71,"dayChangePct":0.54,"maxDrawdownPct":-6.76,"positionCount":3,"exposurePct":30.21,"winRatePct":0.0,"note":"同花顺全A受压1223.06高压线下(历史胜率仅11.1%)，死锁三档≤30%总闸仅留3只#6小家电精锐小摸，保下限不死格局。"}],"futures":[{"id":"turtle_m3","shortName":"海龟 M3","name":"海龟 Donchian","color":"#2563EB","rank":1,"totalReturnPct":15.15,"dayChangePct":3.18,"maxDrawdownPct":-6.52,"positionCount":6,"exposurePct":31.22,"winRatePct":25.0,"note":"商品破位主跌正是20/55日唐奇安双向主场：沪铝+19.3%/沪铜+13.1%空单吃尽右尾，2N硬止损与10日反向通道全自动护航。"},{"id":"ema_band_m5","shortName":"EMA M5","name":"EMA 趋势带","color":"#0891B2","rank":2,"totalReturnPct":8.46,"dayChangePct":2.23,"maxDrawdownPct":-3.5,"positionCount":6,"exposurePct":26.62,"winRatePct":43.8,"note":"六大工业品收盘稳居慢线-1%空头带下方且快慢死叉完好，3ATR初损+6ATR吊灯跟踪将回撤压至全场最低-3.50%。"},{"id":"genggui_3_0","shortName":"耿鬼 3.0","name":"耿鬼 3.0 · Avalon","color":"#0F766E","rank":3,"totalReturnPct":5.93,"dayChangePct":2.0,"maxDrawdownPct":-4.98,"positionCount":5,"exposurePct":32.46,"winRatePct":33.3,"note":"裸K水平箱体双向镜像：在沪铝/铁矿/豆粕/PTA空单基础上，按Avalon 1%以损定仓补开SC0原油破555.5箱底空单1手。"},{"id":"genggui_2_0","shortName":"耿鬼 2.0","name":"耿鬼 2.0","color":"#7C3AED","rank":4,"totalReturnPct":-3.23,"dayChangePct":0.49,"maxDrawdownPct":-5.29,"positionCount":3,"exposurePct":7.02,"winRatePct":27.3,"note":"COMM-10处高压线909.42下#1多头清零格，按三维同构仅用7%轻仓顺空沪铝/豆粕/铁矿保下限，不重仓赌单边。"},{"id":"genggui_1_0","shortName":"耿鬼 1.0","name":"耿鬼 1.0","color":"#D97706","rank":5,"totalReturnPct":-5.08,"dayChangePct":0.0,"maxDrawdownPct":-5.08,"positionCount":0,"exposurePct":0.0,"winRatePct":0.0,"note":"1.0原教旨单向只做多：豆粕与螺纹多单触结构硬损后一刀切清零，当前0%空仓休眠，静待穿高压线+破次级颈线二阶转牛。"}]},"videoDigests":{"totalCount":36,"updatedAt":"2026-12-12T15:41:55+08:00","seriesOverview":[{"key":"daily","label":"每日复盘","count":4,"desc":"每日收盘后对齐 UP 主最新行情复盘与观点验证，有新视频自动追加入库。"},{"key":"sys1","label":"1.0 体系","count":12,"desc":"完整遍历并全模态拆解趋势耿鬼《从零构建交易系统（1.0）》全12集（总时长4小时56分18秒），系统还原「马尔可夫不可预测公理+四态+4.0%正数学期望+Minimax保下界」底层逻辑、「对数等比坐标+最低点左侧全包裹下降线+主次二阶转势+四大物理关键位」画线工程学、「牛旗第一定律+3至10年筹码中性大箱体+盘面四维评分与5/30分钟真实量柱对比」选股择时闭。"},{"key":"sys2","label":"2.0 轮回化势诀","count":12,"desc":"完整遍历并全模态拆解趋势耿鬼《趋势交易系统2.0（轮回化势诀）》全12集（总时长6小时12分30秒/22350秒），系统还原从1.0「单票突破求上限」向2.0「保下限优先」的工程化升维：涵盖「大盘(同花顺全A高压线)-板块-账户净值曲线」三维0%/10%/30%定性总仓位阀门与二次破位封号熔断、A/B/C三级暴跌防御与全景[-4%,-7%]最高绿柱预警、同级。"},{"key":"sys3","label":"3.0 Avalon","count":3,"desc":"去斜向趋势线与滞后指标，水平箱体配合 1%–2% 以损定仓与蒙特卡洛仓位上限。"},{"key":"train","label":"实战盲训","count":5,"desc":"5 期盲测复盘实录：条件单预埋、盘中硬损不犹豫与连续亏损期生存规律。"}],"latestDaily":[{"id":"daily_2026-12-10_BV1RrCjzhEcL","series":"daily","seriesLabel":"每日复盘","date":"2026-12-10","bvid":"BV1RrCjzhEcL","title":"261210 周四复盘 & 实盘公开","duration":"22:38","url":"https://www.bilibili.com/video/BV1RrCjzhEcL","summary":"全A与成长板块反弹撞上 9.22–11.12 对数下降压力线，图上手写“不咋好”，定性为弱势反抽而非反转","takeaways":["盘面定性 — 全A与成长板块反弹撞上 9.22–11.12 对数下降压力线，图上手写“不咋好”，定性为弱势反抽而非反转","仓位要求 — 总仓位压制在 30% 以内，短线快进快出（“小偷小摸”），临近压力线与缺口绝不重仓格局","核心点位 — 同花顺全A(沪深)当日收 1202.59（最高 1212.10），受制于 9.22–11.12 下降压力线（约 1223）与 11.16 向下缺口（1245.41–1248.67）及 MA60（1269.69）多重压制，追高空间不足。"]},{"id":"daily_2026-11-30_BV1h81XzaEUQ","series":"daily","seriesLabel":"每日复盘","date":"2026-11-30","bvid":"BV1h81XzaEUQ","title":"【形态分析】261130 本周没有七星","duration":"25:26","url":"https://www.bilibili.com/video/BV1h81XzaEUQ","summary":"超跌反弹首冲遇阻，全市场没有大级别走好板块","takeaways":["盘面定性 — 超跌反弹首冲遇阻，全市场没有大级别走好板块","仓位要求 — 控制仓位观望，不追反弹","核心点位 — 当日沪指 3674.49，明确提示“本周没有七星”，随后 5 个交易日全A回落 4.6%。"]},{"id":"daily_2026-11-26_BV1ZebW6ME9H","series":"daily","seriesLabel":"每日复盘","date":"2026-11-26","bvid":"BV1ZebW6ME9H","title":"探底回升：883421 最低 1075.42 / 883957 最低 1447.05","duration":"历史节点对照","url":"https://www.bilibili.com/video/BV1ZebW6ME9H","summary":"跌至 9 月提前划定的前期筹码密集支撑区","takeaways":["盘面定性 — 跌至 9 月提前划定的前期筹码密集支撑区","仓位要求 — 恐慌释放尾声，等止跌阳线后用 10% 小仓位试错","核心点位 — 同花顺全A(沪深)最低探至 1075.42（883957 口径最低 1447.05，收 1465.67，兑现 9 月 6 日“全A等1460”位置）。"]},{"id":"daily_2026-09-06_BV1ZebW6ME9H","series":"daily","seriesLabel":"每日复盘","date":"2026-09-06","bvid":"BV1ZebW6ME9H","title":"【盘前捡垃圾】260906 这周看期货，全A等1460","duration":"盘前复盘","url":"https://www.bilibili.com/video/BV1ZebW6ME9H","summary":"A股高位破位，退出来看戏","takeaways":["盘面定性 — A股高位破位，退出来看戏","仓位要求 — 股票空仓，重心切到商品期货","核心点位 — 在沪指 3930、全A高位横盘时直接给出下方大支撑“全A等1460”，避开秋季整段下跌。"]}],"featuredCourses":[{"id":"ep_BV14Ac3eeEGW_p1","series":"sys1","seriesLabel":"1.0 从零构建","date":"2026-12-12","bvid":"BV14Ac3eeEGW","title":"【从零构建交易系统】12. 如何从谎言中脱离，看到真相，第一次看建议关弹幕","duration":"30:53","url":"https://www.bilibili.com/video/BV14Ac3eeEGW","summary":"1.0系列收官终章：通过5轮反人性认知钓鱼测试与ICU生死风控亲历，拆穿市场间歇性随机奖励的抄底死扛谎言，确立『人们更愿意相信谎言』『不开第一枪，不给别人开第二枪的机会』『不参加任何一场公平的比赛』『坚持的是趋势交易而非趋势耿鬼』以及『在你选择承担风险时，损失已经悄然发生』的终极风控信仰。","takeaways":["市场如同农场主缩短个别木棍让一两头驴吃到胡萝卜，用间歇性抄底反弹成功（幸存者偏差）驯化所有散户持续在下跌中拉车，散户并非看不见风险，而是潜意识总认为自己是被特殊照顾、与众不同的那一头驴。","下跌趋势不左侧摸底、上涨趋势不主观猜顶（不开第一枪），一旦右侧形态破位或放量突破确认，必须立刻斩仓清仓或顺势追击（绝不给市场二次伤害或踏空机枪扫射的机会），打造『有力量的善良』。","【理性者博弈铁律：不要输掉不公平的比赛，不要参加任何一场公平的比赛】拒绝多空五五开、无趋势优势的随机震荡赌局（公平抽奖必亏摩擦成本），只在概率、赔率与右侧结构严重向自身倾斜的不对称正期望优势局中全力博弈。"]},{"id":"ep_BV1B63z6BEgs_p1","series":"sys2","seriesLabel":"2.0 轮回化势诀","date":"2026-12-12","bvid":"BV1B63z6BEgs","title":"【交易系统2.0】12. 最后一期，来洗脑","duration":"35:23","url":"https://www.bilibili.com/video/BV1B63z6BEgs","summary":"作为24期股票趋势交易体系（1.0+2.0）的总收官篇，本集通过逐条拆解28条散户高频洗脑黑话与「糖葫芦式网格接飞刀」实盘惨案，彻底证伪左侧死扛与主观预测幻觉，并将全系列浓缩为「学原理而非死规则、认清盈亏现实而非求秘诀、彻底否定预测未来才能精通交易」三大底层哲学，同时预告了3.0期货双向系统的演进方向。","takeaways":["24期股票趋势体系正式封盘：1.0与2.0共24期已完整覆盖股票市场核心结构，除非市场底层机制巨变否则无需修改，下一代计划研发适配多空双向与杠杆特征的《期货交易系统》（3.0），但底层趋势原理与不预测公理不变。","破除「下跌没人能独善其身」的自嗨谬误：下跌对做空者（往下做）与右侧空仓等待更低成本底部结构的趋势交易者均直接有利，市场下跌恰恰是场内主导资金与筹码合力的真实选择。","小散资金定位与周期约束：年薪未达100万或拿不出50万无压力闲置现金的散户，唯一该做的投资是社会基础参保，在二级市场的一切操作本质都是「交易」而非「价值投资」，绝不可用5-10年的生命跨度做单次赌命验证，必须靠短反馈周期与高交易频次（大数定律）收敛正期望。"]},{"id":"ep_BV1BkCnzjEpQ_p1","series":"sys3","seriesLabel":"3.0 Avalon与量化","date":"2026-12-11","bvid":"BV1BkCnzjEpQ","title":"261211 趋势通正式版 Avalon 3.0 2612a","duration":"12:32","url":"https://www.bilibili.com/video/BV1BkCnzjEpQ","summary":"正式发布趋势通 Avalon 3.0 散修正式版 2612a（内部引擎 v1.3.0），确立每月10日散修a版/20日高手b版分层迭代机制，核心上线「按止损开仓（以损定仓）」动态联动重算引擎、21项左手单手盲操热键体系、24套视觉主题及首届散修+高手匿名大赛与手工/量化双号天梯对照实验。","takeaways":["版本架构定型与分层节奏：告别 v0.92.x 内测阶段，正式进入 Avalon 3.0 年月档位制（2612a = 2026年12月散修版，内部版本 v1.3.0，构建目录 avalon-1.3.0-sanxiu-release，许可证 AV-20261210-12E3），每月10日更新 a 版（趋势散修），20日更新 b 版（高手），顶层预留 c/d 档（大神/老祖，独占回测页与未来实盘AI辅助扩展）。","核心新增1，按止损开仓（以损定仓）引擎：在「默认开仓」面板底部新增「按止损开仓」，设定单笔最大亏损占当前动态总权益（本金 + 本局浮动盈亏）的百分比（默认 1%，范围 0~100 可带小数，点击「启用」才生效），按公式 ⌊(本金 + 浮动盈亏) × 风险% ÷ 止损距离 (÷ 期货合约乘数)⌋ 向下取整至整100股/整1手，成交前拖动止损线会锁死亏损预算并实时重算开仓股数。","核心新增2，画线下单 T 键与 21 项全自定义热键：新增 T 键一键切换「画线下单：开/关」（跨局持久化记忆），配合 1多开/2空开/3多平/4空平/5反手、Q射线/W水平线/E两点连线/A自动吸附/H锁定/D删除、反引号键逐根走图与空格播放，构建完整左手键盘盲训流，所有改键存入 data/settings.json。"]},{"id":"ep_BV1ykyvziEkD_p1","series":"train","seriesLabel":"实战盲训","date":"2026-11-22","bvid":"BV1ykyvziEkD","title":"【匿名大赛】261122 测试赛，来感受一下连续亏损","duration":"21:19","url":"https://www.bilibili.com/video/BV1ykyvziEkD","summary":"趋势耿鬼使用小号实测Avalon 3.0首届匿名大赛（内测）及两局常规匿名股票盲训（共3局34单68笔）：在合成熊市K线中遭遇1胜12负、9连亏仍凭10%分仓+硬止损将总亏损锁死在-3.98%，随后在主板盲训（600859王府井）经历前11单净亏-10.8万后靠第12单+25.15%真主升浪单笔净赚+15.38万一举翻红。","takeaways":["首届匿名大赛（内测）规则核验：开放48小时（11/21 20:15至11/23 20:00）、8组随机分卷防剧透、500根日K线、限时60分钟、独立本金200,000.00元、强制锁定T+1单向做多、默认1/10（10%）开仓，比赛采用2024年10月指数底本+多标的融合合成模拟K线且不污染个人全局训练账本。","极端连亏压力测试实证（第1局大赛）：抽中单边阴跌+高频长上影假突破的熊市合成组别，全局13单仅1胜12负（胜率7.7%，平均盈亏比0.46，第5~13单连续9单止损），但依靠10%固定分仓与1.3%~5.7%刚性止损，全场总亏损仅-7,967.43元（收益率-3.98%，手续费257.43元）。","科创板高波动盲训实证（第2局，揭晓代码688625呈和科技）：推进356/696根日线共做9单（3胜6负，胜率33.3%，平均盈亏比0.87，平均仓位10.4%），遭遇开盘大幅跳空滑点与假突破洗盘，最大回撤2.46%（150,777.69元），本局净亏-126,034.98元（-2.06%），其中R2-T04示范20cm巨阳实体1/3位锁利（+7.86%）。"]}]}};
 
     (function () {
       "use strict";
 
       if (typeof PORTAL_SNAPSHOT === "undefined" || !PORTAL_SNAPSHOT) {
-        window.PORTAL_SNAPSHOT = { tradeDate: "", updatedAt: "", portal: {}, indices: [], futuresSnap: [], replayReal: {}, gate: {}, sectors: {}, arena: {} };
+        window.PORTAL_SNAPSHOT = { tradeDate: "", updatedAt: "", portal: {}, indices: [], futuresSnap: [], replayReal: {}, gate: {}, sectors: {}, arena: {}, videoDigests: { totalCount: 0, seriesOverview: [], latestDaily: [], featuredCourses: [] } };
       }
 
       const PWA_SW_PATH = "sw-genggui.js";
@@ -1120,7 +1204,7 @@
       function safeHref(url) {
         const s = String(url || "").trim();
         if (!s) return "#hub";
-        if (s.startsWith("#") || /^[a-zA-Z0-9_./-]+\.html(?:#[a-zA-Z0-9_-]+)?$/.test(s)) return s;
+        if (s.startsWith("#") || /^[a-zA-Z0-9_./-]+\.html(?:#[a-zA-Z0-9_:-]+)?$/.test(s)) return s;
         if (/^https:\/\/[^\s]+$/i.test(s)) return s;
         return "#hub";
       }
@@ -1174,9 +1258,9 @@
         root.classList.toggle("dark", nextDark);
         try { localStorage.setItem("ledger-theme", nextDark ? "dark" : "light"); } catch (_) {}
         const mt = document.getElementById("metaThemeColor");
-        if (mt) mt.setAttribute("content", nextDark ? "#0B1120" : "#FFFFFF");
+        if (mt) mt.setAttribute("content", nextDark ? "#0B0D10" : "#15181C");
         const ms = document.getElementById("metaAppleStatus");
-        if (ms) ms.setAttribute("content", nextDark ? "black-translucent" : "default");
+        if (ms) ms.setAttribute("content", "black-translucent");
       }
 
       function switchTab(tab) {
@@ -1842,7 +1926,7 @@
           const b = bars[i];
           const x = xOf(i);
           const up = b.c >= b.o;
-          const col = up ? "#EF4444" : "#2DD4BF";
+          const col = up ? "#F16359" : "#34C7A9";
           ctx.strokeStyle = col;
           ctx.fillStyle = col;
           ctx.lineWidth = 1;
@@ -1875,14 +1959,14 @@
           const x1 = xOf(tr.entryIdx), y1 = yOf(tr.entryFill);
           const x2 = xOf(tr.exitIdx), y2 = yOf(tr.exitFill);
           const won = tr.exitFill >= tr.entryFill;
-          ctx.strokeStyle = won ? "rgba(239,68,68,.9)" : "rgba(45,212,191,.9)";
+          ctx.strokeStyle = won ? "rgba(241,99,89,.9)" : "rgba(52,199,169,.9)";
           ctx.lineWidth = 1.4;
           ctx.setLineDash([4, 3]);
           ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
           ctx.setLineDash([]);
           ctx.fillStyle = "#F59E0B";
           ctx.beginPath(); ctx.arc(x1, y1, 3, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = won ? "#EF4444" : "#2DD4BF";
+          ctx.fillStyle = won ? "#F16359" : "#34C7A9";
           ctx.beginPath(); ctx.arc(x2, y2, 3, 0, Math.PI * 2); ctx.fill();
         }
 
@@ -2107,11 +2191,70 @@
           .catch(() => {});
       }
 
+      function renderVideoDigests() {
+        const vd = (PORTAL_SNAPSHOT && PORTAL_SNAPSHOT.videoDigests) || {};
+        const total = Number(vd.totalCount || 0);
+        const metaEl = document.getElementById("portalVideoDigestMeta");
+        if (metaEl) {
+          metaEl.textContent = total > 0
+            ? "已收录 " + total + " 期（含每日收盘复盘、1.0/2.0/3.0 体系课与 5 期实战盲训）"
+            : "视频精读索引待同步，进入观测台可查看完整拆解";
+        }
+
+        const seriesBox = document.getElementById("portalVideoSeriesLinks");
+        const overview = Array.isArray(vd.seriesOverview) ? vd.seriesOverview : [];
+        if (seriesBox) {
+          seriesBox.innerHTML = overview.map((s) => {
+            const href = "genggui.html#sectionVideoDigest:" + encodeURIComponent(s.key || "daily");
+            return '<a class="pill-btn" style="text-decoration:none;" href="' + escHtml(href) + '">' + escHtml(s.label || s.key) + " (" + Number(s.count || 0) + ")</a>";
+          }).join("");
+        }
+
+        const listEl = document.getElementById("portalVideoDigestList");
+        if (!listEl) return;
+        const daily = Array.isArray(vd.latestDaily) ? vd.latestDaily : [];
+        const courses = Array.isArray(vd.featuredCourses) ? vd.featuredCourses : [];
+        const picked = [];
+        const seen = new Set();
+        daily.slice(0, 2).concat(courses.slice(0, 2)).concat(daily.slice(2, 4)).forEach((ep) => {
+          if (!ep || !ep.id || seen.has(ep.id) || picked.length >= 4) return;
+          seen.add(ep.id);
+          picked.push(ep);
+        });
+
+        if (!picked.length) {
+          listEl.innerHTML = '<div style="font-size:13px;color:var(--text-muted);">暂未同步视频精读摘要，点击右上角进入观测台全集库查看。</div>';
+          return;
+        }
+
+        listEl.innerHTML = picked.map((ep) => {
+          const bUrl = safeHref(ep.url || (ep.bvid ? "https://www.bilibili.com/video/" + ep.bvid : ""));
+          const obsHref = "genggui.html#sectionVideoDigest:" + encodeURIComponent(ep.series || "daily");
+          const tk = Array.isArray(ep.takeaways) && ep.takeaways.length ? ep.takeaways[0] : "";
+          return (
+            '<article class="vd-portal-item">' +
+              '<div class="vd-portal-top">' +
+                '<span class="chip chip-neutral">' + escHtml(ep.seriesLabel || ep.series || "精读") + "</span>" +
+                '<span class="mono" style="font-size:11.5px;color:var(--text-faint);">' + escHtml(ep.date || "") + (ep.duration ? " · " + escHtml(ep.duration) : "") + "</span>" +
+              "</div>" +
+              '<div class="vd-portal-title">' + escHtml(ep.title || "") + "</div>" +
+              '<p class="vd-portal-summary">' + escHtml(ep.summary || "") + "</p>" +
+              (tk ? '<p class="vd-portal-takeaway">要点：' + escHtml(tk) + "</p>" : "") +
+              '<div class="vd-portal-foot">' +
+                '<a href="' + escHtml(obsHref) + '">观测台全文 →</a>' +
+                '<a href="' + escHtml(bUrl) + '" target="_blank" rel="noopener">B站 ' + escHtml(ep.bvid || "原片") + " ↗</a>" +
+              "</div>" +
+            "</article>"
+          );
+        }).join("");
+      }
+
       function renderAll() {
         renderHubBrief();
         renderMarketPulse();
         renderRadar();
         renderArena();
+        renderVideoDigests();
         renderChecklist();
         renderGuide();
         if (state.activeTab === "replay") drawChart();

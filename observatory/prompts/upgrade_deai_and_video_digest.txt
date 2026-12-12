@@ -1,0 +1,74 @@
+目标：为趋势观测台与主中枢 PWA（`https://puddingtower.github.io/trend-trading-backtest/index.html` 与 `genggui.html`）正式接入仓库内建的去 AI 味技能 `@lieflat-less-ai-tone`，并升级 Gemini Task 两个每日定时任务，同时支持自动将每日复盘视频的精读摘要（`videoDigest`）写入看板与精读库。
+
+安全与全自动铁律（必须严格遵守）：
+- 全程严禁读取、搜索或引用任何 `github_token` / 令牌 / Cookie / 凭证文件（包括云端硬盘 `project_TrendTradingBacktest` 中的任何密钥文件）。
+- 全程严禁执行 `git push` 或任何带 GitHub 鉴权头的外部写入操作；所有线上的数据发布仅通过私有 Google Docs（`GengguiObservatoryReview_<YYYY-MM-DD>_...`，严禁共享）交由云端 `GengguiObservatoryAutoPublisher` 触发 GitHub Actions。
+
+---
+
+### 第一步：在沙盒拉取最新公开仓库并检查新规范
+
+1. 免鉴权浅克隆最新公开仓库：`git clone --depth 1 https://github.com/PuddingTower/trend-trading-backtest.git /tmp/ttb_upgrade`。
+2. 阅读并确认以下新增或更新的文件：
+   - `observatory/skills/lieflat-less-ai-tone/SKILL.md`
+   - `observatory/skills/lieflat-less-ai-tone/references/semantic-criteria.md`
+   - `observatory/skills/lieflat-less-ai-tone/scripts/detect.py`
+   - `observatory/data/videos_digest.json`（已收录 36 期：每日复盘 + 1.0/2.0/3.0 体系课 + 5 期实战盲训）
+   - `observatory/scripts/daily_update.py`（`_merge_video_digest` 与 `--apply-review` 对 `videoDigest` 的合入逻辑）
+   - `.github/workflows/genggui-publish.yml`（已放行 `videoDigest` 字段并提交 `observatory/data/videos_digest.json`）
+
+---
+
+### 第二步：使用 `schedules` 原地升级两个每日定时任务
+
+请使用 `schedules` 工具原地更新以下两个已启用的定时任务（保留任务名称、触发时间、已有 `@genggui-trend-trading` 规则、90 行业划线与个股 B/S 点扫描、Arena 六大 Skill 虚拟盘决策以及 `portalBrief` 生成规范，只追加与强化去 AI 化及 `videoDigest` 能力）：
+
+1. **`扫描同花顺行业划线与个股B点`**（工作日收盘后 15:15 北京时间）：
+   - 对当日生成的所有文本内容（`subagentOpinions` 三代系统点评与 `consensus`、`portalBrief` 中的 `headline`/`summary`/`focusAlerts`/`actionChecklist`、`arenaDecisions` 调仓与持仓判词）强制挂载 `@lieflat-less-ai-tone` 原则重写为人话风格：
+     - 严格以真实价格、涨跌幅、均线距离、箱体区间、九宫格位次和止损价位说话，不写空洞套话与套路化模板句；不同指数必须依据各自强弱与位置写出差异化口吻，禁止机械复用同一句式。
+     - 禁用「不是……而是……」「维度」「赋能」「底层逻辑」「范式」「共振放大」「值得一提的是」「需要指出的是」「简而言之」等高频 AI 腔，不用提示语冒号引列表、不写长前修饰语、少用「或/以及/与/并/和」叠词。
+   - **出稿前必须运行脚本自检**：将拟提交的所有文本拼成临时 markdown，执行 `python3 observatory/skills/lieflat-less-ai-tone/scripts/detect.py --json /tmp/draft_prose.md`，确保 `提示语冒号 == 0`、`翻案腔 == 0`、`起手式 == 0`、`syn_hits == 0`、`破折号 == 0`，且分号密度 `<= 2.5 / 千字`。未通过时当场重写后再打包 JSON。
+
+2. **`更新耿鬼趋势观测台每日复盘`**（每晚 22:00 北京时间）：
+   - 在晚间 B 站 UP 主「趋势耿鬼」（UID `3546761960360178`）巡检与三系统观点复核时，执行与上面完全一致的 `@lieflat-less-ai-tone` + `detect.py --json` 去 AI 味质检门控（覆盖 `eveningReviews`、`subagentOpinions`、`portalBrief`、`arenaDecisions`）。
+   - **每日视频精读自动入库（`videoDigest`）**：当 UP 主当天发布的是行情复盘类视频（通过防污染门控，非软件教程/纯杂谈），必须在每日单日 JSON 载荷中额外输出一个紧凑的 `"videoDigest"` 对象，交由云端流水线自动合入 `observatory/data/videos_digest.json` 并在 `index.html` 与 `genggui.html`「每日」板块直接展示：
+     - 字段格式：
+       ```json
+       "videoDigest": {
+         "id": "daily_<YYYY-MM-DD>_<BVID>",
+         "series": "daily",
+         "seriesLabel": "每日复盘",
+         "epNo": 0,
+         "date": "<YYYY-MM-DD>",
+         "bvid": "<BV号>",
+         "title": "<B站原视频标题>",
+         "duration": "<时长如 22:38>",
+         "url": "https://www.bilibili.com/video/<BV号>",
+         "summary": "25~60字精炼总结：主线结论与大盘状态",
+         "takeaways": [
+           "盘面定性 — ...",
+           "仓位要求 — ...",
+           "核心点位 — ...",
+           "跨市场动向 — ..."
+         ],
+         "boardEvidence": ["手绘压力线/关键位/均线实盘对照要点"],
+         "pitfalls": ["踏空/假突破风控提醒，无则 []"]
+       }
+       ```
+     - 若当日未发布行情复盘视频（例如休市或仅发布软件使用介绍/杂谈），不要捏造 `videoDigest`，保持原有防污染 `latestNonReview` 与 `fallbackRef` 说明即可。
+
+---
+
+### 第三步：在沙盒核验去 AI 化脚本文本与全量测试
+
+1. 在 `/tmp/ttb_upgrade` 中抽取 `observatory/data/reviews_bundle.json`（`2026-12-11` 条目）与 `observatory/data/portal_bundle.json` 的文案到 `/tmp/check_20261211.md`，执行：
+   `python3 observatory/skills/lieflat-less-ai-tone/scripts/detect.py /tmp/check_20261211.md`
+2. 执行 `node tests/run.js` 核验最新 9 项在线契约（包含 `videos_digest.json`、`策略规则书`、`#sectionVideoDigest`、`#portalVideoDigestList`、去 AI 化技能文件）全部通过（`0 failed`）。
+3. 注意：本轮仅负责升级两个定时任务与验证脚本可用；除非确实出现了 `2026-12-11` 之后的新交易日收盘或 UP 主新发布的每日复盘视频，否则**不要**额外创建会重复覆盖 `2026-12-11` 存档的 Google Docs。严禁执行 `git push` 或读取任何凭证文件。
+
+---
+
+最终交付请简明汇报：
+1. 两个定时任务（`15:15` 与 `22:00`）原地升级后的确认信息（均已纳入 `@lieflat-less-ai-tone` + `detect.py` 门控与 `videoDigest` 协议）；
+2. 在 `/tmp/ttb_upgrade` 中运行 `detect.py` 与 `node tests/run.js` 的实际输出结果；
+3. 本轮未触及任何密钥且未覆盖历史存档。

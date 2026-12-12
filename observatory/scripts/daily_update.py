@@ -38,6 +38,7 @@ SECTORS_JSON = OBS_DIR / "data" / "sectors_bundle.json"
 ARENA_JSON = OBS_DIR / "data" / "arena_bundle.json"
 PORTAL_JSON = OBS_DIR / "data" / "portal_bundle.json"
 PORTAL_SNAPSHOT_JSON = OBS_DIR / "data" / "portal_snapshot.json"
+VIDEOS_DIGEST_JSON = OBS_DIR / "data" / "videos_digest.json"
 SHELL_HTML = SCRIPT_DIR / "app_shell.html"
 PORTAL_SHELL_HTML = SCRIPT_DIR / "portal_shell.html"
 OUT_ROOT_HTML = REPO_ROOT / "genggui.html"
@@ -570,8 +571,101 @@ def _merge_portal_brief(trade_date: str, brief, rb: dict):
     print(f"[apply-review] Updated portal bundle for {trade_date} -> {PORTAL_JSON}")
 
 
+def _merge_video_digest(trade_date: str, payload: dict, rb: dict):
+    """将每日最新对齐的视频提炼或显式 videoDigest 写入 videos_digest.json。"""
+    items = []
+    vd = payload.get("videoDigest")
+    if isinstance(vd, dict):
+        items.append(vd)
+    elif isinstance(vd, list):
+        items.extend(x for x in vd if isinstance(x, dict))
+
+    er = payload.get("eveningReview")
+    if isinstance(er, dict) and er.get("status") == "aligned" and er.get("bvid"):
+        bvid = str(er["bvid"]).strip()
+        if not any(str(x.get("bvid") or "").strip() == bvid for x in items):
+            gv = er.get("gengguiView") or {}
+            takeaways = []
+            for label, field in (
+                ("盘面定性", "regime"),
+                ("仓位要求", "positionCap"),
+                ("核心点位", "keyPoints"),
+                ("跨市场动向", "crossMarket"),
+            ):
+                val = str(gv.get(field) or "").strip()
+                if val:
+                    takeaways.append(f"{label} — {val}" if not val.startswith(label) else val)
+            diff = str(er.get("diffNote") or "").strip()
+            items.append({
+                "id": f"daily_{trade_date}_{bvid}",
+                "series": "daily",
+                "seriesLabel": "每日复盘",
+                "epNo": 0,
+                "date": trade_date,
+                "bvid": bvid,
+                "title": str(er.get("title") or "").strip(),
+                "duration": str(er.get("duration") or ""),
+                "url": f"https://www.bilibili.com/video/{bvid}",
+                "summary": str(gv.get("regime") or diff).strip(),
+                "takeaways": takeaways[:4],
+                "boardEvidence": [diff] if diff else [],
+                "pitfalls": [],
+            })
+
+    if not items:
+        return
+
+    if VIDEOS_DIGEST_JSON.exists():
+        digest = json.loads(VIDEOS_DIGEST_JSON.read_text(encoding="utf-8"))
+    else:
+        digest = {"version": "1.0", "updatedAt": "", "totalCount": 0, "seriesOverview": [], "episodes": []}
+
+    existing = list(digest.get("episodes") or [])
+    daily_list = [e for e in existing if e.get("series") == "daily"]
+    course_list = [e for e in existing if e.get("series") != "daily"]
+
+    for raw_item in items:
+        bvid = str(raw_item.get("bvid") or "").strip()
+        series = str(raw_item.get("series") or "daily").strip()
+        eid = str(raw_item.get("id") or f"{series}_{raw_item.get('date') or trade_date}_{bvid}").strip()
+        norm = {
+            "id": eid,
+            "series": series,
+            "seriesLabel": str(raw_item.get("seriesLabel") or ("每日复盘" if series == "daily" else series)),
+            "epNo": int(raw_item.get("epNo") or 0),
+            "date": str(raw_item.get("date") or trade_date),
+            "bvid": bvid,
+            "title": str(raw_item.get("title") or "").strip(),
+            "duration": str(raw_item.get("duration") or ""),
+            "url": str(raw_item.get("url") or (f"https://www.bilibili.com/video/{bvid}" if bvid else "")),
+            "summary": str(raw_item.get("summary") or "").strip(),
+            "takeaways": list(raw_item.get("takeaways") or [])[:4],
+            "boardEvidence": list(raw_item.get("boardEvidence") or [])[:2],
+            "pitfalls": list(raw_item.get("pitfalls") or [])[:2],
+        }
+        if series == "daily":
+            daily_list = [e for e in daily_list if e.get("id") != eid and (not bvid or e.get("bvid") != bvid)]
+            daily_list.append(norm)
+        else:
+            course_list = [e for e in course_list if e.get("id") != eid]
+            course_list.append(norm)
+
+    daily_list.sort(key=lambda x: str(x.get("date") or ""), reverse=True)
+    all_eps = daily_list + course_list
+    counts = {}
+    for ep in all_eps:
+        counts[ep.get("series")] = counts.get(ep.get("series"), 0) + 1
+    for ov in digest.get("seriesOverview") or []:
+        ov["count"] = counts.get(ov.get("key"), 0)
+    digest["episodes"] = all_eps
+    digest["totalCount"] = len(all_eps)
+    digest["updatedAt"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
+    VIDEOS_DIGEST_JSON.write_text(json.dumps(digest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
+    print(f"[apply-review] Updated {VIDEOS_DIGEST_JSON} ({len(all_eps)} episodes)")
+
+
 def apply_daily_review(review_json_path: str):
-    """将当日复盘提炼、三系统子 Agent 观点、多 Skill 对决决策与中枢简报合并入数据束。"""
+    """将当日复盘提炼、三系统子 Agent 观点、多 Skill 对决决策、视频精读与中枢简报合并入数据束。"""
     raw_text = pathlib.Path(review_json_path).read_text(encoding="utf-8")
     _assert_no_secrets(raw_text, review_json_path)
     payload = json.loads(raw_text)
@@ -587,9 +681,10 @@ def apply_daily_review(review_json_path: str):
             "arenaDecisions",
             "portalBrief",
             "portalPatch",
+            "videoDigest",
         )
     ):
-        raise ValueError("review payload must contain at least 'eveningReview', 'subagentOpinions', 'arenaDecisions', or 'portalBrief'")
+        raise ValueError("review payload must contain at least 'eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', or 'videoDigest'")
 
     if payload.get("marketPatch"):
         _merge_market_patch(payload["marketPatch"])
@@ -637,6 +732,7 @@ def apply_daily_review(review_json_path: str):
 
     REVIEWS_JSON.write_text(json.dumps(rb, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
     print(f"[apply-review] Merged review for {trade_date} into {REVIEWS_JSON}")
+    _merge_video_digest(trade_date, payload, rb)
     _merge_portal_brief(trade_date, payload.get("portalBrief") or payload.get("portalPatch"), rb)
     if "eveningReview" in payload and SECTORS_JSON.exists():
         try:
@@ -645,7 +741,7 @@ def apply_daily_review(review_json_path: str):
             print(f"[apply-review] WARN align_sectors_with_review failed: {exc}", file=sys.stderr)
 
 
-def build_portal_snapshot(market_obj: dict, reviews_obj: dict, sectors_obj: dict, arena_obj: dict, portal_obj: dict) -> dict:
+def build_portal_snapshot(market_obj: dict, reviews_obj: dict, sectors_obj: dict, arena_obj: dict, portal_obj: dict, videos_obj: dict = None) -> dict:
     """编译根目录 index.html PWA 所需的轻量中枢快照（约 20KB，离线秒开 + 在线热刷新）。"""
     index_order = [
         ("883421", "同花顺全A(沪深)"),
@@ -751,6 +847,28 @@ def build_portal_snapshot(market_obj: dict, reviews_obj: dict, sectors_obj: dict
         return out_p
 
     arena_mkts = arena_obj.get("markets") or {}
+    v_obj = videos_obj if isinstance(videos_obj, dict) else {}
+    v_eps = list(v_obj.get("episodes") or [])
+    def _compact_video(ep):
+        return {
+            "id": ep.get("id"),
+            "series": ep.get("series"),
+            "seriesLabel": ep.get("seriesLabel"),
+            "date": ep.get("date"),
+            "bvid": ep.get("bvid"),
+            "title": ep.get("title"),
+            "duration": ep.get("duration"),
+            "url": ep.get("url"),
+            "summary": ep.get("summary"),
+            "takeaways": list(ep.get("takeaways") or [])[:3],
+        }
+    latest_daily = [_compact_video(e) for e in v_eps if e.get("series") == "daily"][:4]
+    featured_courses = []
+    for sk in ("sys1", "sys2", "sys3", "train"):
+        matches = [e for e in v_eps if e.get("series") == sk]
+        if matches:
+            featured_courses.append(_compact_video(matches[-1]))
+
     return {
         "version": "1.0",
         "tradeDate": trade_date,
@@ -786,6 +904,13 @@ def build_portal_snapshot(market_obj: dict, reviews_obj: dict, sectors_obj: dict
             "cn": _compact_players((arena_mkts.get("cn") or {}).get("players")),
             "futures": _compact_players((arena_mkts.get("futures") or {}).get("players")),
         },
+        "videoDigests": {
+            "totalCount": v_obj.get("totalCount") or len(v_eps),
+            "updatedAt": v_obj.get("updatedAt") or "",
+            "seriesOverview": v_obj.get("seriesOverview") or [],
+            "latestDaily": latest_daily,
+            "featuredCourses": featured_courses,
+        },
     }
 
 
@@ -809,22 +934,29 @@ def build_pages():
         portal_raw = PORTAL_JSON.read_text(encoding="utf-8").strip()
     else:
         portal_raw = json.dumps({"version": "1.0", "managedBy": "Gemini Web Task (Carbon)"}, ensure_ascii=False)
+    if VIDEOS_DIGEST_JSON.exists():
+        videos_raw = VIDEOS_DIGEST_JSON.read_text(encoding="utf-8").strip()
+    else:
+        videos_raw = json.dumps({"version": "1.0", "totalCount": 0, "seriesOverview": [], "episodes": []}, ensure_ascii=False)
 
     _assert_no_secrets(market_raw, "market_bundle.json")
     _assert_no_secrets(reviews_raw, "reviews_bundle.json")
     _assert_no_secrets(sectors_raw, "sectors_bundle.json")
     _assert_no_secrets(arena_raw, "arena_bundle.json")
     _assert_no_secrets(portal_raw, "portal_bundle.json")
+    _assert_no_secrets(videos_raw, "videos_digest.json")
 
     assert "/*__MARKET_BUNDLE_SLOT__*/" in shell, "Missing MARKET_BUNDLE_SLOT in app_shell.html"
     assert "/*__REVIEWS_BUNDLE_SLOT__*/" in shell, "Missing REVIEWS_BUNDLE_SLOT in app_shell.html"
     assert "/*__SECTORS_BUNDLE_SLOT__*/" in shell, "Missing SECTORS_BUNDLE_SLOT in app_shell.html"
     assert "/*__ARENA_BUNDLE_SLOT__*/" in shell, "Missing ARENA_BUNDLE_SLOT in app_shell.html"
+    assert "/*__VIDEOS_DIGEST_SLOT__*/" in shell, "Missing VIDEOS_DIGEST_SLOT in app_shell.html"
 
     html_root = shell.replace("/*__MARKET_BUNDLE_SLOT__*/", f"    let MARKET_BUNDLE = {market_raw};")
     html_root = html_root.replace("/*__REVIEWS_BUNDLE_SLOT__*/", f"    let REVIEWS_BUNDLE = {reviews_raw};")
     html_root = html_root.replace("/*__SECTORS_BUNDLE_SLOT__*/", f"    let SECTORS_BUNDLE = {sectors_raw};")
     html_root = html_root.replace("/*__ARENA_BUNDLE_SLOT__*/", f"    let ARENA_BUNDLE = {arena_raw};")
+    html_root = html_root.replace("/*__VIDEOS_DIGEST_SLOT__*/", f"    let VIDEOS_DIGEST = {videos_raw.replace('</', '<\\/')};")
     OUT_ROOT_HTML.write_text(html_root, encoding="utf-8", newline="\n")
 
     html_sub = html_root.replace('href="assets/favicon.svg"', 'href="../assets/favicon.svg"')
@@ -846,6 +978,7 @@ def build_pages():
             json.loads(sectors_raw),
             json.loads(arena_raw),
             json.loads(portal_raw),
+            json.loads(videos_raw),
         )
         snap_compact = json.dumps(snap_obj, ensure_ascii=False, separators=(",", ":"))
         _assert_no_secrets(snap_compact, "portal_snapshot")

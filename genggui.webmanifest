@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone"],
   "orientation": "any",
-  "background_color": "#0B1120",
-  "theme_color": "#0B1120",
+  "background_color": "#101215",
+  "theme_color": "#15181C",
   "categories": ["finance", "productivity"],
   "icons": [
     {
@@ -77,8 +77,8 @@
       ]
     },
     {
-      "name": "系统参数 JSON",
-      "short_name": "参数 JSON",
+      "name": "策略规则书",
+      "short_name": "规则书",
       "url": "./genggui.html#skills",
       "icons": [
         {

@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta id="metaThemeColor" name="theme-color" content="#FFFFFF" />
+  <meta id="metaThemeColor" name="theme-color" content="#15181C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="烛台簿" />
-  <meta id="metaAppleStatus" name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta id="metaAppleStatus" name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no" />
   <title>烛台簿 · 趋势交易中枢</title>
   <meta name="description" content="烛台簿：期货与 A股双工作台、耿鬼趋势观测台、多 Skill 虚拟盘对决与 Avalon 以损定仓 PWA 中枢，由 Gemini Task 每日自动同步。" />
@@ -26,7 +26,7 @@
         if (isDark) {
           document.documentElement.classList.add('dark');
           var mt = document.getElementById('metaThemeColor');
-          if (mt) mt.setAttribute('content', '#0B1120');
+          if (mt) mt.setAttribute('content', '#0B0D10');
           var ms = document.getElementById('metaAppleStatus');
           if (ms) ms.setAttribute('content', 'black-translucent');
         }
@@ -36,75 +36,85 @@
   <style>
     :root {
       color-scheme: light;
-      --bg: #F8FAFC;
-      --surface-0: #FFFFFF;
-      --surface-1: #F1F5F9;
-      --surface-2: #E2E8F0;
-      --text-primary: #0F172A;
-      --text-secondary: #334155;
-      --text-muted: #475569;
-      --text-faint: #64748B;
-      --border-subtle: #E2E8F0;
-      --border-strong: #CBD5E1;
-      --accent: #0F766E;
-      --accent-ink: #0D5B52;
-      --accent-fg: #FFFFFF;
-      --accent-soft: #F0FDFA;
-      --accent-border: #99F6E4;
-      --up: #B91C1C;
-      --up-soft: #FEF2F2;
-      --up-border: #FECACA;
-      --down: #0F766E;
-      --down-soft: #F0FDFA;
-      --down-border: #99F6E4;
-      --warn: #92400E;
-      --warn-soft: #FFFBEB;
-      --warn-border: #FDE68A;
-      --chart-bg: #0F172A;
-      --chart-grid: rgba(241, 245, 249, 0.08);
-      --chart-axis: #94A3B8;
-      --chart-up: #EF4444;
-      --chart-down: #2DD4BF;
+      --bg: #F3F1EC;
+      --surface-0: #FCFBF8;
+      --surface-1: #EAE7DF;
+      --surface-2: #DDD9CE;
+      --text-primary: #15181C;
+      --text-secondary: #2F333B;
+      --text-muted: #52565F;
+      --text-faint: #555963;
+      --border-subtle: #DDD9CE;
+      --border-strong: #C4BFB2;
+      --accent: #0E5A4C;
+      --accent-ink: #0B493E;
+      --accent-fg: #FCFBF8;
+      --accent-soft: #E5F0ED;
+      --accent-border: #A8CEC5;
+      --up: #C22E24;
+      --up-soft: #FBECEB;
+      --up-border: #F2BBB7;
+      --down: #0F6A56;
+      --down-soft: #E5F2EE;
+      --down-border: #A9D4CA;
+      --warn: #9D5308;
+      --warn-soft: #FBF1E3;
+      --warn-border: #EAC593;
+      --cmd-bg: #15181C;
+      --cmd-surface: #22262D;
+      --cmd-border: #2E343D;
+      --cmd-text: #F5F3EE;
+      --cmd-muted: #A3A8B2;
+      --chart-bg: #15181C;
+      --chart-grid: rgba(234, 231, 223, 0.08);
+      --chart-axis: #A3A8B2;
+      --chart-up: #F16359;
+      --chart-down: #34C7A9;
       --chart-ma1: #F59E0B;
       --chart-ma2: #60A5FA;
-      --overlay-bg: rgba(15, 23, 42, 0.5);
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-      --shadow-md: 0 10px 25px -15px rgba(15, 23, 42, 0.22);
-      --radius: 12px;
+      --overlay-bg: rgba(16, 18, 21, 0.56);
+      --shadow-sm: 0 1px 2px rgba(21, 24, 28, 0.05);
+      --shadow-md: 0 10px 25px -15px rgba(21, 24, 28, 0.22);
+      --radius: 8px;
       --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
     .dark {
       color-scheme: dark;
-      --bg: #0B1120;
-      --surface-0: #111827;
-      --surface-1: #1E293B;
-      --surface-2: #334155;
-      --text-primary: #F1F5F9;
-      --text-secondary: #CBD5E1;
-      --text-muted: #94A3B8;
-      --text-faint: #64748B;
-      --border-subtle: #1E293B;
-      --border-strong: #334155;
-      --accent: #14B8A6;
-      --accent-ink: #2DD4BF;
-      --accent-fg: #042F2E;
-      --accent-soft: #042F2E;
-      --accent-border: #115E59;
-      --up: #F87171;
-      --up-soft: #450A0A;
-      --up-border: #7F1D1D;
-      --down: #2DD4BF;
-      --down-soft: #042F2E;
-      --down-border: #115E59;
-      --warn: #FBBF24;
-      --warn-soft: #451A03;
-      --warn-border: #78350F;
-      --chart-bg: #090E1A;
-      --chart-grid: rgba(148, 163, 184, 0.10);
-      --chart-axis: #94A3B8;
-      --overlay-bg: rgba(2, 6, 23, 0.72);
+      --bg: #101215;
+      --surface-0: #171A1F;
+      --surface-1: #1E2229;
+      --surface-2: #2B303A;
+      --text-primary: #F0EEE9;
+      --text-secondary: #D4D1C9;
+      --text-muted: #9BA1AD;
+      --text-faint: #8F96A3;
+      --border-subtle: #272B33;
+      --border-strong: #373D48;
+      --accent: #2EC4A6;
+      --accent-ink: #47D5B9;
+      --accent-fg: #091815;
+      --accent-soft: #102B26;
+      --accent-border: #1D594E;
+      --up: #F16359;
+      --up-soft: #3B1715;
+      --up-border: #782C27;
+      --down: #34C7A9;
+      --down-soft: #102B25;
+      --down-border: #1E5C4E;
+      --warn: #E8A63C;
+      --warn-soft: #36250B;
+      --warn-border: #704B15;
+      --cmd-bg: #0B0D10;
+      --cmd-surface: #171A20;
+      --cmd-border: #282D37;
+      --cmd-text: #F0EEE9;
+      --cmd-muted: #949BA7;
+      --chart-bg: #0D1014;
+      --chart-grid: rgba(155, 161, 173, 0.10);
+      --chart-axis: #9BA1AD;
+      --overlay-bg: rgba(5, 7, 10, 0.78);
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
       --shadow-md: 0 14px 30px -16px rgba(0, 0, 0, 0.65);
     }
@@ -175,8 +185,9 @@
     /* ===== Top App Header ================================================== */
     .app-header {
       position: sticky; top: 0; z-index: 40;
-      background-color: var(--surface-0);
-      border-bottom: 1px solid var(--border-subtle);
+      background-color: var(--cmd-bg);
+      color: var(--cmd-text);
+      border-bottom: 1px solid var(--cmd-border);
       padding-top: env(safe-area-inset-top);
     }
     .header-inner {
@@ -186,36 +197,35 @@
     }
     .brand {
       display: inline-flex; align-items: center; gap: 10px;
-      text-decoration: none; color: var(--text-primary);
+      text-decoration: none; color: var(--cmd-text);
       margin-right: 4px;
     }
     .brand-mark {
       width: 30px; height: 30px; border-radius: 8px;
       display: inline-grid; place-items: center;
-      background: #0F172A; border: 1px solid #1E293B; flex: none;
+      background: var(--cmd-surface); border: 1px solid var(--cmd-border); flex: none;
     }
     .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
-    .brand-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
-    .brand-sub { font-size: 11px; color: var(--text-muted); }
+    .brand-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; color: var(--cmd-text); }
+    .brand-sub { font-size: 11px; color: var(--cmd-muted); }
 
     .tab-bar {
       display: inline-flex; align-items: center; gap: 4px;
-      padding: 3px; border-radius: 10px;
-      background: var(--surface-1); border: 1px solid var(--border-subtle);
+      padding: 3px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--cmd-border);
     }
     .tab-btn {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 12px; border: 1px solid transparent; border-radius: 7px;
-      background: transparent; color: var(--text-muted);
+      padding: 6px 12px; border: 1px solid transparent; border-radius: 6px;
+      background: transparent; color: var(--cmd-muted);
       font-family: inherit; font-size: 13px; font-weight: 500;
       cursor: pointer; white-space: nowrap;
       transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
     }
-    .tab-btn:hover { color: var(--text-primary); }
+    .tab-btn:hover { color: var(--cmd-text); }
     .tab-btn.is-active {
-      background: var(--surface-0); color: var(--accent-ink);
-      border-color: var(--border-subtle); font-weight: 600;
-      box-shadow: var(--shadow-sm);
+      background: var(--accent); color: var(--accent-fg);
+      border-color: var(--accent); font-weight: 600;
     }
 
     .header-actions {
@@ -224,16 +234,16 @@
     .status-pill {
       display: inline-flex; align-items: center; gap: 6px;
       padding: 4px 10px; border-radius: 999px;
-      background: var(--surface-1); border: 1px solid var(--border-subtle);
-      color: var(--text-muted); font-size: 12px; font-family: var(--font-mono);
+      background: var(--cmd-surface); border: 1px solid var(--cmd-border);
+      color: var(--cmd-text); font-size: 12px; font-family: var(--font-mono);
     }
     .status-dot {
-      width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+      width: 7px; height: 7px; border-radius: 50%; background: #2EC4A6;
     }
 
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 7px 12px; border-radius: 8px;
+      padding: 7px 12px; border-radius: 7px;
       border: 1px solid var(--border-strong); background: var(--surface-0);
       color: var(--text-primary); font-family: inherit; font-size: 13px; font-weight: 500;
       text-decoration: none; cursor: pointer; white-space: nowrap;
@@ -248,6 +258,23 @@
     .btn-primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
     .btn-soft {
       background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-ink); font-weight: 600;
+    }
+    .app-header .btn {
+      background: var(--cmd-surface);
+      border-color: var(--cmd-border);
+      color: var(--cmd-text);
+    }
+    .app-header .btn:hover {
+      background: #2C313A;
+      border-color: #3E4552;
+    }
+    .app-header .btn-soft {
+      background: rgba(46, 196, 166, 0.14);
+      border-color: rgba(46, 196, 166, 0.42);
+      color: #6CE5CD;
+    }
+    .app-header .btn-soft:hover {
+      background: rgba(46, 196, 166, 0.22);
     }
     .btn-sm { padding: 5px 10px; font-size: 12.5px; }
 
@@ -353,6 +380,12 @@
       background: var(--surface-0); color: var(--accent-ink);
       border-color: var(--border-subtle); font-weight: 600; box-shadow: var(--shadow-sm);
     }
+    .chart-box .seg-btn { color: #B4B9C3; }
+    .chart-box .seg-btn:hover { color: #F5F3EE; }
+    .chart-box .seg-btn.is-active {
+      background: var(--accent); color: var(--accent-fg);
+      border-color: var(--accent); box-shadow: none;
+    }
     .pulse-grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px;
     }
@@ -449,6 +482,34 @@
     .arena-ret { font-size: 14px; font-weight: 700; }
     .arena-dd { font-size: 11.5px; color: var(--text-faint); }
 
+    /* ===== Video Digest Grid =============================================== */
+    .vd-portal-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    }
+    @media (max-width: 860px) { .vd-portal-grid { grid-template-columns: 1fr; } }
+    .vd-portal-item {
+      display: flex; flex-direction: column; gap: 7px;
+      padding: 12px 14px; border-radius: 8px;
+      background: var(--surface-1); border: 1px solid var(--border-subtle);
+    }
+    .vd-portal-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .vd-portal-title {
+      font-size: 14px; font-weight: 600; color: var(--text-primary); line-height: 1.4;
+    }
+    .vd-portal-summary {
+      font-size: 13px; color: var(--text-secondary); line-height: 1.55; margin: 0;
+    }
+    .vd-portal-takeaway {
+      font-size: 12px; color: var(--text-muted); line-height: 1.5; margin: 0;
+    }
+    .vd-portal-foot {
+      margin-top: auto; padding-top: 4px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      font-size: 12px;
+    }
+
     /* ===== Checklist & Scratchpad ========================================== */
     .two-col {
       display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
@@ -517,7 +578,7 @@
     .ctrl-bar {
       display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
       padding: 9px 12px; border-radius: 9px;
-      background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(21, 24, 28, 0.88); border: 1px solid rgba(163, 168, 178, 0.24);
     }
     .scrub-wrap { flex: 1; min-width: 150px; display: flex; align-items: center; gap: 10px; }
     input[type="range"] {
@@ -542,7 +603,7 @@
     .proof-box span { font-size: 13px; color: var(--text-muted); }
 
     /* ===== Guide Tab ======================================================= */
-    .table-scroll { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: 10px; }
+    .table-scroll { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 2px; background: var(--surface-0); }
     .spec-table { width: 100%; border-collapse: collapse; min-width: 560px; font-size: 13.5px; }
     .spec-table th {
       text-align: left; font-size: 12px; color: var(--text-faint); font-weight: 600;
@@ -552,8 +613,8 @@
     .spec-table tr:last-child td { border-bottom: 0; }
     .code-cmd {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 11px 14px; border-radius: 9px; background: #0F172A; color: #E2E8F0;
-      font-family: var(--font-mono); font-size: 13px; border: 1px solid #1E293B;
+      padding: 11px 14px; border-radius: 8px; background: #15181C; color: #F5F3EE;
+      font-family: var(--font-mono); font-size: 13px; border: 1px solid #2E343D;
     }
     kbd {
       font-family: var(--font-mono); font-size: 11.5px; padding: 2px 6px; border-radius: 5px;
@@ -580,9 +641,9 @@
     }
     .toast {
       position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 70;
-      transform: translateX(-50%); background: #0F172A; color: #F8FAFC;
+      transform: translateX(-50%); background: #15181C; color: #F5F3EE;
       padding: 9px 15px; border-radius: 999px; font-size: 13px; font-weight: 500;
-      border: 1px solid #334155; box-shadow: var(--shadow-md);
+      border: 1px solid #2E343D; box-shadow: var(--shadow-md);
       pointer-events: none;
     }
     @media (max-width: 820px) {
@@ -710,7 +771,8 @@
             <div class="desk-actions">
               <a class="btn btn-primary" href="genggui.html#dashboard">今日盘面</a>
               <a class="btn btn-soft" href="genggui.html#arena">Skill 对决</a>
-              <a class="btn btn-sm" href="genggui.html#skills">参数 JSON</a>
+              <a class="btn btn-sm" href="genggui.html#sectionVideoDigest">视频精读</a>
+              <a class="btn btn-sm" href="genggui.html#skills">策略规则书</a>
               <a class="btn btn-sm" href="genggui.html#ledger">台账</a>
             </div>
           </article>
@@ -766,6 +828,18 @@
         </div>
       </div>
 
+      <div class="surface-card" id="sectionPortalVideoDigest">
+        <div class="panel-head">
+          <div>
+            <h2>耿鬼视频精读 · 每日复盘与体系课</h2>
+            <div class="panel-meta" id="portalVideoDigestMeta">已收录 -- 期，点击条目可直达观测台全集精读或 B 站原片</div>
+          </div>
+          <a class="btn btn-sm btn-soft" href="genggui.html#sectionVideoDigest">进入全集精读库 →</a>
+        </div>
+        <div class="filter-row" id="portalVideoSeriesLinks"></div>
+        <div class="vd-portal-grid" id="portalVideoDigestList"></div>
+      </div>
+
       <div class="two-col">
         <div class="surface-card">
           <div class="panel-head">
@@ -794,20 +868,19 @@
 
     <!-- ==================== VIEW 2: TOOLS ==================== -->
     <section id="viewTools" class="view-stack hidden" aria-label="仓位与成本计算器">
-      <div class="surface-card">
-        <div class="panel-head">
-          <div>
-            <h1>开仓前先算清楚</h1>
-            <div class="panel-meta">输入自动保存在本地设备，包含 Avalon 3.0 以损定仓、期货 ATR 风险预算与往返摩擦成本表。</div>
-          </div>
+      <div class="panel-head" style="margin-bottom:0;">
+        <div>
+          <h1>开仓前先算清楚</h1>
+          <div class="panel-meta">输入自动保存在本地设备，包含 Avalon 3.0 以损定仓、期货 ATR 风险预算与往返摩擦成本表。</div>
         </div>
+      </div>
 
-        <div class="calc-grid">
+      <div class="calc-grid">
           <!-- Avalon 3.0 以损定仓 -->
-          <div class="surface-card" style="box-shadow:none;">
+          <div class="surface-card">
             <div class="panel-head">
               <div>
-                <h3>Avalon 3.0 以损定仓</h3>
+                <h2 style="font-size:15px;font-weight:700;margin:0;">Avalon 3.0 以损定仓</h2>
                 <div class="panel-meta">按总权益 1%–2% 风险预算反推整手，严防波动率税</div>
               </div>
             </div>
@@ -842,10 +915,10 @@
           </div>
 
           <!-- ATR 风险预算 -->
-          <div class="surface-card" style="box-shadow:none;">
+          <div class="surface-card">
             <div class="panel-head">
               <div>
-                <h3>期货 ATR 风险预算</h3>
+                <h2 style="font-size:15px;font-weight:700;margin:0;">期货 ATR 风险预算</h2>
                 <div class="panel-meta">手数 = ⌊权益 × 单笔风险% ÷ (ATR倍数 × ATR × 乘数)⌋</div>
               </div>
             </div>
@@ -873,10 +946,10 @@
           </div>
 
           <!-- 成本敏感性 -->
-          <div class="surface-card" style="box-shadow:none;">
+          <div class="surface-card">
             <div class="panel-head">
               <div>
-                <h3>往返成本与滑点敏感性</h3>
+                <h2 style="font-size:15px;font-weight:700;margin:0;">往返成本与滑点敏感性</h2>
                 <div class="panel-meta">往返摩擦 = 双边费用 + 双边滑点（A股含 0.05% 卖出印花税）</div>
               </div>
             </div>
@@ -904,7 +977,6 @@
               </table>
             </div>
           </div>
-        </div>
       </div>
     </section>
 
@@ -927,13 +999,13 @@
           <div class="readout-bar" id="readout" aria-live="polite"></div>
           <canvas id="chart" role="img" aria-label="交互式 K 线回放图：支持拖动进度条与切换真实/示例数据"></canvas>
           <div class="ctrl-bar" style="margin-top:10px;">
-            <button class="btn btn-sm" id="play" type="button" aria-label="从头重放" style="background:#1E293B;color:#F8FAFC;border-color:#334155;">▶</button>
+            <button class="btn btn-sm" id="play" type="button" aria-label="从头重放" style="background:#22262D;color:#F5F3EE;border-color:#2E343D;">▶</button>
             <div class="scrub-wrap">
               <label for="scrub" class="sr-only">回放进度</label>
               <input id="scrub" type="range" min="0" max="1" step="1" value="1" aria-label="回放进度，逐根推进 K 线" />
               <span class="mono" id="scrubDate" style="min-width:86px;text-align:right;font-size:12px;"></span>
             </div>
-            <div class="seg-bar" role="group" aria-label="驱动模式演示" style="background:#0F172A;border-color:#334155;">
+            <div class="seg-bar" role="group" aria-label="驱动模式演示" style="background:#101215;border-color:#2E343D;">
               <button class="seg-btn is-active" type="button" id="drvManual" aria-pressed="true">手动复盘</button>
               <button class="seg-btn" type="button" id="drvAuto" aria-pressed="false">策略回测</button>
             </div>
@@ -990,6 +1062,18 @@
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div class="surface-card" id="sectionPortalVideoDigest">
+        <div class="panel-head">
+          <div>
+            <h2>耿鬼视频精读 · 每日复盘与体系课</h2>
+            <div class="panel-meta" id="portalVideoDigestMeta">已收录 -- 期，点击条目可直达观测台全集精读或 B 站原片</div>
+          </div>
+          <a class="btn btn-sm btn-soft" href="genggui.html#sectionVideoDigest">进入全集精读库 →</a>
+        </div>
+        <div class="filter-row" id="portalVideoSeriesLinks"></div>
+        <div class="vd-portal-grid" id="portalVideoDigestList"></div>
       </div>
 
       <div class="two-col">
@@ -1084,7 +1168,7 @@
       "use strict";
 
       if (typeof PORTAL_SNAPSHOT === "undefined" || !PORTAL_SNAPSHOT) {
-        window.PORTAL_SNAPSHOT = { tradeDate: "", updatedAt: "", portal: {}, indices: [], futuresSnap: [], replayReal: {}, gate: {}, sectors: {}, arena: {} };
+        window.PORTAL_SNAPSHOT = { tradeDate: "", updatedAt: "", portal: {}, indices: [], futuresSnap: [], replayReal: {}, gate: {}, sectors: {}, arena: {}, videoDigests: { totalCount: 0, seriesOverview: [], latestDaily: [], featuredCourses: [] } };
       }
 
       const PWA_SW_PATH = "sw-genggui.js";
@@ -1120,7 +1204,7 @@
       function safeHref(url) {
         const s = String(url || "").trim();
         if (!s) return "#hub";
-        if (s.startsWith("#") || /^[a-zA-Z0-9_./-]+\.html(?:#[a-zA-Z0-9_-]+)?$/.test(s)) return s;
+        if (s.startsWith("#") || /^[a-zA-Z0-9_./-]+\.html(?:#[a-zA-Z0-9_:-]+)?$/.test(s)) return s;
         if (/^https:\/\/[^\s]+$/i.test(s)) return s;
         return "#hub";
       }
@@ -1174,9 +1258,9 @@
         root.classList.toggle("dark", nextDark);
         try { localStorage.setItem("ledger-theme", nextDark ? "dark" : "light"); } catch (_) {}
         const mt = document.getElementById("metaThemeColor");
-        if (mt) mt.setAttribute("content", nextDark ? "#0B1120" : "#FFFFFF");
+        if (mt) mt.setAttribute("content", nextDark ? "#0B0D10" : "#15181C");
         const ms = document.getElementById("metaAppleStatus");
-        if (ms) ms.setAttribute("content", nextDark ? "black-translucent" : "default");
+        if (ms) ms.setAttribute("content", "black-translucent");
       }
 
       function switchTab(tab) {
@@ -1842,7 +1926,7 @@
           const b = bars[i];
           const x = xOf(i);
           const up = b.c >= b.o;
-          const col = up ? "#EF4444" : "#2DD4BF";
+          const col = up ? "#F16359" : "#34C7A9";
           ctx.strokeStyle = col;
           ctx.fillStyle = col;
           ctx.lineWidth = 1;
@@ -1875,14 +1959,14 @@
           const x1 = xOf(tr.entryIdx), y1 = yOf(tr.entryFill);
           const x2 = xOf(tr.exitIdx), y2 = yOf(tr.exitFill);
           const won = tr.exitFill >= tr.entryFill;
-          ctx.strokeStyle = won ? "rgba(239,68,68,.9)" : "rgba(45,212,191,.9)";
+          ctx.strokeStyle = won ? "rgba(241,99,89,.9)" : "rgba(52,199,169,.9)";
           ctx.lineWidth = 1.4;
           ctx.setLineDash([4, 3]);
           ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
           ctx.setLineDash([]);
           ctx.fillStyle = "#F59E0B";
           ctx.beginPath(); ctx.arc(x1, y1, 3, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = won ? "#EF4444" : "#2DD4BF";
+          ctx.fillStyle = won ? "#F16359" : "#34C7A9";
           ctx.beginPath(); ctx.arc(x2, y2, 3, 0, Math.PI * 2); ctx.fill();
         }
 
@@ -2107,11 +2191,70 @@
           .catch(() => {});
       }
 
+      function renderVideoDigests() {
+        const vd = (PORTAL_SNAPSHOT && PORTAL_SNAPSHOT.videoDigests) || {};
+        const total = Number(vd.totalCount || 0);
+        const metaEl = document.getElementById("portalVideoDigestMeta");
+        if (metaEl) {
+          metaEl.textContent = total > 0
+            ? "已收录 " + total + " 期（含每日收盘复盘、1.0/2.0/3.0 体系课与 5 期实战盲训）"
+            : "视频精读索引待同步，进入观测台可查看完整拆解";
+        }
+
+        const seriesBox = document.getElementById("portalVideoSeriesLinks");
+        const overview = Array.isArray(vd.seriesOverview) ? vd.seriesOverview : [];
+        if (seriesBox) {
+          seriesBox.innerHTML = overview.map((s) => {
+            const href = "genggui.html#sectionVideoDigest:" + encodeURIComponent(s.key || "daily");
+            return '<a class="pill-btn" style="text-decoration:none;" href="' + escHtml(href) + '">' + escHtml(s.label || s.key) + " (" + Number(s.count || 0) + ")</a>";
+          }).join("");
+        }
+
+        const listEl = document.getElementById("portalVideoDigestList");
+        if (!listEl) return;
+        const daily = Array.isArray(vd.latestDaily) ? vd.latestDaily : [];
+        const courses = Array.isArray(vd.featuredCourses) ? vd.featuredCourses : [];
+        const picked = [];
+        const seen = new Set();
+        daily.slice(0, 2).concat(courses.slice(0, 2)).concat(daily.slice(2, 4)).forEach((ep) => {
+          if (!ep || !ep.id || seen.has(ep.id) || picked.length >= 4) return;
+          seen.add(ep.id);
+          picked.push(ep);
+        });
+
+        if (!picked.length) {
+          listEl.innerHTML = '<div style="font-size:13px;color:var(--text-muted);">暂未同步视频精读摘要，点击右上角进入观测台全集库查看。</div>';
+          return;
+        }
+
+        listEl.innerHTML = picked.map((ep) => {
+          const bUrl = safeHref(ep.url || (ep.bvid ? "https://www.bilibili.com/video/" + ep.bvid : ""));
+          const obsHref = "genggui.html#sectionVideoDigest:" + encodeURIComponent(ep.series || "daily");
+          const tk = Array.isArray(ep.takeaways) && ep.takeaways.length ? ep.takeaways[0] : "";
+          return (
+            '<article class="vd-portal-item">' +
+              '<div class="vd-portal-top">' +
+                '<span class="chip chip-neutral">' + escHtml(ep.seriesLabel || ep.series || "精读") + "</span>" +
+                '<span class="mono" style="font-size:11.5px;color:var(--text-faint);">' + escHtml(ep.date || "") + (ep.duration ? " · " + escHtml(ep.duration) : "") + "</span>" +
+              "</div>" +
+              '<div class="vd-portal-title">' + escHtml(ep.title || "") + "</div>" +
+              '<p class="vd-portal-summary">' + escHtml(ep.summary || "") + "</p>" +
+              (tk ? '<p class="vd-portal-takeaway">要点：' + escHtml(tk) + "</p>" : "") +
+              '<div class="vd-portal-foot">' +
+                '<a href="' + escHtml(obsHref) + '">观测台全文 →</a>' +
+                '<a href="' + escHtml(bUrl) + '" target="_blank" rel="noopener">B站 ' + escHtml(ep.bvid || "原片") + " ↗</a>" +
+              "</div>" +
+            "</article>"
+          );
+        }).join("");
+      }
+
       function renderAll() {
         renderHubBrief();
         renderMarketPulse();
         renderRadar();
         renderArena();
+        renderVideoDigests();
         renderChecklist();
         renderGuide();
         if (state.activeTab === "replay") drawChart();
