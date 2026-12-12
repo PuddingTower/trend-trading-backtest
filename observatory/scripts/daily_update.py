@@ -37,6 +37,7 @@ REVIEWS_JSON = OBS_DIR / "data" / "reviews_bundle.json"
 SECTORS_JSON = OBS_DIR / "data" / "sectors_bundle.json"
 ARENA_JSON = OBS_DIR / "data" / "arena_bundle.json"
 PORTAL_JSON = OBS_DIR / "data" / "portal_bundle.json"
+PORTAL_SNAPSHOT_JSON = OBS_DIR / "data" / "portal_snapshot.json"
 SHELL_HTML = SCRIPT_DIR / "app_shell.html"
 PORTAL_SHELL_HTML = SCRIPT_DIR / "portal_shell.html"
 OUT_ROOT_HTML = REPO_ROOT / "genggui.html"
@@ -846,11 +847,13 @@ def build_pages():
             json.loads(arena_raw),
             json.loads(portal_raw),
         )
-        snap_raw = json.dumps(snap_obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-        _assert_no_secrets(snap_raw, "portal_snapshot")
+        snap_compact = json.dumps(snap_obj, ensure_ascii=False, separators=(",", ":"))
+        _assert_no_secrets(snap_compact, "portal_snapshot")
+        PORTAL_SNAPSHOT_JSON.write_text(snap_compact, encoding="utf-8", newline="\n")
+        snap_raw = snap_compact.replace("</", "<\\/")
         portal_html = pshell.replace("/*__PORTAL_SNAPSHOT_SLOT__*/", f"    let PORTAL_SNAPSHOT = {snap_raw};")
         OUT_INDEX_HTML.write_text(portal_html, encoding="utf-8", newline="\n")
-        print(f"[build] Built {OUT_INDEX_HTML} ({OUT_INDEX_HTML.stat().st_size} bytes)")
+        print(f"[build] Built {OUT_INDEX_HTML} ({OUT_INDEX_HTML.stat().st_size} bytes) & {PORTAL_SNAPSHOT_JSON} ({PORTAL_SNAPSHOT_JSON.stat().st_size} bytes)")
 
 
 def main():

@@ -1368,13 +1368,18 @@
           tbody.innerHTML = filtered.map((x) => {
             const up = Number(x.chgPct) >= 0;
             const sigCls = x.signal === "S" ? "chip-down" : (x.signal === "PRE_B" ? "chip-warn" : "chip-up");
+            const isStar = String(x.code || "").startsWith("688") || String(x.boardLabel || "").includes("科创");
+            const stopVal = x.stopPrice != null ? Number(x.stopPrice).toFixed(2) : "";
+            const avalonBtn = (x.signal !== "S" && x.close && x.stopPrice != null && Number(x.stopPrice) < Number(x.close))
+              ? ' <button class="code-copy" type="button" data-avalon-stock="' + escHtml(x.code) + '" data-av-entry="' + Number(x.close).toFixed(2) + '" data-av-stop="' + stopVal + '" data-av-board="' + (isStar ? "star" : "main") + '" title="带入 Avalon 3.0 以损定仓">定仓</button>'
+              : "";
             return (
               '<tr>' +
-                '<td><button class="code-copy" type="button" data-copy="' + escHtml(x.code) + '" title="点击复制代码到工作台">' + escHtml(x.code) + '</button></td>' +
+                '<td><button class="code-copy" type="button" data-copy="' + escHtml(x.code) + '" title="点击复制代码到工作台">' + escHtml(x.code) + '</button>' + avalonBtn + '</td>' +
                 '<td><b>' + escHtml(x.name) + '</b><br><span style="font-size:11.5px;color:var(--text-faint);">' + escHtml(x.sectorName || "") + '</span></td>' +
                 '<td><span class="chip ' + sigCls + '">' + escHtml(x.signalLabel || x.signal) + '</span></td>' +
                 '<td class="mono">' + Number(x.close || 0).toFixed(2) + ' <span class="' + (up ? "up-val" : "down-val") + '" style="font-size:11.5px;">' + fmtChg(x.chgPct) + '</span></td>' +
-                '<td class="mono">' + (x.stopPrice != null ? Number(x.stopPrice).toFixed(2) : "--") + '</td>' +
+                '<td class="mono">' + (stopVal || "--") + '</td>' +
               '</tr>'
             );
           }).join("");
@@ -1961,22 +1966,30 @@
         const prevUpdated = (PORTAL_SNAPSHOT && PORTAL_SNAPSHOT.updatedAt) || "";
         try {
           const bust = Date.now();
-          const [pRes, mRes, rRes, sRes, aRes] = await Promise.all([
-            fetch(DATA_BASE_PATH + "/portal_bundle.json?t=" + bust, { cache: "no-store" }),
-            fetch(DATA_BASE_PATH + "/market_bundle.json?t=" + bust, { cache: "no-store" }),
-            fetch(DATA_BASE_PATH + "/reviews_bundle.json?t=" + bust, { cache: "no-store" }),
-            fetch(DATA_BASE_PATH + "/sectors_bundle.json?t=" + bust, { cache: "no-store" }).catch(() => null),
-            fetch(DATA_BASE_PATH + "/arena_bundle.json?t=" + bust, { cache: "no-store" }).catch(() => null)
-          ]);
-          if (!pRes.ok || !mRes.ok || !rRes.ok) throw new Error("fetch-failed");
-          const [pJson, mJson, rJson, sJson, aJson] = await Promise.all([
-            pRes.json(),
-            mRes.json(),
-            rRes.json(),
-            (sRes && sRes.ok) ? sRes.json() : Promise.resolve(null),
-            (aRes && aRes.ok) ? aRes.json() : Promise.resolve(null)
-          ]);
-          mergeLiveDataIntoSnapshot(pJson, mJson, rJson, sJson, aJson);
+          const snapRes = await fetch(DATA_BASE_PATH + "/portal_snapshot.json?t=" + bust, { cache: "no-store" }).catch(() => null);
+          if (snapRes && snapRes.ok) {
+            const snapJson = await snapRes.json();
+            if (snapJson && snapJson.portal && Array.isArray(snapJson.indices)) {
+              PORTAL_SNAPSHOT = snapJson;
+            }
+          } else {
+            const [pRes, mRes, rRes, sRes, aRes] = await Promise.all([
+              fetch(DATA_BASE_PATH + "/portal_bundle.json?t=" + bust, { cache: "no-store" }),
+              fetch(DATA_BASE_PATH + "/market_bundle.json?t=" + bust, { cache: "no-store" }),
+              fetch(DATA_BASE_PATH + "/reviews_bundle.json?t=" + bust, { cache: "no-store" }),
+              fetch(DATA_BASE_PATH + "/sectors_bundle.json?t=" + bust, { cache: "no-store" }).catch(() => null),
+              fetch(DATA_BASE_PATH + "/arena_bundle.json?t=" + bust, { cache: "no-store" }).catch(() => null)
+            ]);
+            if (!pRes.ok || !mRes.ok || !rRes.ok) throw new Error("fetch-failed");
+            const [pJson, mJson, rJson, sJson, aJson] = await Promise.all([
+              pRes.json(),
+              mRes.json(),
+              rRes.json(),
+              (sRes && sRes.ok) ? sRes.json() : Promise.resolve(null),
+              (aRes && aRes.ok) ? aRes.json() : Promise.resolve(null)
+            ]);
+            mergeLiveDataIntoSnapshot(pJson, mJson, rJson, sJson, aJson);
+          }
           state.lastRefreshTs = Date.now();
           renderAll();
           if (pwaSwReg) pwaSwReg.update().catch(() => {});
@@ -2157,6 +2170,18 @@
         });
 
         document.body.addEventListener("click", (ev) => {
+          const avBtn = ev.target.closest("[data-avalon-stock]");
+          if (avBtn) {
+            const board = avBtn.dataset.avBoard === "star" ? "star" : "main";
+            state.avMode = board;
+            document.getElementById("avEntry").value = avBtn.dataset.avEntry || "";
+            document.getElementById("avStop").value = avBtn.dataset.avStop || "";
+            calcAvalon();
+            persistCalcInputs();
+            switchTab("tools");
+            showToast("已将 " + avBtn.dataset.avalonStock + " 带入 Avalon 3.0 以损定仓");
+            return;
+          }
           const cp = ev.target.closest("[data-copy]");
           if (cp) {
             copyText(cp.dataset.copy, "已复制代码 " + cp.dataset.copy + "，可直接粘贴到工作台");
@@ -2265,6 +2290,7 @@
           copyText("python start.py", "已复制启动命令: python start.py");
         });
 
+        window.addEventListener("hashchange", applyInitialHash);
         window.addEventListener("resize", () => { if (state.activeTab === "replay") drawChart(); }, { passive: true });
         document.addEventListener("visibilitychange", () => {
           if (document.visibilityState === "visible" && Date.now() - state.lastRefreshTs > 180000) {

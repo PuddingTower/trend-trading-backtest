@@ -260,8 +260,13 @@ test('在线契约 8：根目录 index.html 中枢 PWA 清单、图标、统一 
   assert.ok(indexHtml.includes('href="assets/pwa/ledger-icon-167.png"'), 'index.html 缺少 167x167 iPad Pro icon');
   assert.ok(indexHtml.includes('sw-genggui.js'), 'index.html 未接线统一 Service Worker sw-genggui.js');
   assert.ok(indexHtml.includes('let PORTAL_SNAPSHOT ='), 'index.html 必须静态注入 let PORTAL_SNAPSHOT 支持离线秒开');
+  assert.ok(indexHtml.includes('portal_snapshot.json'), 'index.html 热刷新必须优先请求轻量 portal_snapshot.json');
+  assert.ok(indexHtml.includes('hashchange'), 'index.html 必须监听 hashchange 兼容前进/后退切页');
+  assert.ok(indexHtml.includes('data-avalon-stock'), 'index.html 信号雷达需支持一键带入 Avalon 3.0 以损定仓');
 
   assert.ok(sw.includes('portal_bundle.json'), 'sw-genggui.js 必须纳入 portal_bundle.json 的预缓存与 Network-First 策略');
+  assert.ok(sw.includes('portal_snapshot.json'), 'sw-genggui.js 必须纳入 portal_snapshot.json 的预缓存与 Network-First 策略');
+  assert.ok(fs.existsSync(path.join(root, 'observatory', 'data', 'portal_snapshot.json')), '缺少 observatory/data/portal_snapshot.json');
   assert.ok(sw.includes('manifest.webmanifest'), 'sw-genggui.js 必须纳入 manifest.webmanifest');
 
   for (const wb of ['futures.html', 'ashare.html']) {
