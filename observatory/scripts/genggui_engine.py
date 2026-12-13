@@ -679,79 +679,170 @@ def cmd_backtest(args: argparse.Namespace) -> dict:
    fee = float(args.fee_bps) / 10000.0
    allow_short = (args.system == "3.0") and (args.direction in ("both", "short"))
    allow_long = args.direction in ("both", "long")
+   exec_mode = getattr(args, "exec_mode", "stop_order")
+   t1_lock = bool(getattr(args, "t1", False)) or (args.direction == "long" and not allow_short)
 
    equity = 1.0
    peak = 1.0
    max_dd = 0.0
    pos = 0
    entry_px = 0.0
+   entry_idx = -1
+   stop_px = 0.0
    active_w = base_slot_w
    trades = []
+   false_breakouts = 0
+   t1_trapped = 0
 
+   opn = df["open"].astype(float).values
    close = df["close"].astype(float).values
    high = df["high"].astype(float).values
    low = df["low"].astype(float).values
    dates = df["date"].astype(str).tolist()
    ma_major = pd.Series(close).rolling(120, min_periods=40).mean().values
 
+   # Pending next-open signal from i-1 close (used in next_open mode or T+1 delayed exit)
+   pending_exit_next_open = False
+   pending_entry_next_open = 0  # +1 long, -1 short
+
    for i in range(n_box + 1, len(df)):
+       # Strictly prior to bar i (known at EOD i-1)
        h_box = float(np.max(high[i - n_box : i]))
        l_box = float(np.min(low[i - n_box : i]))
-       c_prev = close[i - 1]
-       c_cur = close[i]
+       o_cur, h_cur, l_cur, c_cur = float(opn[i]), float(high[i]), float(low[i]), float(close[i])
+       c_prev = float(close[i - 1])
+       major_ok_prev = True if args.system == "3.0" else (not np.isnan(ma_major[i - 1]) and c_prev > ma_major[i - 1])
 
+       # Step 1: Exits on existing position (respecting T+1: entry_idx < i)
+       exited_today = False
+       if pos != 0 and ((not t1_lock) or entry_idx < i):
+           exit_px = None
+           if pending_exit_next_open:
+               exit_px = o_cur
+               pending_exit_next_open = False
+           elif exec_mode == "stop_order":
+               if pos == 1 and l_cur <= stop_px:
+                   exit_px = min(o_cur, stop_px)
+               elif pos == -1 and h_cur >= stop_px:
+                   exit_px = max(o_cur, stop_px)
+           if exit_px is not None:
+               # Mark overnight / intraday move from c_prev to exit_px
+               bar_ret = pos * ((exit_px - c_prev) / max(c_prev, 1e-6))
+               equity *= (1.0 + active_w * bar_ret) * (1.0 - active_w * fee)
+               trade_ret = pos * ((exit_px - entry_px) / max(entry_px, 1e-6)) - 2 * fee
+               trades.append({
+                   "side": "LONG" if pos == 1 else "SHORT",
+                   "entry_date": dates[entry_idx],
+                   "exit_date": dates[i],
+                   "exit_idx": i,
+                   "entry_price": round(entry_px, 4),
+                   "exit_price": round(exit_px, 4),
+                   "position_weight_pct": round(active_w * 100.0, 2),
+                   "ret_pct": round(trade_ret * 100, 2),
+               })
+               pos = 0
+               entry_px = 0.0
+               stop_px = 0.0
+               exited_today = True
+
+       # Step 2: Entries from pre-placed T-1 orders (zero lookahead into bar i close!)
+       entered_today = False
+       if pos == 0:
+           fill_dir = 0
+           fill_px = 0.0
+           if exec_mode == "stop_order":
+               if allow_long and major_ok_prev and (h_cur > h_box or o_cur > h_box):
+                   fill_dir = 1
+                   fill_px = max(o_cur, h_box)
+                   if c_cur <= h_box:
+                       false_breakouts += 1
+               elif allow_short and (l_cur < l_box or o_cur < l_box):
+                   fill_dir = -1
+                   fill_px = min(o_cur, l_box)
+                   if c_cur >= l_box:
+                       false_breakouts += 1
+           else:
+               if pending_entry_next_open == 1 and allow_long:
+                   fill_dir = 1
+                   fill_px = o_cur
+               elif pending_entry_next_open == -1 and allow_short:
+                   fill_dir = -1
+                   fill_px = o_cur
+               pending_entry_next_open = 0
+
+           if fill_dir != 0 and fill_px > 0:
+               pos = fill_dir
+               entry_px = fill_px
+               entry_idx = i
+               box_w = (h_box - l_box) / max(l_box, 1e-6)
+               if fill_dir == 1:
+                   stop_px = (h_box + l_box) * 0.5 if box_w > 0.15 else l_box
+                   if stop_px >= fill_px * 0.97:
+                       stop_px = fill_px * 0.92
+               else:
+                   stop_px = (h_box + l_box) * 0.5 if box_w > 0.15 else h_box
+                   if stop_px <= fill_px * 1.03:
+                       stop_px = fill_px * 1.08
+               stop_frac = max(0.02, abs(fill_px - stop_px) / max(fill_px, 1e-6))
+               active_w = min(0.20, avalon_risk / stop_frac) if avalon_risk > 0 else base_slot_w
+               equity *= (1.0 - active_w * fee)
+               entered_today = True
+
+               # Check same-day stop breach after intraday breakout
+               same_day_breach = (pos == 1 and c_cur <= stop_px) or (pos == -1 and c_cur >= stop_px)
+               if same_day_breach:
+                   if t1_lock and pos == 1:
+                       t1_trapped += 1
+                       pending_exit_next_open = True
+                   else:
+                       # T+0 futures conservative same-day stop
+                       exit_px = min(c_cur, stop_px) if pos == 1 else max(c_cur, stop_px)
+                       intra_ret = pos * ((exit_px - fill_px) / max(fill_px, 1e-6))
+                       equity *= (1.0 + active_w * intra_ret) * (1.0 - active_w * fee)
+                       trades.append({
+                           "side": "LONG" if pos == 1 else "SHORT",
+                           "entry_date": dates[i],
+                           "exit_date": dates[i],
+                           "exit_idx": i,
+                           "entry_price": round(fill_px, 4),
+                           "exit_price": round(exit_px, 4),
+                           "position_weight_pct": round(active_w * 100.0, 2),
+                           "ret_pct": round((intra_ret - 2 * fee) * 100, 2),
+                       })
+                       pos = 0
+                       entry_px = 0.0
+                       stop_px = 0.0
+                       entered_today = False
+
+       # Step 3: End-of-day mark-to-market
        if pos != 0:
-           bar_ret = pos * ((c_cur - c_prev) / c_prev)
+           ref_px = entry_px if entered_today else c_prev
+           bar_ret = pos * ((c_cur - ref_px) / max(ref_px, 1e-6))
            equity *= (1.0 + active_w * bar_ret)
+           # EOD trailing stop update (effective T+1)
+           if i >= 6:
+               sec6_lo = float(np.min(low[i - 5 : i + 1]))
+               sec6_hi = float(np.max(high[i - 5 : i + 1]))
+               if pos == 1 and (c_cur / entry_px - 1.0) >= 0.06 and sec6_lo > stop_px:
+                   stop_px = sec6_lo
+               elif pos == -1 and (1.0 - c_cur / entry_px) >= 0.06 and sec6_hi < stop_px:
+                   stop_px = sec6_hi
+
+       # Step 4: EOD signals for next bar (i+1) in next_open mode or close-confirmed stop
+       if pos == 1 and c_cur < stop_px:
+           pending_exit_next_open = True
+       elif pos == -1 and c_cur > stop_px:
+           pending_exit_next_open = True
+       elif pos == 0 and exec_mode == "next_open":
+           major_ok_cur = True if args.system == "3.0" else (not np.isnan(ma_major[i]) and c_cur > ma_major[i])
+           if allow_long and major_ok_cur and c_cur > h_box:
+               pending_entry_next_open = 1
+           elif allow_short and c_cur < l_box:
+               pending_entry_next_open = -1
 
        peak = max(peak, equity)
        dd = (equity - peak) / peak
        max_dd = min(max_dd, dd)
-
-       if pos == 1 and c_cur < l_box:
-           trade_ret = (c_cur - entry_px) / entry_px - 2 * fee
-           equity *= (1.0 - active_w * 2 * fee)
-           trades.append({
-               "side": "LONG",
-               "exit_date": dates[i],
-               "exit_idx": i,
-               "position_weight_pct": round(active_w * 100.0, 2),
-               "ret_pct": round(trade_ret * 100, 2),
-           })
-           pos = 0
-           if allow_short:
-               pos = -1
-               entry_px = c_cur
-               stop_frac = max(0.02, abs(h_box - c_cur) / max(c_cur, 1e-6))
-               active_w = min(0.20, avalon_risk / stop_frac) if avalon_risk > 0 else base_slot_w
-       elif pos == -1 and c_cur > h_box:
-           trade_ret = (entry_px - c_cur) / entry_px - 2 * fee
-           equity *= (1.0 - active_w * 2 * fee)
-           trades.append({
-               "side": "SHORT",
-               "exit_date": dates[i],
-               "exit_idx": i,
-               "position_weight_pct": round(active_w * 100.0, 2),
-               "ret_pct": round(trade_ret * 100, 2),
-           })
-           pos = 0
-           if allow_long:
-               pos = 1
-               entry_px = c_cur
-               stop_frac = max(0.02, abs(c_cur - l_box) / max(c_cur, 1e-6))
-               active_w = min(0.20, avalon_risk / stop_frac) if avalon_risk > 0 else base_slot_w
-       elif pos == 0:
-           major_ok = True if args.system == "3.0" else (not np.isnan(ma_major[i]) and c_cur > ma_major[i])
-           if allow_long and major_ok and c_cur > h_box:
-               pos = 1
-               entry_px = c_cur
-               stop_frac = max(0.02, abs(c_cur - l_box) / max(c_cur, 1e-6))
-               active_w = min(0.20, avalon_risk / stop_frac) if avalon_risk > 0 else base_slot_w
-           elif allow_short and c_cur < l_box:
-               pos = -1
-               entry_px = c_cur
-               stop_frac = max(0.02, abs(h_box - c_cur) / max(c_cur, 1e-6))
-               active_w = min(0.20, avalon_risk / stop_frac) if avalon_risk > 0 else base_slot_w
 
    wins = [t["ret_pct"] for t in trades if t["ret_pct"] > 0]
    losses = [t["ret_pct"] for t in trades if t["ret_pct"] <= 0]
@@ -766,11 +857,15 @@ def cmd_backtest(args: argparse.Namespace) -> dict:
    summary = {
        "system": args.system,
        "direction": args.direction if args.system == "3.0" else "long",
+       "exec_mode": exec_mode,
+       "t1_lock_enabled": t1_lock,
        "sizing_rule": f"Avalon {avalon_risk*100:.2f}% stop-sized (<=20% cap)" if avalon_risk > 0 else f"Fixed {base_slot_w*100:.1f}% slot",
        "bars_tested": len(df),
        "box_window": n_box,
        "slot_weight": base_slot_w,
        "completed_trades": len(trades),
+       "false_breakout_fills": false_breakouts,
+       "t1_trapped_overnight": t1_trapped,
        "open_position_at_end": open_side,
        "open_position_unrealized_slot_pct": open_ret,
        "win_rate_pct": round(win_rate, 2),
@@ -1015,10 +1110,12 @@ def build_parser() -> argparse.ArgumentParser:
    p_obs.add_argument("--prev-limit-up-premium", type=float, default=2.5, help="Yesterday limit-up premium %")
    p_obs.add_argument("--unconfirmed-intraday-vol", action="store_true", help="Flag if 5m/30m real opening volume & 成交对比 blue>yellow failed")
 
-   p_bt = sub.add_parser("backtest", help="Deterministic daily OHLCV backtester for System 2.0 and System 3.0")
+   p_bt = sub.add_parser("backtest", help="Zero-lookahead daily OHLCV backtester (T-1 stop-order / next-open + T+1 lock)")
    p_bt.add_argument("--csv", required=True)
    p_bt.add_argument("--system", choices=["2.0", "3.0"], default="3.0")
    p_bt.add_argument("--direction", choices=["long", "short", "both"], default="both")
+   p_bt.add_argument("--exec-mode", choices=["stop_order", "next_open"], default="stop_order", help="stop_order (T-1 breakout stop filled intraday, includes false breakouts) vs next_open (close signal -> T+1 open)")
+   p_bt.add_argument("--t1", action="store_true", help="Enforce A-share T+1 lock (auto-enabled for long-only)")
    p_bt.add_argument("--box-window", type=int, default=20)
    p_bt.add_argument("--slot-weight", type=float, default=0.10)
    p_bt.add_argument("--avalon-risk-pct", type=float, default=0.0, help="Optional >0 Avalon dynamic risk % per trade (e.g. 1.0)")

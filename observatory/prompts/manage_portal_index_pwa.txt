@@ -30,7 +30,7 @@
      - `focusAlerts`: 3 条结构化重点卡数组，每条 `{"tag":"...", "tone":"warn|up|down|accent|neutral", "text":"35~70字具体数字与规则提示", "href":"genggui.html#dashboard" | "genggui.html#arena" | "#tools"}`
      - `actionChecklist`: 3~4 条当日盘后/次日开盘前可执行检查项 `[{"id":"chk_gate","text":"..."}, ...]`
      - `lastSyncNote`: 标注 `"由 Gemini Task 15:15 收盘巡检自动同步 · 零后端静态 PWA"`
-   - 保持现有 `--sync-market --sync-sectors --sync-arena`、3 子 Agent 评估、Arena `arenaDecisions` 与 45KB 以内体积控制不变。
+   - 保持现有 `--sync-market --sync-sectors --sync-arena`、3 子 Agent 评估、Arena `arenaDecisions`（规则 V2 零前视：每笔 AI 操作均须写清挂单时间与条件单指令，如“开盘前设置价格向上突破 xxx 挂买入，同步预设价格下跌突破 yyy 执行止损”，严禁按当日收盘价事后成交或倒填历史流水）与 45KB 以内体积控制不变。
 
 2. **`更新耿鬼趋势观测台每日复盘`**（每晚 22:00 北京时间）：
    - 在晚间 B 站 UP 主「趋势耿鬼」（UID `3546761960360178`）巡检、防污染门控、`subagentOpinions` 与 `arenaDecisions` 复核之后，**同步更新当日 JSON 中的 `portalBrief` 对象**（若晚间视频有新复盘观点与次日点名板块，将其吸收进 `headline`、`summary`、`focusAlerts` 与 `actionChecklist`；若为软件教程/杂谈非复盘投稿，保持防污染说明并强化次日交易风控清单，`lastSyncNote` 标注 `"由 Gemini Task 22:00 晚间复盘巡检自动同步 · 零后端静态 PWA"`），随私有 Google Doc `GengguiObservatoryReview_<YYYY-MM-DD>_2200` 一并发布。

@@ -651,6 +651,69 @@
       background-color: var(--surface-1);
       transform: translateY(-1px);
     }
+    .arena-rank-card.is-selected {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+      box-shadow: 0 0 0 1px var(--accent-border);
+    }
+    .arena-order-card {
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-subtle);
+      border-left-width: 3px;
+      background-color: var(--surface-0);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .arena-order-card.is-entry { border-left-color: var(--up, #DC2626); }
+    .arena-order-card.is-stop { border-left-color: var(--warn, #D97706); }
+    .arena-order-card.is-exit { border-left-color: var(--down, #16A34A); }
+    .arena-order-cmd {
+      padding: 7px 10px;
+      border-radius: 6px;
+      background-color: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text-primary);
+    }
+    .arena-timeline-card {
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-0);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .arena-step-row {
+      display: grid;
+      grid-template-columns: 78px minmax(0, 1fr);
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.55;
+      align-items: start;
+    }
+    @media (max-width: 640px) {
+      .arena-step-row {
+        grid-template-columns: 1fr;
+        gap: 2px;
+      }
+    }
+    .arena-step-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      background-color: var(--surface-1);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
     .arena-rank-badge {
       display: inline-flex;
       align-items: center;
@@ -1083,7 +1146,7 @@
               <button id="btnArenaMktCn" type="button" class="seg-item is-active">A 股</button>
               <button id="btnArenaMktFut" type="button" class="seg-item">商品期货</button>
             </div>
-            <span id="arenaMetaSubtitle" class="text-xs mono tabular-nums text-sub">每人 ¥1,000,000 虚拟资金 · 统一已判读股票池 · 收盘结账</span>
+            <span id="arenaMetaSubtitle" class="text-xs mono tabular-nums text-sub">每人 ¥1,000,000 虚拟资金 · 规则 V2 零前视隔夜挂单 · A 股 T+1 / 涨跌停</span>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <span id="arenaAiStatusBadge" class="status-chip chip-neutral mono tabular-nums">Gemini Task 托管</span>
@@ -1091,7 +1154,7 @@
         </div>
 
         <div class="panel-surface px-3.5 py-2.5 text-xs text-sub leading-relaxed">
-          <strong class="text-main font-medium">AI 方法论模拟</strong> —— 各参赛选手由 Gemini 网页版 Task 挂载对应量化趋势 Skill 独立评注与调仓（带 <span class="arena-src-badge arena-src-ai">AI</span> 徽章），并由确定性引擎按收盘真实行情执行整手撮合与机械止损/移损纪律兜底（<span class="arena-src-badge arena-src-rule">规则</span> / <span class="arena-src-badge arena-src-disc">纪律</span>）。虚拟盘 · 教育验证 · 非投资建议。
+          <strong class="text-main font-medium">规则 V2 · 零前视隔夜挂单模拟</strong> —— 各选手（含 Gemini Task 下发的 <span class="arena-src-badge arena-src-ai">AI</span> 挂单与确定性引擎 <span class="arena-src-badge arena-src-rule">规则</span> / <span class="arena-src-badge arena-src-disc">纪律</span>）均只允许基于 <strong>T-1 收盘数据</strong>预挂下一交易日委托：突破条件单在 T 日盘中触及即按 <span class="mono">max(open, trigger)</span> 成交（<strong>含当日冲高回落的假突破</strong>）；A 股严格执行 <strong>T+1 锁仓</strong>（当日打到买点无法当日卖出）、一字涨跌停拒单与顺延、止损按 <span class="mono">min(open, stop)</span> 撮合并计真实佣金印花税。虚拟盘 · 教育验证 · 非投资建议。
         </div>
 
         <div id="arenaAiSummaryBox" class="hidden panel-surface px-4 py-3 text-sm text-main leading-relaxed border" style="border-color: var(--accent-border); background-color: var(--accent-soft);"></div>
@@ -1114,8 +1177,20 @@
         </div>
       </section>
 
-      <!-- Detailed Player Panels (Ranked Order: Holdings Table + Verdicts + Trade Log) -->
-      <section id="arenaPlayersContainer" class="space-y-4"></section>
+      <!-- Arena Workbench Mode Toggle + Focused Workbench / All-Skills Order Book -->
+      <section class="panel-card p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+          <div class="space-y-0.5">
+            <h3 style="font-weight: 600;" class="text-sm text-main">条件单工作台与完整执行时间线</h3>
+            <p class="text-xs text-sub">点击上方任意选手卡切换聚焦视图，或切换到「全赛场条件单总览」一次性核对全部 Skill 的盘前挂单与止损条件单。</p>
+          </div>
+          <div class="seg-bar" id="arenaViewModeSwitch">
+            <button id="btnArenaModeFocus" type="button" class="seg-item is-active">选手深度工作台</button>
+            <button id="btnArenaModeOrders" type="button" class="seg-item">全赛场条件单总览</button>
+          </div>
+        </div>
+        <div id="arenaPlayersContainer" class="space-y-4"></div>
+      </section>
 
       <!-- Rule Footer -->
       <section class="panel-surface px-4 py-3 text-xs text-sub leading-relaxed" id="arenaRuleFooter"></section>
@@ -1542,6 +1617,10 @@
       activeTab: 'dashboard',
       arenaMarket: 'cn',
       arenaHoverIdx: null,
+      arenaSelectedPlayer: { cn: '', futures: '' },
+      arenaViewMode: 'focus', // 'focus' | 'all_orders'
+      arenaDetailTab: 'orders', // 'orders' | 'holdings' | 'timeline'
+      arenaTimelineFilter: 'all', // 'all' | 'entry' | 'exit' | 'false_bo' | 'ai'
       arenaExpandedTrades: {},
       arenaExpandedRules: {},
       avalonEquity: 300000,
@@ -3450,7 +3529,23 @@
         aiSumBox.classList.add('hidden');
       }
 
-      // 1. Render Top Rank Cards with Sparklines (adaptive 5 or 6 columns)
+      // Ensure a valid selected player for the current market
+      let selPid = (state.arenaSelectedPlayer && state.arenaSelectedPlayer[mktKey]) || '';
+      if (!mkt.players.some(p => p.id === selPid)) {
+        selPid = mkt.players[0].id;
+        state.arenaSelectedPlayer[mktKey] = selPid;
+      }
+
+      const btnFocus = document.getElementById('btnArenaModeFocus');
+      const btnAllOrders = document.getElementById('btnArenaModeOrders');
+      if (btnFocus && btnAllOrders) {
+        btnFocus.classList.toggle('is-active', state.arenaViewMode === 'focus');
+        btnAllOrders.classList.toggle('is-active', state.arenaViewMode === 'all_orders');
+        btnFocus.onclick = () => { state.arenaViewMode = 'focus'; renderArenaView(); };
+        btnAllOrders.onclick = () => { state.arenaViewMode = 'all_orders'; renderArenaView(); };
+      }
+
+      // 1. Render Top Rank Selector Cards with Sparklines (click selects focused workbench player)
       cardsGrid.className = mkt.players.length <= 5
         ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5'
         : 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5';
@@ -3458,9 +3553,12 @@
         const isUp = Number(p.totalReturnPct) >= 0;
         const retCls = isUp ? 'up-val' : 'down-val';
         const rCls = p.rank <= 3 ? `arena-rank-${p.rank}` : 'arena-rank-other';
+        const isSel = state.arenaViewMode === 'focus' && p.id === selPid;
+        const pendCnt = (p.pendingOrders || []).length;
+        const stopCnt = (p.holdings || []).length;
         return `
-          <a href="#arena-player-${p.id}" class="arena-rank-card" data-arena-jump="${p.id}">
-            <div class="flex items-start justify-between gap-2">
+          <button type="button" class="arena-rank-card text-left ${isSel ? 'is-selected' : ''}" data-arena-select="${p.id}">
+            <div class="flex items-start justify-between gap-2 w-full">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="arena-avatar" style="background-color: ${p.color || '#0F766E'};">${escapeHtmlArena(p.avatar)}</span>
                 <div class="min-w-0">
@@ -3470,185 +3568,382 @@
               </div>
               <span class="arena-rank-badge ${rCls}">${p.rank}</span>
             </div>
-            <div class="flex items-baseline justify-between gap-2 mt-0.5">
+            <div class="flex items-baseline justify-between gap-2 mt-0.5 w-full">
               <div>
                 <div class="text-base font-bold mono tabular-nums text-main">${fmtMoney(p.equity, cur)}</div>
                 <div class="text-xs font-semibold mono tabular-nums ${retCls}">${fmtSignedPct(p.totalReturnPct)}</div>
               </div>
               <div class="text-right text-[11px] mono tabular-nums text-sub leading-tight">
                 <div>${p.positionCount} 仓 · ${Number(p.exposurePct || 0).toFixed(0)}%</div>
-                <div>回撤 ${Number(p.maxDrawdownPct || 0).toFixed(1)}%</div>
+                <div>止损单 ${stopCnt} · 预挂 ${pendCnt}</div>
               </div>
             </div>
             ${buildSparklineSvg(p.equityCurve, isUp)}
-          </a>
+          </button>
         `;
       }).join('');
 
-      cardsGrid.querySelectorAll('[data-arena-jump]').forEach(el => {
-        el.addEventListener('click', (e) => {
-          e.preventDefault();
-          const pid = el.getAttribute('data-arena-jump');
-          const target = document.getElementById(`arena-player-${pid}`);
-          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      cardsGrid.querySelectorAll('[data-arena-select]').forEach(el => {
+        el.addEventListener('click', () => {
+          const pid = el.getAttribute('data-arena-select');
+          state.arenaSelectedPlayer[mktKey] = pid;
+          state.arenaViewMode = 'focus';
+          renderArenaView();
         });
       });
 
       // 2. Render Multi-Skill Equity Curve Comparison Canvas
       drawArenaEquityCanvas(mkt);
 
-      // 3. Render Detailed Player Panels (Ranked Order)
-      playersWrap.innerHTML = mkt.players.map((p) => {
+      // Helper renderers for conditional order cards, holdings cards, and execution timeline
+      const unitLabel = mktKey === 'futures' ? '手' : '股';
+
+      function renderPendingOrderCard(od, ownerMeta) {
+        const isExit = od.side === 'EXIT';
+        const cardCls = isExit ? 'is-exit' : 'is-entry';
+        const srcCls = od.source === 'AI' ? 'arena-src-ai' : (od.source === '纪律' ? 'arena-src-disc' : 'arena-src-rule');
+        const typeLabel = od.orderType === 'STOP_BREAKOUT'
+          ? (od.direction === 'short' ? '跌破条件开空单' : '突破条件买入单')
+          : (isExit ? '次日开盘平仓单' : '次日开盘市价单');
+        const cmdText = od.orderInstruction || (
+          isExit
+            ? `${od.signalDate || ''} 盘后（下一交易日开盘前）设置平仓单：次日开盘市价平仓`
+            : `${od.signalDate || ''} 盘后（下一交易日开盘前）设置条件单：触发价 ${cur}${Number(od.triggerPrice || 0).toFixed(2)}`
+        );
+        return `
+          <div class="arena-order-card ${cardCls}">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${ownerMeta ? `<span class="arena-avatar" style="width:20px;height:20px;font-size:10px;background-color:${ownerMeta.color};">${escapeHtmlArena(ownerMeta.avatar)}</span><span class="font-medium text-main">${escapeHtmlArena(ownerMeta.shortName || ownerMeta.name)}</span>` : ''}
+                <span class="arena-src-badge ${srcCls}">${escapeHtmlArena(od.source || '规则')}</span>
+                <span class="status-chip ${isExit ? 'chip-down' : 'chip-up'}">${escapeHtmlArena(typeLabel)}</span>
+                <span class="mono tabular-nums font-semibold text-main">${escapeHtmlArena(od.code)} ${escapeHtmlArena(od.name)}</span>
+              </div>
+              <span class="text-[11px] mono tabular-nums text-sub">${escapeHtmlArena(od.signalDate || mkt.tradeDate)} 盘后挂出</span>
+            </div>
+            <div class="arena-order-cmd mono tabular-nums">${escapeHtmlArena(cmdText)}</div>
+            <div class="text-xs text-sub leading-relaxed">${escapeHtmlArena(od.verdict || '')}</div>
+          </div>
+        `;
+      }
+
+      function renderActiveStopOrderCard(h, ownerMeta) {
+        const isShort = h.direction === 'short';
+        const pCls = Number(h.pnlPct) >= 0 ? 'up-val' : 'down-val';
+        const srcCls = h.source === 'AI' ? 'arena-src-ai' : (h.source === '纪律' ? 'arena-src-disc' : 'arena-src-rule');
+        const initStop = Number(h.initialStopPrice || h.stopPrice || 0);
+        const curStop = Number(h.stopPrice || 0);
+        const ratcheted = initStop > 0 && Math.abs(curStop - initStop) > 0.005;
+        const stopText = h.stopOrderInstruction || (
+          isShort
+            ? `开盘前已挂止损条件单：价格上涨突破 ${cur}${curStop.toFixed(2)} 执行止损`
+            : `开盘前已挂止损条件单：价格下跌突破 ${cur}${curStop.toFixed(2)} 执行止损`
+        );
+        const clickAttr = mktKey === 'cn' ? `data-arena-open-stock="${escapeHtmlArena(h.code)}"` : '';
+        return `
+          <div class="arena-order-card is-stop">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${ownerMeta ? `<span class="arena-avatar" style="width:20px;height:20px;font-size:10px;background-color:${ownerMeta.color};">${escapeHtmlArena(ownerMeta.avatar)}</span><span class="font-medium text-main">${escapeHtmlArena(ownerMeta.shortName || ownerMeta.name)}</span>` : ''}
+                <span class="arena-src-badge ${srcCls}">${escapeHtmlArena(h.source || '规则')}</span>
+                <span class="status-chip ${isShort ? 'chip-down' : 'chip-warn'}">${isShort ? '空单止损保护' : '多单止损保护'}</span>
+                <span class="${mktKey === 'cn' ? 'cursor-pointer hover:underline' : ''}" ${clickAttr}>
+                  <strong class="mono tabular-nums text-main">${escapeHtmlArena(h.code)}</strong>
+                  <span class="text-main ml-1">${escapeHtmlArena(h.name)}</span>
+                </span>
+                ${h.t1Trapped ? '<span class="status-chip chip-down">T+1 锁仓扛损</span>' : ''}
+              </div>
+              <div class="mono tabular-nums text-xs">
+                <span class="text-sub">成本 ${cur}${Number(h.cost).toFixed(2)} → 现价 ${cur}${Number(h.price).toFixed(2)}</span>
+                <span class="font-semibold ml-1.5 ${pCls}">${fmtSignedPct(h.pnlPct)}</span>
+              </div>
+            </div>
+            <div class="arena-order-cmd mono tabular-nums">${escapeHtmlArena(stopText)}</div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] mono tabular-nums text-sub">
+              <span>持仓 ${Number(h.shares).toLocaleString()} ${unitLabel}（占 ${Number(h.weightPct || 0).toFixed(1)}%） · 建仓 ${escapeHtmlArena(h.entryDate || '')}</span>
+              <span>${ratcheted ? `棘轮移损：初损 ${cur}${initStop.toFixed(2)} → 现损 ${cur}${curStop.toFixed(2)} (${escapeHtmlArena(h.stopUpdatedDate || '')})` : `初始止损 ${cur}${curStop.toFixed(2)}`}</span>
+            </div>
+            ${h.verdict ? `<div class="text-xs text-sub leading-relaxed border-t pt-1.5" style="border-color: var(--border-subtle);"><strong class="text-main font-medium">持仓判词${h.verdictDate ? ` (${escapeHtmlArena(h.verdictDate)})` : ''}：</strong>${escapeHtmlArena(h.verdict)}</div>` : ''}
+          </div>
+        `;
+      }
+
+      function renderTimelineCard(t) {
+        const isBuySide = t.action === 'BUY' || t.action === 'COVER';
+        const isEntry = t.action === 'BUY' || t.action === 'SHORT';
+        const actCls = isBuySide ? 'up-val' : 'down-val';
+        const srcCls = t.source === 'AI' ? 'arena-src-ai' : (t.source === '纪律' ? 'arena-src-disc' : 'arena-src-rule');
+        const pnlBadge = (t.pnlPct !== null && t.pnlPct !== undefined)
+          ? `<span class="mono tabular-nums font-semibold ${Number(t.pnlPct) >= 0 ? 'up-val' : 'down-val'}">实现盈亏 ${fmtSignedPct(t.pnlPct)}</span>`
+          : `<span class="mono tabular-nums text-sub">建仓${t.stopPrice ? ` · 初损 ${cur}${Number(t.stopPrice).toFixed(2)}` : ''}</span>`;
+        const otypeMap = {
+          STOP_BREAKOUT: '盘前突破条件单',
+          NEXT_OPEN: '次日开盘市价单',
+          INTRADAY_STOP: '盘中硬止损条件单',
+          CLOSE_EXIT: '收盘确认次开平仓',
+          T0_STOP: '期货 T+0 日内止损',
+        };
+        const otypeLabel = otypeMap[t.orderType] || t.orderType || '条件委托';
+        const orderInst = t.orderInstruction || `${t.signalDate || t.date} 盘后挂出 ${otypeLabel}`;
+        const execText = t.executionDetail || `${t.date} 按 ${cur}${Number(t.price).toFixed(2)} 成交 ${Number(t.shares).toLocaleString()} ${unitLabel}${t.fee ? `（费税 ${cur}${Number(t.fee).toFixed(2)}）` : ''}`;
+        return `
+          <div class="arena-timeline-card">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b" style="border-color: var(--border-subtle);">
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <span class="mono tabular-nums font-semibold text-main">${escapeHtmlArena(t.signalDate || t.date)} → ${escapeHtmlArena(t.date)}</span>
+                <span class="font-semibold ${actCls}">${escapeHtmlArena(t.actionLabel || t.action)}</span>
+                <span class="arena-src-badge ${srcCls}">${escapeHtmlArena(t.source || '规则')}</span>
+                <span class="status-chip chip-neutral">${escapeHtmlArena(otypeLabel)}</span>
+                ${t.falseBreakout ? '<span class="status-chip chip-warn">假突破 · T+1锁仓</span>' : ''}
+                <span class="mono tabular-nums font-semibold text-main">${escapeHtmlArena(t.code)} ${escapeHtmlArena(t.name)}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs mono tabular-nums">
+                <span class="text-main font-medium">${Number(t.shares).toLocaleString()} ${unitLabel} @ ${cur}${Number(t.price).toFixed(2)}</span>
+                ${pnlBadge}
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="arena-step-row">
+                <span class="arena-step-tag">① 盘前挂单</span>
+                <div class="text-main mono tabular-nums">${escapeHtmlArena(orderInst)}</div>
+              </div>
+              <div class="arena-step-row">
+                <span class="arena-step-tag">② 触发撮合</span>
+                <div class="text-sub mono tabular-nums">${escapeHtmlArena(execText)}</div>
+              </div>
+              <div class="arena-step-row">
+                <span class="arena-step-tag">${isEntry ? '③ 选股依据' : '③ 离场纪律'}</span>
+                <div class="text-sub">${escapeHtmlArena(t.verdict || '')}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 3. Render Main Workbench (Focused Single Player OR All-Skills Conditional Order Book)
+      if (state.arenaViewMode === 'all_orders') {
+        const allPending = [];
+        const allStops = [];
+        mkt.players.forEach(p => {
+          (p.pendingOrders || []).forEach(od => allPending.push({ od, p }));
+          (p.holdings || []).forEach(h => allStops.push({ h, p }));
+        });
+        playersWrap.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2 pb-1 border-b border-line">
+                <h4 class="text-xs font-semibold text-main">全赛场 · 下一交易日开盘前预挂委托单（${allPending.length} 笔）</h4>
+                <span class="text-[11px] text-sub">T 日盘后挂出 · T+1 盘中/开盘撮合</span>
+              </div>
+              ${allPending.length
+                ? `<div class="space-y-2.5">${allPending.map(x => renderPendingOrderCard(x.od, x.p)).join('')}</div>`
+                : `<div class="panel-surface p-4 text-xs text-sub">当前多数选手已达最大仓位槽位或受大盘阀门限制，暂无新增开仓预挂单；请查看右侧「生效中止损条件单」。</div>`
+              }
+            </div>
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2 pb-1 border-b border-line">
+                <h4 class="text-xs font-semibold text-main">全赛场 · 持仓生效中止损 / 平仓条件单（${allStops.length} 笔）</h4>
+                <span class="text-[11px] text-sub">价格跌破/涨破止损位即按跳空/止损价执行</span>
+              </div>
+              ${allStops.length
+                ? `<div class="space-y-2.5">${allStops.map(x => renderActiveStopOrderCard(x.h, x.p)).join('')}</div>`
+                : `<div class="panel-surface p-4 text-xs text-sub">当前全赛场均为空仓，无生效中止损条件单。</div>`
+              }
+            </div>
+          </div>
+        `;
+      } else {
+        const p = mkt.players.find(x => x.id === selPid) || mkt.players[0];
         const isUp = Number(p.totalReturnPct) >= 0;
         const retCls = isUp ? 'up-val' : 'down-val';
         const rCls = p.rank <= 3 ? `arena-rank-${p.rank}` : 'arena-rank-other';
         const holdings = p.holdings || [];
         const trades = p.trades || [];
-        const isTradesExp = Boolean(state.arenaExpandedTrades[`${mktKey}:${p.id}`]);
+        const pendingOrders = p.pendingOrders || [];
+        const pStats = p.stats || {};
         const isRuleExp = Boolean(state.arenaExpandedRules[`${mktKey}:${p.id}`]);
-        const visTrades = isTradesExp ? trades : trades.slice(0, 6);
-        const unitLabel = mktKey === 'futures' ? '手' : '股';
+        const dTab = state.arenaDetailTab || 'orders';
+        const tFilter = state.arenaTimelineFilter || 'all';
 
-        const holdingsHtml = holdings.length
-          ? `
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr class="border-b border-line text-sub" style="background-color: var(--surface-1);">
-                    <th class="py-2 px-3 font-medium">持仓</th>
-                    ${mktKey === 'futures' ? '<th class="py-2 px-2 font-medium">方向</th>' : ''}
-                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">${unitLabel}数</th>
-                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">成本</th>
-                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">现价</th>
-                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">止损线</th>
-                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">今日</th>
-                    <th class="py-2 px-2.5 font-medium text-right mono tabular-nums">盈亏</th>
-                    <th class="py-2 px-3 font-medium">它的判词</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y" style="border-color: var(--border-subtle);">
-                  ${holdings.map(h => {
-                    const pCls = Number(h.pnlPct) >= 0 ? 'up-val' : 'down-val';
-                    const tCls = Number(h.todayPct) >= 0 ? 'up-val' : 'down-val';
-                    const srcCls = h.source === 'AI' ? 'arena-src-ai' : (h.source === '纪律' ? 'arena-src-disc' : 'arena-src-rule');
-                    const dirBadge = h.direction === 'short'
-                      ? '<span class="status-chip chip-down">空</span>'
-                      : '<span class="status-chip chip-up">多</span>';
-                    const clickAttr = mktKey === 'cn' ? `data-arena-open-stock="${escapeHtmlArena(h.code)}"` : '';
-                    return `
-                      <tr class="hover:opacity-95">
-                        <td class="py-2 px-3 whitespace-nowrap">
-                          <span class="${mktKey === 'cn' ? 'cursor-pointer hover:underline' : ''}" ${clickAttr}>
-                            <strong class="mono tabular-nums text-main">${escapeHtmlArena(h.code)}</strong>
-                            <span class="text-main ml-1">${escapeHtmlArena(h.name)}</span>
-                          </span>
-                          ${h.sectorName ? `<span class="text-[11px] text-sub ml-1">${escapeHtmlArena(h.sectorName)}</span>` : ''}
-                        </td>
-                        ${mktKey === 'futures' ? `<td class="py-2 px-2 whitespace-nowrap">${dirBadge}</td>` : ''}
-                        <td class="py-2 px-2.5 text-right mono tabular-nums text-main">${Number(h.shares).toLocaleString()}</td>
-                        <td class="py-2 px-2.5 text-right mono tabular-nums text-sub">${cur}${Number(h.cost).toFixed(2)}</td>
-                        <td class="py-2 px-2.5 text-right mono tabular-nums text-main font-medium">${cur}${Number(h.price).toFixed(2)}</td>
-                        <td class="py-2 px-2.5 text-right mono tabular-nums warn-val">${cur}${Number(h.stopPrice).toFixed(2)}</td>
-                        <td class="py-2 px-2.5 text-right mono tabular-nums ${tCls}">${fmtSignedPct(h.todayPct)}</td>
-                        <td class="py-2 px-2.5 text-right mono tabular-nums font-semibold ${pCls}">${fmtSignedPct(h.pnlPct)}</td>
-                        <td class="py-2 px-3 text-sub">
-                          <div class="flex items-center gap-1.5">
-                            <span class="arena-src-badge ${srcCls}">${escapeHtmlArena(h.source || '规则')}</span>
-                            <span class="arena-verdict-cell" title="${escapeHtmlArena(h.verdict)}" onclick="this.classList.toggle('is-expanded')">${escapeHtmlArena(h.verdict)}</span>
-                          </div>
-                        </td>
-                      </tr>
-                    `;
-                  }).join('')}
-                </tbody>
-              </table>
+        const filteredTrades = trades.filter(t => {
+          if (tFilter === 'entry') return t.action === 'BUY' || t.action === 'SHORT';
+          if (tFilter === 'exit') return t.action === 'SELL' || t.action === 'COVER';
+          if (tFilter === 'false_bo') return Boolean(t.falseBreakout);
+          if (tFilter === 'ai') return t.source === 'AI';
+          return true;
+        });
+
+        let subBodyHtml = '';
+        if (dTab === 'orders') {
+          subBodyHtml = `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2 pb-1 border-b border-line">
+                  <h4 class="text-xs font-semibold text-main">开盘前预挂 · 开仓 / 平仓条件单（${pendingOrders.length} 笔）</h4>
+                  <span class="text-[11px] text-sub">下一交易日生效</span>
+                </div>
+                ${pendingOrders.length
+                  ? `<div class="space-y-2.5">${pendingOrders.map(od => renderPendingOrderCard(od, null)).join('')}</div>`
+                  : `<div class="panel-surface p-4 text-xs text-sub leading-relaxed">当前无新增开仓/平仓预挂单（通常因已达本 Skill 最大持仓槽位上限 ${p.positionCount} 仓或大盘仓位阀门封顶，空出槽位后将在盘后自动挂出突破条件单）。</div>`
+                }
+              </div>
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2 pb-1 border-b border-line">
+                  <h4 class="text-xs font-semibold text-main">当前持仓 · 生效中止损条件单（${holdings.length} 笔）</h4>
+                  <span class="text-[11px] text-sub">开盘前全部就位 · 只紧不松</span>
+                </div>
+                ${holdings.length
+                  ? `<div class="space-y-2.5">${holdings.map(h => renderActiveStopOrderCard(h, null)).join('')}</div>`
+                  : `<div class="panel-surface p-4 text-xs text-sub">当前空仓观望（现金 ${fmtMoney(p.cash, cur)}），无生效中止损条件单。</div>`
+                }
+              </div>
             </div>
-          `
-          : `<div class="panel-surface px-3.5 py-3 text-xs text-sub">当前空仓观望（现金 ${fmtMoney(p.cash, cur)} · 等待符合本 Skill 触发条件的高胜率机会）。</div>`;
+          `;
+        } else if (dTab === 'holdings') {
+          subBodyHtml = holdings.length
+            ? `<div class="space-y-3">
+                ${holdings.map(h => {
+                  const pCls = Number(h.pnlPct) >= 0 ? 'up-val' : 'down-val';
+                  const tCls = Number(h.todayPct) >= 0 ? 'up-val' : 'down-val';
+                  const srcCls = h.source === 'AI' ? 'arena-src-ai' : (h.source === '纪律' ? 'arena-src-disc' : 'arena-src-rule');
+                  const clickAttr = mktKey === 'cn' ? `data-arena-open-stock="${escapeHtmlArena(h.code)}"` : '';
+                  const entryInst = h.entryOrderInstruction || `${h.signalDate || h.entryDate} 盘后挂单 → ${h.entryDate} 按 ${cur}${Number(h.cost).toFixed(2)} 建仓`;
+                  const stopInst = h.stopOrderInstruction || `开盘前已挂止损条件单：触及 ${cur}${Number(h.stopPrice).toFixed(2)} 执行止损`;
+                  return `
+                    <div class="arena-timeline-card">
+                      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--border-subtle);">
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                          <span class="${mktKey === 'cn' ? 'cursor-pointer hover:underline' : ''}" ${clickAttr}>
+                            <strong class="mono tabular-nums text-sm text-main">${escapeHtmlArena(h.code)}</strong>
+                            <span class="text-sm font-semibold text-main ml-1">${escapeHtmlArena(h.name)}</span>
+                          </span>
+                          ${h.sectorName ? `<span class="status-chip chip-neutral">${escapeHtmlArena(h.sectorName)}</span>` : ''}
+                          ${mktKey === 'futures' ? `<span class="status-chip ${h.direction === 'short' ? 'chip-down' : 'chip-up'}">${h.direction === 'short' ? '空头' : '多头'}</span>` : ''}
+                          <span class="arena-src-badge ${srcCls}">${escapeHtmlArena(h.source || '规则')}</span>
+                          ${h.t1Trapped ? '<span class="status-chip chip-down">假突破 T+1 锁仓</span>' : ''}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 text-xs mono tabular-nums">
+                          <span class="text-sub">${Number(h.shares).toLocaleString()} ${unitLabel} (仓位 ${Number(h.weightPct || 0).toFixed(1)}%)</span>
+                          <span class="text-sub">成本 ${cur}${Number(h.cost).toFixed(2)}</span>
+                          <span class="text-main font-medium">现价 ${cur}${Number(h.price).toFixed(2)}</span>
+                          <span class="${tCls}">今日 ${fmtSignedPct(h.todayPct)}</span>
+                          <span class="font-semibold ${pCls}">浮盈 ${fmtSignedPct(h.pnlPct)} (${Number(h.pnlCash) >= 0 ? '+' : ''}${fmtMoney(h.pnlCash, cur)})</span>
+                        </div>
+                      </div>
+                      <div class="space-y-1.5">
+                        <div class="arena-step-row">
+                          <span class="arena-step-tag">入场挂单</span>
+                          <div class="text-sub mono tabular-nums">${escapeHtmlArena(entryInst)}</div>
+                        </div>
+                        <div class="arena-step-row">
+                          <span class="arena-step-tag">当前止损单</span>
+                          <div class="text-main mono tabular-nums">${escapeHtmlArena(stopInst)}</div>
+                        </div>
+                        <div class="arena-step-row">
+                          <span class="arena-step-tag">持仓判词</span>
+                          <div class="text-sub">${escapeHtmlArena(h.verdict || '')}${h.verdictDate ? ` <span class="mono text-[11px]">[${escapeHtmlArena(h.verdictDate)}]</span>` : ''}</div>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>`
+            : `<div class="panel-surface p-4 text-xs text-sub">当前空仓观望（现金 ${fmtMoney(p.cash, cur)} · 等待符合本 Skill 触发条件的高胜率机会）。</div>`;
+        } else {
+          subBodyHtml = `
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="seg-bar" id="arenaTimelineFilterBar">
+                  <button type="button" data-tl-filter="all" class="seg-item ${tFilter === 'all' ? 'is-active' : ''}">全部 (${trades.length})</button>
+                  <button type="button" data-tl-filter="entry" class="seg-item ${tFilter === 'entry' ? 'is-active' : ''}">开仓 (${trades.filter(t => t.action === 'BUY' || t.action === 'SHORT').length})</button>
+                  <button type="button" data-tl-filter="exit" class="seg-item ${tFilter === 'exit' ? 'is-active' : ''}">止损/平仓 (${trades.filter(t => t.action === 'SELL' || t.action === 'COVER').length})</button>
+                  <button type="button" data-tl-filter="false_bo" class="seg-item ${tFilter === 'false_bo' ? 'is-active' : ''}">踩假突破 (${trades.filter(t => t.falseBreakout).length})</button>
+                  <button type="button" data-tl-filter="ai" class="seg-item ${tFilter === 'ai' ? 'is-active' : ''}">仅 AI (${trades.filter(t => t.source === 'AI').length})</button>
+                </div>
+                <span class="text-[11px] text-sub">所有成交流水按撮合日锁定，永不被后续复盘改写</span>
+              </div>
+              ${filteredTrades.length
+                ? `<div class="space-y-2.5">${filteredTrades.map(t => renderTimelineCard(t)).join('')}</div>`
+                : `<div class="panel-surface p-4 text-xs text-sub">当前筛选条件下暂无成交记录。</div>`
+              }
+            </div>
+          `;
+        }
 
-        const tradesHtml = visTrades.length
-          ? `
-            <div class="space-y-1.5 pt-2 border-t border-line">
-              ${visTrades.map(t => {
-                const isBuySide = t.action === 'BUY' || t.action === 'COVER';
-                const actCls = isBuySide ? 'up-val' : 'down-val';
-                const srcCls = t.source === 'AI' ? 'arena-src-ai' : (t.source === '纪律' ? 'arena-src-disc' : 'arena-src-rule');
-                const pnlBadge = (t.pnlPct !== null && t.pnlPct !== undefined)
-                  ? `<span class="mono tabular-nums font-medium ${Number(t.pnlPct) >= 0 ? 'up-val' : 'down-val'}">(${fmtSignedPct(t.pnlPct)})</span>`
-                  : '';
-                return `
-                  <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs leading-relaxed">
-                    <span class="mono tabular-nums text-sub">${escapeHtmlArena(t.date)}</span>
-                    <span class="font-semibold ${actCls}">${escapeHtmlArena(t.actionLabel || t.action)}</span>
-                    <span class="arena-src-badge ${srcCls}">${escapeHtmlArena(t.source || '规则')}</span>
-                    <span class="mono tabular-nums font-medium text-main">${escapeHtmlArena(t.code)} ${escapeHtmlArena(t.name)}</span>
-                    <span class="mono tabular-nums text-sub">${Number(t.shares).toLocaleString()} ${unitLabel} @ ${cur}${Number(t.price).toFixed(2)}</span>
-                    ${pnlBadge}
-                    <span class="text-sub">— ${escapeHtmlArena(t.verdict)}</span>
+        playersWrap.innerHTML = `
+          <article id="arena-player-${p.id}" class="space-y-4">
+            <div class="panel-surface p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <span class="arena-avatar" style="background-color: ${p.color || '#0F766E'};">${escapeHtmlArena(p.avatar)}</span>
+                  <span class="arena-rank-badge ${rCls}">${p.rank}</span>
+                  <h3 style="font-weight: 600;" class="text-base text-main">${escapeHtmlArena(p.name)}</h3>
+                  <span class="text-xs text-sub">${escapeHtmlArena(p.tagline)}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5 text-xs mono tabular-nums">
+                  <span class="font-semibold text-main text-sm">${fmtMoney(p.equity, cur)}</span>
+                  <span class="font-semibold text-sm ${retCls}">${fmtSignedPct(p.totalReturnPct)}</span>
+                  <span class="text-sub">回撤 ${Number(p.maxDrawdownPct || 0).toFixed(2)}%</span>
+                  <span class="text-sub">现金 ${fmtMoney(p.cash, cur)} · 仓位 ${Number(p.exposurePct || 0).toFixed(1)}%</span>
+                  <span class="text-sub">${p.winRatePct !== null && p.winRatePct !== undefined ? `胜率 ${p.winRatePct}% (${p.closedTrades}笔已平)` : '尚无平仓'}</span>
+                  <button type="button" class="ctrl-btn" data-arena-toggle-rule="${p.id}">${isRuleExp ? '收起规则' : 'Skill 规则'}</button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs mono tabular-nums text-sub">
+                <span>踩假突破成交 <strong class="text-main">${Number(pStats.falseBreakoutFills || 0)}</strong> 笔</span>
+                ${mktKey === 'cn' ? `<span>A股 T+1 锁仓扛损 <strong class="text-main">${Number(pStats.t1TrappedCount || 0)}</strong> 笔</span>` : ''}
+                <span>一字涨跌停拦截 <strong class="text-main">${Number(pStats.limitBlockedCount || 0)}</strong> 次</span>
+                ${pStats.chaseRejectedCount ? `<span>超+5%拒追 <strong class="text-main">${Number(pStats.chaseRejectedCount)}</strong> 次</span>` : ''}
+                <span>累计佣金费税 <strong class="text-main">${cur}${Number(pStats.totalFees || 0).toFixed(2)}</strong></span>
+              </div>
+
+              ${isRuleExp ? `
+                <div class="pt-2 border-t border-line text-xs space-y-1.5">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="status-chip chip-neutral mono">${escapeHtmlArena(p.skillRef)}</span>
+                    <span class="status-chip chip-warn">止损纪律：${escapeHtmlArena(p.stopRule)}</span>
                   </div>
-                `;
-              }).join('')}
-              ${trades.length > 6 ? `
-                <div class="pt-1">
-                  <button type="button" class="ctrl-btn" data-arena-toggle-trades="${p.id}">
-                    ${isTradesExp ? '收起流水' : `展开全部 ${trades.length} 笔`}
-                  </button>
+                  <div class="text-sub leading-relaxed">${escapeHtmlArena(p.ruleSpec)}</div>
                 </div>
               ` : ''}
-            </div>
-          `
-          : '';
 
-        return `
-          <article id="arena-player-${p.id}" class="panel-card p-4 sm:p-5 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-2.5 flex-wrap">
-                <span class="arena-avatar" style="background-color: ${p.color || '#0F766E'};">${escapeHtmlArena(p.avatar)}</span>
-                <span class="arena-rank-badge ${rCls}">${p.rank}</span>
-                <h3 style="font-weight: 600;" class="text-base text-main">${escapeHtmlArena(p.name)}</h3>
-                <span class="text-xs text-sub">${escapeHtmlArena(p.tagline)}</span>
-              </div>
-              <div class="flex flex-wrap items-center gap-2 text-xs mono tabular-nums">
-                <span class="font-semibold text-main">${fmtMoney(p.equity, cur)}</span>
-                <span class="font-semibold ${retCls}">${fmtSignedPct(p.totalReturnPct)}</span>
-                <span class="text-sub">持仓 ${p.positionCount} · 现金 ${fmtMoney(p.cash, cur)} · 仓位 ${Number(p.exposurePct || 0).toFixed(1)}%</span>
-                <span class="text-sub">${p.winRatePct !== null && p.winRatePct !== undefined ? `胜率 ${p.winRatePct}% (${p.closedTrades}笔)` : '尚无平仓'}</span>
-                <button type="button" class="ctrl-btn" data-arena-toggle-rule="${p.id}">${isRuleExp ? '收起规则' : 'Skill 规则'}</button>
-              </div>
+              ${p.note ? `<div class="pt-2 border-t border-line text-xs text-main leading-relaxed"><span class="arena-src-badge arena-src-ai mr-1.5">AI 评注</span>${escapeHtmlArena(p.note)}</div>` : ''}
             </div>
 
-            ${isRuleExp ? `
-              <div class="panel-surface px-3.5 py-2.5 text-xs space-y-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="status-chip chip-neutral mono">${escapeHtmlArena(p.skillRef)}</span>
-                  <span class="status-chip chip-warn">止损纪律：${escapeHtmlArena(p.stopRule)}</span>
-                </div>
-                <div class="text-sub leading-relaxed">${escapeHtmlArena(p.ruleSpec)}</div>
+            <!-- Focused Player Sub-tabs -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="seg-bar" id="arenaDetailSubTabs">
+                <button type="button" data-detail-tab="orders" class="seg-item ${dTab === 'orders' ? 'is-active' : ''}">条件单看板（预挂 ${pendingOrders.length} + 止损 ${holdings.length}）</button>
+                <button type="button" data-detail-tab="holdings" class="seg-item ${dTab === 'holdings' ? 'is-active' : ''}">持仓与挂单详情 (${holdings.length})</button>
+                <button type="button" data-detail-tab="timeline" class="seg-item ${dTab === 'timeline' ? 'is-active' : ''}">条件单执行时间线 (${trades.length})</button>
               </div>
-            ` : ''}
+              <span class="text-[11px] text-sub">切换上方选手卡可对比其他 Skill 的全部条件单</span>
+            </div>
 
-            ${p.note ? `<div class="panel-surface px-3.5 py-2 text-xs text-main"><span class="arena-src-badge arena-src-ai mr-1.5">AI 评注</span>${escapeHtmlArena(p.note)}</div>` : ''}
-
-            ${holdingsHtml}
-            ${tradesHtml}
+            ${subBodyHtml}
           </article>
         `;
-      }).join('');
+      }
 
-      // Bind interactive controls inside player panels
-      playersWrap.querySelectorAll('[data-arena-toggle-trades]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const pid = btn.getAttribute('data-arena-toggle-trades');
-          const key = `${mktKey}:${pid}`;
-          state.arenaExpandedTrades[key] = !state.arenaExpandedTrades[key];
-          renderArenaView();
-        });
-      });
+      // Bind interactive controls inside workbench
       playersWrap.querySelectorAll('[data-arena-toggle-rule]').forEach(btn => {
         btn.addEventListener('click', () => {
           const pid = btn.getAttribute('data-arena-toggle-rule');
           const key = `${mktKey}:${pid}`;
           state.arenaExpandedRules[key] = !state.arenaExpandedRules[key];
+          renderArenaView();
+        });
+      });
+      playersWrap.querySelectorAll('[data-detail-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.arenaDetailTab = btn.getAttribute('data-detail-tab');
+          renderArenaView();
+        });
+      });
+      playersWrap.querySelectorAll('[data-tl-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.arenaTimelineFilter = btn.getAttribute('data-tl-filter');
           renderArenaView();
         });
       });

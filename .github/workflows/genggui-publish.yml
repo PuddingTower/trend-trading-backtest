@@ -115,6 +115,7 @@ jobs:
 
       - name: Run full regression test suite
         run: |
+          python observatory/scripts/arena_engine.py --verify-causality
           out=$(node tests/run.js 2>&1)
           echo "$out" | tail -n 20
           if echo "$out" | grep -q " 0 failed"; then
