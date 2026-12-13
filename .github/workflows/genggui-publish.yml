@@ -3,10 +3,27 @@ name: Genggui Observatory Auto Publish
 on:
   repository_dispatch:
     types: [genggui-daily-review]
+  schedule:
+    # 期货日盘开盘前兜底（工作日 08:40 CST = UTC 00:40）：结算昨夜夜盘 + 刷新 09:00 日盘挂单
+    - cron: '40 0 * * 1-5'
+    # A 股收盘后兜底（工作日 15:35 CST = UTC 07:35）：结算今日 A 股 + 刷新下一交易日开盘前挂单
+    - cron: '35 7 * * 1-5'
+    # 期货夜盘开盘前兜底（工作日 20:40 CST = UTC 12:40）：结算今日日盘 + 刷新 21:00 夜盘挂单
+    - cron: '40 12 * * 1-5'
   workflow_dispatch:
     inputs:
+      arena_mode:
+        description: 'Arena forward step mode (auto / cn / futures_day_pre / futures_night_pre)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - 'auto'
+          - 'cn'
+          - 'futures_day_pre'
+          - 'futures_night_pre'
       sync_market_only:
-        description: 'Only sync market K-lines and rebuild pages (no review payload)'
+        description: 'Sync market & sectors before arena step'
         required: false
         default: 'true'
         type: choice
@@ -49,25 +66,50 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Decode & validate incoming review payload
+      - name: Decode & route trigger (dispatch / cron / manual)
         id: decode
         env:
           EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+          INPUT_ARENA_MODE: ${{ github.event.inputs.arena_mode }}
+          INPUT_SYNC_MARKET: ${{ github.event.inputs.sync_market_only }}
           PAYLOAD_B64: ${{ github.event.client_payload.review_gz_b64 }}
           PAYLOAD_RAW: ${{ github.event.client_payload.review_json }}
           PAYLOAD_DATE: ${{ github.event.client_payload.date }}
         run: |
           python - <<'PY'
-          import base64, gzip, json, os, pathlib, re
+          import base64, datetime as dt, gzip, json, os, pathlib, re
 
           out_path = pathlib.Path('/tmp/incoming_review.json')
           gh_out = pathlib.Path(os.environ['GITHUB_OUTPUT'])
+          event = os.environ.get('EVENT_NAME', '')
+          now_bj = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime('%Y-%m-%d')
 
-          if os.environ.get('EVENT_NAME') != 'repository_dispatch':
-              print('[decode] Non-dispatch run; skipping incoming review JSON.')
+          if event == 'schedule':
+              cron = (os.environ.get('SCHEDULE_CRON') or '').strip()
+              if cron.startswith('40 0 '):
+                  amode, sync_mkt = 'futures_day_pre', 'false'
+              elif cron.startswith('40 12 '):
+                  amode, sync_mkt = 'futures_night_pre', 'false'
+              else:
+                  amode, sync_mkt = 'cn', 'true'
+              print(f'[decode] Scheduled cron={cron!r} -> arena_mode={amode}, sync_market={sync_mkt}')
               with gh_out.open('a', encoding='utf-8') as f:
                   f.write('has_review=false\n')
-                  f.write('trade_date=manual\n')
+                  f.write(f'trade_date={now_bj}_{amode}\n')
+                  f.write(f'arena_mode={amode}\n')
+                  f.write(f'sync_market={sync_mkt}\n')
+              raise SystemExit(0)
+
+          if event != 'repository_dispatch':
+              amode = (os.environ.get('INPUT_ARENA_MODE') or 'auto').strip()
+              sync_mkt = 'false' if amode in ('futures_day_pre', 'futures_night_pre') else (os.environ.get('INPUT_SYNC_MARKET') or 'true').strip()
+              print(f'[decode] Manual workflow_dispatch -> arena_mode={amode}, sync_market={sync_mkt}')
+              with gh_out.open('a', encoding='utf-8') as f:
+                  f.write('has_review=false\n')
+                  f.write(f'trade_date={now_bj}_{amode}\n')
+                  f.write(f'arena_mode={amode}\n')
+                  f.write(f'sync_market={sync_mkt}\n')
               raise SystemExit(0)
 
           b64 = (os.environ.get('PAYLOAD_B64') or '').strip()
@@ -94,26 +136,33 @@ jobs:
           if not any(k in data for k in ('eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'portalPatch', 'videoDigest')):
               raise SystemExit('::error::Payload must contain eveningReview, subagentOpinions, arenaDecisions, portalBrief, or videoDigest')
 
+          amode = str(data.get('arenaMode') or 'auto').strip().lower()
+          sync_mkt = 'false' if amode in ('futures_day_pre', 'futures_night_pre', 'futures') else 'true'
+
           out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
-          print(f'[decode] Validated review payload for {trade_date} ({out_path.stat().st_size} bytes)')
+          print(f'[decode] Validated review payload for {trade_date} ({out_path.stat().st_size} bytes, arenaMode={amode})')
           with gh_out.open('a', encoding='utf-8') as f:
               f.write('has_review=true\n')
               f.write(f'trade_date={trade_date}\n')
+              f.write(f'arena_mode={amode}\n')
+              f.write(f'sync_market={sync_mkt}\n')
           PY
 
-      - name: Sync latest market K-lines (best-effort)
+      - name: Sync latest A-share market & sectors K-lines (when needed)
+        if: steps.decode.outputs.sync_market == 'true'
         run: |
-          python observatory/scripts/daily_update.py --sync-market || echo "::warning::Market sync partially failed; relying on payload marketPatch if provided"
+          python observatory/scripts/daily_update.py --sync-market || echo "::warning::Market sync partially failed; relying on payload patch/cache"
 
-      - name: Apply daily review & compile observatory HTML
+      - name: Step forward Arena, apply Gemini Task review & compile HTML
         run: |
+          AMODE="${{ steps.decode.outputs.arena_mode }}"
           if [ "${{ steps.decode.outputs.has_review }}" = "true" ]; then
             python observatory/scripts/daily_update.py --apply-review /tmp/incoming_review.json --build
           else
-            python observatory/scripts/daily_update.py --sync-arena --build
+            python observatory/scripts/daily_update.py --sync-arena --arena-mode "$AMODE" --build
           fi
 
-      - name: Run full regression test suite
+      - name: Run zero-lookahead causality gate & full JS regression suite
         run: |
           python observatory/scripts/arena_engine.py --verify-causality
           out=$(node tests/run.js 2>&1)
@@ -129,7 +178,21 @@ jobs:
         run: |
           python - <<'PY'
           import re, subprocess, sys
-          diff = subprocess.check_output(['git', 'diff', '--', 'observatory/data/market_bundle.json', 'observatory/data/reviews_bundle.json', 'observatory/data/sectors_bundle.json', 'observatory/data/arena_bundle.json', 'observatory/data/portal_bundle.json', 'observatory/data/portal_snapshot.json', 'observatory/data/videos_digest.json', 'genggui.html', 'observatory/index.html', 'index.html'], text=True, encoding='utf-8', errors='replace')
+          paths = [
+              'observatory/data/market_bundle.json',
+              'observatory/data/reviews_bundle.json',
+              'observatory/data/sectors_bundle.json',
+              'observatory/data/arena_bundle.json',
+              'observatory/data/arena_state.json',
+              'observatory/data/arena_etf_bars.json',
+              'observatory/data/portal_bundle.json',
+              'observatory/data/portal_snapshot.json',
+              'observatory/data/videos_digest.json',
+              'genggui.html',
+              'observatory/index.html',
+              'index.html',
+          ]
+          diff = subprocess.check_output(['git', 'diff', '--'] + paths, text=True, encoding='utf-8', errors='replace')
           secret_re = re.compile(r'(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,})')
           if secret_re.search(diff):
               sys.exit('::error::Potential secret detected in git diff; refusing to commit!')
@@ -139,12 +202,24 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add observatory/data/market_bundle.json observatory/data/reviews_bundle.json observatory/data/sectors_bundle.json observatory/data/arena_bundle.json observatory/data/portal_bundle.json observatory/data/portal_snapshot.json observatory/data/videos_digest.json genggui.html observatory/index.html index.html
+          git add \
+            observatory/data/market_bundle.json \
+            observatory/data/reviews_bundle.json \
+            observatory/data/sectors_bundle.json \
+            observatory/data/arena_bundle.json \
+            observatory/data/arena_state.json \
+            observatory/data/arena_etf_bars.json \
+            observatory/data/portal_bundle.json \
+            observatory/data/portal_snapshot.json \
+            observatory/data/videos_digest.json \
+            genggui.html \
+            observatory/index.html \
+            index.html
           if git diff --cached --quiet; then
             echo "No content changes to commit."
           else
             TRADE_DATE="${{ steps.decode.outputs.trade_date }}"
-            git commit -m "chore(observatory): auto-publish ${TRADE_DATE} daily review & market sync"
+            git commit -m "chore(observatory): auto-publish ${TRADE_DATE} arena & market sync"
             for attempt in 1 2 3; do
               git pull --rebase --autostash origin master && git push origin master && break
               sleep $((attempt * 3))

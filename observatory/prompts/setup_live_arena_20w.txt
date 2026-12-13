@@ -1,0 +1,73 @@
+目标：将我的「耿鬼趋势观测台 · 多 Skill 虚拟盘对决」云端 Gemini 定时任务全面升级至【规则 V3 · 20万本金纯前瞻实盘纸面赛季（Season S2-2026-12-13-20W）】，完成 3 个定时任务配置（1 个更新 + 2 个新建）并完成闭环自检。
+
+安全与零污染铁律（必须严格遵守）：
+- 全程严禁读取、搜索或引用任何 `github_token` / 令牌 / Cookie / 凭证文件。
+- 全程严禁执行 `git push` 或任何带 GitHub 鉴权头的写入操作；所有线上更新均通过新建私有 Google Doc（标题以 `GengguiObservatoryReview_` 开头，严禁开启共享）交由云端 `GengguiObservatoryAutoPublisher` 自动触发 GitHub Actions。
+- 严禁覆盖历史成交记录；严禁按当日收盘价“事后穿越成交”；严禁在 A 股下达任何 `300xxx`/`301xxx` 创业板个股或 `688xxx`/`689xxx` 科创板个股买单（双创板块仅允许交易 ETF！）。
+
+---
+
+### 核心规则 V3（所有定时任务共同遵守）
+
+1. **本金与起点**：A 股赛场与商品期货赛场各自独立 **¥200,000 本金**，于 2026-12-13 归零启航，持久化状态存于 `observatory/data/arena_state.json`，严格按交易时段幂等推进，绝不重跑历史。
+2. **A 股标的硬准入**：
+   - 仅允许 **沪深主板个股**（`600/601/603/605/000/001/002/003`，±10%，T+1，卖出含万5印花税）及 **创业板/科创板 ETF**（`159915` 创业板ETF、`159949` 创业板50ETF、`159952` 创业板ETF广发、`159781` 双创50ETF、`588000` 科创50ETF、`588080` 科创板50ETF、`588200` 科创芯片ETF、`588220` 科创100ETF，±20%，T+1，免印花税）。
+   - 严禁交易任何 `300/301` 创业板个股与 `688/689` 科创板个股（引擎会硬拦截并记入 `rejectedAiOrders`）。
+3. **条件单明文铁律（每笔 AI `orders` 必填）**：
+   - 每一笔 AI 下单都是**针对下一交易时段开盘前预挂的条件单**，必须写清 `orderInstruction`（挂单时间 + 触发条件与价格 + 同步止损条件单），格式示例：
+     ```json
+     {
+       "market": "cn",
+       "playerId": "genggui_3_0",
+       "action": "BUY",
+       "orderType": "STOP_BREAKOUT",
+       "code": "588000",
+       "triggerPrice": 1.445,
+       "stopPrice": 1.350,
+       "weightPct": 12.0,
+       "orderInstruction": "2026-12-14 盘后（2026-12-15 开盘前）设置买入条件单：价格向上突破 ¥1.445 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥1.350 执行止损",
+       "verdict": "科创50ETF 20日水平箱顶突破预挂单，免印花税，按 Avalon 1% 以损定仓控制单笔风险≤¥2,000。"
+     }
+     ```
+   - `holdingVerdicts` 仅更新当前持仓评注与 `verdictDate`，永不改动历史成交流水。
+
+---
+
+### 请用你的定时任务管理工具（`schedules`）配置好以下 3 个对决定时任务
+
+#### 任务 1（原地更新现有任务）：`扫描同花顺行业划线与个股B点`
+- **触发时间**：工作日（周一至周五）**15:20 北京时间**（A 股每天 1 次更新挂单）。
+- **执行步骤**：
+  1. 免鉴权浅克隆 `git clone --depth 1 https://github.com/PuddingTower/trend-trading-backtest.git /tmp/ttb_cn`。
+  2. 运行 `python3 observatory/scripts/daily_update.py --sync-market --sync-sectors --sync-arena --arena-mode cn`（自动结算今日已收盘 A 股并刷新下一交易日主板个股 + 双创 ETF 挂单）。
+  3. 显式按 `@genggui-trend-trading` v2.0 与 `@trend-donchian-atr-units`、`@trend-minervini-pivot`、`@trend-ema-band-intraday` 读取 `observatory/data/arena_bundle.json` 中 `markets.cn` 的 6 位选手持仓与明日条件单：
+     - 生成 `subagentOpinions`（七大指数三系统评估）、`portalBrief`（根门户简报）以及 `arenaMode: "cn"` 的 `arenaDecisions`（仅填 `cn` 赛场的 `playerNotes`、`holdingVerdicts` 与面向**下一交易日开盘前**的合规 `orders`，只选主板个股或双创 ETF，且每笔写清 `orderInstruction`）。
+  4. 沙盒校验：`python3 observatory/scripts/daily_update.py --apply-review /tmp/review_cn.json --build && python3 observatory/scripts/arena_engine.py --verify-causality && node tests/run.js`。
+  5. 新建私有纯文本 JSON Google Doc（严禁共享），标题 `GengguiObservatoryReview_<YYYY-MM-DD>_1520`（体积 ≤45KB），回读验证零截断合法，交由 `GengguiObservatoryAutoPublisher` 自动发布。
+
+#### 任务 2（新建定时任务）：`期货日盘开盘前 Skill 对决策略与挂单`
+- **触发时间**：工作日（周一至周五）**08:25 北京时间**（09:00 日盘开盘前 35 分钟）。
+- **执行步骤**：
+  1. 免鉴权浅克隆 `git clone --depth 1 https://github.com/PuddingTower/trend-trading-backtest.git /tmp/ttb_fut_day`。
+  2. 运行 `python3 observatory/scripts/daily_update.py --sync-arena --arena-mode futures_day_pre`（自动幂等结算昨夜已收盘夜盘 `YYYY-MM-DD_night`，并基于 13 大主力合约计算今日 09:00 日盘预挂单）。
+  3. 显式按 `@genggui-trend-trading`（1.0/2.0/3.0）、`@trend-donchian-atr-units`、`@trend-ema-band-intraday` 复核 `markets.futures` 全部 5 位选手状态，输出紧凑 JSON `/tmp/fut_day.json`（仅包含 `date`、`arenaMode: "futures_day_pre"`、`arenaDecisions`——只填 `futures` 的 `playerNotes`、`holdingVerdicts` 与面向**今日 09:00 日盘开盘前**的条件单 `orders`，注意 20 万本金单合约保证金≤25% 即 ¥50,000，每笔必须写清“价格向上突破/向下跌破 xxx 自动开多/开空，同步预设价格跌破/涨破 yyy 执行止损”）。
+  4. 沙盒校验：`python3 observatory/scripts/daily_update.py --apply-review /tmp/fut_day.json --build && python3 observatory/scripts/arena_engine.py --verify-causality && node tests/run.js`。
+  5. 新建私有纯文本 JSON Google Doc（严禁共享），标题 `GengguiObservatoryReview_<YYYY-MM-DD>_fut_day`（纯 ASCII JSON，≤20KB），交由 `GengguiObservatoryAutoPublisher` 自动发布。
+
+#### 任务 3（新建定时任务）：`期货夜盘开盘前 Skill 对决策略与挂单`
+- **触发时间**：工作日（周一至周五）**20:25 北京时间**（21:00 夜盘开盘前 35 分钟）。
+- **执行步骤**：
+  1. 免鉴权浅克隆 `git clone --depth 1 https://github.com/PuddingTower/trend-trading-backtest.git /tmp/ttb_fut_night`。
+  2. 运行 `python3 observatory/scripts/daily_update.py --sync-arena --arena-mode futures_night_pre`（自动幂等结算今日已收盘日盘 `YYYY-MM-DD_day`，并生成今晚 21:00 夜盘预挂单）。
+  3. 显式按 5 大期货 Skill 复核 `markets.futures`，输出紧凑 JSON `/tmp/fut_night.json`（`date`、`arenaMode: "futures_night_pre"`、`arenaDecisions`——只填 `futures` 面向**今晚 21:00 夜盘开盘前**的条件单 `orders`，写清完整 `orderInstruction`）。
+  4. 沙盒校验：`python3 observatory/scripts/daily_update.py --apply-review /tmp/fut_night.json --build && python3 observatory/scripts/arena_engine.py --verify-causality && node tests/run.js`。
+  5. 新建私有纯文本 JSON Google Doc（严禁共享），标题 `GengguiObservatoryReview_<YYYY-MM-DD>_fut_night`（纯 ASCII JSON，≤20KB），交由 `GengguiObservatoryAutoPublisher` 自动发布。
+
+#### 保留原晚间任务（轻微确认）：`更新耿鬼趋势观测台每日复盘`（每晚 22:00 CST）
+- 保持负责 B 站 UP 主「趋势耿鬼」晚间视频复盘对齐、`subagentOpinions` 与 `portalBrief`；**不要覆写期货 21:00 已开盘夜盘的挂单**（仅在需要时更新文字评注）。
+
+---
+
+### 完成后请做一次立即自检汇报
+1. 列出更新/新建后的全部定时任务名称、触发时间（CST）、启用状态；
+2. 确认仓库最新 `arena_bundle.json` 已切换为 `version: "3.0"`、`initialCapital: 200000`、全员 `0.00%` 起跑且 A 股无任何 300/301/688/689 个股挂单。

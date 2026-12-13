@@ -1475,8 +1475,9 @@
         const isCn = state.arenaMarket === "cn";
         document.getElementById("arenaTabCn").classList.toggle("is-active", isCn);
         document.getElementById("arenaTabFut").classList.toggle("is-active", !isCn);
+        const initCap = Number(arena.initialCapital || 200000).toLocaleString();
         document.getElementById("arenaMetaLine").textContent =
-          "AI 复核日 " + (arena.lastAiDecisionDate || arena.tradeDate || "--") + " · 初始 ¥1,000,000";
+          "前瞻实盘 " + (arena.lastAiDecisionDate || arena.tradeDate || "--") + " · 本金 ¥" + initCap;
 
         const players = isCn ? (arena.cn || []) : (arena.futures || []);
         const box = document.getElementById("arenaRankList");

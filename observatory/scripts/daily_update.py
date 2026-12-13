@@ -496,14 +496,14 @@ def _load_arena_engine():
     return ae
 
 
-def sync_arena_data(fetch_futures: bool = True):
+def sync_arena_data(fetch_futures: bool = True, mode: str = "auto"):
     ae = _load_arena_engine()
-    ae.build_arena_bundle(
+    ae.step_arena_forward(
         market_json_path=MARKET_JSON,
         sectors_json_path=SECTORS_JSON,
         out_arena_path=ARENA_JSON,
-        fetch_futures=fetch_futures,
-        preserve_ai_overlays=True,
+        mode=mode,
+        allow_network=fetch_futures,
     )
 
 
@@ -690,9 +690,15 @@ def apply_daily_review(review_json_path: str):
         _merge_market_patch(payload["marketPatch"])
     if payload.get("sectorsPatch"):
         _merge_sectors_patch(payload["sectorsPatch"])
-    if payload.get("marketPatch") or payload.get("sectorsPatch"):
+    arena_mode = str(payload.get("arenaMode") or "").strip().lower()
+    if arena_mode in ("auto", "cn", "futures", "futures_day_pre", "futures_night_pre"):
         try:
-            sync_arena_data(fetch_futures=False)
+            sync_arena_data(fetch_futures=True, mode=arena_mode)
+        except Exception as exc:
+            print(f"[apply-review] WARN forward step arena (mode={arena_mode}) failed: {exc}", file=sys.stderr)
+    elif payload.get("marketPatch") or payload.get("sectorsPatch"):
+        try:
+            sync_arena_data(fetch_futures=False, mode="cn")
         except Exception as exc:
             print(f"[apply-review] WARN refresh arena after patch failed: {exc}", file=sys.stderr)
     if payload.get("arenaDecisions"):
@@ -899,6 +905,8 @@ def build_portal_snapshot(market_obj: dict, reviews_obj: dict, sectors_obj: dict
         },
         "arena": {
             "tradeDate": arena_obj.get("tradeDate") or "",
+            "initialCapital": arena_obj.get("initialCapital") or 200000,
+            "seasonId": arena_obj.get("seasonId") or "",
             "lastAiDecisionDate": arena_obj.get("lastAiDecisionDate") or "",
             "aiDecisionSummary": arena_obj.get("aiDecisionSummary") or "",
             "cn": _compact_players((arena_mkts.get("cn") or {}).get("players")),
@@ -994,7 +1002,8 @@ def main():
     ap = argparse.ArgumentParser(description="耿鬼趋势观测台每日同步与静态构建工具")
     ap.add_argument("--sync-market", action="store_true", help="同步五指数与商品期货最新收盘日K线")
     ap.add_argument("--sync-sectors", action="store_true", help="扫描同花顺全二级行业划线与强势板块成分股 B/S 信号")
-    ap.add_argument("--sync-arena", action="store_true", help="按最新真实收盘行情更新多 Skill 虚拟盘对决数据")
+    ap.add_argument("--sync-arena", action="store_true", help="按最新真实已收盘时段前瞻推进多 Skill 虚拟盘对决数据")
+    ap.add_argument("--arena-mode", choices=["auto", "cn", "futures", "futures_day_pre", "futures_night_pre"], default="auto", help="前瞻推进市场模式")
     ap.add_argument("--align-sectors", action="store_true", help="将已有行业数据包与最新晚间视频点名板块重新对齐")
     ap.add_argument("--extract-sectors-patch", metavar="OUT_JSON", help="导出同花顺二级行业与个股信号轻量兜底补丁 JSON")
     ap.add_argument("--check-bili", action="store_true", help="检查趋势耿鬼最新 B 站投稿并提取关键帧")
@@ -1012,7 +1021,7 @@ def main():
     if args.sync_sectors:
         sync_sectors_data()
     if args.sync_arena:
-        sync_arena_data(fetch_futures=True)
+        sync_arena_data(fetch_futures=True, mode=args.arena_mode)
     if args.align_sectors:
         align_sectors_with_review()
     if args.extract_sectors_patch:

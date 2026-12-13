@@ -8,7 +8,7 @@
  *   2. 静态图标、PWA 清单、theme.css 与 Tailwind 运行时脚本：采用 Stale-While-Revalidate，保证离线启动布局完整。
  *   3. 严格边界隔离：绝不拦截任何 /api/* 本地代理请求，绝不拦截东财/腾讯/新浪第三方行情接口。
  */
-const CACHE_NAME = 'genggui-pwa-v6';
+const CACHE_NAME = 'genggui-pwa-v7';
 const TAILWIND_CDN = 'https://cdn.tailwindcss.com/3.4.17';
 
 const PRECACHE_URLS = [

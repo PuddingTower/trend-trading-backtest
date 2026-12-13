@@ -1146,7 +1146,7 @@
               <button id="btnArenaMktCn" type="button" class="seg-item is-active">A 股</button>
               <button id="btnArenaMktFut" type="button" class="seg-item">商品期货</button>
             </div>
-            <span id="arenaMetaSubtitle" class="text-xs mono tabular-nums text-sub">每人 ¥1,000,000 虚拟资金 · 规则 V2 零前视隔夜挂单 · A 股 T+1 / 涨跌停</span>
+            <span id="arenaMetaSubtitle" class="text-xs mono tabular-nums text-sub">每人 ¥200,000 本金 · 纯前瞻零前视 · A 股主板+双创ETF（日1次）· 期货开盘前（日2次）</span>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <span id="arenaAiStatusBadge" class="status-chip chip-neutral mono tabular-nums">Gemini Task 托管</span>
@@ -1154,7 +1154,7 @@
         </div>
 
         <div class="panel-surface px-3.5 py-2.5 text-xs text-sub leading-relaxed">
-          <strong class="text-main font-medium">规则 V2 · 零前视隔夜挂单模拟</strong> —— 各选手（含 Gemini Task 下发的 <span class="arena-src-badge arena-src-ai">AI</span> 挂单与确定性引擎 <span class="arena-src-badge arena-src-rule">规则</span> / <span class="arena-src-badge arena-src-disc">纪律</span>）均只允许基于 <strong>T-1 收盘数据</strong>预挂下一交易日委托：突破条件单在 T 日盘中触及即按 <span class="mono">max(open, trigger)</span> 成交（<strong>含当日冲高回落的假突破</strong>）；A 股严格执行 <strong>T+1 锁仓</strong>（当日打到买点无法当日卖出）、一字涨跌停拒单与顺延、止损按 <span class="mono">min(open, stop)</span> 撮合并计真实佣金印花税。虚拟盘 · 教育验证 · 非投资建议。
+          <strong class="text-main font-medium">规则 V3 · 20万本金纯前瞻实盘模拟</strong> —— 全员归零起跑，仅基于已收盘数据预挂下一交易时段开盘前条件单（<span class="arena-src-badge arena-src-ai">AI</span> / <span class="arena-src-badge arena-src-rule">规则</span> / <span class="arena-src-badge arena-src-disc">纪律</span>）。<strong>A 股赛场</strong>（工作日 15:25 结算并更新次日开盘前挂单）仅允许<strong>沪深主板个股（±10%）</strong>与<strong>创业板/科创板 ETF（±20%、免印花税）</strong>，严禁双创个股，严格执行 <strong>T+1 锁仓</strong>与一字涨跌停拦截；<strong>商品期货赛场</strong>（工作日 08:30 日盘开盘前 + 20:30 夜盘开盘前，一天两次更新策略与挂单）覆盖 13 大主力合约。突破单盘中触及即成交（含假突破），止损按 <span class="mono">min(open, stop)</span> 撮合。虚拟盘 · 教育验证 · 非投资建议。
         </div>
 
         <div id="arenaAiSummaryBox" class="hidden panel-surface px-4 py-3 text-sm text-main leading-relaxed border" style="border-color: var(--accent-border); background-color: var(--accent-soft);"></div>
@@ -1202,7 +1202,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
           <div>
             <h2 style="font-weight: 600;" class="text-base text-main">六大交易 Skill 完整规则与仓位分配手册</h2>
-            <p class="text-xs text-sub mt-1">虚拟盘每位选手独立运作 ¥1,000,000 本金，严格执行各自入场条件、仓位分配算法与物理止损纪律。</p>
+            <p class="text-xs text-sub mt-1">虚拟盘每位选手独立运作 ¥200,000 本金，A 股仅允许主板个股与创业板/科创板 ETF，严格执行各自开盘前条件单与物理止损纪律。</p>
           </div>
           <div class="seg-bar flex-wrap" id="skillRuleFilterBar">
             <button type="button" data-rule-cat="all" class="seg-item is-active">全部规则</button>
@@ -3462,7 +3462,12 @@
 
     function buildSparklineSvg(curve, isUp) {
       if (!curve || curve.length < 2) {
-        return '<svg class="w-full h-[36px]" viewBox="0 0 160 36"></svg>';
+        return `
+          <svg class="w-full h-[36px] block overflow-visible" viewBox="0 0 160 36" preserveAspectRatio="none">
+            <line x1="0" y1="18" x2="160" y2="18" stroke="var(--border-strong)" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7"></line>
+            <circle cx="8" cy="18" r="2.8" fill="var(--accent)"></circle>
+          </svg>
+        `;
       }
       const vals = curve.map(pt => Number(pt.retPct || 0));
       let minV = Math.min(0, ...vals);
@@ -3509,8 +3514,9 @@
       }
 
       const cur = mkt.currency || '¥';
+      const nextHint = mkt.nextTargetSession ? ` · 下次撮合 ${mkt.nextTargetSession}` : '';
       document.getElementById('arenaMetaSubtitle').textContent =
-        `每人 ${fmtMoney(mkt.initialCapital || 1000000, cur)} 虚拟资金 · 股票池 ${mkt.poolSize} 标的 · ${mkt.startDate} 至 ${mkt.tradeDate} 收盘结账 · 非投资建议`;
+        `每人 ${fmtMoney(mkt.initialCapital || 200000, cur)} 本金 · ${mkt.poolSize} 合规标的 · ${mkt.startDate} 归零启航 · 已结至 ${mkt.tradeDate}${nextHint}`;
 
       const aiBadge = document.getElementById('arenaAiStatusBadge');
       if (ab.lastAiDecisionDate) {
@@ -3978,7 +3984,7 @@
       const refCurve = mkt.players[0].equityCurve || [];
       const dates = refCurve.map(pt => pt.date);
       const n = dates.length;
-      if (n < 2) return;
+      if (n < 1) return;
 
       const cBg = readToken('--surface-0', '#FFFFFF');
       const cGrid = readToken('--grid-line', '#F1F5F9');
@@ -3994,6 +4000,51 @@
       const W = rect.width, H = rect.height;
       ctx.fillStyle = cBg;
       ctx.fillRect(0, 0, W, H);
+
+      if (n < 2) {
+        const yMid = Math.round(H * 0.5);
+        ctx.strokeStyle = cBorder;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(48, yMid);
+        ctx.lineTo(W - 18, yMid);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = readToken('--accent', '#0F766E');
+        ctx.beginPath();
+        ctx.arc(48, yMid, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '11px JetBrains Mono, monospace';
+        ctx.fillStyle = cMuted;
+        ctx.textAlign = 'right';
+        ctx.fillText('0.0%', 42, yMid + 4);
+        ctx.textAlign = 'center';
+        ctx.font = '12px sans-serif';
+        const capTxt = fmtMoney(mkt.initialCapital || 200000, mkt.currency || '¥');
+        ctx.fillText(
+          `新赛季已于 ${mkt.startDate || dates[0]} 归零启航（初始本金 ${capTxt} · 收益 0.00%）`,
+          W * 0.52,
+          yMid - 18
+        );
+        ctx.font = '11px sans-serif';
+        ctx.fillText(
+          `首批开盘前条件单已就位，将于 ${mkt.nextTargetSession || '下一交易时段'} 结算后开始实时绘制净值曲线`,
+          W * 0.52,
+          yMid + 24
+        );
+        if (legendEl) {
+          legendEl.innerHTML = mkt.players.map(p =>
+            `<span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:${p.color};"></span><span class="text-sub">${escapeHtmlArena(p.shortName || p.name)}</span></span>`
+          ).join('');
+        }
+        if (readoutEl) {
+          readoutEl.textContent = `起跑基线 ${dates[0]}：全员 0.00% (${capTxt}) · 下一撮合时段 ${mkt.nextTargetSession || '--'}`;
+        }
+        return;
+      }
 
       const padL = 48, padR = 16, padT = 16, padB = 26;
       const plotW = Math.max(40, W - padL - padR);
