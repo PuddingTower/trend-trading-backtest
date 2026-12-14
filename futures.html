@@ -20,5 +20,14 @@
 <body data-market="futures">
   <div id="app-root"><div class="app-loading">正在载入期货工作台…</div></div>
   <script type="module" src="./src/app/bootPage.js"></script>
+  <script>
+    setTimeout(function () {
+      if (window.__CANDLE_LEDGER_BOOTED__) return;
+      var root = document.getElementById('app-root');
+      if (root && root.querySelector('.app-loading')) {
+        root.innerHTML = '<div class="boot-error">期货工作台脚本载入超时或网络波动。<br/><br/><button type="button" onclick="location.replace(location.pathname+\'?r=\'+Date.now()+location.hash)" style="padding:8px 16px;cursor:pointer;">重新加载</button> <a href="./index.html" style="margin-left:12px;color:inherit;">返回烛台簿中枢</a></div>';
+      }
+    }, 8000);
+  </script>
 </body>
 </html>

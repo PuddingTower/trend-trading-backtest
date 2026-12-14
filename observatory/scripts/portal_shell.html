@@ -10,7 +10,7 @@
   <meta id="metaAppleStatus" name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no" />
   <title>烛台簿 · 趋势交易中枢</title>
-  <meta name="description" content="烛台簿：期货与 A股双工作台、耿鬼趋势观测台、多 Skill 虚拟盘对决与 Avalon 以损定仓 PWA 中枢，由 Gemini Task 每日自动同步。" />
+  <meta name="description" content="烛台簿：期货与 A股双工作台、耿鬼趋势观测台、多 Skill 虚拟盘对决与 Avalon 以损定仓 PWA 中枢，工作日每小时自动更新行情与分析。" />
   <link rel="canonical" href="https://puddingtower.github.io/trend-trading-backtest/" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
@@ -1039,7 +1039,7 @@
           <span class="chip chip-accent mono" id="guideManagedBy">Gemini Web Task</span>
         </div>
         <p class="brief-summary" style="margin-bottom:10px;">
-          闭环链路：<b>Gemini Web Task (15:15 收盘 / 22:00 晚间复盘)</b> → 私有 Google Docs（零密钥明文） → Apps Script 自动派发 → GitHub Actions 编译注入 → GitHub Pages &amp; PWA 静默更新。
+          闭环链路：<b>GitHub Actions 工作日每小时自动刷新（行情 + 90 行业划线 + 个股信号 + 虚拟盘）</b> &amp; <b>Gemini Web Task (15:15 收盘 / 22:00 晚间复盘)</b> → 私有 Google Docs（零密钥明文） → 自动编译发布至 GitHub Pages &amp; PWA。
         </p>
         <div id="guideSyncLogs" class="kv-list" style="padding:10px 12px;border-radius:9px;background:var(--surface-1);border:1px solid var(--border-subtle);"></div>
       </div>
@@ -1062,7 +1062,7 @@
               <tr><td><b>条件单 · 9 内置策略 · M1–M5</b><br><span style="color:var(--text-muted);font-size:12.5px;">止损/止盈/移动止损/括号单 + 网格与 TPE 贝叶斯寻优</span></td><td class="up-val"><b>✓ 纯前端</b></td><td>✓ 纯前端</td></tr>
               <tr><td><b>组合 · Walk-Forward · 蒙特卡洛 · 压测</b><br><span style="color:var(--text-muted);font-size:12.5px;">共享保证金池、因子 IC、VaR/CVaR 与危机情景回放</span></td><td class="up-val"><b>✓ 纯前端</b></td><td>✓ 纯前端</td></tr>
               <tr><td><b>自选池 · 日志 · 截图识别</b><br><span style="color:var(--text-muted);font-size:12.5px;">IndexedDB 持久化 + 代码表交叉校验</span></td><td class="up-val"><b>✓ 浏览器 WASM</b></td><td>✓ 优先 rapidocr</td></tr>
-              <tr><td><b>耿鬼观测台 &amp; 中枢自动日更</b><br><span style="color:var(--text-muted);font-size:12.5px;">90 行业划线 + 六大 Skill 对决 + 每日简报</span></td><td class="up-val"><b>✓ Gemini Task 自动同步</b></td><td>✓ 本地可重跑</td></tr>
+              <tr><td><b>耿鬼观测台 &amp; 中枢自动更新</b><br><span style="color:var(--text-muted);font-size:12.5px;">90 行业划线 + 六大 Skill 对决 + 每日简报</span></td><td class="up-val"><b>✓ 工作日每小时 + 晚间复盘自动同步</b></td><td>✓ 本地可重跑</td></tr>
             </tbody>
           </table>
         </div>
@@ -1111,7 +1111,7 @@
           </details>
           <details class="faq-item">
             <summary>Gemini Task 如何自动管理这个页面？</summary>
-            <div class="a">每天 15:15 收盘与 22:00 晚间复盘巡检时，Gemini Task 会把最新交易日的市场开关、三系统结论与执行清单写入私有 Google Docs 的 <span class="mono">portalBrief</span> 字段，由云端脚本自动合并进 <span class="mono">portal_bundle.json</span> 并编译发布到 <span class="mono">index.html</span>，PWA 后台自动热刷新。</div>
+            <div class="a">工作日每小时（整点后自动触发）会同步 7 大指数、90 个二级行业三系统划线、个股 B/S 信号与已收盘虚拟盘对决；此外每天 15:15 收盘与 22:00 晚间复盘巡检时，Gemini Task 还会将深度复盘结论与执行清单写入 <span class="mono">portalBrief</span> 并自动发布到 <span class="mono">index.html</span>，PWA 后台自动热刷新。</div>
           </details>
           <details class="faq-item">
             <summary>iPad / 手机如何安装成独立 App？</summary>
@@ -1317,7 +1317,7 @@
         document.getElementById("headerTradeDate").textContent = dateStr;
         document.getElementById("portalHeadline").textContent = p.headline || "烛台簿 · 每日趋势交易中枢";
         document.getElementById("portalMetaLine").textContent =
-          "交易日 " + dateStr + (updated ? " · 同步于 " + updated : "") + " · 托管方: " + (p.managedBy || "Gemini Web Task");
+          "交易日 " + dateStr + (updated ? " · 更新于 " + updated : "") + " · 工作日每小时自动刷新 · " + (p.managedBy || "Gemini Web Task");
 
         const chip = document.getElementById("portalRegimeChip");
         chip.className = toneChipClass(p.regimeTone || "warn");
@@ -2069,12 +2069,18 @@
         try {
           const bust = Date.now();
           const snapRes = await fetch(DATA_BASE_PATH + "/portal_snapshot.json?t=" + bust, { cache: "no-store" }).catch(() => null);
+          let snapLoaded = false;
           if (snapRes && snapRes.ok) {
-            const snapJson = await snapRes.json();
-            if (snapJson && snapJson.portal && Array.isArray(snapJson.indices)) {
-              PORTAL_SNAPSHOT = snapJson;
+            const snapText = await snapRes.text();
+            if (snapText && snapText.trim().length > 2) {
+              const snapJson = JSON.parse(snapText);
+              if (snapJson && snapJson.portal && Array.isArray(snapJson.indices)) {
+                PORTAL_SNAPSHOT = snapJson;
+                snapLoaded = true;
+              }
             }
-          } else {
+          }
+          if (!snapLoaded) {
             const [pRes, mRes, rRes, sRes, aRes] = await Promise.all([
               fetch(DATA_BASE_PATH + "/portal_bundle.json?t=" + bust, { cache: "no-store" }),
               fetch(DATA_BASE_PATH + "/market_bundle.json?t=" + bust, { cache: "no-store" }),

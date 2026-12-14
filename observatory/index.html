@@ -29,7 +29,7 @@
       } catch (e) {}
     })();
   </script>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="../assets/vendor/tailwindcss-3.4.17.js"></script>
   <style>
     /* Swiss Typographic Dispatch & Timetable Sheet */
     :root {
@@ -1018,7 +1018,7 @@
           <div class="lg:col-span-5 space-y-2">
             <div class="flex items-center justify-between text-xs text-sub px-1">
               <span id="sectorListCountLabel" class="mono tabular-nums"></span>
-              <span>15:15 收盘划线 · 22:00 视频对齐</span>
+              <span>工作日每小时更新 · 22:00 视频对齐</span>
             </div>
             <div id="sectorListContainer" class="space-y-2 max-h-[500px] overflow-y-auto pr-1"></div>
           </div>
@@ -2322,14 +2322,15 @@
         customBadge.classList.add('hidden');
       }
 
+      const mUpdated = (MARKET_BUNDLE && MARKET_BUNDLE.updatedAt) ? String(MARKET_BUNDLE.updatedAt).replace('T', ' ').slice(5, 16) : '';
       document.getElementById('headerDateLabel').textContent = state.selectedDate === LATEST_DATE
-        ? `${LATEST_DATE} 15:00 收盘`
+        ? (mUpdated ? `${LATEST_DATE} · 更新 ${mUpdated}` : `${LATEST_DATE} 最新行情`)
         : `${state.selectedDate} 历史复盘截面`;
 
       const snapHdr = document.getElementById('commoditySnapHeader');
       if (snapHdr) {
         const snapDt = (MARKET_BUNDLE.futuresSnap && MARKET_BUNDLE.futuresSnap[0] && MARKET_BUNDLE.futuresSnap[0].date) || LATEST_DATE;
-        snapHdr.textContent = `主力连续合约收盘 (${snapDt} 15:00)`;
+        snapHdr.textContent = mUpdated ? `主力连续合约快照 (${snapDt} · ${mUpdated.slice(6)})` : `主力连续合约快照 (${snapDt})`;
       }
 
       const txt = document.getElementById('cronEveningText');

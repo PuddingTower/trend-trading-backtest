@@ -17,12 +17,28 @@ if (!profile) {
   throw new Error(`unknown market: ${document.body.dataset.market}`);
 }
 
+async function fetchShellHtml() {
+  const baseUrl = new URL('./shell.html', import.meta.url);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const url = attempt === 0 ? baseUrl : new URL(`./shell.html?r=${Date.now()}`, import.meta.url);
+    const res = await fetch(url, { cache: attempt === 0 ? 'no-cache' : 'reload' });
+    if (!res.ok) {
+      if (attempt === 1) throw new Error(`shell.html 返回 ${res.status}`);
+      continue;
+    }
+    const html = await res.text();
+    if (html && html.trim().length > 100) return html;
+    if (attempt === 1) throw new Error('shell.html 返回空内容，请刷新重试');
+  }
+  throw new Error('shell.html 载入失败');
+}
+
 try {
-  const res = await fetch(new URL('./shell.html', import.meta.url), { cache: 'no-cache' });
-  if (!res.ok) throw new Error(`shell.html 返回 ${res.status}`);
-  root.innerHTML = await res.text();
+  const html = await fetchShellHtml();
+  root.innerHTML = html;
   applyMarketProfile(profile);
   document.documentElement.dataset.market = profile.id;
+  window.__CANDLE_LEDGER_BOOTED__ = true;
   const { bootReplayApp } = await import('./replayApp.js');
   bootReplayApp(profile);
 } catch (err) {

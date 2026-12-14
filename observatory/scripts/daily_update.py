@@ -279,6 +279,70 @@ def sync_market_data():
             sync_sectors_data()
         except Exception as exc:
             print(f"[sync-market] WARN auto sync_sectors_data failed: {exc}", file=sys.stderr)
+    try:
+        refresh_hourly_analysis()
+    except Exception as exc:
+        print(f"[sync-market] WARN refresh_hourly_analysis failed: {exc}", file=sys.stderr)
+
+
+def refresh_hourly_analysis():
+    """基于最新 market_bundle + sectors_bundle 刷新工作日整点确定性分析日志与同步时间戳（不覆盖晚间人工/模型深度复盘）。"""
+    if not MARKET_JSON.exists():
+        return
+    now_bj = dt.datetime.now(dt.timezone(dt.timedelta(hours=8)))
+    now_iso = now_bj.isoformat(timespec="seconds")
+    now_hm = now_bj.strftime("%H:%M")
+    now_day = now_bj.strftime("%Y-%m-%d")
+
+    market_obj = json.loads(MARKET_JSON.read_text(encoding="utf-8"))
+    bars_a = ((market_obj.get("indices") or {}).get("883421") or {}).get("bars") or []
+    a_date = str(bars_a[-1][0]) if bars_a else now_day
+    a_close = float(bars_a[-1][4]) if bars_a else 0.0
+    a_prev = float(bars_a[-2][4]) if len(bars_a) >= 2 else a_close
+    a_chg = round((a_close / a_prev - 1.0) * 100.0, 2) if a_prev else 0.0
+    sign = "+" if a_chg >= 0 else ""
+
+    sec_summary = {}
+    if SECTORS_JSON.exists():
+        try:
+            sec_summary = json.loads(SECTORS_JSON.read_text(encoding="utf-8")).get("summary") or {}
+        except Exception:
+            sec_summary = {}
+    gc = sec_summary.get("gridCounts") or {}
+    sc = sec_summary.get("signalCounts") or {}
+    c6 = int(gc.get("6", 0) or 0)
+    c5 = int(gc.get("5", 0) or 0)
+    c9 = int(gc.get("9", 0) or 0)
+    sig_tot = int(sc.get("total", 0) or 0)
+
+    log_line = (
+        f"{now_day} {now_hm} CST 工作日整点自动更新：全A {a_close:.2f} ({sign}{a_chg:.2f}%) · "
+        f"#6 皇冠 {c6} / #5 双临界 {c5} / #9 主升 {c9} · 穿透信号 {sig_tot} 只"
+    )
+    hour_prefix = f"{now_day} {now_bj.strftime('%H')}:"
+
+    if REVIEWS_JSON.exists():
+        rb = json.loads(REVIEWS_JSON.read_text(encoding="utf-8"))
+        logs = [x for x in (rb.get("lastSyncLogs") or []) if isinstance(x, str) and not x.startswith(hour_prefix)]
+        rb["lastSyncLogs"] = [log_line] + logs[:7]
+        rb["updatedAt"] = now_iso
+        REVIEWS_JSON.write_text(json.dumps(rb, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
+
+    if PORTAL_JSON.exists():
+        pb = json.loads(PORTAL_JSON.read_text(encoding="utf-8"))
+        pb["lastSyncNote"] = f"工作日每小时自动更新行情与 90 行业/信号分析（最近 {now_day} {now_hm} CST） · 晚间 22:00 对齐 B 站复盘"
+        pb["hourlyPulse"] = {
+            "updatedAt": now_iso,
+            "tradeDate": a_date,
+            "allAClose": round(a_close, 2),
+            "allAChgPct": a_chg,
+            "grid6": c6,
+            "grid5": c5,
+            "grid9": c9,
+            "signalTotal": sig_tot,
+        }
+        PORTAL_JSON.write_text(json.dumps(pb, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
+    print(f"[hourly-analysis] {log_line}")
 
 
 
@@ -851,13 +915,16 @@ def build_portal_snapshot(
         if code in ("883421", "comm_fut"):
             replay_real[code] = [[b[0], b[1], b[2], b[3], b[4]] for b in bars[-90:]]
 
-    trade_date = (
-        portal_obj.get("tradeDate")
-        or (indices_out[0]["date"] if indices_out else "")
-        or sectors_obj.get("tradeDate")
-        or arena_obj.get("tradeDate")
-        or ""
-    )
+    date_candidates = [
+        d for d in (
+            (indices_out[0]["date"] if indices_out else ""),
+            sectors_obj.get("tradeDate") or "",
+            portal_obj.get("tradeDate") or "",
+            arena_obj.get("tradeDate") or "",
+        )
+        if isinstance(d, str) and re.match(r"^\d{4}-\d{2}-\d{2}$", d)
+    ]
+    trade_date = max(date_candidates) if date_candidates else ""
 
     sub_opinions = reviews_obj.get("subagentOpinions") or {}
     op_date = trade_date if trade_date in sub_opinions else (sorted(sub_opinions.keys())[-1] if sub_opinions else "")
@@ -944,10 +1011,25 @@ def build_portal_snapshot(
         if matches:
             featured_courses.append(_compact_video(matches[-1]))
 
+    ts_candidates = [
+        str(t).strip()
+        for t in (
+            market_obj.get("updatedAt"),
+            sectors_obj.get("updatedAt"),
+            arena_obj.get("updatedAt"),
+            portal_obj.get("updatedAt"),
+            reviews_obj.get("updatedAt"),
+            ((portal_obj.get("hourlyPulse") or {}).get("updatedAt") if isinstance(portal_obj, dict) else ""),
+        )
+        if isinstance(t, str) and len(str(t).strip()) >= 16
+    ]
+    latest_updated_at = max(ts_candidates) if ts_candidates else ""
+
     return {
         "version": "1.0",
         "tradeDate": trade_date,
-        "updatedAt": portal_obj.get("updatedAt") or reviews_obj.get("updatedAt") or market_obj.get("updatedAt") or "",
+        "updatedAt": latest_updated_at,
+        "syncSchedule": "工作日每小时自动更新（行情 + 90 行业划线 + 个股信号 + 虚拟盘）",
         "portal": portal_obj,
         "indices": indices_out,
         "futuresSnap": market_obj.get("futuresSnap") or [],
@@ -1040,6 +1122,7 @@ def build_pages():
 
     html_sub = html_root.replace('href="assets/favicon.svg"', 'href="../assets/favicon.svg"')
     html_sub = html_sub.replace('href="assets/pwa/', 'href="../assets/pwa/')
+    html_sub = html_sub.replace('src="assets/vendor/tailwindcss-3.4.17.js"', 'src="../assets/vendor/tailwindcss-3.4.17.js"')
     html_sub = html_sub.replace('href="genggui.webmanifest"', 'href="../genggui.webmanifest"')
     html_sub = html_sub.replace("const PWA_SW_PATH = 'sw-genggui.js';", "const PWA_SW_PATH = '../sw-genggui.js';")
     html_sub = html_sub.replace("const PWA_SW_SCOPE = './';", "const PWA_SW_SCOPE = '../';")

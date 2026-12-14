@@ -4,11 +4,13 @@ on:
   repository_dispatch:
     types: [genggui-daily-review]
   schedule:
-    # 期货日盘开盘前兜底（工作日 08:40 CST = UTC 00:40）：结算昨夜夜盘 + 刷新 09:00 日盘挂单
+    # 工作日每 1 小时自动更新行情与 90 行业/个股/虚拟盘分析（UTC 周一至周五每小时第 08 分 = CST 周一 08:08 至周六 07:08；decode 步骤会跳过周六 04:00 后非交易时段）
+    - cron: '8 * * * 1-5'
+    # 期货日盘开盘前精准节点（工作日 08:40 CST = UTC 00:40）：结算昨夜夜盘 + 刷新 09:00 日盘挂单
     - cron: '40 0 * * 1-5'
-    # A 股收盘后兜底（工作日 15:35 CST = UTC 07:35）：结算今日 A 股 + 刷新下一交易日开盘前挂单
+    # A 股收盘后精准节点（工作日 15:35 CST = UTC 07:35）：结算今日 A 股 + 刷新下一交易日开盘前挂单
     - cron: '35 7 * * 1-5'
-    # 期货夜盘开盘前兜底（工作日 20:40 CST = UTC 12:40）：结算今日日盘 + 刷新 21:00 夜盘挂单
+    # 期货夜盘开盘前精准节点（工作日 20:40 CST = UTC 12:40）：结算今日日盘 + 刷新 21:00 夜盘挂单
     - cron: '40 12 * * 1-5'
   workflow_dispatch:
     inputs:
@@ -46,6 +48,7 @@ jobs:
     outputs:
       trade_date: ${{ steps.decode.outputs.trade_date }}
       has_review: ${{ steps.decode.outputs.has_review }}
+      should_run: ${{ steps.decode.outputs.should_run }}
     steps:
       - name: Checkout master
         uses: actions/checkout@v4
@@ -83,20 +86,37 @@ jobs:
           out_path = pathlib.Path('/tmp/incoming_review.json')
           gh_out = pathlib.Path(os.environ['GITHUB_OUTPUT'])
           event = os.environ.get('EVENT_NAME', '')
-          now_bj = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime('%Y-%m-%d')
+          now_bj_dt = dt.datetime.now(dt.timezone(dt.timedelta(hours=8)))
+          now_bj = now_bj_dt.strftime('%Y-%m-%d')
+          now_hm = now_bj_dt.strftime('%H%M')
 
           if event == 'schedule':
               cron = (os.environ.get('SCHEDULE_CRON') or '').strip()
+              # 工作日（周一~周五全天 + 周六 00:00~03:30 覆盖周五夜盘收盘）放行；周六 04:00 后与周日跳过空跑
+              wd = now_bj_dt.weekday()  # 0=Mon .. 5=Sat, 6=Sun
+              if wd == 6 or (wd == 5 and now_bj_dt.hour >= 4):
+                  print(f'[decode] Weekend quiet window (BJ {now_bj_dt.isoformat()}); skipping scheduled run.')
+                  with gh_out.open('a', encoding='utf-8') as f:
+                      f.write('should_run=false\n')
+                      f.write('has_review=false\n')
+                      f.write(f'trade_date={now_bj}_skip\n')
+                      f.write('arena_mode=auto\n')
+                      f.write('sync_market=false\n')
+                  raise SystemExit(0)
+
               if cron.startswith('40 0 '):
-                  amode, sync_mkt = 'futures_day_pre', 'false'
+                  amode, sync_mkt, tag = 'futures_day_pre', 'true', f'{now_bj}_futures_day_pre'
               elif cron.startswith('40 12 '):
-                  amode, sync_mkt = 'futures_night_pre', 'false'
+                  amode, sync_mkt, tag = 'futures_night_pre', 'true', f'{now_bj}_futures_night_pre'
+              elif cron.startswith('35 7 '):
+                  amode, sync_mkt, tag = 'cn', 'true', f'{now_bj}_cn'
               else:
-                  amode, sync_mkt = 'cn', 'true'
-              print(f'[decode] Scheduled cron={cron!r} -> arena_mode={amode}, sync_market={sync_mkt}')
+                  amode, sync_mkt, tag = 'auto', 'true', f'{now_bj}_h{now_hm}'
+              print(f'[decode] Scheduled cron={cron!r} (BJ {now_bj_dt.strftime("%Y-%m-%d %H:%M")}) -> arena_mode={amode}, sync_market={sync_mkt}')
               with gh_out.open('a', encoding='utf-8') as f:
+                  f.write('should_run=true\n')
                   f.write('has_review=false\n')
-                  f.write(f'trade_date={now_bj}_{amode}\n')
+                  f.write(f'trade_date={tag}\n')
                   f.write(f'arena_mode={amode}\n')
                   f.write(f'sync_market={sync_mkt}\n')
               raise SystemExit(0)
@@ -106,6 +126,7 @@ jobs:
               sync_mkt = 'false' if amode in ('futures_day_pre', 'futures_night_pre') else (os.environ.get('INPUT_SYNC_MARKET') or 'true').strip()
               print(f'[decode] Manual workflow_dispatch -> arena_mode={amode}, sync_market={sync_mkt}')
               with gh_out.open('a', encoding='utf-8') as f:
+                  f.write('should_run=true\n')
                   f.write('has_review=false\n')
                   f.write(f'trade_date={now_bj}_{amode}\n')
                   f.write(f'arena_mode={amode}\n')
@@ -143,6 +164,7 @@ jobs:
           out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
           print(f'[decode] Validated review payload for {trade_date} ({out_path.stat().st_size} bytes, arenaMode={amode})')
           with gh_out.open('a', encoding='utf-8') as f:
+              f.write('should_run=true\n')
               f.write('has_review=true\n')
               f.write(f'trade_date={trade_date}\n')
               f.write(f'arena_mode={amode}\n')
@@ -150,11 +172,12 @@ jobs:
           PY
 
       - name: Sync latest A-share market & sectors K-lines (when needed)
-        if: steps.decode.outputs.sync_market == 'true'
+        if: steps.decode.outputs.should_run == 'true' && steps.decode.outputs.sync_market == 'true'
         run: |
           python observatory/scripts/daily_update.py --sync-market || echo "::warning::Market sync partially failed; relying on payload patch/cache"
 
       - name: Step forward Arena, apply Gemini Task review & compile HTML
+        if: steps.decode.outputs.should_run == 'true'
         run: |
           AMODE="${{ steps.decode.outputs.arena_mode }}"
           if [ "${{ steps.decode.outputs.has_review }}" = "true" ]; then
@@ -164,6 +187,7 @@ jobs:
           fi
 
       - name: Run zero-lookahead causality gate & full JS regression suite
+        if: steps.decode.outputs.should_run == 'true'
         run: |
           python observatory/scripts/arena_engine.py --verify-causality
           out=$(node tests/run.js 2>&1)
@@ -176,6 +200,7 @@ jobs:
           fi
 
       - name: Secret scan & commit to master
+        if: steps.decode.outputs.should_run == 'true'
         run: |
           python - <<'PY'
           import re, subprocess, sys
@@ -233,16 +258,23 @@ jobs:
             done
           fi
 
+      - name: Stage clean ASCII-only Pages artifact
+        if: steps.decode.outputs.should_run == 'true'
+        run: python observatory/scripts/stage_pages_site.py --out _site
+
       - name: Setup Pages
+        if: steps.decode.outputs.should_run == 'true'
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
+        if: steps.decode.outputs.should_run == 'true'
         uses: actions/upload-pages-artifact@v4
         with:
-          path: '.'
+          path: '_site'
 
   deploy_pages:
     needs: build_and_commit
+    if: needs.build_and_commit.outputs.should_run == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -253,3 +285,52 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify live GitHub Pages responses (gzip & identity non-empty)
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          python3 - <<'PY'
+          import os, time, urllib.request
+
+          base = (os.environ.get('PAGE_URL') or 'https://puddingtower.github.io/trend-trading-backtest/').rstrip('/') + '/'
+          probes = [
+              ('', 10000),
+              ('index.html', 10000),
+              ('genggui.html', 50000),
+              ('observatory/', 50000),
+              ('uzi.html', 10000),
+              ('futures.html', 500),
+              ('ashare.html', 500),
+              ('sw-genggui.js', 1000),
+              ('src/app/bootPage.js', 500),
+              ('assets/vendor/tailwindcss-3.4.17.js', 50000),
+              ('observatory/data/portal_snapshot.json', 1000),
+          ]
+          encodings = ['gzip, deflate', 'identity']
+          time.sleep(5)
+          last_errs = []
+          for attempt in range(1, 5):
+              errs = []
+              for p, min_raw in probes:
+                  url = base + p
+                  for ae in encodings:
+                      req = urllib.request.Request(url, headers={'Accept-Encoding': ae, 'Cache-Control': 'no-cache', 'User-Agent': 'gh-pages-smoke/1.0'})
+                      try:
+                          with urllib.request.urlopen(req, timeout=20) as resp:
+                              body = resp.read()
+                              code = resp.status
+                              if code != 200 or len(body) < min(min_raw, 400):
+                                  errs.append(f'{p or "/"} [{ae}] status={code} raw_bytes={len(body)} etag={resp.headers.get("ETag")}')
+                      except Exception as exc:
+                          errs.append(f'{p or "/"} [{ae}] {type(exc).__name__}: {exc}')
+              if not errs:
+                  print(f'[verify-live] All {len(probes) * len(encodings)} probes passed on attempt {attempt}.')
+                  raise SystemExit(0)
+              last_errs = errs
+              print(f'[verify-live] Attempt {attempt}/4 saw {len(errs)} error(s):')
+              for e in errs:
+                  print('  -', e)
+              if attempt < 4:
+                  time.sleep(10)
+          raise SystemExit('Live GitHub Pages check failed:\n' + '\n'.join(last_errs))
+          PY

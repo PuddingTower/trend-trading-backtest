@@ -330,3 +330,21 @@ test('在线契约 9：视频精读库、策略规则书、去AI化技能与双�
     assert.eq(badFstrLines.length, 0, `Python 3.11 兼容契约：f-string 表达式块内禁止直接包含反斜杠 (${badFstrLines.join(', ')})`);
   }
 });
+
+test('在线契约 10：全站零外链 Tailwind CDN 阻塞、SW 防 0 字节缓存投毒、工作日每小时调度与干净打包脚本就位', () => {
+  const genggui = read('genggui.html');
+  const sub = read('observatory', 'index.html');
+  const sw = read('sw-genggui.js');
+  const wf = read('.github', 'workflows', 'genggui-publish.yml');
+  const pagesWf = read('.github', 'workflows', 'pages.yml');
+
+  assert.ok(!genggui.includes('cdn.tailwindcss.com'), 'genggui.html 不得依赖容易超时的外链 cdn.tailwindcss.com');
+  assert.ok(!sub.includes('cdn.tailwindcss.com'), 'observatory/index.html 不得依赖外链 cdn.tailwindcss.com');
+  assert.ok(genggui.includes('src="assets/vendor/tailwindcss-3.4.17.js"'), 'genggui.html 应使用本地 Tailwind 运行时');
+  assert.ok(sub.includes('src="../assets/vendor/tailwindcss-3.4.17.js"'), 'observatory/index.html 应使用 ../assets/vendor/tailwindcss-3.4.17.js');
+  assert.ok(fs.existsSync(path.join(root, 'assets', 'vendor', 'tailwindcss-3.4.17.js')), '缺少本地 Tailwind 运行时文件');
+  assert.ok(sw.includes('isValidNonEmptyResponse'), 'sw-genggui.js 必须具备 0 字节响应拦截，防止空响应污染本地缓存');
+  assert.ok(fs.existsSync(path.join(root, 'observatory', 'scripts', 'stage_pages_site.py')), '缺少 Pages 干净打包与验活脚本');
+  assert.ok(wf.includes("cron: '8 * * * 1-5'"), 'genggui-publish.yml 必须配置工作日每小时自动更新 cron');
+  assert.ok(pagesWf.includes('stage_pages_site.py --out _site'), 'pages.yml 必须走干净 ASCII _site 目录部署');
+});
