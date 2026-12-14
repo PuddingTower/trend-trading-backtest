@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-14T22:55:26+08:00",
+  "updatedAt": "2026-12-15T04:43:39+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-14",
   "disciplineGuard": {
@@ -19,7 +19,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-14",
-    "generatedAt": "2026-12-14T22:55:26+08:00",
+    "generatedAt": "2026-12-15T04:43:39+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
