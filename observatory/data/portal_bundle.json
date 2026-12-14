@@ -53,15 +53,15 @@
       "tag": "NightWatch"
     }
   ],
-  "lastSyncNote": "由 Gemini Task 22:00 晚间复盘巡检自动同步 · 零后端静态 PWA",
+  "lastSyncNote": "工作日每小时自动更新行情与 90 行业/信号分析（最近 2026-12-14 22:54 CST） · 晚间 22:00 对齐 B 站复盘",
   "hourlyPulse": {
-    "updatedAt": "2026-12-14T22:45:20+08:00",
+    "updatedAt": "2026-12-14T22:54:43+08:00",
     "tradeDate": "2026-12-14",
     "allAClose": 1214.07,
     "allAChgPct": 0.74,
     "grid6": 5,
     "grid5": 15,
     "grid9": 3,
-    "signalTotal": 32
+    "signalTotal": 33
   }
 }
