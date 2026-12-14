@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta id="metaThemeColor" name="theme-color" content="#15181C" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="临界B点·UZI外挂" />
+  <meta id="metaAppleStatus" name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>临界 B 点 · UZI 排雷缩圈外挂 · 烛台簿</title>
+  <meta name="description" content="烛台簿独立外挂：基于 UZI-Skill 对趋势系统预筛出的临界 B 点个股执行买前排雷、龙虎榜辨识度、催化共振与多选一横向 PK，零侵入纯趋势观测台。" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/pwa/ledger-apple-touch-icon.png" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('ledger-theme');
+        var preferDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var isDark = saved ? saved === 'dark' : preferDark;
+        if (isDark) {
+          document.documentElement.classList.add('dark');
+          var mt = document.getElementById('metaThemeColor');
+          if (mt) mt.setAttribute('content', '#0B0D10');
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #F3F1EC;
+      --surface-0: #FCFBF8;
+      --surface-1: #EAE7DF;
+      --surface-2: #DDD9CE;
+      --text-primary: #15181C;
+      --text-secondary: #2F333B;
+      --text-muted: #52565F;
+      --text-faint: #676C77;
+      --border-subtle: #DDD9CE;
+      --border-strong: #C4BFB2;
+      --accent: #0E5A4C;
+      --accent-ink: #0B493E;
+      --accent-fg: #FCFBF8;
+      --accent-soft: #E5F0ED;
+      --accent-border: #A8CEC5;
+      --up: #C22E24;
+      --up-soft: #FBECEB;
+      --up-border: #F2BBB7;
+      --down: #0F6A56;
+      --down-soft: #E5F2EE;
+      --down-border: #A9D4CA;
+      --warn: #9D5308;
+      --warn-soft: #FBF1E3;
+      --warn-border: #EAC593;
+      --shadow-sm: 0 1px 2px rgba(21, 24, 28, 0.05);
+      --radius: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .dark {
+      color-scheme: dark;
+      --bg: #101215;
+      --surface-0: #171A1F;
+      --surface-1: #1E2229;
+      --surface-2: #2B303A;
+      --text-primary: #F0EEE9;
+      --text-secondary: #D4D1C9;
+      --text-muted: #9BA1AD;
+      --text-faint: #8F96A3;
+      --border-subtle: #272B33;
+      --border-strong: #373D48;
+      --accent: #2EC4A6;
+      --accent-ink: #47D5B9;
+      --accent-fg: #091815;
+      --accent-soft: #102B26;
+      --accent-border: #1D594E;
+      --up: #F16359;
+      --up-soft: #3B1715;
+      --up-border: #782C27;
+      --down: #34C7A9;
+      --down-soft: #102B25;
+      --down-border: #1E5C4E;
+      --warn: #E8A63C;
+      --warn-soft: #36250B;
+      --warn-border: #704B15;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; color: inherit; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface-0);
+      border-bottom: 1px solid var(--border-subtle);
+      backdrop-filter: blur(8px);
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 7px;
+      background: #15181C;
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 700; font-size: 15px; display: block; line-height: 1.2; }
+    .brand-sub { font-size: 11px; color: var(--text-faint); letter-spacing: 0.04em; display: block; }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-0);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-1); }
+    .btn-sm { padding: 5px 10px; font-size: 12.5px; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+    }
+    .btn-primary:hover { opacity: 0.92; background: var(--accent); }
+    .btn-soft {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-ink);
+    }
+    .btn-soft:hover { opacity: 0.9; }
+
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .guard-banner {
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      border-left: 4px solid var(--warn);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .guard-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--warn);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .guard-rules {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 4px 18px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .kpi-card {
+      background: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-value { font-size: 19px; font-weight: 700; line-height: 1.25; }
+    .kpi-sub { font-size: 12px; color: var(--text-faint); }
+
+    .tab-bar {
+      display: inline-flex;
+      background: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+      align-self: flex-start;
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .tab-btn.is-active {
+      background: var(--surface-0);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .surface-card {
+      background: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .panel-head h1, .panel-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .panel-meta {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .chip-green { background: var(--down-soft); color: var(--down); border-color: var(--down-border); }
+    .chip-yellow { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
+    .chip-red { background: var(--up-soft); color: var(--up); border-color: var(--up-border); }
+    .chip-neutral { background: var(--surface-1); color: var(--text-secondary); border-color: var(--border-subtle); }
+    .chip-accent { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent-border); }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill-btn {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-0);
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .pill-btn.is-active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+      font-weight: 600;
+    }
+
+    .versus-box {
+      background: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .versus-box-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .versus-box-body {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+    }
+    table.list-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 780px;
+    }
+    table.list-table th {
+      text-align: left;
+      padding: 9px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface-1);
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+    table.list-table td {
+      padding: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: top;
+    }
+    table.list-table tbody tr:last-child td { border-bottom: 0; }
+    .up-val { color: var(--up); }
+    .down-val { color: var(--down); }
+
+    .detail-row td {
+      background: var(--surface-1);
+      padding: 12px 14px;
+    }
+    .slice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .slice-box {
+      background: var(--surface-0);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .slice-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-ink);
+    }
+    .slice-text {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .code-copy {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-1);
+      color: var(--text-primary);
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .code-copy:hover { border-color: var(--accent); color: var(--accent-ink); }
+
+    .prompt-pre {
+      background: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 360px;
+      overflow: auto;
+      margin: 0;
+      color: var(--text-secondary);
+    }
+
+    .shadow-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .shadow-stat {
+      background: var(--surface-1);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .shadow-stat h3 { margin: 0; font-size: 13.5px; }
+    .shadow-kv {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #15181C;
+      color: #F5F3EE;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 150ms ease, transform 150ms ease;
+      z-index: 60;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 860px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .slice-grid { grid-template-columns: 1fr; }
+      .shadow-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <a class="brand-mark" href="index.html" aria-label="返回烛台簿">
+          <svg width="20" height="20" viewBox="0 0 64 64" fill="none">
+            <path d="M32 8v10M32 46v10" stroke="#E8B04B" stroke-width="4" stroke-linecap="round"/>
+            <rect x="20" y="18" width="24" height="28" rx="4" fill="#0D5B52" stroke="#E8B04B" stroke-width="3.5"/>
+            <path d="M26 28h12M26 36h12" stroke="#D7E6E0" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </a>
+        <div>
+          <span class="brand-title">临界 B 点 · UZI 排雷缩圈外挂</span>
+          <span class="brand-sub">PRE-ENTRY VETO &amp; RANKING OVERLAY · 零侵入纯趋势观测台</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a class="btn btn-sm" href="index.html">← 返回烛台簿</a>
+        <button class="btn btn-sm" id="btnSyncUzi" type="button">同步数据</button>
+        <button class="btn btn-sm" id="btnThemeToggle" type="button" aria-label="切换明暗主题">明暗</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="guard-banner" aria-label="交易纪律边界">
+      <div class="guard-title">
+        <span>铁律边界：仅作「买前排雷 + 多选一缩圈」，严禁带入持仓阶段扛单</span>
+        <span class="chip chip-neutral mono">UZI-Skill v3.9.4 · 4 切片轻扫</span>
+      </div>
+      <ul class="guard-rules">
+        <li>进场触发价、止损位 (<span class="mono">stopPrice</span>)、Avalon 定仓与大盘 4D 阀门 100% 锁死原趋势系统。</li>
+        <li>已强制禁用 UZI 66 位评委综合平均分与 DCF 目标价，避免价值偏见逆向淘汰主升突破股。</li>
+        <li>只保留：①硬雷与 15 日事件窗 ②龙虎榜/游资辨识度 ③D/B/H/I 趋势催化 ④同日 <span class="mono">--versus</span> 排位。</li>
+        <li>耿鬼趋势观测台 (<span class="mono">genggui.html</span>) 保持 100% 纯趋势流派，本页仅从烛台簿单向跳转挂载。</li>
+      </ul>
+    </section>
+
+    <section class="kpi-grid" aria-label="核心概览">
+      <div class="kpi-card">
+        <span class="kpi-label">当前扫描基准 / 大盘阀门</span>
+        <span class="kpi-value mono" id="kpiDate">--</span>
+        <span class="kpi-sub" id="kpiGate">--</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">排雷结果分布 (绿 / 黄 / 红)</span>
+        <span class="kpi-value mono" id="kpiCounts">--</span>
+        <span class="kpi-sub" id="kpiCountsSub">--</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">缩圈优先 Top 1–2</span>
+        <span class="kpi-value" id="kpiTopPick" style="font-size:16px;">--</span>
+        <span class="kpi-sub" id="kpiTopSub">--</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">20 交易日影子对照进度</span>
+        <span class="kpi-value mono" id="kpiShadowDays">0 / 20</span>
+        <span class="kpi-sub" id="kpiShadowSub">用后验收益检验外挂去留</span>
+      </div>
+    </section>
+
+    <div class="tab-bar" role="tablist" aria-label="视图切换">
+      <button class="tab-btn is-active" type="button" role="tab" data-tab="results" aria-selected="true">排雷与缩圈结果</button>
+      <button class="tab-btn" type="button" role="tab" data-tab="pending" aria-selected="false">今日预筛队列 &amp; Gemini 指令</button>
+      <button class="tab-btn" type="button" role="tab" data-tab="shadow" aria-selected="false">20 日影子对照账本</button>
+    </div>
+
+    <!-- ==================== TAB 1: RESULTS ==================== -->
+    <section id="paneResults" class="surface-card">
+      <div class="panel-head">
+        <div>
+          <h1 id="runHeadline">等待首次 Gemini Task (UZI-Skill) 排雷结果</h1>
+          <div class="panel-meta" id="runMetaLine">完成首跑并自动回写后，此处展示 4 切片排雷表与同日横向 PK 排位。</div>
+        </div>
+        <div class="filter-row" id="runDatePills"></div>
+      </div>
+
+      <div id="versusCard" class="versus-box hidden">
+        <div class="versus-box-title">同日多选一横向 PK 结论（--versus）</div>
+        <p class="versus-box-body" id="versusSummaryText"></p>
+      </div>
+
+      <div id="resultsEmptyBox" class="versus-box">
+        <div class="versus-box-title">当前尚未录入已完成的 UZI 排雷批次</div>
+        <p class="versus-box-body">
+          趋势系统已根据最新 <span class="mono">sectors_bundle.json</span> 完成前置硬滤（剔除 S 卖点、要求空间盈亏比 ≥ 2.0:1、优先 #6/#5/#9 板块与 PRE_B/B1/B2，单批上限 5 只）。
+          点击下方按钮一键复制今日专用指令，粘贴到 Gemini Carbon Task 运行即可自动回写本页。
+        </p>
+        <div class="filter-row" style="margin-top:6px;">
+          <button class="btn btn-primary btn-sm" id="btnCopyPromptQuick" type="button">一键复制今日 Gemini Task 指令</button>
+          <button class="btn btn-sm" id="btnJumpPending" type="button">查看预筛候选清单 →</button>
+        </div>
+      </div>
+
+      <div id="resultsTableWrap" class="hidden">
+        <div class="filter-row" id="vetoFilterBar" style="margin-bottom:10px;">
+          <button class="pill-btn is-active" type="button" data-veto="all">全部</button>
+          <button class="pill-btn" type="button" data-veto="green">🟢 通过</button>
+          <button class="pill-btn" type="button" data-veto="yellow">🟡 事件留意</button>
+          <button class="pill-btn" type="button" data-veto="red">🔴 硬雷剔除</button>
+        </div>
+        <div class="table-scroll">
+          <table class="list-table" aria-label="临界B点 UZI 排雷缩圈汇总表">
+            <thead>
+              <tr>
+                <th>PK</th>
+                <th>个股 / 板块</th>
+                <th>趋势信号与止损 (锁死)</th>
+                <th>排雷灯号</th>
+                <th>15 日事件窗</th>
+                <th>资金与辨识度</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PENDING & PROMPT ==================== -->
+    <section id="panePending" class="surface-card hidden">
+      <div class="panel-head">
+        <div>
+          <h2>当日趋势前置硬滤候选池（送入 UZI 前先缩一轮）</h2>
+          <div class="panel-meta" id="pendingMetaLine">--</div>
+        </div>
+        <div class="filter-row">
+          <button class="btn btn-primary btn-sm" id="btnCopyPromptMain" type="button">复制 Gemini Task 专用指令</button>
+        </div>
+      </div>
+
+      <div id="pendingSkipWarn" class="versus-box hidden" style="border-color:var(--up-border);background:var(--up-soft);">
+        <div class="versus-box-title up-val">大盘阀门提示：当前处于空仓/禁买区间，建议跳过 UZI 批跑</div>
+        <p class="versus-box-body">依据 4D/2.0 门控纪律，禁买日不产生新开仓需求，可直接省去本次 Gemini Task 调用。</p>
+      </div>
+
+      <div class="table-scroll">
+        <table class="list-table" aria-label="当日预筛候选池">
+          <thead>
+            <tr>
+              <th>预排</th>
+              <th>代码 / 名称</th>
+              <th>信号</th>
+              <th>所属板块</th>
+              <th>收盘 / 触发 / 止损</th>
+              <th>空间盈亏比</th>
+              <th>入选依据</th>
+            </tr>
+          </thead>
+          <tbody id="pendingTableBody"></tbody>
+        </table>
+      </div>
+
+      <details id="excludedDetails">
+        <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--text-muted);" id="excludedSummary">未进入本批的其他买点信号（0 只）</summary>
+        <div class="table-scroll" style="margin-top:8px;">
+          <table class="list-table" aria-label="本批未入选信号">
+            <thead>
+              <tr>
+                <th>代码 / 名称</th>
+                <th>信号</th>
+                <th>板块</th>
+                <th>盈亏比</th>
+                <th>未入选原因</th>
+              </tr>
+            </thead>
+            <tbody id="excludedTableBody"></tbody>
+          </table>
+        </div>
+      </details>
+
+      <div>
+        <div class="panel-head" style="margin-bottom:8px;">
+          <div>
+            <h2>Gemini Task (Carbon) 专用执行指令</h2>
+            <div class="panel-meta">单沙箱一次安装 + 4 切片轻扫 + --versus 排位 + 私有 Google Docs 自动回写</div>
+          </div>
+          <button class="btn btn-soft btn-sm" id="btnCopyPromptBottom" type="button">复制完整指令</button>
+        </div>
+        <pre class="prompt-pre" id="readyPromptPre"></pre>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: SHADOW LOG ==================== -->
+    <section id="paneShadow" class="surface-card hidden">
+      <div class="panel-head">
+        <div>
+          <h2>20 交易日影子对照账本（实证决定外挂去留）</h2>
+          <div class="panel-meta" id="shadowMetaLine">对比「UZI 绿灯前 2 名」与「后排/标红剔除」在未来 5D / 10D / 20D 的真实涨幅与止损触发率</div>
+        </div>
+      </div>
+
+      <div class="shadow-grid" id="shadowStatsGrid"></div>
+
+      <div class="table-scroll">
+        <table class="list-table" aria-label="20日影子对照分录表">
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>个股 / 板块</th>
+              <th>信号 / RR</th>
+              <th>排雷 / PK</th>
+              <th>分组</th>
+              <th>5D 收益</th>
+              <th>10D 收益</th>
+              <th>20D 收益</th>
+              <th>5D / 10D 触止损</th>
+            </tr>
+          </thead>
+          <tbody id="shadowTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toastBox" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      /*__UZI_OVERLAY_SLOT__*/
+      /*__UZI_SHADOW_SLOT__*/
+
+      if (!UZI_OVERLAY || typeof UZI_OVERLAY !== "object") {
+        UZI_OVERLAY = { status: "awaiting_first_run", runs: [], pendingSelection: { candidates: [], excluded: [] }, readyPrompt: "" };
+      }
+      if (!UZI_SHADOW || typeof UZI_SHADOW !== "object") {
+        UZI_SHADOW = { targetDays: 20, loggedDays: 0, totalEntries: 0, groups: {}, rows: [] };
+      }
+
+      const state = {
+        tab: "results",
+        selectedRunDate: (UZI_OVERLAY.runs && UZI_OVERLAY.runs[0]) ? UZI_OVERLAY.runs[0].tradeDate : "",
+        vetoFilter: "all",
+        expandedCodes: {}
+      };
+
+      function escHtml(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function safeHref(url) {
+        const s = String(url || "").trim();
+        if (!s) return "";
+        if (/^https?:\/\//i.test(s) || /^[a-zA-Z0-9_./#-]+$/.test(s)) return s;
+        return "";
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toastBox");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+      }
+
+      async function copyText(text, okMsg) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(okMsg || "已复制到剪贴板");
+        } catch (_) {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast(okMsg || "已复制到剪贴板");
+        }
+      }
+
+      function fmtPct(v) {
+        if (v === null || v === undefined || v === "") return "--";
+        const n = Number(v);
+        if (Number.isNaN(n)) return "--";
+        const sign = n > 0 ? "+" : "";
+        return sign + n.toFixed(2) + "%";
+      }
+
+      function fmtChgCls(v) {
+        if (v === null || v === undefined || v === "") return "";
+        const n = Number(v);
+        if (Number.isNaN(n)) return "";
+        return n >= 0 ? "up-val" : "down-val";
+      }
+
+      function vetoChipClass(flag) {
+        if (flag === "green") return "chip chip-green";
+        if (flag === "red") return "chip chip-red";
+        return "chip chip-yellow";
+      }
+
+      function getCurrentRun() {
+        const runs = Array.isArray(UZI_OVERLAY.runs) ? UZI_OVERLAY.runs : [];
+        if (!runs.length) return null;
+        return runs.find((r) => r.tradeDate === state.selectedRunDate) || runs[0];
+      }
+
+      function renderKpis() {
+        const run = getCurrentRun();
+        const pend = UZI_OVERLAY.pendingSelection || {};
+        const gate = pend.gate || {};
+        const cands = Array.isArray(pend.candidates) ? pend.candidates : [];
+
+        document.getElementById("kpiDate").textContent = (run && run.tradeDate) || pend.tradeDate || "--";
+        document.getElementById("kpiGate").textContent = (run && run.gateSnapshot) || gate.regimeTag || "常规观察";
+
+        if (run && run.counts) {
+          const c = run.counts;
+          document.getElementById("kpiCounts").textContent = "🟢 " + (c.green || 0) + " · 🟡 " + (c.yellow || 0) + " · 🔴 " + (c.red || 0);
+          document.getElementById("kpiCountsSub").textContent = "本批共审 " + (c.total || 0) + " 只 · " + (run.runMode || "lite_batch_4slice");
+
+          const picks = (run.items || []).filter((x) => x.vetoFlag !== "red").slice(0, 2);
+          document.getElementById("kpiTopPick").textContent = picks.length
+            ? picks.map((x) => x.code + " " + x.name).join(" / ")
+            : "本批无绿/黄灯优选";
+          document.getElementById("kpiTopSub").textContent = picks.length
+            ? "按 --versus 排位，买后严守原趋势止损"
+            : "全部触发硬雷否决，建议观望";
+        } else {
+          document.getElementById("kpiCounts").textContent = "待首跑 (" + cands.length + " 只)";
+          document.getElementById("kpiCountsSub").textContent = "已完成趋势前置硬滤，待 Gemini Task 执行";
+          document.getElementById("kpiTopPick").textContent = cands.length
+            ? cands.slice(0, 2).map((x) => x.code + " " + x.name).join(" / ")
+            : "当日无候选";
+          document.getElementById("kpiTopSub").textContent = "按 PRE_B > B1 > B2 与板块优先级预排";
+        }
+
+        const logged = Number(UZI_SHADOW.loggedDays || 0);
+        const target = Number(UZI_SHADOW.targetDays || 20);
+        document.getElementById("kpiShadowDays").textContent = logged + " / " + target + " 天";
+        const gTop = (UZI_SHADOW.groups && UZI_SHADOW.groups.top2_green) || {};
+        const gNon = (UZI_SHADOW.groups && UZI_SHADOW.groups.non_top2_all) || {};
+        if (gTop.avgRet5d != null || gNon.avgRet5d != null) {
+          document.getElementById("kpiShadowSub").textContent =
+            "5D 均幅：绿灯前2 " + fmtPct(gTop.avgRet5d) + " vs 其余 " + fmtPct(gNon.avgRet5d);
+        } else {
+          document.getElementById("kpiShadowSub").textContent = "已录 " + (UZI_SHADOW.totalEntries || 0) + " 条样本 · 等待 T+5 回填";
+        }
+      }
+
+      function renderResults() {
+        const runs = Array.isArray(UZI_OVERLAY.runs) ? UZI_OVERLAY.runs : [];
+        const run = getCurrentRun();
+        const datePills = document.getElementById("runDatePills");
+        const emptyBox = document.getElementById("resultsEmptyBox");
+        const tableWrap = document.getElementById("resultsTableWrap");
+        const versusCard = document.getElementById("versusCard");
+
+        if (!run) {
+          datePills.innerHTML = "";
+          document.getElementById("runHeadline").textContent = "等待首次 Gemini Task (UZI-Skill) 排雷结果";
+          const pend = UZI_OVERLAY.pendingSelection || {};
+          const cnt = (pend.candidates || []).length;
+          document.getElementById("runMetaLine").textContent =
+            "最新趋势信号日 " + (pend.tradeDate || "--") + " 已预筛出 " + cnt + " 只临界候选票（盈亏比 ≥ 2.0:1），点击下方按钮即可复制专用指令跑通首单。";
+          emptyBox.classList.remove("hidden");
+          tableWrap.classList.add("hidden");
+          versusCard.classList.add("hidden");
+          return;
+        }
+
+        emptyBox.classList.add("hidden");
+        tableWrap.classList.remove("hidden");
+        document.getElementById("runHeadline").textContent = run.headline || (run.tradeDate + " 临界 B 点排雷结果");
+        document.getElementById("runMetaLine").textContent =
+          "交易日 " + run.tradeDate + " · 更新于 " + (run.updatedAt || "--") + " · 引擎 " + (run.skillVersion || "UZI-Skill");
+
+        datePills.innerHTML = runs.slice(0, 8).map((r) => {
+          const active = r.tradeDate === run.tradeDate ? " is-active" : "";
+          return '<button class="pill-btn' + active + '" type="button" data-run-date="' + escHtml(r.tradeDate) + '">' + escHtml(r.tradeDate) + '</button>';
+        }).join("");
+
+        if (run.versusSummary) {
+          versusCard.classList.remove("hidden");
+          document.getElementById("versusSummaryText").textContent = run.versusSummary;
+        } else {
+          versusCard.classList.add("hidden");
+        }
+
+        document.querySelectorAll("#vetoFilterBar [data-veto]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.getAttribute("data-veto") === state.vetoFilter);
+        });
+
+        const allItems = Array.isArray(run.items) ? run.items : [];
+        const items = state.vetoFilter === "all"
+          ? allItems
+          : allItems.filter((x) => x.vetoFlag === state.vetoFilter);
+
+        const tbody = document.getElementById("resultsTableBody");
+        if (!items.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-faint);padding:20px;">当前筛选条件下无记录</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = items.map((x) => {
+          const open = Boolean(state.expandedCodes[run.tradeDate + ":" + x.code]);
+          const isStar = x.board === "star" || /^688/.test(x.code);
+          const avalonHref = "index.html#tools";
+          const secTag = x.sectorCellNo ? " #" + x.sectorCellNo : "";
+          const trapHits = (x.trapSignalsHit && x.trapSignalsHit.length)
+            ? "命中 " + x.trapSignalsHit.length + " 项：" + x.trapSignalsHit.join("；")
+            : "杀猪盘 8 信号未命中" + (x.trapScore != null ? "（安全分 " + x.trapScore + "/10）" : "");
+          const gapHtml = (x.dataGaps && x.dataGaps.length)
+            ? '<div class="slice-text" style="margin-top:4px;color:var(--warn);">数据缺口：' + escHtml(x.dataGaps.join(" / ")) + '</div>'
+            : "";
+          const repHref = safeHref(x.reportUrl);
+          const repLink = repHref
+            ? ' <a class="btn btn-sm" href="' + escHtml(repHref) + '" target="_blank" rel="noopener">完整 HTML 报告 →</a>'
+            : "";
+
+          const mainRow =
+            '<tr>' +
+              '<td class="mono"><b>#' + escHtml(x.versusRank) + '</b></td>' +
+              '<td>' +
+                '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                  '<button class="code-copy" type="button" data-copy="' + escHtml(x.code) + '" title="点击复制代码">' + escHtml(x.code) + '</button>' +
+                  '<b>' + escHtml(x.name) + '</b>' +
+                '</div>' +
+                '<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">' + escHtml(x.sectorName + secTag) + ' · ' + escHtml(x.boardLabel || "主板") + '</div>' +
+              '</td>' +
+              '<td class="mono">' +
+                '<div><span class="chip chip-neutral">' + escHtml(x.signal || "--") + '</span> 收 ' + Number(x.close || 0).toFixed(2) + ' <span class="' + fmtChgCls(x.chgPct) + '">' + fmtPct(x.chgPct) + '</span></div>' +
+                '<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">止损 ' + Number(x.stopPrice || 0).toFixed(2) + ' (-' + Number(x.stopPct || 0).toFixed(1) + '%) · RR ' + Number(x.spaceRR || 0).toFixed(2) + ':1</div>' +
+              '</td>' +
+              '<td><span class="' + vetoChipClass(x.vetoFlag) + '">' + escHtml(x.vetoLabel) + '</span></td>' +
+              '<td style="max-width:220px;font-size:12.5px;color:var(--text-secondary);">' + escHtml(x.eventWindow15d) + '</td>' +
+              '<td style="max-width:190px;">' +
+                '<span class="chip chip-accent">' + escHtml(x.capitalTag) + '</span>' +
+                '<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">' + escHtml(x.narrativeTag || "") + '</div>' +
+              '</td>' +
+              '<td>' +
+                '<div class="filter-row">' +
+                  '<button class="btn btn-sm" type="button" data-toggle-detail="' + escHtml(x.code) + '">' + (open ? "收起切片" : "4切片详情") + '</button>' +
+                  '<a class="btn btn-sm btn-soft" href="' + avalonHref + '" title="前往烛台簿 Avalon 以损定仓（' + (isStar ? "科创200股" : "主板100股") + '）">定仓</a>' +
+                '</div>' +
+              '</td>' +
+            '</tr>';
+
+          const detailRow = open
+            ? '<tr class="detail-row"><td colspan="7">' +
+                '<div class="slice-grid">' +
+                  '<div class="slice-box"><div class="slice-title">切片① 硬雷一票否决 &amp; 15 日事件窗</div><p class="slice-text"><b>杀猪盘检测：</b>' + escHtml(trapHits) + '</p><p class="slice-text"><b>事件日历：</b>' + escHtml(x.eventWindow15d) + '</p></div>' +
+                  '<div class="slice-box"><div class="slice-title">切片② 资金与板块辨识度（LHB + F 组游资）</div><p class="slice-text"><b>龙虎榜：</b>' + escHtml(x.lhbSummary) + '</p>' + (x.schoolF ? '<p class="slice-text"><b>F 组游资视角：</b>' + escHtml(x.schoolF) + '</p>' : '') + '</div>' +
+                  '<div class="slice-box"><div class="slice-title">切片③ 趋势/催化共振（D 组 + B/H/I 组）</div><p class="slice-text"><b>催化逻辑：</b>' + escHtml(x.catalystOneLine) + '</p>' + (x.schoolD ? '<p class="slice-text"><b>D 组趋势校验：</b>' + escHtml(x.schoolD) + '</p>' : '') + '</div>' +
+                  '<div class="slice-box"><div class="slice-title">切片④ 同日 --versus 留存/淘汰理由</div><p class="slice-text">' + escHtml(x.eliminateOrKeepReason || "按综合排雷与板块辨识度排序。") + '</p>' + gapHtml + (repLink ? '<div style="margin-top:6px;">' + repLink + '</div>' : '') + '</div>' +
+                '</div>' +
+              '</td></tr>'
+            : "";
+
+          return mainRow + detailRow;
+        }).join("");
+      }
+
+      function renderPending() {
+        const pend = UZI_OVERLAY.pendingSelection || {};
+        const cands = Array.isArray(pend.candidates) ? pend.candidates : [];
+        const excl = Array.isArray(pend.excluded) ? pend.excluded : [];
+        const cnt = pend.counts || {};
+
+        document.getElementById("pendingMetaLine").textContent =
+          "扫描基准日 " + (pend.tradeDate || "--") + " · 原买点信号 " + (cnt.rawBuySignals || 0) + " 只 → 硬滤保留 " + cands.length + " 只（规则：剔除 S、RR ≥ 2.0、优先 PRE_B > B1 > B2 与 #6/#5/#9 板块）";
+
+        document.getElementById("pendingSkipWarn").classList.toggle("hidden", !pend.skipRecommended);
+
+        const tbody = document.getElementById("pendingTableBody");
+        if (!cands.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-faint);padding:20px;">当日无满足前置硬滤的临界候选票</td></tr>';
+        } else {
+          tbody.innerHTML = cands.map((c) =>
+            '<tr>' +
+              '<td class="mono"><b>#' + escHtml(c.preRank) + '</b></td>' +
+              '<td><button class="code-copy" type="button" data-copy="' + escHtml(c.code) + '">' + escHtml(c.code) + '</button> <b>' + escHtml(c.name) + '</b></td>' +
+              '<td><span class="chip chip-accent">' + escHtml(c.signalLabel || c.signal) + '</span></td>' +
+              '<td>' + escHtml(c.sectorName) + ' <span class="mono" style="color:var(--text-muted);">#' + escHtml(c.sectorCellNo || "-") + '</span></td>' +
+              '<td class="mono">收 ' + Number(c.close).toFixed(2) + ' / 触 ' + Number(c.triggerPrice).toFixed(2) + ' / 损 ' + Number(c.stopPrice).toFixed(2) + ' (-' + Number(c.stopPct).toFixed(1) + '%)</td>' +
+              '<td class="mono"><b>' + Number(c.spaceRR).toFixed(2) + ':1</b></td>' +
+              '<td style="font-size:12.5px;color:var(--text-secondary);">' + escHtml(c.selectReason || "") + '</td>' +
+            '</tr>'
+          ).join("");
+        }
+
+        document.getElementById("excludedSummary").textContent = "未进入本批的其他买点信号（" + excl.length + " 只）";
+        const etbody = document.getElementById("excludedTableBody");
+        if (!excl.length) {
+          etbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-faint);padding:14px;">无</td></tr>';
+        } else {
+          etbody.innerHTML = excl.map((e) =>
+            '<tr>' +
+              '<td class="mono">' + escHtml(e.code) + ' ' + escHtml(e.name) + '</td>' +
+              '<td><span class="chip chip-neutral">' + escHtml(e.signal) + '</span></td>' +
+              '<td>' + escHtml(e.sectorName) + ' #' + escHtml(e.sectorCellNo || "-") + '</td>' +
+              '<td class="mono">' + Number(e.spaceRR || 0).toFixed(2) + ':1</td>' +
+              '<td style="font-size:12.5px;color:var(--text-muted);">' + escHtml(e.reason || "") + '</td>' +
+            '</tr>'
+          ).join("");
+        }
+
+        document.getElementById("readyPromptPre").textContent = UZI_OVERLAY.readyPrompt || "（尚未生成指令，请运行 python observatory/scripts/uzi_selector.py --init）";
+      }
+
+      function renderShadow() {
+        const groups = UZI_SHADOW.groups || {};
+        const defs = [
+          { key: "top2_green", title: "🟢 UZI 绿灯前 2 名", desc: "排雷通过且横向 PK 排前 2" },
+          { key: "rest_pass", title: "🟡 后排通过 / 事件留意", desc: "未触发硬雷但排位靠后或临近事件窗" },
+          { key: "red_veto", title: "🔴 硬雷剔除组", desc: "被一票否决（检验是否真的躲过假突破）" }
+        ];
+        document.getElementById("shadowStatsGrid").innerHTML = defs.map((d) => {
+          const g = groups[d.key] || {};
+          return (
+            '<div class="shadow-stat">' +
+              '<h3>' + d.title + '</h3>' +
+              '<div style="font-size:12px;color:var(--text-muted);">' + d.desc + '</div>' +
+              '<div class="shadow-kv"><span>样本数</span><b class="mono">' + (g.count || 0) + '</b></div>' +
+              '<div class="shadow-kv"><span>T+5 均值收益</span><b class="mono ' + fmtChgCls(g.avgRet5d) + '">' + fmtPct(g.avgRet5d) + '</b></div>' +
+              '<div class="shadow-kv"><span>T+10 均值收益</span><b class="mono ' + fmtChgCls(g.avgRet10d) + '">' + fmtPct(g.avgRet10d) + '</b></div>' +
+              '<div class="shadow-kv"><span>T+20 均值收益</span><b class="mono ' + fmtChgCls(g.avgRet20d) + '">' + fmtPct(g.avgRet20d) + '</b></div>' +
+              '<div class="shadow-kv"><span>5D / 10D 触止损率</span><b class="mono">' + (g.stopHitRate5d != null ? g.stopHitRate5d + "%" : "--") + ' / ' + (g.stopHitRate10d != null ? g.stopHitRate10d + "%" : "--") + '</b></div>' +
+            '</div>'
+          );
+        }).join("");
+
+        const rows = Array.isArray(UZI_SHADOW.rows) ? UZI_SHADOW.rows : [];
+        const tbody = document.getElementById("shadowTableBody");
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-faint);padding:20px;">尚未产生影子对照记录，首次合入 Gemini Task 排雷结果后自动逐日记录并回填 T+5/10/20 收益。</td></tr>';
+          return;
+        }
+        const bucketMap = { top2_green: "绿灯前2", rest_pass: "后排/黄灯", red_veto: "硬雷剔除" };
+        tbody.innerHTML = rows.map((r) =>
+          '<tr>' +
+            '<td class="mono">' + escHtml(r.trade_date) + '</td>' +
+            '<td><span class="mono">' + escHtml(r.code) + '</span> <b>' + escHtml(r.name) + '</b><div style="font-size:12px;color:var(--text-muted);">' + escHtml(r.sector_name) + ' #' + escHtml(r.sector_cell) + '</div></td>' +
+            '<td class="mono">' + escHtml(r.signal) + ' · ' + escHtml(r.space_rr) + ':1</td>' +
+            '<td><span class="' + vetoChipClass(r.veto_flag) + '">' + escHtml(r.veto_flag) + ' #' + escHtml(r.versus_rank) + '</span></td>' +
+            '<td>' + escHtml(bucketMap[r.bucket] || r.bucket) + '</td>' +
+            '<td class="mono ' + fmtChgCls(r.ret_5d_pct) + '">' + fmtPct(r.ret_5d_pct) + '</td>' +
+            '<td class="mono ' + fmtChgCls(r.ret_10d_pct) + '">' + fmtPct(r.ret_10d_pct) + '</td>' +
+            '<td class="mono ' + fmtChgCls(r.ret_20d_pct) + '">' + fmtPct(r.ret_20d_pct) + '</td>' +
+            '<td class="mono">' + (r.stop_hit_5d === "1" ? "触发" : (r.stop_hit_5d === "0" ? "未触" : "--")) + ' / ' + (r.stop_hit_10d === "1" ? "触发" : (r.stop_hit_10d === "0" ? "未触" : "--")) + '</td>' +
+          '</tr>'
+        ).join("");
+      }
+
+      function switchTab(tab) {
+        state.tab = tab;
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          const on = b.getAttribute("data-tab") === tab;
+          b.classList.toggle("is-active", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        document.getElementById("paneResults").classList.toggle("hidden", tab !== "results");
+        document.getElementById("panePending").classList.toggle("hidden", tab !== "pending");
+        document.getElementById("paneShadow").classList.toggle("hidden", tab !== "shadow");
+      }
+
+      function renderAll() {
+        renderKpis();
+        renderResults();
+        renderPending();
+        renderShadow();
+        switchTab(state.tab);
+      }
+
+      async function syncLatest() {
+        const btn = document.getElementById("btnSyncUzi");
+        btn.disabled = true;
+        btn.textContent = "同步中…";
+        try {
+          const ts = Date.now();
+          const res = await fetch("observatory/data/uzi_overlay.json?t=" + ts, { cache: "no-store" });
+          if (res.ok) {
+            const fresh = await res.json();
+            if (fresh && typeof fresh === "object") {
+              UZI_OVERLAY = fresh;
+              if (UZI_OVERLAY.runs && UZI_OVERLAY.runs[0]) {
+                state.selectedRunDate = UZI_OVERLAY.runs[0].tradeDate;
+              }
+            }
+          }
+          renderAll();
+          showToast("已拉取最新 UZI 外挂数据包");
+        } catch (err) {
+          showToast("离线模式：展示本地静态快照");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "同步数据";
+        }
+      }
+
+      document.addEventListener("click", (ev) => {
+        const tabBtn = ev.target.closest("[data-tab]");
+        if (tabBtn) {
+          switchTab(tabBtn.getAttribute("data-tab"));
+          return;
+        }
+        const dateBtn = ev.target.closest("[data-run-date]");
+        if (dateBtn) {
+          state.selectedRunDate = dateBtn.getAttribute("data-run-date");
+          renderKpis();
+          renderResults();
+          return;
+        }
+        const vetoBtn = ev.target.closest("[data-veto]");
+        if (vetoBtn) {
+          state.vetoFilter = vetoBtn.getAttribute("data-veto");
+          renderResults();
+          return;
+        }
+        const detBtn = ev.target.closest("[data-toggle-detail]");
+        if (detBtn) {
+          const run = getCurrentRun();
+          if (run) {
+            const key = run.tradeDate + ":" + detBtn.getAttribute("data-toggle-detail");
+            state.expandedCodes[key] = !state.expandedCodes[key];
+            renderResults();
+          }
+          return;
+        }
+        const cpBtn = ev.target.closest("[data-copy]");
+        if (cpBtn) {
+          copyText(cpBtn.getAttribute("data-copy"), "已复制代码 " + cpBtn.getAttribute("data-copy"));
+          return;
+        }
+      });
+
+      ["btnCopyPromptQuick", "btnCopyPromptMain", "btnCopyPromptBottom"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener("click", () => copyText(UZI_OVERLAY.readyPrompt || "", "已复制今日 Gemini Task (UZI) 专用指令"));
+        }
+      });
+      document.getElementById("btnJumpPending").addEventListener("click", () => switchTab("pending"));
+      document.getElementById("btnSyncUzi").addEventListener("click", syncLatest);
+      document.getElementById("btnThemeToggle").addEventListener("click", () => {
+        const dark = document.documentElement.classList.toggle("dark");
+        try { localStorage.setItem("ledger-theme", dark ? "dark" : "light"); } catch (_) {}
+        const mt = document.getElementById("metaThemeColor");
+        if (mt) mt.setAttribute("content", dark ? "#0B0D10" : "#15181C");
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

@@ -8,12 +8,13 @@
  *   2. 静态图标、PWA 清单、theme.css 与 Tailwind 运行时脚本：采用 Stale-While-Revalidate，保证离线启动布局完整。
  *   3. 严格边界隔离：绝不拦截任何 /api/* 本地代理请求，绝不拦截东财/腾讯/新浪第三方行情接口。
  */
-const CACHE_NAME = 'genggui-pwa-v7';
+const CACHE_NAME = 'genggui-pwa-v8';
 const TAILWIND_CDN = 'https://cdn.tailwindcss.com/3.4.17';
 
 const PRECACHE_URLS = [
   './',
   './index.html',
+  './uzi.html',
   './manifest.webmanifest',
   './genggui.html',
   './observatory/index.html',
@@ -36,6 +37,7 @@ const PRECACHE_URLS = [
   './assets/pwa/genggui-icon-maskable-512.png',
   './observatory/data/portal_bundle.json',
   './observatory/data/portal_snapshot.json',
+  './observatory/data/uzi_overlay.json',
   './observatory/data/videos_digest.json',
   './observatory/data/market_bundle.json',
   './observatory/data/reviews_bundle.json',
@@ -96,6 +98,7 @@ function isObservatoryAsset(url) {
     p.endsWith('/genggui.webmanifest') ||
     p.endsWith('/futures.html') ||
     p.endsWith('/ashare.html') ||
+    p.endsWith('/uzi.html') ||
     p.endsWith('/trendline_algorithms.html') ||
     p.endsWith('/observatory') ||
     p.includes('/observatory/') ||
@@ -114,6 +117,7 @@ function isDynamicDataOrHtml(url, request) {
     p.endsWith('/trend-trading-backtest') ||
     p.endsWith('portal_bundle.json') ||
     p.endsWith('portal_snapshot.json') ||
+    p.endsWith('uzi_overlay.json') ||
     p.endsWith('videos_digest.json') ||
     p.endsWith('market_bundle.json') ||
     p.endsWith('reviews_bundle.json') ||

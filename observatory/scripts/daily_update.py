@@ -39,11 +39,15 @@ ARENA_JSON = OBS_DIR / "data" / "arena_bundle.json"
 PORTAL_JSON = OBS_DIR / "data" / "portal_bundle.json"
 PORTAL_SNAPSHOT_JSON = OBS_DIR / "data" / "portal_snapshot.json"
 VIDEOS_DIGEST_JSON = OBS_DIR / "data" / "videos_digest.json"
+UZI_OVERLAY_JSON = OBS_DIR / "data" / "uzi_overlay.json"
+UZI_SHADOW_CSV = OBS_DIR / "data" / "uzi_shadow_log.csv"
 SHELL_HTML = SCRIPT_DIR / "app_shell.html"
 PORTAL_SHELL_HTML = SCRIPT_DIR / "portal_shell.html"
+UZI_SHELL_HTML = SCRIPT_DIR / "uzi_shell.html"
 OUT_ROOT_HTML = REPO_ROOT / "genggui.html"
 OUT_SUB_HTML = OBS_DIR / "index.html"
 OUT_INDEX_HTML = REPO_ROOT / "index.html"
+OUT_UZI_HTML = REPO_ROOT / "uzi.html"
 
 SINA_FUT_TEN = ["AU0", "AG0", "CU0", "AL0", "RB0", "I0", "SC0", "TA0", "M0", "CF0"]
 SINA_SNAP_SIX = [
@@ -664,9 +668,38 @@ def _merge_video_digest(trade_date: str, payload: dict, rb: dict):
     print(f"[apply-review] Updated {VIDEOS_DIGEST_JSON} ({len(all_eps)} episodes)")
 
 
+def _load_uzi_selector():
+    sys.path.insert(0, str(SCRIPT_DIR))
+    import uzi_selector
+    return uzi_selector
+
+
+def apply_uzi_overlay_file(uzi_json_path: str):
+    """单独合入 Gemini Task 产出的临界 B 点 UZI 排雷缩圈 JSON（零侵入 reviews/arena）。"""
+    raw_text = pathlib.Path(uzi_json_path).read_text(encoding="utf-8-sig")
+    _assert_no_secrets(raw_text, uzi_json_path)
+    payload = json.loads(raw_text)
+    if "uziOverlay" in payload and isinstance(payload["uziOverlay"], dict):
+        overlay = payload["uziOverlay"]
+        trade_date = str(payload.get("date") or overlay.get("tradeDate") or "").strip()
+    else:
+        overlay = payload
+        trade_date = str(overlay.get("tradeDate") or overlay.get("date") or "").strip()
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", trade_date):
+        raise ValueError(f"Invalid trade_date in UZI overlay payload: {trade_date!r}")
+    us = _load_uzi_selector()
+    doc = us.merge_uzi_overlay(overlay, trade_date)
+    latest = (doc.get("runs") or [{}])[0]
+    c = latest.get("counts") or {}
+    print(
+        f"[apply-uzi] Merged UZI overlay for {trade_date} "
+        f"(total={c.get('total', 0)}, G={c.get('green', 0)}, Y={c.get('yellow', 0)}, R={c.get('red', 0)}) -> {UZI_OVERLAY_JSON}"
+    )
+
+
 def apply_daily_review(review_json_path: str):
-    """将当日复盘提炼、三系统子 Agent 观点、多 Skill 对决决策、视频精读与中枢简报合并入数据束。"""
-    raw_text = pathlib.Path(review_json_path).read_text(encoding="utf-8")
+    """将当日复盘提炼、三系统子 Agent 观点、多 Skill 对决决策、视频精读、中枢简报与 UZI 外挂排雷合并入数据束。"""
+    raw_text = pathlib.Path(review_json_path).read_text(encoding="utf-8-sig")
     _assert_no_secrets(raw_text, review_json_path)
     payload = json.loads(raw_text)
     if not isinstance(payload, dict) or not re.match(r"^\d{4}-\d{2}-\d{2}$", str(payload.get("date") or "")):
@@ -682,9 +715,38 @@ def apply_daily_review(review_json_path: str):
             "portalBrief",
             "portalPatch",
             "videoDigest",
+            "uziOverlay",
         )
     ):
-        raise ValueError("review payload must contain at least 'eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', or 'videoDigest'")
+        raise ValueError("review payload must contain at least 'eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'videoDigest', or 'uziOverlay'")
+
+    trade_date = payload["date"]
+    has_non_uzi = any(
+        k in payload
+        for k in (
+            "eveningReview",
+            "subagentOpinions",
+            "sectorsPatch",
+            "marketPatch",
+            "arenaDecisions",
+            "portalBrief",
+            "portalPatch",
+            "videoDigest",
+            "auditRow",
+            "syncLogs",
+        )
+    )
+    if payload.get("uziOverlay"):
+        us = _load_uzi_selector()
+        doc = us.merge_uzi_overlay(payload["uziOverlay"], trade_date)
+        latest = (doc.get("runs") or [{}])[0]
+        c = latest.get("counts") or {}
+        print(
+            f"[apply-review] Merged uziOverlay for {trade_date} "
+            f"(total={c.get('total', 0)}, G={c.get('green', 0)}, Y={c.get('yellow', 0)}, R={c.get('red', 0)})"
+        )
+        if not has_non_uzi:
+            return
 
     if payload.get("marketPatch"):
         _merge_market_patch(payload["marketPatch"])
@@ -706,7 +768,6 @@ def apply_daily_review(review_json_path: str):
 
     rb = json.loads(REVIEWS_JSON.read_text(encoding="utf-8"))
 
-    trade_date = payload["date"]
     if "eveningReview" in payload:
         # Put newest first
         new_er = {trade_date: payload["eveningReview"]}
@@ -747,7 +808,15 @@ def apply_daily_review(review_json_path: str):
             print(f"[apply-review] WARN align_sectors_with_review failed: {exc}", file=sys.stderr)
 
 
-def build_portal_snapshot(market_obj: dict, reviews_obj: dict, sectors_obj: dict, arena_obj: dict, portal_obj: dict, videos_obj: dict = None) -> dict:
+def build_portal_snapshot(
+    market_obj: dict,
+    reviews_obj: dict,
+    sectors_obj: dict,
+    arena_obj: dict,
+    portal_obj: dict,
+    videos_obj: dict = None,
+    uzi_meta: dict = None,
+) -> dict:
     """编译根目录 index.html PWA 所需的轻量中枢快照（约 20KB，离线秒开 + 在线热刷新）。"""
     index_order = [
         ("883421", "同花顺全A(沪深)"),
@@ -919,6 +988,7 @@ def build_portal_snapshot(market_obj: dict, reviews_obj: dict, sectors_obj: dict
             "latestDaily": latest_daily,
             "featuredCourses": featured_courses,
         },
+        "uzi": uzi_meta or {},
     }
 
 
@@ -978,6 +1048,41 @@ def build_pages():
     OUT_SUB_HTML.write_text(html_sub, encoding="utf-8", newline="\n")
     print(f"[build] Built {OUT_ROOT_HTML} ({OUT_ROOT_HTML.stat().st_size} bytes) and {OUT_SUB_HTML}")
 
+    uzi_doc = {}
+    uzi_shadow = {}
+    uzi_meta = {}
+    try:
+        us = _load_uzi_selector()
+        sectors_obj_loaded = json.loads(sectors_raw)
+        reviews_obj_loaded = json.loads(reviews_raw)
+        portal_obj_loaded = json.loads(portal_raw)
+        uzi_doc = us.sync_pending_selection(sectors_obj_loaded, reviews_obj_loaded, portal_obj_loaded)
+        uzi_shadow = us.load_shadow_summary()
+        uzi_meta = us.build_uzi_portal_meta(uzi_doc, uzi_shadow)
+    except Exception as exc:
+        print(f"[build] WARN sync UZI overlay skipped: {exc}", file=sys.stderr)
+
+    if UZI_SHELL_HTML.exists():
+        ushell = UZI_SHELL_HTML.read_text(encoding="utf-8")
+        assert "/*__UZI_OVERLAY_SLOT__*/" in ushell, "Missing UZI_OVERLAY_SLOT in uzi_shell.html"
+        assert "/*__UZI_SHADOW_SLOT__*/" in ushell, "Missing UZI_SHADOW_SLOT in uzi_shell.html"
+        uzi_compact = json.dumps(uzi_doc, ensure_ascii=False, separators=(",", ":"))
+        shadow_compact = json.dumps(uzi_shadow, ensure_ascii=False, separators=(",", ":"))
+        _assert_no_secrets(uzi_compact, "uzi_overlay.json")
+        _assert_no_secrets(shadow_compact, "uzi_shadow_log.csv")
+        uzi_safe = uzi_compact.replace("</", "<\\/")
+        shadow_safe = shadow_compact.replace("</", "<\\/")
+        uzi_html = ushell.replace(
+            "/*__UZI_OVERLAY_SLOT__*/",
+            f"      let UZI_OVERLAY = {uzi_safe};",
+        )
+        uzi_html = uzi_html.replace(
+            "/*__UZI_SHADOW_SLOT__*/",
+            f"      let UZI_SHADOW = {shadow_safe};",
+        )
+        OUT_UZI_HTML.write_text(uzi_html, encoding="utf-8", newline="\n")
+        print(f"[build] Built {OUT_UZI_HTML} ({OUT_UZI_HTML.stat().st_size} bytes)")
+
     if PORTAL_SHELL_HTML.exists():
         pshell = PORTAL_SHELL_HTML.read_text(encoding="utf-8")
         assert "/*__PORTAL_SNAPSHOT_SLOT__*/" in pshell, "Missing PORTAL_SNAPSHOT_SLOT in portal_shell.html"
@@ -988,6 +1093,7 @@ def build_pages():
             json.loads(arena_raw),
             json.loads(portal_raw),
             json.loads(videos_raw),
+            uzi_meta=uzi_meta,
         )
         snap_compact = json.dumps(snap_obj, ensure_ascii=False, separators=(",", ":"))
         _assert_no_secrets(snap_compact, "portal_snapshot")
@@ -1011,8 +1117,9 @@ def main():
     ap.add_argument("--bili-out", default="/tmp/genggui_bili_check", help="B 站视频分镜与摘要输出目录")
     ap.add_argument("--no-watch", action="store_true", help="仅列出投稿列表，不下载最新视频分镜")
     ap.add_argument("--apply-review", metavar="JSON_PATH", help="合并当日视频观点与三系统评估 JSON")
+    ap.add_argument("--apply-uzi", metavar="JSON_PATH", help="单独合并临界 B 点 UZI 排雷缩圈 JSON")
     ap.add_argument("--extract-market-patch", metavar="OUT_JSON", help="导出最新 3 根日K与期货快照的轻量兜底补丁 JSON")
-    ap.add_argument("--build", action="store_true", help="编译生成 genggui.html 与 observatory/index.html")
+    ap.add_argument("--build", action="store_true", help="编译生成 genggui.html、observatory/index.html、uzi.html 与 index.html")
     args = ap.parse_args()
 
     if args.sync_market:
@@ -1038,9 +1145,11 @@ def main():
         print(f"[watch-bvid] Extracted keyframes & comments for {args.watch_bvid} -> {out_p}")
     if args.apply_review:
         apply_daily_review(args.apply_review)
+    if args.apply_uzi:
+        apply_uzi_overlay_file(args.apply_uzi)
     if args.build:
         build_pages()
-    if not (args.sync_market or args.sync_sectors or args.sync_arena or args.align_sectors or args.extract_market_patch or args.extract_sectors_patch or args.check_bili or args.watch_bvid or args.apply_review or args.build):
+    if not (args.sync_market or args.sync_sectors or args.sync_arena or args.align_sectors or args.extract_market_patch or args.extract_sectors_patch or args.check_bili or args.watch_bvid or args.apply_review or args.apply_uzi or args.build):
         ap.print_help()
 
 

@@ -133,11 +133,12 @@ jobs:
               raise SystemExit(f'::error::Invalid trade_date in payload: {trade_date!r}')
           data['date'] = trade_date
 
-          if not any(k in data for k in ('eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'portalPatch', 'videoDigest')):
-              raise SystemExit('::error::Payload must contain eveningReview, subagentOpinions, arenaDecisions, portalBrief, or videoDigest')
+          if not any(k in data for k in ('eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'portalPatch', 'videoDigest', 'uziOverlay')):
+              raise SystemExit('::error::Payload must contain eveningReview, subagentOpinions, arenaDecisions, portalBrief, videoDigest, or uziOverlay')
 
           amode = str(data.get('arenaMode') or 'auto').strip().lower()
-          sync_mkt = 'false' if amode in ('futures_day_pre', 'futures_night_pre', 'futures') else 'true'
+          uzi_only = ('uziOverlay' in data) and not any(k in data for k in ('eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'portalPatch', 'videoDigest', 'marketPatch', 'sectorsPatch'))
+          sync_mkt = 'false' if (uzi_only or amode in ('futures_day_pre', 'futures_night_pre', 'futures')) else 'true'
 
           out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
           print(f'[decode] Validated review payload for {trade_date} ({out_path.stat().st_size} bytes, arenaMode={amode})')
@@ -188,9 +189,12 @@ jobs:
               'observatory/data/portal_bundle.json',
               'observatory/data/portal_snapshot.json',
               'observatory/data/videos_digest.json',
+              'observatory/data/uzi_overlay.json',
+              'observatory/data/uzi_shadow_log.csv',
               'genggui.html',
               'observatory/index.html',
               'index.html',
+              'uzi.html',
           ]
           diff = subprocess.check_output(['git', 'diff', '--'] + paths, text=True, encoding='utf-8', errors='replace')
           secret_re = re.compile(r'(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,})')
@@ -212,9 +216,12 @@ jobs:
             observatory/data/portal_bundle.json \
             observatory/data/portal_snapshot.json \
             observatory/data/videos_digest.json \
+            observatory/data/uzi_overlay.json \
+            observatory/data/uzi_shadow_log.csv \
             genggui.html \
             observatory/index.html \
-            index.html
+            index.html \
+            uzi.html
           if git diff --cached --quiet; then
             echo "No content changes to commit."
           else

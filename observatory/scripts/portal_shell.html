@@ -780,6 +780,7 @@
 
         <div class="eco-strip">
           <span>研究与配套页面：</span>
+          <a class="btn btn-sm btn-soft" href="uzi.html" id="uziOverlayEcoLink" title="独立外挂：仅作买前排雷与多选一缩圈，零侵入纯趋势观测台">临界 B 点 · UZI 排雷缩圈 <span class="mono" id="uziEcoBadge" style="opacity:.88;"></span></a>
           <a class="btn btn-sm" href="trendline_algorithms.html">划线与趋势线算法科普</a>
           <span id="pinnedLinksWrap" style="display:inline-flex;flex-wrap:wrap;gap:8px;"></span>
           <a class="btn btn-sm" href="https://github.com/PuddingTower/trend-trading-backtest" rel="noopener">GitHub 源码</a>
@@ -793,7 +794,10 @@
               <h2>行业九宫格与穿透信号</h2>
               <div class="panel-meta" id="sectorRadarMeta">点击代码可一键复制到剪贴板，切入工作台直接加载</div>
             </div>
-            <a class="btn btn-sm" href="genggui.html#dashboard">完整图谱</a>
+            <div style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+              <a class="btn btn-sm btn-soft" href="uzi.html" title="独立外挂：对临界 B 点个股执行买前排雷与多选一缩圈">UZI 排雷缩圈 →</a>
+              <a class="btn btn-sm" href="genggui.html#dashboard">完整图谱</a>
+            </div>
           </div>
           <div class="filter-row" id="radarFilterBar">
             <button class="pill-btn is-active" type="button" data-radar="stocks">信号股池 (<span id="cntStocksAll">0</span>)</button>
@@ -1356,6 +1360,19 @@
         document.getElementById("obsBadgeCount").textContent = totalSec + " 行业";
         document.getElementById("obsSpecLine").textContent =
           "#6 皇冠 " + (gc["6"] || 0) + " · #5 双临界 " + (gc["5"] || 0) + " · 今日穿透信号 " + (sc.total || 0) + " 只";
+
+        // UZI overlay badge (standalone link only; keeps genggui.html pure trend)
+        const uziBadge = document.getElementById("uziEcoBadge");
+        if (uziBadge) {
+          const uzi = snap.uzi || {};
+          if (uzi.status === "ready" && uzi.counts && uzi.counts.total > 0) {
+            uziBadge.textContent = "· 🟢" + (uzi.counts.green || 0) + " 🟡" + (uzi.counts.yellow || 0) + " 🔴" + (uzi.counts.red || 0);
+          } else if (uzi.pendingCount > 0) {
+            uziBadge.textContent = "· " + uzi.pendingCount + "只待扫";
+          } else {
+            uziBadge.textContent = "";
+          }
+        }
       }
 
       function renderMarketPulse() {
