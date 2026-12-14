@@ -768,6 +768,27 @@
       color: var(--text-muted);
       border: 1px solid var(--border-subtle);
     }
+    .arena-quote-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.45;
+      color: var(--accent);
+      background-color: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      text-decoration: none;
+      transition: opacity 120ms ease, background-color 120ms ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .arena-quote-link:hover {
+      opacity: 0.86;
+      text-decoration: none;
+    }
     .arena-verdict-cell {
       max-width: 360px;
       white-space: nowrap;
@@ -4041,6 +4062,31 @@
       // Helper renderers for conditional order cards, holdings cards, and execution timeline
       const unitLabel = mktKey === 'futures' ? '手' : '股';
 
+      function buildModernQuoteUrl(code, marketKey) {
+        const c = String(code || '').trim().toUpperCase();
+        if (!c) return '';
+        if (marketKey === 'futures' || /^[A-Z]{1,3}0$/.test(c)) {
+          return `https://finance.sina.com.cn/futures/quotes/${encodeURIComponent(c)}.shtml`;
+        }
+        const digits = c.replace(/\D/g, '');
+        if (!digits) return '';
+        // A股 ETF (创业板/科创板/宽基 ETF) 与主板个股统一跳转百度股市通 FinScope 现代极简实时分时页
+        if (/^(159|588|51\d|56\d)/.test(digits)) {
+          return `https://finance.baidu.com/fund/ab-${digits}`;
+        }
+        return `https://finance.baidu.com/stock/ab-${digits}`;
+      }
+
+      function renderQuoteLinkPill(code, name, marketKey) {
+        const href = buildModernQuoteUrl(code, marketKey);
+        if (!href) return '';
+        const isFut = marketKey === 'futures' || /^[A-Z]{1,3}0$/.test(String(code || '').trim().toUpperCase());
+        const tip = isFut
+          ? `查看 ${code} ${name || ''} 实时期货分时与盘口`
+          : `在百度股市通 FinScope 查看 ${code} ${name || ''} 实时分时与盘口`;
+        return `<a class="arena-quote-link" href="${escapeHtmlArena(href)}" target="_blank" rel="noopener noreferrer" title="${escapeHtmlArena(tip)}" onclick="event.stopPropagation()">分时详情 ↗</a>`;
+      }
+
       function renderPendingOrderCard(od, ownerMeta) {
         const isExit = od.side === 'EXIT';
         const cardCls = isExit ? 'is-exit' : 'is-entry';
@@ -4053,6 +4099,7 @@
             ? `${od.signalDate || ''} 盘后（下一交易日开盘前）设置平仓单：次日开盘市价平仓`
             : `${od.signalDate || ''} 盘后（下一交易日开盘前）设置条件单：触发价 ${cur}${Number(od.triggerPrice || 0).toFixed(2)}`
         );
+        const clickAttr = mktKey === 'cn' && NORM_STOCKS.some(s => s.code === od.code) ? `data-arena-open-stock="${escapeHtmlArena(od.code)}"` : '';
         return `
           <div class="arena-order-card ${cardCls}">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -4060,7 +4107,8 @@
                 ${ownerMeta ? `<span class="arena-avatar" style="width:20px;height:20px;font-size:10px;background-color:${ownerMeta.color};">${escapeHtmlArena(ownerMeta.avatar)}</span><span class="font-medium text-main">${escapeHtmlArena(ownerMeta.shortName || ownerMeta.name)}</span>` : ''}
                 <span class="arena-src-badge ${srcCls}">${escapeHtmlArena(od.source || '规则')}</span>
                 <span class="status-chip ${isExit ? 'chip-down' : 'chip-up'}">${escapeHtmlArena(typeLabel)}</span>
-                <span class="mono tabular-nums font-semibold text-main">${escapeHtmlArena(od.code)} ${escapeHtmlArena(od.name)}</span>
+                <span class="mono tabular-nums font-semibold text-main ${clickAttr ? 'cursor-pointer hover:underline' : ''}" ${clickAttr}>${escapeHtmlArena(od.code)} ${escapeHtmlArena(od.name)}</span>
+                ${renderQuoteLinkPill(od.code, od.name, mktKey)}
               </div>
               <span class="text-[11px] mono tabular-nums text-sub">${escapeHtmlArena(od.signalDate || mkt.tradeDate)} 盘后挂出</span>
             </div>
@@ -4082,7 +4130,7 @@
             ? `开盘前已挂止损条件单：价格上涨突破 ${cur}${curStop.toFixed(2)} 执行止损`
             : `开盘前已挂止损条件单：价格下跌突破 ${cur}${curStop.toFixed(2)} 执行止损`
         );
-        const clickAttr = mktKey === 'cn' ? `data-arena-open-stock="${escapeHtmlArena(h.code)}"` : '';
+        const clickAttr = mktKey === 'cn' && NORM_STOCKS.some(s => s.code === h.code) ? `data-arena-open-stock="${escapeHtmlArena(h.code)}"` : '';
         return `
           <div class="arena-order-card is-stop">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -4090,10 +4138,11 @@
                 ${ownerMeta ? `<span class="arena-avatar" style="width:20px;height:20px;font-size:10px;background-color:${ownerMeta.color};">${escapeHtmlArena(ownerMeta.avatar)}</span><span class="font-medium text-main">${escapeHtmlArena(ownerMeta.shortName || ownerMeta.name)}</span>` : ''}
                 <span class="arena-src-badge ${srcCls}">${escapeHtmlArena(h.source || '规则')}</span>
                 <span class="status-chip ${isShort ? 'chip-down' : 'chip-warn'}">${isShort ? '空单止损保护' : '多单止损保护'}</span>
-                <span class="${mktKey === 'cn' ? 'cursor-pointer hover:underline' : ''}" ${clickAttr}>
+                <span class="${clickAttr ? 'cursor-pointer hover:underline' : ''}" ${clickAttr}>
                   <strong class="mono tabular-nums text-main">${escapeHtmlArena(h.code)}</strong>
                   <span class="text-main ml-1">${escapeHtmlArena(h.name)}</span>
                 </span>
+                ${renderQuoteLinkPill(h.code, h.name, mktKey)}
                 ${h.t1Trapped ? '<span class="status-chip chip-down">T+1 锁仓扛损</span>' : ''}
               </div>
               <div class="mono tabular-nums text-xs">
@@ -4139,6 +4188,7 @@
                 <span class="status-chip chip-neutral">${escapeHtmlArena(otypeLabel)}</span>
                 ${t.falseBreakout ? '<span class="status-chip chip-warn">假突破 · T+1锁仓</span>' : ''}
                 <span class="mono tabular-nums font-semibold text-main">${escapeHtmlArena(t.code)} ${escapeHtmlArena(t.name)}</span>
+                ${renderQuoteLinkPill(t.code, t.name, mktKey)}
               </div>
               <div class="flex flex-wrap items-center gap-2 text-xs mono tabular-nums">
                 <span class="text-main font-medium">${Number(t.shares).toLocaleString()} ${unitLabel} @ ${cur}${Number(t.price).toFixed(2)}</span>
@@ -4249,17 +4299,18 @@
                   const pCls = Number(h.pnlPct) >= 0 ? 'up-val' : 'down-val';
                   const tCls = Number(h.todayPct) >= 0 ? 'up-val' : 'down-val';
                   const srcCls = h.source === 'AI' ? 'arena-src-ai' : (h.source === '纪律' ? 'arena-src-disc' : 'arena-src-rule');
-                  const clickAttr = mktKey === 'cn' ? `data-arena-open-stock="${escapeHtmlArena(h.code)}"` : '';
+                  const clickAttr = mktKey === 'cn' && NORM_STOCKS.some(s => s.code === h.code) ? `data-arena-open-stock="${escapeHtmlArena(h.code)}"` : '';
                   const entryInst = h.entryOrderInstruction || `${h.signalDate || h.entryDate} 盘后挂单 → ${h.entryDate} 按 ${cur}${Number(h.cost).toFixed(2)} 建仓`;
                   const stopInst = h.stopOrderInstruction || `开盘前已挂止损条件单：触及 ${cur}${Number(h.stopPrice).toFixed(2)} 执行止损`;
                   return `
                     <div class="arena-timeline-card">
                       <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--border-subtle);">
                         <div class="flex flex-wrap items-center gap-2 text-xs">
-                          <span class="${mktKey === 'cn' ? 'cursor-pointer hover:underline' : ''}" ${clickAttr}>
+                          <span class="${clickAttr ? 'cursor-pointer hover:underline' : ''}" ${clickAttr}>
                             <strong class="mono tabular-nums text-sm text-main">${escapeHtmlArena(h.code)}</strong>
                             <span class="text-sm font-semibold text-main ml-1">${escapeHtmlArena(h.name)}</span>
                           </span>
+                          ${renderQuoteLinkPill(h.code, h.name, mktKey)}
                           ${h.sectorName ? `<span class="status-chip chip-neutral">${escapeHtmlArena(h.sectorName)}</span>` : ''}
                           ${mktKey === 'futures' ? `<span class="status-chip ${h.direction === 'short' ? 'chip-down' : 'chip-up'}">${h.direction === 'short' ? '空头' : '多头'}</span>` : ''}
                           <span class="arena-src-badge ${srcCls}">${escapeHtmlArena(h.source || '规则')}</span>

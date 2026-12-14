@@ -776,6 +776,13 @@
         return n >= 0 ? "up-val" : "down-val";
       }
 
+      function buildQuoteUrl(code) {
+        const digits = String(code || "").replace(/\D/g, "");
+        if (!digits) return "";
+        if (/^(159|588|51\d|56\d)/.test(digits)) return "https://finance.baidu.com/fund/ab-" + digits;
+        return "https://finance.baidu.com/stock/ab-" + digits;
+      }
+
       function vetoChipClass(flag) {
         if (flag === "green") return "chip chip-green";
         if (flag === "red") return "chip chip-red";
@@ -900,6 +907,7 @@
           const repLink = repHref
             ? ' <a class="btn btn-sm" href="' + escHtml(repHref) + '" target="_blank" rel="noopener">完整 HTML 报告 →</a>'
             : "";
+          const qHref = buildQuoteUrl(x.code);
 
           const mainRow =
             '<tr>' +
@@ -908,6 +916,7 @@
                 '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
                   '<button class="code-copy" type="button" data-copy="' + escHtml(x.code) + '" title="点击复制代码">' + escHtml(x.code) + '</button>' +
                   '<b>' + escHtml(x.name) + '</b>' +
+                  (qHref ? '<a class="chip chip-accent" href="' + escHtml(qHref) + '" target="_blank" rel="noopener noreferrer" title="百度股市通 FinScope 实时分时与盘口">分时 ↗</a>' : '') +
                 '</div>' +
                 '<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">' + escHtml(x.sectorName + secTag) + ' · ' + escHtml(x.boardLabel || "主板") + '</div>' +
               '</td>' +
@@ -959,17 +968,20 @@
         if (!cands.length) {
           tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-faint);padding:20px;">当日无满足前置硬滤的临界候选票</td></tr>';
         } else {
-          tbody.innerHTML = cands.map((c) =>
-            '<tr>' +
-              '<td class="mono"><b>#' + escHtml(c.preRank) + '</b></td>' +
-              '<td><button class="code-copy" type="button" data-copy="' + escHtml(c.code) + '">' + escHtml(c.code) + '</button> <b>' + escHtml(c.name) + '</b></td>' +
-              '<td><span class="chip chip-accent">' + escHtml(c.signalLabel || c.signal) + '</span></td>' +
-              '<td>' + escHtml(c.sectorName) + ' <span class="mono" style="color:var(--text-muted);">#' + escHtml(c.sectorCellNo || "-") + '</span></td>' +
-              '<td class="mono">收 ' + Number(c.close).toFixed(2) + ' / 触 ' + Number(c.triggerPrice).toFixed(2) + ' / 损 ' + Number(c.stopPrice).toFixed(2) + ' (-' + Number(c.stopPct).toFixed(1) + '%)</td>' +
-              '<td class="mono"><b>' + Number(c.spaceRR).toFixed(2) + ':1</b></td>' +
-              '<td style="font-size:12.5px;color:var(--text-secondary);">' + escHtml(c.selectReason || "") + '</td>' +
-            '</tr>'
-          ).join("");
+          tbody.innerHTML = cands.map((c) => {
+            const qHref = buildQuoteUrl(c.code);
+            return (
+              '<tr>' +
+                '<td class="mono"><b>#' + escHtml(c.preRank) + '</b></td>' +
+                '<td><button class="code-copy" type="button" data-copy="' + escHtml(c.code) + '">' + escHtml(c.code) + '</button> <b>' + escHtml(c.name) + '</b>' + (qHref ? ' <a class="chip chip-accent" href="' + escHtml(qHref) + '" target="_blank" rel="noopener noreferrer" title="百度股市通 FinScope 实时分时与盘口">分时 ↗</a>' : '') + '</td>' +
+                '<td><span class="chip chip-accent">' + escHtml(c.signalLabel || c.signal) + '</span></td>' +
+                '<td>' + escHtml(c.sectorName) + ' <span class="mono" style="color:var(--text-muted);">#' + escHtml(c.sectorCellNo || "-") + '</span></td>' +
+                '<td class="mono">收 ' + Number(c.close).toFixed(2) + ' / 触 ' + Number(c.triggerPrice).toFixed(2) + ' / 损 ' + Number(c.stopPrice).toFixed(2) + ' (-' + Number(c.stopPct).toFixed(1) + '%)</td>' +
+                '<td class="mono"><b>' + Number(c.spaceRR).toFixed(2) + ':1</b></td>' +
+                '<td style="font-size:12.5px;color:var(--text-secondary);">' + escHtml(c.selectReason || "") + '</td>' +
+              '</tr>'
+            );
+          }).join("");
         }
 
         document.getElementById("excludedSummary").textContent = "未进入本批的其他买点信号（" + excl.length + " 只）";
