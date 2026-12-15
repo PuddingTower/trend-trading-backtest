@@ -2075,6 +2075,7 @@ export function WorkbenchWorkspace({
           <button
             type="button"
             class={`market-lock-btn ${!isFutures ? 'is-active' : ''}`}
+            title="A股账户 (T+1 · 仅做多 · 100股整手 · 印花税)"
             onClick={() =>
               navigateTo('workbench', {
                 market: 'ashare',
@@ -2082,11 +2083,13 @@ export function WorkbenchWorkspace({
               })
             }
           >
-            A股账户 (T+1 · 仅做多 · 100股整手 · 印花税)
+            <span>A股 T+1</span>
+            <span class="lock-detail"> · 仅做多 · 100股整手 · 印花税</span>
           </button>
           <button
             type="button"
             class={`market-lock-btn ${isFutures ? 'is-active' : ''}`}
+            title="期货账户 (T+0 · 保证金 · 多空双向 · 强平)"
             onClick={() =>
               navigateTo('workbench', {
                 market: 'futures',
@@ -2094,7 +2097,8 @@ export function WorkbenchWorkspace({
               })
             }
           >
-            期货账户 (T+0 · 保证金 · 多空双向 · 强平)
+            <span>期货 T+0</span>
+            <span class="lock-detail"> · 保证金 · 多空双向 · 强平</span>
           </button>
         </div>
       }

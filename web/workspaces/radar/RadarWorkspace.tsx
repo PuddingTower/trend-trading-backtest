@@ -417,11 +417,11 @@ export function RadarWorkspace({
   const leftPane = (
     <div class="ws-flex-col">
       <div class="ws-filter-bar">
-        <div class="topbar-seg" style={{ width: '100%' }}>
+        <div class="ws-seg-grid" role="group" aria-label="标的池视图切换">
           {(
             [
-              ['sectors', `行业 (${secIdx?.sectors?.length || 90})`],
-              ['stocks', `信号股 (${secIdx?.stockPool?.length || 38})`],
+              ['sectors', `行业 ${secIdx?.sectors?.length || 90}`],
+              ['stocks', `信号股 ${secIdx?.stockPool?.length || 38}`],
               ['all', '全池混排'],
             ] as const
           ).map(([m, label]) => (
@@ -429,7 +429,7 @@ export function RadarWorkspace({
               key={m}
               type="button"
               class={`topbar-seg-btn ${poolMode === m ? 'is-active' : ''}`}
-              style={{ flex: 1 }}
+              title={label}
               onClick={() => setPoolMode(m)}
             >
               {label}

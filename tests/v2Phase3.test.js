@@ -188,3 +188,31 @@ test('Phase 3 契约 4：交易复盘归因日志 groupStats 与 reconcile 保�
   assert.ok(byTag.some((g) => g.key === '突破' && g.pnl === 3420));
   assert.ok(byTag.some((g) => g.key === '追高' && g.pnl === -1180));
 });
+
+test('Phase 3 契约 5：iPad Pro 适配与 Arena auditNotes 对象防崩守卫', () => {
+  const arenaBundle = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'observatory', 'data', 'arena_bundle.json'), 'utf8'),
+  );
+  const arenaSrc = fs.readFileSync(path.join(REPO_ROOT, 'web/workspaces/arena/ArenaWorkspace.tsx'), 'utf8');
+  if (arenaBundle.auditNotes && typeof arenaBundle.auditNotes === 'object') {
+    assert.ok(
+      arenaSrc.includes("typeof arenaBundle.auditNotes === 'string'"),
+      'arena_bundle.auditNotes 为对象时 ArenaWorkspace 必须做类型分支，严禁直接作为 JSX 子节点渲染',
+    );
+  }
+  assert.ok(
+    arenaSrc.includes('incRunCount') && arenaSrc.includes('fromUser'),
+    'ArenaWorkspace 打假实验台点击后必须产出显式执行次数/耗时回显',
+  );
+
+  const viewsSrc = fs.readFileSync(path.join(REPO_ROOT, 'web/workspaces/WorkspaceViews.tsx'), 'utf8');
+  assert.ok(viewsSrc.includes('key={route.workspace}'), 'DeferredWorkspaceHost 必须绑定 key={route.workspace}');
+  assert.ok(viewsSrc.includes('WorkspaceErrorBoundary'), 'WorkspaceRouterView 必须包裹错误边界防止局部异常冻结全站');
+
+  const cssSrc = fs.readFileSync(path.join(REPO_ROOT, 'web/styles/cockpit.css'), 'utf8');
+  assert.ok(cssSrc.includes('safe-area-inset-top'), 'cockpit-topbar 必须适配 iPadOS safe-area-inset-top');
+  assert.ok(cssSrc.includes('.ws-chart-bar') && cssSrc.includes('.ws-seg-grid'), 'cockpit.css 必须包含非遮挡图表顶条与等分过滤网格');
+
+  const radarSrc = fs.readFileSync(path.join(REPO_ROOT, 'web/workspaces/radar/RadarWorkspace.tsx'), 'utf8');
+  assert.ok(radarSrc.includes('ws-seg-grid'), 'RadarWorkspace 行业/信号股/全池混排切换必须使用 ws-seg-grid 防挤出');
+});

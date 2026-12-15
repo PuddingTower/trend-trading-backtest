@@ -256,7 +256,7 @@ export function ThreePaneShell({
 
           <button
             type="button"
-            class={`topbar-seg-btn mono ${state.leftCollapsed ? 'is-active' : ''}`}
+            class={`topbar-seg-btn mono desktop-only-btn ${state.leftCollapsed ? 'is-active' : ''}`}
             title={state.leftCollapsed ? '展开左栏' : '收起左栏'}
             aria-label={state.leftCollapsed ? '展开左栏' : '收起左栏'}
             aria-pressed={state.leftCollapsed}
@@ -283,17 +283,7 @@ export function ThreePaneShell({
               {title}
             </h1>
             {subtitle ? (
-              <span
-                title={subtitle}
-                style={{
-                  fontSize: '12px',
-                  fontWeight: 400,
-                  color: 'var(--text-secondary)',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
+              <span class="topbar-subtitle" title={subtitle}>
                 {subtitle}
               </span>
             ) : null}
@@ -328,7 +318,7 @@ export function ThreePaneShell({
 
           <button
             type="button"
-            class="topbar-seg-btn"
+            class="topbar-seg-btn topbar-pill-btn"
             title={`界面密度：${DENSITY_LABEL[state.density]}（点击切换宽松 / 标准 / 高密）`}
             aria-label={`切换界面密度，当前${DENSITY_LABEL[state.density]}`}
             onClick={() => cockpitActions.cycleDensity()}
@@ -349,7 +339,7 @@ export function ThreePaneShell({
 
           <button
             type="button"
-            class={`topbar-seg-btn mono ${state.rightCollapsed ? 'is-active' : ''}`}
+            class={`topbar-seg-btn mono desktop-only-btn ${state.rightCollapsed ? 'is-active' : ''}`}
             title={state.rightCollapsed ? '展开右栏' : '收起右栏'}
             aria-label={state.rightCollapsed ? '展开右栏' : '收起右栏'}
             aria-pressed={state.rightCollapsed}
@@ -375,8 +365,8 @@ export function ThreePaneShell({
       <div
         class="three-pane-grid"
         style={{
-          '--left-w': `${leftW}px`,
-          '--right-w': `${rightW}px`,
+          ...(state.leftCollapsed || state.leftWidth !== 240 ? { '--left-w': `${leftW}px` } : {}),
+          ...(state.rightCollapsed || state.rightWidth !== 296 ? { '--right-w': `${rightW}px` } : {}),
           flex: '1 1 auto',
           minHeight: 0,
         }}

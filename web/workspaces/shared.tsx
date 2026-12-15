@@ -229,25 +229,27 @@ export function InteractiveKlineStage({
   };
 
   return (
-    <div class="ws-chart-stage" style={{ height: `${heightPx}px` }}>
-      <div class="wb-hud">
-        {title ? <strong>{title}</strong> : null}
-        <span class="mono tabular-nums">{hudText || defaultHud}</span>
+    <div class="ws-chart-stage">
+      <div class="ws-chart-bar">
+        <div class="ws-chart-hud tabular-nums">
+          {title ? <strong>{title}</strong> : null}
+          <span class="mono">{hudText || defaultHud}</span>
+        </div>
+        <div class="ws-chart-ctrl">
+          <button
+            type="button"
+            class={`ws-sm-btn ${logScale ? 'is-active' : ''}`}
+            onClick={() => setLogScale((v) => !v)}
+            title="切换对数/算术坐标（1.0/2.0 高压线标准为对数坐标）"
+          >
+            {logScale ? 'LOG 对数' : 'LIN 算术'}
+          </button>
+          <button type="button" class="ws-sm-btn" onClick={resetViewport} title="重置视口缩放">
+            重置
+          </button>
+        </div>
       </div>
-      <div class="ws-chart-ctrl">
-        <button
-          type="button"
-          class={`ws-sm-btn ${logScale ? 'is-active' : ''}`}
-          onClick={() => setLogScale((v) => !v)}
-          title="切换对数/算术坐标（1.0/2.0 高压线标准为对数坐标）"
-        >
-          {logScale ? 'LOG 对数' : 'LIN 算术'}
-        </button>
-        <button type="button" class="ws-sm-btn" onClick={resetViewport} title="重置视口缩放">
-          重置
-        </button>
-      </div>
-      <div ref={hostRef} class="ws-chart-host" />
+      <div ref={hostRef} class="ws-chart-host" style={{ height: `${heightPx}px` }} />
     </div>
   );
 }

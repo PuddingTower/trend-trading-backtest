@@ -1,4 +1,4 @@
-import type { ComponentType, VNode } from 'preact';
+import { Component, type ComponentChildren, type ComponentType, type VNode } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { ThreePaneShell } from '../components/ThreePaneShell';
 import type { RouteState } from '../router/router';
@@ -10,6 +10,50 @@ import {
 import { TodayWorkspace } from './today/TodayWorkspace';
 
 type WorkspaceProps = { route: RouteState; store: CockpitState };
+
+interface BoundaryProps {
+  resetKey: string;
+  children: ComponentChildren;
+}
+
+interface BoundaryState {
+  err: string | null;
+}
+
+class WorkspaceErrorBoundary extends Component<BoundaryProps, BoundaryState> {
+  state: BoundaryState = { err: null };
+
+  static getDerivedStateFromError(error: unknown): BoundaryState {
+    return { err: error instanceof Error ? error.message : String(error) };
+  }
+
+  componentDidUpdate(prevProps: BoundaryProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.err) {
+      this.setState({ err: null });
+    }
+  }
+
+  render() {
+    if (this.state.err) {
+      return (
+        <div class="pane-scroll">
+          <div class="ws-hair-panel">
+            <h3 class="ws-h3" style={{ marginBottom: '6px' }}>工作区加载出现异常</h3>
+            <div class="ws-sub" style={{ marginBottom: '10px' }}>{this.state.err}</div>
+            <button
+              type="button"
+              class="ws-sm-btn is-primary"
+              onClick={() => this.setState({ err: null })}
+            >
+              重新载入当前视图
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const loadedComponents: Partial<Record<RouteState['workspace'], ComponentType<WorkspaceProps>>> = {};
 const inflightLoads: Partial<Record<RouteState['workspace'], Promise<ComponentType<WorkspaceProps>>>> = {};
@@ -74,27 +118,28 @@ function DeferredWorkspaceHost({
   route: RouteState;
   store: CockpitState;
 }): VNode {
-  const [Comp, setComp] = useState<ComponentType<WorkspaceProps> | null>(
-    () => loadedComponents[workspace] || null,
-  );
+  const [loaded, setLoaded] = useState<{ comp: ComponentType<WorkspaceProps> | null }>(() => ({
+    comp: loadedComponents[workspace] || null,
+  }));
 
   useEffect(() => {
     const cached = loadedComponents[workspace];
     if (cached) {
-      setComp(() => cached);
+      setLoaded({ comp: cached });
       return;
     }
     let active = true;
-    void loadSecondaryWorkspace(workspace).then((Loaded) => {
-      if (active) setComp(() => Loaded);
+    void loadSecondaryWorkspace(workspace).then((Comp) => {
+      if (active) setLoaded({ comp: Comp });
     });
     return () => {
       active = false;
     };
   }, [workspace]);
 
-  if (Comp) {
-    return <Comp route={route} store={store} />;
+  if (loaded.comp) {
+    const ActiveComp = loaded.comp;
+    return <ActiveComp route={route} store={store} />;
   }
 
   const meta = WORKSPACE_LOADING_META[workspace];
@@ -152,14 +197,21 @@ export function WorkspaceRouterView({ route }: { route: RouteState }): VNode {
   }, [route.workspace]);
 
   if (route.workspace === 'today') {
-    return <TodayWorkspace route={route} store={store} />;
+    return (
+      <WorkspaceErrorBoundary resetKey={route.rawHash}>
+        <TodayWorkspace route={route} store={store} />
+      </WorkspaceErrorBoundary>
+    );
   }
 
   return (
-    <DeferredWorkspaceHost
-      workspace={route.workspace}
-      route={route}
-      store={store}
-    />
+    <WorkspaceErrorBoundary resetKey={route.rawHash}>
+      <DeferredWorkspaceHost
+        key={route.workspace}
+        workspace={route.workspace}
+        route={route}
+        store={store}
+      />
+    </WorkspaceErrorBoundary>
   );
 }

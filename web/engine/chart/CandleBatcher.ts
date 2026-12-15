@@ -544,6 +544,7 @@ export function renderBaseLayer0(
     ctx.font = '10.5px monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
+    const drawnLabelYs: number[] = [];
     for (const kl of opts.threeSystem.keyLevels.slice(0, 4)) {
       if (!(kl.price > 0)) continue;
       const y = priceToY(kl.price, vp, layout);
@@ -553,8 +554,12 @@ export function renderBaseLayer0(
       ctx.moveTo(0, y);
       ctx.lineTo(layout.mainWidth, y);
       ctx.stroke();
-      ctx.fillStyle = palette.textSecondary;
-      ctx.fillText(`${kl.label} ${formatPrice(kl.price, opts.symbol)}`, 8, Math.max(12, y - 2));
+      const labelY = Math.max(12, y - 2);
+      if (!drawnLabelYs.some((py) => Math.abs(py - labelY) < 13)) {
+        drawnLabelYs.push(labelY);
+        ctx.fillStyle = palette.textSecondary;
+        ctx.fillText(`${kl.label} ${formatPrice(kl.price, opts.symbol)}`, 8, labelY);
+      }
     }
     ctx.setLineDash([]);
     ctx.restore();

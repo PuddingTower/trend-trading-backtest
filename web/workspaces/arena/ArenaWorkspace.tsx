@@ -101,12 +101,25 @@ interface ArenaMarketSection {
   players?: ArenaPlayerFull[];
 }
 
+interface ArenaAuditNotes {
+  forwardOnlyZeroBackfill?: boolean;
+  prefixInvariant?: boolean;
+  idempotentSessionState?: boolean;
+  initialCapital?: number;
+  cnAllowedUniverse?: string;
+  cnCadence?: string;
+  futuresCadence?: string;
+  t1Enforced?: boolean;
+  limitLocksEnforced?: boolean;
+  feesIncluded?: boolean;
+}
+
 interface ArenaBundleData {
   version?: string;
   seasonId?: string;
   initialCapital?: number;
   ruleSummary?: string;
-  auditNotes?: string;
+  auditNotes?: string | ArenaAuditNotes;
   markets?: {
     cn?: ArenaMarketSection;
     futures?: ArenaMarketSection;
@@ -520,18 +533,38 @@ export function ArenaWorkspace({
   const [incFast, setIncFast] = useState(10);
   const [incSlow, setIncSlow] = useState(30);
   const [incStopAtr, setIncStopAtr] = useState(2.0);
+  const [incRunCount, setIncRunCount] = useState(0);
+  const [incFlashMsg, setIncFlashMsg] = useState('');
+  const [incNotice, setIncNotice] = useState('');
+  const incResultRef = useRef<HTMLDivElement | null>(null);
+  const incFlashTimerRef = useRef<number | null>(null);
   const [incResult, setIncResult] = useState<{
     verdict: 'PASS' | 'WATCH' | 'OVERFIT' | 'COST_KILLED';
     verdictTone: 'down' | 'warn' | 'up';
     sharpeIS: number;
     sharpeOOS: number;
+    sharpeFull: number;
     sharpe2xCost: number;
     maxDD: number;
     trades: number;
     pbo: number;
     leakClean: boolean;
     leakNote: string;
+    barsCount: number;
+    splitDate: string;
+    strategyLabel: string;
+    paramSummary: string;
+    elapsedMs: number;
+    ranAt: string;
   } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (incFlashTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(incFlashTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (route.query.tab === 'incubator' || route.query.tab === 'audit' || route.query.tab === 'leaderboard') {
@@ -560,19 +593,41 @@ export function ArenaWorkspace({
   );
 
   // Run 4-Gate Strategy Falsification (IS/OOS + 2x Cost Stress + leakProbe + CSCV PBO)
-  const runLiveFalsification = () => {
+  const runLiveFalsification = (
+    override?: {
+      strategyId?: 'maCross' | 'donchianBreak';
+      fast?: number;
+      slow?: number;
+      stopAtr?: number;
+      fromUser?: boolean;
+    },
+  ) => {
+    const useStratId = override?.strategyId ?? incStrategyId;
+    const useFast = override?.fast ?? incFast;
+    const useSlow = override?.slow ?? incSlow;
+    const useStopAtr = override?.stopAtr ?? incStopAtr;
+    const fromUser = Boolean(override?.fromUser);
+
     const rawTuples =
       marketBundle?.indices?.['883421']?.bars ||
       (store.portalSnapshot?.replayReal?.['883421'] as RawTupleBar[] | undefined) ||
       [];
     const bars = tupleBarsToRecords(rawTuples);
-    if (bars.length < 60) return;
+    if (bars.length < 60) {
+      setIncNotice('行情数据正在加载中（需要至少 60 个交易日 K 线），请 1 秒后再点检验。');
+      return;
+    }
 
-    const strat = incStrategyId === 'maCross' ? maCross : donchianBreak;
+    setIncNotice('');
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const strat = useStratId === 'maCross' ? maCross : donchianBreak;
+    const effSlow = Math.max(useFast + 5, useSlow);
+    const donEntry = useFast * 2;
+    const donExit = Math.max(5, Math.round(useFast * 0.8));
     const params =
-      incStrategyId === 'maCross'
-        ? { ...maCross.params, fast: incFast, slow: Math.max(incFast + 5, incSlow), stopAtr: incStopAtr }
-        : { ...donchianBreak.params, entry: incFast * 2, exit: Math.max(5, Math.round(incFast * 0.8)), stopAtr: incStopAtr };
+      useStratId === 'maCross'
+        ? { ...maCross.params, fast: useFast, slow: effSlow, stopAtr: useStopAtr }
+        : { ...donchianBreak.params, entry: donEntry, exit: donExit, stopAtr: useStopAtr };
 
     const splitIdx = Math.floor(bars.length * 0.65);
     const barsIS = bars.slice(0, splitIdx);
@@ -612,16 +667,16 @@ export function ArenaWorkspace({
     const candidateVariants = [
       { fast: 5, slow: 20 },
       { fast: 8, slow: 26 },
-      { fast: incFast, slow: Math.max(incFast + 5, incSlow) },
+      { fast: useFast, slow: effSlow },
       { fast: 12, slow: 35 },
       { fast: 15, slow: 45 },
       { fast: 20, slow: 60 },
     ];
     const returnMatrix = candidateVariants.map((v) => {
       const p =
-        incStrategyId === 'maCross'
-          ? { ...maCross.params, fast: v.fast, slow: v.slow, stopAtr: incStopAtr, bothWays: false }
-          : { ...donchianBreak.params, entry: v.fast * 2, exit: Math.max(5, v.fast), stopAtr: incStopAtr, bothWays: false };
+        useStratId === 'maCross'
+          ? { ...maCross.params, fast: v.fast, slow: v.slow, stopAtr: useStopAtr, bothWays: false }
+          : { ...donchianBreak.params, entry: v.fast * 2, exit: Math.max(5, v.fast), stopAtr: useStopAtr, bothWays: false };
       const s = strat.signals(bars, p);
       const eng = new BacktestEngine(bars, ASHARE_SPEC, {
         capital: 200000,
@@ -664,46 +719,73 @@ export function ArenaWorkspace({
       verdictTone = 'warn';
     }
 
+    const elapsedMs = Math.max(1, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0));
+    const ranAt = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    const nextCount = incRunCount + 1;
+    setIncRunCount(nextCount);
     setIncResult({
       verdict,
       verdictTone,
       sharpeIS: srIS,
       sharpeOOS: srOOS,
+      sharpeFull: srFull,
       sharpe2xCost: srStress,
       maxDD: (mFull.maxDDPct || 0) * 100,
       trades: mFull.trades || 0,
       pbo,
       leakClean: Boolean(leak.ok),
       leakNote: leak.note || (leak.ok ? '因果前缀一致性校验 100% 通过' : '检测到未来函数泄漏'),
+      barsCount: bars.length,
+      splitDate: String(bars[splitIdx]?.date || '').slice(0, 10),
+      strategyLabel: useStratId === 'maCross' ? '均线交叉 (maCross)' : '唐奇安突破 (donchianBreak)',
+      paramSummary:
+        useStratId === 'maCross'
+          ? `快线 ${useFast}日 / 慢线 ${effSlow}日 / 止损 ${useStopAtr}N`
+          : `突破 ${donEntry}日高 / 离场 ${donExit}日低 / 止损 ${useStopAtr}N`,
+      elapsedMs,
+      ranAt,
     });
+
+    if (fromUser) {
+      setIncFlashMsg(`✓ 已完成第 ${nextCount} 次四重体检（${ranAt} · 用时 ${elapsedMs}ms），下方结果已刷新`);
+      if (incFlashTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(incFlashTimerRef.current);
+      }
+      if (typeof window !== 'undefined') {
+        incFlashTimerRef.current = window.setTimeout(() => setIncFlashMsg(''), 2600);
+      }
+      incResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   };
 
   useEffect(() => {
-    if (activeTab === 'incubator' && !incResult && marketBundle?.indices?.['883421']?.bars?.length) {
-      runLiveFalsification();
+    const hasBars = Boolean(
+      marketBundle?.indices?.['883421']?.bars?.length ||
+        (store.portalSnapshot?.replayReal?.['883421']?.length ?? 0) >= 60,
+    );
+    if (activeTab === 'incubator' && !incResult && hasBars) {
+      runLiveFalsification({ fromUser: false });
     }
-  }, [activeTab, marketBundle]);
+  }, [activeTab, marketBundle, store.portalSnapshot]);
 
   // ① Left Pane: A-Share (6) & Futures (5) Players Leaderboard
   const leftPane = (
     <div class="data-list">
       <div class="ws-filter-bar">
-        <div class="topbar-seg" style={{ width: '100%' }}>
+        <div class="ws-seg-grid" role="group" aria-label="赛场市场切换">
           <button
             type="button"
             class={`topbar-seg-btn ${arenaMarket === 'cn' ? 'is-active' : ''}`}
-            style={{ flex: 1 }}
             onClick={() => setArenaMarket('cn')}
           >
-            A股虚拟盘 ({arenaBundle?.markets?.cn?.players?.length || 6})
+            A股盘 ({arenaBundle?.markets?.cn?.players?.length || 6})
           </button>
           <button
             type="button"
             class={`topbar-seg-btn ${arenaMarket === 'futures' ? 'is-active' : ''}`}
-            style={{ flex: 1 }}
             onClick={() => setArenaMarket('futures')}
           >
-            期货虚拟盘 ({arenaBundle?.markets?.futures?.players?.length || 5})
+            期货盘 ({arenaBundle?.markets?.futures?.players?.length || 5})
           </button>
         </div>
       </div>
@@ -732,12 +814,12 @@ export function ArenaWorkspace({
 
   // ② Center Pane: Multi-Strategy Curve Canvas / Weekly Audit / Strategy Falsification Workshop
   const centerPane = (
-    <div class="wb-center-shell" style={{ overflowY: 'auto' }}>
+    <div class="wb-center-shell">
       <div class="tab-strip">
         {(
           [
-            ['leaderboard', '赛场净值与持仓对决'],
-            ['audit', '周度会计审计 & 反事实账本'],
+            ['leaderboard', '赛场净值对决'],
+            ['audit', '周度审计与反事实'],
             ['incubator', '策略打假与孵化车间'],
           ] as const
         ).map(([tk, label]) => (
@@ -752,7 +834,7 @@ export function ArenaWorkspace({
         ))}
       </div>
 
-      <div style={{ padding: 'var(--pane-pad)' }} class="ws-col-scroll">
+      <div style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', padding: 'var(--pane-pad)' }} class="ws-col-scroll">
         {activeTab === 'leaderboard' && (
           <>
             <div class="ws-stage-card">
@@ -981,45 +1063,99 @@ export function ArenaWorkspace({
             <div class="ws-hair-panel">
               <div class="ws-row" style={{ marginBottom: '6px', flexWrap: 'wrap' }}>
                 <strong style={{ fontSize: '13.5px' }}>
-                  {incubatorData?.inboxDocTitle || '策略孵化与证伪打假流水线'}
+                  这是干嘛的？—— 新策略上实盘前的“4 道打假体检门”
                 </strong>
                 <div class="ws-wrap">
-                  <span class="badge-pill tone-down">通过 {incubatorData?.stats?.pass ?? 0}</span>
+                  <span class="badge-pill tone-down">已入库 {incubatorData?.stats?.pass ?? 0}</span>
                   <span class="badge-pill tone-warn">观察 {incubatorData?.stats?.watch ?? 0}</span>
                   <span class="badge-pill tone-up">过拟合淘汰 {incubatorData?.stats?.overfit ?? 0}</span>
                   <span class="badge-pill tone-up">成本击穿 {incubatorData?.stats?.costKilled ?? 0}</span>
                 </div>
               </div>
               <div class="ws-sub">
-                {incubatorData?.latestHeadline ||
-                  '任何新规则入库前必须连续通过：1) leakProbe 因果零未来函数；2) 样本内外 IS/OOS 一致性；3) 2.2× 双倍滑点印花税压力测试；4) CSCV 组合对称交叉验证 PBO <= 55%。'}
+                很多策略在历史图上看起来很美，但一实盘就亏——往往是因为「偷看了未来K线」、「只对过去有效」、「交易费太高」或「纯属凑参数撞大运」。
+                这里直接用真实历史撮合引擎，把你的策略放到 <strong>同花顺全A (883421) 近 {incResult?.barsCount || 165} 个交易日</strong> 里连过 4 关，替你提前排雷。
               </div>
             </div>
 
             {/* Interactive Live 4-Gate Falsification Runner */}
             <div class="ws-stage-card">
               <div class="ws-head">
-                <h3 class="ws-h3">在线四重门禁打假实验台（复用真实撮合内核 + leakProbe + CSCV）</h3>
-                <button type="button" class="ws-sm-btn is-primary" onClick={runLiveFalsification}>
+                <div>
+                  <h3 class="ws-h3">在线策略体检台（修改参数或点右侧按钮重新体检）</h3>
+                  <div class="ws-muted">
+                    {incResult
+                      ? `当前规则：${incResult.strategyLabel} · ${incResult.paramSummary}`
+                      : '选择下方策略规则与参数后点击检验'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="action-btn action-btn-primary"
+                  onClick={() => runLiveFalsification({ fromUser: true })}
+                >
                   立即执行四重证伪检验
+                </button>
+              </div>
+
+              <div class="ws-wrap" style={{ marginBottom: '10px' }}>
+                <span class="ws-muted">快速试用：</span>
+                <button
+                  type="button"
+                  class="ws-sm-btn"
+                  onClick={() => {
+                    setIncStrategyId('maCross');
+                    setIncFast(10);
+                    setIncSlow(30);
+                    setIncStopAtr(2.0);
+                    runLiveFalsification({ strategyId: 'maCross', fast: 10, slow: 30, stopAtr: 2.0, fromUser: true });
+                  }}
+                >
+                  双均线 10/30
+                </button>
+                <button
+                  type="button"
+                  class="ws-sm-btn"
+                  onClick={() => {
+                    setIncStrategyId('maCross');
+                    setIncFast(15);
+                    setIncSlow(50);
+                    setIncStopAtr(2.5);
+                    runLiveFalsification({ strategyId: 'maCross', fast: 15, slow: 50, stopAtr: 2.5, fromUser: true });
+                  }}
+                >
+                  慢趋势 15/50
+                </button>
+                <button
+                  type="button"
+                  class="ws-sm-btn"
+                  onClick={() => {
+                    setIncStrategyId('donchianBreak');
+                    setIncFast(10);
+                    setIncSlow(30);
+                    setIncStopAtr(2.0);
+                    runLiveFalsification({ strategyId: 'donchianBreak', fast: 10, slow: 30, stopAtr: 2.0, fromUser: true });
+                  }}
+                >
+                  海龟 20日突破
                 </button>
               </div>
 
               <div class="field-grid" style={{ marginBottom: '12px' }}>
                 <div>
-                  <label class="field-label" for="inc-strat">待检验规则模板</label>
+                  <label class="field-label" for="inc-strat">待检验交易规则</label>
                   <select
                     id="inc-strat"
                     class="field-input"
                     value={incStrategyId}
                     onChange={(e) => setIncStrategyId(e.currentTarget.value as 'maCross' | 'donchianBreak')}
                   >
-                    <option value="maCross">均线交叉趋势规则 (maCross)</option>
-                    <option value="donchianBreak">唐奇安通道突破规则 (donchianBreak)</option>
+                    <option value="maCross">均线金叉死叉 (maCross)</option>
+                    <option value="donchianBreak">唐奇安突破 (donchianBreak)</option>
                   </select>
                 </div>
                 <div>
-                  <label class="field-label" for="inc-stop">初始 ATR 止损倍数 (2N)</label>
+                  <label class="field-label" for="inc-stop">波动止损宽度 (ATR 倍数，默认 2N)</label>
                   <input
                     id="inc-stop"
                     type="number"
@@ -1032,7 +1168,9 @@ export function ArenaWorkspace({
                   />
                 </div>
                 <div>
-                  <label class="field-label" for="inc-fast">快线 / 突破周期</label>
+                  <label class="field-label" for="inc-fast">
+                    {incStrategyId === 'maCross' ? '快线周期 (天)' : '突破基准周期 (×2 即突破天数)'}
+                  </label>
                   <input
                     id="inc-fast"
                     type="number"
@@ -1044,49 +1182,110 @@ export function ArenaWorkspace({
                   />
                 </div>
                 <div>
-                  <label class="field-label" for="inc-slow">慢线过滤周期</label>
+                  <label class="field-label" for="inc-slow">
+                    {incStrategyId === 'maCross' ? '慢线趋势过滤周期 (天)' : '慢线过滤 (仅均线策略使用)'}
+                  </label>
                   <input
                     id="inc-slow"
                     type="number"
                     min="15"
                     max="120"
                     class="field-input"
+                    disabled={incStrategyId !== 'maCross'}
                     value={incSlow}
                     onInput={(e) => setIncSlow(Number(e.currentTarget.value) || 30)}
                   />
                 </div>
               </div>
 
+              {incNotice && <div class="wb-toast" style={{ marginBottom: '10px' }}>{incNotice}</div>}
+              {incFlashMsg && <div class="ws-flash-banner">{incFlashMsg}</div>}
+
               {incResult && (
-                <div>
-                  <div class="ws-row" style={{ marginBottom: '8px' }}>
-                    <span class={`badge-pill ${toneClass(incResult.verdictTone)}`} style={{ fontSize: '12.5px' }}>
-                      打假裁决：{incResult.verdict}
-                    </span>
-                    <span class="mono ws-muted">{incResult.leakNote}</span>
+                <div ref={incResultRef}>
+                  <div class="ws-hair" style={{ marginBottom: '10px' }}>
+                    <div class="ws-row" style={{ flexWrap: 'wrap', marginBottom: '4px' }}>
+                      <span class={`badge-pill ${toneClass(incResult.verdictTone)}`} style={{ fontSize: '12.5px' }}>
+                        体检结论：
+                        {incResult.verdict === 'PASS'
+                          ? 'PASS · 四关全过（逻辑可靠）'
+                          : incResult.verdict === 'WATCH'
+                            ? 'WATCH · 观察待定（信号或盲测收益偏弱）'
+                            : incResult.verdict === 'COST_KILLED'
+                              ? 'COST_KILLED · 淘汰（被手续费滑点吃光）'
+                              : 'OVERFIT · 淘汰（疑似过拟合 / 碰运气）'}
+                      </span>
+                      <span class="mono ws-muted tabular-nums">
+                        第 {incRunCount} 次检验 · {incResult.ranAt} · {incResult.elapsedMs}ms
+                      </span>
+                    </div>
+                    <div class="ws-sub">
+                      {incResult.verdict === 'PASS'
+                        ? '该组规则既没偷看未来，也在未见过的后半段行情和 2.2 倍高成本下保持正期望，可进入模拟盘跟踪。'
+                        : incResult.verdict === 'WATCH'
+                          ? `共触发 ${incResult.trades} 笔交易，未见作弊或高过拟合，但盲测段收益夏普 (${incResult.sharpeOOS.toFixed(2)}) 低于 0.25 及格线，建议继续观察或优化过滤条件。`
+                          : incResult.verdict === 'COST_KILLED'
+                            ? '按正常费率勉强赚钱，但把手续费与滑点放大 2.2 倍后立刻转亏，实盘交易摩擦会吃掉利润。'
+                            : `未通过稳健性审查（过拟合概率 PBO ${(incResult.pbo * 100).toFixed(0)}% > 55% 或样本外转负），说明这组参数高度依赖特定历史区间，不建议实盘。`}
+                    </div>
                   </div>
-                  <div class="wb-kpi-grid">
-                    <div class="wb-kpi-box">
-                      <div class="ws-kpi-label">样本内 IS Sharpe</div>
-                      <strong class="mono tabular-nums">{incResult.sharpeIS.toFixed(2)}</strong>
+
+                  <div class="ws-gate-grid">
+                    <div class="ws-gate-card">
+                      <div class="ws-row">
+                        <strong style={{ fontSize: '12.5px' }}>① 防作弊安检（未来函数）</strong>
+                        <span class={pillClass(incResult.leakClean ? 'down' : 'up')}>
+                          {incResult.leakClean ? '✓ 通过' : '✗ 淘汰'}
+                        </span>
+                      </div>
+                      <div class="ws-muted">
+                        检查策略有没有偷偷用到“明天才知道”的价格。实测：{incResult.leakNote}
+                      </div>
                     </div>
-                    <div class="wb-kpi-box">
-                      <div class="ws-kpi-label">样本外 OOS Sharpe</div>
-                      <strong class="mono tabular-nums">{incResult.sharpeOOS.toFixed(2)}</strong>
+
+                    <div class="ws-gate-card">
+                      <div class="ws-row">
+                        <strong style={{ fontSize: '12.5px' }}>② 盲测复现（前后段行情对比）</strong>
+                        <span class={pillClass(incResult.sharpeOOS >= 0.25 ? 'down' : incResult.sharpeOOS >= 0 ? 'warn' : 'up')}>
+                          {incResult.sharpeOOS >= 0.25 ? '✓ 通过 (≥0.25)' : '✗ 未达标'}
+                        </span>
+                      </div>
+                      <div class="mono tabular-nums" style={{ fontSize: '12px' }}>
+                        前65%训练 Sharpe {incResult.sharpeIS.toFixed(2)} → 后35%盲测 {incResult.sharpeOOS.toFixed(2)}
+                      </div>
+                      <div class="ws-muted">
+                        以 {incResult.splitDate || '65%处'} 为界，检验“过去学到的规律”到后面新行情还灵不灵。
+                      </div>
                     </div>
-                    <div class="wb-kpi-box">
-                      <div class="ws-kpi-label">2.2× 成本压力 Sharpe</div>
-                      <strong class="mono tabular-nums">{incResult.sharpe2xCost.toFixed(2)}</strong>
+
+                    <div class="ws-gate-card">
+                      <div class="ws-row">
+                        <strong style={{ fontSize: '12.5px' }}>③ 恶劣滑点抗压（2.2×成本）</strong>
+                        <span class={pillClass(incResult.sharpe2xCost >= 0 || incResult.sharpeFull <= 0 ? 'warn' : 'up')}>
+                          {incResult.sharpeFull > 0 && incResult.sharpe2xCost < 0 ? '✗ 被成本击穿' : incResult.sharpe2xCost >= 0 ? '✓ 扛住压力' : '— 基准未盈利'}
+                        </span>
+                      </div>
+                      <div class="mono tabular-nums" style={{ fontSize: '12px' }}>
+                        全段 Sharpe {incResult.sharpeFull.toFixed(2)} → 2.2×成本 {incResult.sharpe2xCost.toFixed(2)}
+                      </div>
+                      <div class="ws-muted">
+                        把佣金、印花税与滑点放大 2.2 倍，排查高频无效刷单策略。共成交 {incResult.trades} 笔，最大回撤 -{incResult.maxDD.toFixed(1)}%。
+                      </div>
                     </div>
-                    <div class="wb-kpi-box">
-                      <div class="ws-kpi-label">CSCV 过拟合概率 PBO</div>
-                      <strong class="mono tabular-nums">{(incResult.pbo * 100).toFixed(1)}%</strong>
-                    </div>
-                    <div class="wb-kpi-box">
-                      <div class="ws-kpi-label">leakProbe 未来函数</div>
-                      <strong class={incResult.leakClean ? 'tone-down' : 'tone-up'}>
-                        {incResult.leakClean ? '0 泄漏 (Clean)' : '检出泄漏!'}
-                      </strong>
+
+                    <div class="ws-gate-card">
+                      <div class="ws-row">
+                        <strong style={{ fontSize: '12.5px' }}>④ 防撞大运检测（CSCV PBO）</strong>
+                        <span class={pillClass(incResult.pbo <= 0.55 ? 'down' : 'up')}>
+                          {incResult.pbo <= 0.55 ? '✓ 通过 (≤55%)' : '✗ 过拟合 (>55%)'}
+                        </span>
+                      </div>
+                      <div class="mono tabular-nums" style={{ fontSize: '12px' }}>
+                        过拟合概率 PBO = {(incResult.pbo * 100).toFixed(1)}%
+                      </div>
+                      <div class="ws-muted">
+                        把周边 6 组相近参数交叉对比，看“最佳参数”掉到中下游的概率，超过 55% 说明多半是碰运气。
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1165,7 +1364,32 @@ export function ArenaWorkspace({
             </strong>
           </div>
         </div>
-        {arenaBundle?.auditNotes && <div class="ws-muted">{arenaBundle.auditNotes}</div>}
+        {arenaBundle?.auditNotes && (
+          <div class="ws-muted" style={{ fontSize: '12px', lineHeight: 1.55 }}>
+            {typeof arenaBundle.auditNotes === 'string' ? (
+              arenaBundle.auditNotes
+            ) : (
+              <div>
+                {arenaBundle.auditNotes.cnAllowedUniverse && (
+                  <div>· A股范围：{arenaBundle.auditNotes.cnAllowedUniverse}</div>
+                )}
+                {arenaBundle.auditNotes.cnCadence && (
+                  <div>· A股节奏：{arenaBundle.auditNotes.cnCadence}</div>
+                )}
+                {arenaBundle.auditNotes.futuresCadence && (
+                  <div>· 期货节奏：{arenaBundle.auditNotes.futuresCadence}</div>
+                )}
+                <div>
+                  · 纪律锁：
+                  {arenaBundle.auditNotes.forwardOnlyZeroBackfill ? '纯前瞻零回填 ' : ''}
+                  {arenaBundle.auditNotes.t1Enforced ? '· T+1 ' : ''}
+                  {arenaBundle.auditNotes.limitLocksEnforced ? '· 涨跌停拦截 ' : ''}
+                  {arenaBundle.auditNotes.feesIncluded ? '· 含真实税费' : ''}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
