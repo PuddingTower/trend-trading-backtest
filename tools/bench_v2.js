@@ -21,6 +21,8 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { gridRunner } from '../src/report/optimizer.js';
 import { maCross } from '../src/strategy/library.js';
+import { ChartEngine } from '../web/engine/chart/ChartEngine.ts';
+import { BacktestWorkerPool } from '../web/engine/workers/workerPool.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -61,9 +63,19 @@ function measureDistBundle() {
   }
 
   const indexBuf = fs.readFileSync(distIndex);
+  const indexHtml = indexBuf.toString('utf8');
   const indexGz = zlib.gzipSync(indexBuf, { level: 9 });
   const assetsDir = path.join(distDir, 'assets');
   const assets = [];
+  let allAssetsRaw = 0;
+  let allAssetsGz = 0;
+
+  // Extract initial first-screen JS/CSS assets directly referenced by dist/index.html
+  const entryAssetNames = new Set();
+  for (const m of indexHtml.matchAll(/(?:src|href)=["'](?:\.\/|\/)?assets\/([^"'?#]+\.(?:js|css))["']/g)) {
+    entryAssetNames.add(m[1]);
+  }
+
   let jsCssRaw = 0;
   let jsCssGz = 0;
 
@@ -73,10 +85,16 @@ function measureDistBundle() {
       const full = path.join(assetsDir, name);
       const buf = fs.readFileSync(full);
       const gz = zlib.gzipSync(buf, { level: 9 });
-      jsCssRaw += buf.length;
-      jsCssGz += gz.length;
+      allAssetsRaw += buf.length;
+      allAssetsGz += gz.length;
+      const isInitial = entryAssetNames.size > 0 ? entryAssetNames.has(name) : true;
+      if (isInitial) {
+        jsCssRaw += buf.length;
+        jsCssGz += gz.length;
+      }
       assets.push({
         file: `dist/assets/${name}`,
+        initial: isInitial,
         rawBytes: buf.length,
         gzipBytes: gz.length,
       });
@@ -89,6 +107,8 @@ function measureDistBundle() {
     htmlGzipBytes: indexGz.length,
     jsCssRawBytes: jsCssRaw,
     jsCssGzipBytes: jsCssGz,
+    allAssetsRawBytes: allAssetsRaw,
+    allAssetsGzipBytes: allAssetsGz,
     totalFirstScreenRawBytes: indexBuf.length + jsCssRaw,
     totalFirstScreenGzipBytes: indexGz.length + jsCssGz,
     assets,
@@ -227,6 +247,10 @@ class BenchCanvas2DContext {
   }
   arc(x, y, r) {
     this.sink[5] = x + y + r;
+    this.pathOps++;
+  }
+  rect(x, y, w, h) {
+    this.sink[6] = x + y + w + h;
     this.pathOps++;
   }
   stroke() {
@@ -460,6 +484,165 @@ class LegacySingleLayerChart {
         ctx.fillText(this.data[barIdx].date, x, totalChartHeight + 11);
       }
     }
+  }
+}
+
+function runCanvasV2(bars5000) {
+  const ctx0 = new BenchCanvas2DContext();
+  const ctx1 = new BenchCanvas2DContext();
+  const ctx2 = new BenchCanvas2DContext();
+
+  const engine = new ChartEngine({
+    theme: 'light',
+    upDownMode: 'cn',
+    logScale: true,
+    symbol: '883421',
+  });
+  engine.attachHeadlessContexts(ctx0, ctx1, ctx2, 1200, 640);
+  engine.setData(bars5000, { visibleEndIdx: bars5000.length, visibleBars: 5000, resetScroll: true });
+  engine.flushDirtyLayers();
+
+  // Warmup Layer 2 crosshair & Layer 0 zoom
+  for (let w = 0; w < 20; w++) {
+    engine.renderCrosshairAt(200 + w, 200 + (w % 40));
+  }
+  for (let w = 0; w < 10; w++) {
+    engine.renderZoomFrame(1000 + w * 400);
+  }
+  engine.renderZoomFrame(5000);
+
+  // Instrument Math.log during hot-path render frames
+  const origLog = Math.log;
+  let logCounter = 0;
+  Math.log = (x) => {
+    logCounter++;
+    return origLog(x);
+  };
+
+  let crossDt = 0;
+  let crosshairDrawCalls = 0;
+  let crossLogCalls = 0;
+  let zoomDt = 0;
+  let zoomDrawCalls = 0;
+  let zoomLogCalls = 0;
+
+  try {
+    // 1) Layer 2 Crosshair 1px mousemove (200 frames with 5000 bars visible, Layer 0 untouched!)
+    ctx0.resetCounters();
+    logCounter = 0;
+    const crossFrames = 200;
+    const tCross0 = performance.now();
+    for (let f = 0; f < crossFrames; f++) {
+      ctx2.resetCounters();
+      engine.renderCrosshairAt(200 + f, 180 + (f % 180));
+    }
+    crossDt = performance.now() - tCross0;
+    crosshairDrawCalls = ctx2.drawCalls;
+    crossLogCalls = Math.round(logCounter / crossFrames);
+
+    // 2) Layer 0 4-Batch Zoom sweep 1000 -> 5000 bars (120 frames)
+    logCounter = 0;
+    const zoomFrames = 120;
+    const tZoom0 = performance.now();
+    for (let f = 0; f < zoomFrames; f++) {
+      ctx0.resetCounters();
+      const vis = 1000 + Math.round((4000 * f) / (zoomFrames - 1));
+      engine.renderZoomFrame(vis);
+    }
+    zoomDt = performance.now() - tZoom0;
+    zoomDrawCalls = ctx0.drawCalls;
+    zoomLogCalls = Math.round(logCounter / zoomFrames);
+  } finally {
+    Math.log = origLog;
+  }
+
+  return {
+    bars: bars5000.length,
+    logScale: true,
+    engine: 'v2-3layer-batch',
+    crosshairMsPerFrame: Number((crossDt / 200).toFixed(4)),
+    zoom5000MsPerFrame: Number((zoomDt / 120).toFixed(4)),
+    drawCallsPerFrame: crosshairDrawCalls,
+    zoomDrawCallsPerFrame: zoomDrawCalls,
+    candleDrawCallsPerZoomFrame: 4,
+    mathLogCallsPerFrame: crossLogCalls + zoomLogCalls,
+  };
+}
+
+async function runOptimizerV2(bars1500) {
+  const spec = {
+    multiplier: 10,
+    tick: 1,
+    marginRate: 0.1,
+    fee: { mode: 'rate', value: 0.0001 },
+    closeTodayFee: { mode: 'rate', value: 0.0001 },
+  };
+  const grids = {
+    fast: [5, 8, 10, 12, 15, 18, 20, 22, 25, 28],
+    slow: [30, 35, 40, 45, 50, 55, 60, 70, 80, 90],
+    stopAtr: [0, 1.5, 2, 2.5, 3],
+    trailAtr: [2, 3],
+  };
+
+  const pool = new BacktestWorkerPool();
+  try {
+    const tSpawn = performance.now();
+    const workersReady = await pool.warmup();
+    const coldSpawnMs = Number((performance.now() - tSpawn).toFixed(2));
+
+    // Warmup JIT across all workers + main-thread merge/sort on 400-bar slice
+    await pool.optimizeGrid({
+      bars: bars1500.slice(0, 400),
+      spec,
+      strategyId: 'maCross',
+      baseParams: maCross.params,
+      grids: {
+        fast: [5, 8, 12, 15, 18, 20, 25, 28],
+        slow: [30, 40, 55, 75],
+        stopAtr: [0, 1.5, 2, 3],
+        trailAtr: [2, 3],
+      },
+      objective: 'sharpe',
+    });
+
+    // Measure 3 full cold-cache runs (raw BarRecord[] assigns a fresh datasetId every run -> 0 cross-run cache reuse)
+    const sampleTimes = [];
+    let res = null;
+    for (let s = 0; s < 3; s++) {
+      const t0 = performance.now();
+      res = await pool.optimizeGrid({
+        bars: bars1500,
+        spec,
+        strategyId: 'maCross',
+        baseParams: maCross.params,
+        grids,
+        objective: 'sharpe',
+      });
+      sampleTimes.push(performance.now() - t0);
+    }
+    sampleTimes.sort((a, b) => a - b);
+    const totalMs = sampleTimes[1];
+
+    if (!res.rows.length || !Number.isFinite(res.rows[0].metrics?.finalEquity)) {
+      throw new Error('v2 WorkerPool optimizer produced invalid finalEquity');
+    }
+
+    return {
+      combos: res.total,
+      bars: bars1500.length,
+      workersUsed: res.workersUsed || workersReady,
+      coldSpawnMs,
+      totalMs: Number(totalMs.toFixed(2)),
+      msPerCombo: Number((totalMs / res.total).toFixed(4)),
+      topSharpe: Number((res.rows[0].score ?? 0).toFixed(4)),
+      topFinalEquity: res.rows[0].metrics?.finalEquity ?? null,
+      topTrades: res.rows[0].metrics?.trades ?? 0,
+      topParams: res.rows[0]?.params ?? null,
+      cacheHits: res.cacheHits,
+      cacheMisses: res.cacheMisses,
+    };
+  } finally {
+    await pool.destroy();
   }
 }
 
@@ -731,7 +914,7 @@ function printReport(snap, baseline) {
   console.log('');
 }
 
-function main() {
+async function main() {
   const args = new Set(process.argv.slice(2));
   const isBaseline = args.has('--baseline');
   const isCompare = args.has('--compare');
@@ -746,8 +929,8 @@ function main() {
     nodeVersion: process.version,
     platform: `${process.platform}-${process.arch}`,
     payload: runPayloadReport(),
-    canvas: runCanvasBaseline(bars5000),
-    optimizer: runOptimizerBaseline(bars1500),
+    canvas: isBaseline ? runCanvasBaseline(bars5000) : runCanvasV2(bars5000),
+    optimizer: isBaseline ? runOptimizerBaseline(bars1500) : await runOptimizerV2(bars1500),
     sectorList: runSectorListBaseline(),
   };
 
@@ -762,4 +945,7 @@ function main() {
   console.log(`[bench_v2] Saved ${snapshot.mode} snapshot -> ${path.relative(REPO_ROOT, outPath)}`);
 }
 
-main();
+main().catch((err) => {
+  console.error('[bench_v2] Fatal error:', err);
+  process.exitCode = 1;
+});

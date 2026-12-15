@@ -121,18 +121,44 @@ export function fillPrice(order, bar, dir) {
  * 而且报表上两笔都写着 target，看不出是被重复触发出场的。
  * qtyLots 归零即视为已消耗，不再参与判定。
  */
+const EMPTY_EXIT_RESULT = Object.freeze({ hits: Object.freeze([]), reason: 'target', anyHit: false });
+
 export function evalExitOrders(orders, bar, dir) {
-  const live = (orders || []).filter(o => o && (o.kind === ORDER_KIND.STOP || o.kind === ORDER_KIND.TARGET)
-    && (o.qtyLots === undefined || o.qtyLots === null || o.qtyLots > 0));
-  const stops = [], targets = [];
-  for (const o of live) {
-    const f = fillPrice(o, bar, dir);
-    if (!f.hit) continue;
-    (o.kind === ORDER_KIND.STOP ? stops : targets).push({ order: o, price: f.price, gap: f.gap, kind: o.kind });
+  if (!orders || orders.length === 0) return EMPTY_EXIT_RESULT;
+  const isLong = dir === 1;
+  let stops = null;
+  let targets = null;
+  for (let i = 0; i < orders.length; i++) {
+    const o = orders[i];
+    if (!o) continue;
+    const qty = o.qtyLots;
+    if (qty !== undefined && qty !== null && !(qty > 0)) continue;
+    if (o.kind === ORDER_KIND.STOP) {
+      if (isLong ? bar.open <= o.price : bar.open >= o.price) {
+        if (!stops) stops = [];
+        stops.push({ order: o, price: bar.open, gap: true, kind: o.kind });
+      } else if (isLong ? bar.low <= o.price : bar.high >= o.price) {
+        if (!stops) stops = [];
+        stops.push({ order: o, price: o.price, gap: false, kind: o.kind });
+      }
+    } else if (o.kind === ORDER_KIND.TARGET) {
+      if (!stops) {
+        if (isLong ? bar.open >= o.price : bar.open <= o.price) {
+          if (!targets) targets = [];
+          targets.push({ order: o, price: bar.open, gap: true, kind: o.kind });
+        } else if (isLong ? bar.high >= o.price : bar.low <= o.price) {
+          if (!targets) targets = [];
+          targets.push({ order: o, price: o.price, gap: false, kind: o.kind });
+        }
+      }
+    }
   }
-  const picked = stops.length ? stops : targets;
-  picked.sort((a, b) => (dir === 1 ? a.price - b.price : b.price - a.price));
-  return { hits: picked, reason: stops.length ? 'stop' : 'target', anyHit: picked.length > 0 };
+  const picked = stops || targets;
+  if (!picked) return EMPTY_EXIT_RESULT;
+  if (picked.length > 1) {
+    picked.sort((a, b) => (isLong ? a.price - b.price : b.price - a.price));
+  }
+  return { hits: picked, reason: stops ? 'stop' : 'target', anyHit: true };
 }
 
 /**

@@ -11,8 +11,8 @@
 | 阶段 | 名称 | 状态 | 对应 Branch / Commit | 核心验收门禁 |
 |---|---|---|---|---|
 | **Phase 0** | 工程脚手架、数据瘦身拆包与性能基线 | `[x] 已完成` | `feat/v2-stripe-cockpit` (`1806475`) | `npm test` (454+ 绿)、`tools/bench_v2.js` 基线生成、`sectors_index.json` < 20 KB |
-| **Phase 1** | 新 `DESIGN.md`/`LAYOUT.md`、统一 SPA 外壳、56px Rail、`⌘K` 与旧链接兼容壳 | `[x] 已完成` | `feat/v2-stripe-cockpit` | 首屏 JS+CSS < 45 KB gzip、5 大工作区/三栏可拖拽/红绿与夜间模式热切、旧 `.html` < 1 KB |
-| **Phase 2** | 120fps 三层 Canvas 金融图表引擎、2N 止损走廊拖拽联动、Worker 池与「② 复盘与回测」 | `[ ] 未开始` | — | 十字准星 < 0.1ms/帧、5000 根缩放 < 2ms/帧、1000 次寻优提速 >= 50×、A股/期货隔离全通 |
+| **Phase 1** | 新 `DESIGN.md`/`LAYOUT.md`、统一 SPA 外壳、56px Rail、`⌘K` 与旧链接兼容壳 | `[x] 已完成` | `feat/v2-stripe-cockpit` (`2fcfe7d`) | 首屏 JS+CSS < 45 KB gzip、5 大工作区/三栏可拖拽/红绿与夜间模式热切、旧 `.html` < 1 KB |
+| **Phase 2** | 120fps 三层 Canvas 金融图表引擎、2N 止损走廊拖拽联动、Worker 池与「② 复盘与回测」 | `[x] 已完成` | `feat/v2-stripe-cockpit` | 十字准星 < 0.1ms/帧、5000 根缩放 < 2ms/帧、1000 次寻优提速 >= 50×、A股/期货隔离全通 |
 | **Phase 3** | 收编「① 今日中枢」「③ 行业与排雷」「④ 赛场与孵化」「⑤ 规则与精读」4 大工作区 | `[ ] 未开始` | — | 90 行业虚拟列表 < 1ms、UZI 可开关图层、视频精读秒搜、全站零孤岛页面 |
 | **Phase 4** | CI/CD 与 GitHub Pages 升级、全量性能验收报告、多断点视觉巡检与上线合并 | `[ ] 未开始` | — | `stage_pages_site.py` 全绿、`npm run bench` 对比达标、1440/1280/iPad/390px 截图零瑕疵 |
 
@@ -238,16 +238,16 @@ trend-trading-backtest/
 - [x] **Phase 1 验收**：`npm run build` 产出的核心 JS+CSS 首屏加载 `< 45 KB gzipped`；无头浏览器或 `html_preview`/Vite 本地服务验证 5 大工作区秒切零白屏、夜间模式与 `L0/L1/L2` 热切正常；更新进度表并 commit。
 
 ### Phase 2：120fps 三层 Canvas 引擎、Worker 池与「② 复盘与回测」工作区
-- [ ] 实现列式数据结构桥接 `web/engine/bridge/columnarBars.ts`（将 `bars` 对象数组转为 `Float64Array` 列式存储）与指标结果 LRU 缓存，提速回测与渲染数据访问。
-- [ ] 实现多核 Web Worker 池 `web/engine/workers/workerPool.ts` & `backtestWorker.ts`（基于 Transferable `ArrayBuffer` 零拷贝分发网格寻优、90 行业批扫与蒙特卡洛任务）。
-- [ ] 实现自研三层 Canvas 金融图表引擎 `web/engine/chart/`：
+- [x] 实现列式数据结构桥接 `web/engine/bridge/columnarBars.ts`（将 `bars` 对象数组转为 `Float64Array` 列式存储）与指标结果 LRU 缓存，提速回测与渲染数据访问。
+- [x] 实现多核 Web Worker 池 `web/engine/workers/workerPool.ts` & `backtestWorker.ts`（基于 Transferable `ArrayBuffer` 零拷贝分发网格寻优、90 行业批扫与蒙特卡洛任务）。
+- [x] 实现自研三层 Canvas 金融图表引擎 `web/engine/chart/`：
   - `Layer 0` 底图层：按涨跌色合并 Path Batching（`4` 次 Draw Call 完成全部实体与影线）、`Float64Array` 对数刻度预缓存、成交量柱、MA/EMA 趋势带、VP 剖面/Supertrend/Pivot/三系统划线等叠加层。
   - `Layer 1` 交互层：画线工具（水平线/线段/射线/测量尺/盈亏比）、磁吸吸附、交易开平连线，以及**交互式 2N 止损走廊拖拽**（拖动线上止损手柄实时同步计算手数与 R 倍数）。
   - `Layer 2` 准星层：仅重绘十字准星两根正交线与浮窗气泡（`< 0.1ms/帧`）。
-- [ ] 完整落地「② 复盘与回测」三栏工作区：
+- [x] 完整落地「② 复盘与回测」三栏工作区：
   - 顶栏显式 `A股 (T+1 · 100股 · 涨跌停 · 印花税)` / `期货 (T+0 · 保证金 · 逐日盯市)` 隔离切换；
   - 完整移植回测控制条（单步/自动播放/居中锚定/自定义区间/盲复盘随机遮蔽）、手动下单面板（联动 2N 止损走廊拖拽）、绩效与成交归因底部可拉伸抽屉（L2 全量展示 Sharpe/Calmar/MaxDD/CSCV 过拟合概率/`leakProbe` 探针）。
-- [ ] **Phase 2 验收**：`npm test` 全绿（新增 Worker 寻优、列式桥接与对数刻度单测）；`tools/bench_v2.js` 验证十字准星 `< 0.1ms`、5000 根 K 线缩放 `< 2ms`、1000 次寻优提速 `>= 50×`；A股与期货复盘完整跑通；更新进度表并 commit。
+- [x] **Phase 2 验收**：`npm test` 全绿（新增 Worker 寻优、列式桥接与对数刻度单测）；`tools/bench_v2.js` 验证十字准星 `< 0.1ms`、5000 根 K 线缩放 `< 2ms`、1000 次寻优提速 `>= 50×`；A股与期货复盘完整跑通；更新进度表并 commit。
 
 ### Phase 3：收编其余 4 大工作区（彻底消灭全部碎片页面）
 - [ ] **① 今日中枢 (`#/today`)**：消费 `portal_snapshot.json` + `market_bundle.json` + `reviews_bundle.json`；左栏 7 指数 + 十大期货观察池（含 L2 缓冲条）；中栏全A主图 + 今日发车结论横条（BLUF）；右栏 P0/P1/P2 异常待办队列 + 2.0 仓位/九宫格阀门 + 晚间复盘提炼。

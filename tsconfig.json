@@ -6,7 +6,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
-    "allowJs": true,
+    "allowJs": false,
     "checkJs": false,
     "strict": true,
     "noEmit": true,

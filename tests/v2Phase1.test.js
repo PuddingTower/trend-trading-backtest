@@ -68,11 +68,16 @@ test('Phase 1 契约 2：tokens.css & cockpit.css 语义变量完整且 TSX 静�
   }
 
   const definedClasses = new Set([...allCss.matchAll(/\.([A-Za-z_][\w-]*)/g)].map((m) => m[1]));
-  const tsxFiles = [
-    path.join(root, 'web', 'App.tsx'),
-    ...fs.readdirSync(path.join(root, 'web', 'components')).filter((f) => f.endsWith('.tsx')).map((f) => path.join(root, 'web', 'components', f)),
-    ...fs.readdirSync(path.join(root, 'web', 'workspaces')).filter((f) => f.endsWith('.tsx')).map((f) => path.join(root, 'web', 'workspaces', f)),
-  ];
+  const collectTsxFiles = (dir) => {
+    const acc = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) acc.push(...collectTsxFiles(full));
+      else if (entry.isFile() && entry.name.endsWith('.tsx')) acc.push(full);
+    }
+    return acc;
+  };
+  const tsxFiles = collectTsxFiles(path.join(root, 'web'));
 
   const dangling = [];
   for (const abs of tsxFiles) {
@@ -134,9 +139,15 @@ test('Phase 1 契约 4：dist/ 首屏 JS+CSS < 45 KB gzipped、8 个兼容壳 < 
   assert.ok(fs.existsSync(path.join(distDir, 'index.html')), '缺少 dist/index.html（请先运行 npm run build）');
   assert.ok(!fs.existsSync(path.join(distAssets, 'vendor', 'tailwindcss-3.4.17.js')), 'dist 禁止携带 407 KB Tailwind JIT');
 
+  const indexHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+  const entryAssets = new Set();
+  for (const m of indexHtml.matchAll(/(?:src|href)=["'](?:\.\/|\/)?assets\/([^"'?#]+\.(?:js|css))["']/g)) {
+    entryAssets.add(m[1]);
+  }
+  assert.ok(entryAssets.size >= 2, 'dist/index.html 必须包含首屏入口 JS 与 CSS');
+
   let jsCssGzipBytes = 0;
-  for (const f of fs.readdirSync(distAssets)) {
-    if (!f.endsWith('.js') && !f.endsWith('.css')) continue;
+  for (const f of entryAssets) {
     const buf = fs.readFileSync(path.join(distAssets, f));
     jsCssGzipBytes += zlib.gzipSync(buf, { level: 9 }).length;
   }
