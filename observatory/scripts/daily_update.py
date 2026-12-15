@@ -1129,6 +1129,10 @@ def build_pages():
     reviews_raw = REVIEWS_JSON.read_text(encoding="utf-8").strip()
     if SECTORS_JSON.exists():
         sectors_raw = SECTORS_JSON.read_text(encoding="utf-8").strip()
+        try:
+            _load_sectors_scanner().export_sectors_sharded_assets(json.loads(sectors_raw), SECTORS_JSON.parent)
+        except Exception as exc:
+            print(f"[build] WARN export sectors shards skipped: {exc}", file=sys.stderr)
     else:
         sectors_raw = json.dumps(
             {"tradeDate": "", "sectors": [], "sectorBars": {}, "stockPool": [], "stockBars": {}, "summary": {}},
