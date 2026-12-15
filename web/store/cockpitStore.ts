@@ -7,12 +7,16 @@ export type DisclosureLayer = 'L0' | 'L1' | 'L2';
 export type FreshnessStatus = 'LIVE' | 'DELAYED' | 'STALE';
 
 export interface PortalIndexItem {
+  id?: string;
   code: string;
   name: string;
   date: string;
   close: number;
   prevClose?: number;
   chgPct: number;
+  pLineDistPct?: number;
+  underPressure?: boolean;
+  statusLabel?: string;
 }
 
 export interface PortalFuturesSnapItem {
@@ -198,6 +202,7 @@ export interface VideoEpisode {
   url: string;
   summary: string;
   takeaways?: string[];
+  boardEvidence?: string[];
   pitfalls?: string[];
 }
 

@@ -23,6 +23,7 @@ import { gridRunner } from '../src/report/optimizer.js';
 import { maCross } from '../src/strategy/library.js';
 import { ChartEngine } from '../web/engine/chart/ChartEngine.ts';
 import { BacktestWorkerPool } from '../web/engine/workers/workerPool.ts';
+import { filterAndWindowRows } from '../web/components/virtualWindow.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -800,6 +801,72 @@ function runSectorListBaseline() {
   };
 }
 
+function renderVirtualWindowV2(rows, predicate, compareFn, selectedCode) {
+  const win = filterAndWindowRows(rows, predicate, compareFn, 0, 640, 58, 6);
+  // Materialize ONLY the visible window (~18 rows) just as <VirtualList> does on DOM diff
+  let visibleDomCount = 0;
+  let checksum = win.totalHeight;
+  for (let i = 0; i < win.visibleRows.length; i++) {
+    const s = win.visibleRows[i];
+    visibleDomCount++;
+    checksum += (s.code === selectedCode ? 7 : 1) + Math.round((s.chg ?? s.chgPct ?? 0) * 100);
+  }
+  return { visibleDomCount, totalMatched: win.totalMatched, checksum };
+}
+
+function runSectorListV2() {
+  const idxBundle = readJson(path.join(DATA_DIR, 'sectors_index.json'));
+  const sectors90 = idxBundle.sectors || [];
+  const selectedCode = sectors90[0]?.code || '';
+  const filterFn = (s) => s.cell === 5 || s.cell === 6 || s.chg > -1.0;
+  const compareFn = (a, b) => (a.cell - b.cell) || (b.score - a.score) || (b.chg - a.chg);
+
+  let sinkChecksum = 0;
+  let visibleNodes90 = 0;
+  for (let w = 0; w < 30; w++) {
+    const r = renderVirtualWindowV2(sectors90, filterFn, compareFn, selectedCode);
+    sinkChecksum += r.checksum;
+  }
+
+  const iter90 = 500;
+  const t90 = performance.now();
+  for (let i = 0; i < iter90; i++) {
+    const r = renderVirtualWindowV2(sectors90, filterFn, compareFn, selectedCode);
+    visibleNodes90 = r.visibleDomCount;
+    sinkChecksum += r.checksum;
+  }
+  const dt90 = (performance.now() - t90) / iter90;
+
+  const rows5000 = [];
+  for (let i = 0; i < 5000; i++) {
+    const src = sectors90[i % sectors90.length];
+    rows5000.push({ ...src, code: `${src.code}_${i}` });
+  }
+  for (let w = 0; w < 10; w++) {
+    sinkChecksum += renderVirtualWindowV2(rows5000, filterFn, compareFn, selectedCode).checksum;
+  }
+
+  let visibleNodes5000 = 0;
+  const iter5000 = 100;
+  const t5000 = performance.now();
+  for (let i = 0; i < iter5000; i++) {
+    const r = renderVirtualWindowV2(rows5000, filterFn, compareFn, selectedCode);
+    visibleNodes5000 = r.visibleDomCount;
+    sinkChecksum += r.checksum;
+  }
+  const dt5000 = (performance.now() - t5000) / iter5000;
+
+  return {
+    engine: 'v2-virtual-list',
+    sectorsCount: sectors90.length,
+    visibleDomNodes90: visibleNodes90,
+    visibleDomNodes5000: visibleNodes5000,
+    sector90FilterRenderMs: Number(dt90.toFixed(4)),
+    rows5000FilterRenderMs: Number(dt5000.toFixed(4)),
+    _sinkChecksum: sinkChecksum,
+  };
+}
+
 function runPayloadReport() {
   const gengguiHtml = measureFileBytes('genggui.html');
   const tailwindJit = measureFileBytes('assets/vendor/tailwindcss-3.4.17.js');
@@ -906,6 +973,12 @@ function printReport(snap, baseline) {
         `${snap.sectorList.sector90FilterRenderMs} ms`,
         `${(baseline.sectorList.sector90FilterRenderMs / Math.max(0.0001, snap.sectorList.sector90FilterRenderMs)).toFixed(1)}x`,
       ],
+      [
+        '5000-row filter/render ms',
+        `${baseline.sectorList.rows5000FilterRenderMs} ms`,
+        `${snap.sectorList.rows5000FilterRenderMs} ms`,
+        `${(baseline.sectorList.rows5000FilterRenderMs / Math.max(0.0001, snap.sectorList.rows5000FilterRenderMs)).toFixed(1)}x`,
+      ],
     ];
     for (const [metric, before, after, ratio] of rows) {
       console.log(`  ${metric.padEnd(26)} | ${before.padEnd(14)} -> ${after.padEnd(14)} (${ratio})`);
@@ -931,7 +1004,7 @@ async function main() {
     payload: runPayloadReport(),
     canvas: isBaseline ? runCanvasBaseline(bars5000) : runCanvasV2(bars5000),
     optimizer: isBaseline ? runOptimizerBaseline(bars1500) : await runOptimizerV2(bars1500),
-    sectorList: runSectorListBaseline(),
+    sectorList: isBaseline ? runSectorListBaseline() : runSectorListV2(),
   };
 
   const outPath = isBaseline ? BASELINE_PATH : LATEST_PATH;

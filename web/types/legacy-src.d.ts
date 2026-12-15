@@ -193,6 +193,7 @@ declare module '*/src/replay/blind.js' {
 declare module '*/src/replay/journal.js' {
   export const TAG_GROUPS: string[];
   export const DEFAULT_TAGS: Record<string, string[]>;
+  export const CHECKLIST: Array<{ id: string; text: string }>;
   export function makeEntry(
     trade: any,
     opts?: { note?: string; tags?: Record<string, string[]>; symbol?: string; screenshot?: string | null }
@@ -202,8 +203,35 @@ declare module '*/src/replay/journal.js' {
   export function listEntries(): Promise<any[]>;
   export function deleteEntry(id: string): Promise<void>;
   export function attachNotes(trades: any[], entries: any[]): any[];
-  export function groupStats(trades: any[], dim: 'tag' | 'symbol' | 'direction' | 'month' | 'holding' | string): any[];
-  export function reconcile(trades: any[], groups: any[]): { ok: boolean; diff: number; total: number };
+  export function groupStats(
+    trades: any[],
+    dim: 'tag' | 'symbol' | 'direction' | 'month' | 'holding' | string
+  ): Array<{
+    key: string;
+    n: number;
+    pnl: number;
+    winRate: number;
+    avg: number;
+    avgWin: number;
+    avgLoss: number;
+    payoff: number | null;
+    avgHolding: number;
+    wins: number;
+    losses: number;
+  }>;
+  export function reconcile(
+    trades: any[],
+    dims?: string[]
+  ): {
+    ok: boolean;
+    total: number;
+    rows: Array<{ dim: string; sum: number; diff: number; pass: boolean; groups: number }>;
+    tagSum: number;
+    tagMultiCounted: boolean;
+    trades: number;
+  };
+  export function saveChecklist(state: Record<string, boolean>): Promise<any>;
+  export function loadChecklist(): Promise<Record<string, boolean> | null>;
 }
 
 declare module '*/src/report/metrics.js' {
