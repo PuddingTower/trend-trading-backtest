@@ -3,7 +3,7 @@
   "seasonId": "S2-2026-12-13-20W",
   "seasonStartDate": "2026-12-13",
   "initialCapital": 200000.0,
-  "updatedAt": "2026-12-15T23:25:10+08:00",
+  "updatedAt": "2026-12-16T03:54:31+08:00",
   "markets": {
     "cn": {
       "cadence": "daily_1x",
@@ -2090,8 +2090,8 @@
     "futures": {
       "cadence": "twice_daily_preopen",
       "scheduleDesc": "工作日 08:30 CST（结算昨夜夜盘+挂日盘单）与 20:30 CST（结算今日日盘+挂夜盘单）",
-      "lastSettledSession": "2026-12-15_day",
-      "nextTargetSession": "2026-12-15_night",
+      "lastSettledSession": "2026-12-15_night",
+      "nextTargetSession": "2026-12-16_day",
       "poolSize": 13,
       "benchmarkBase": 855.54,
       "benchmarkCurve": [
@@ -2110,6 +2110,10 @@
         {
           "date": "2026-12-15_day",
           "retPct": -0.45
+        },
+        {
+          "date": "2026-12-15_night",
+          "retPct": -0.39
         }
       ],
       "accounts": {
@@ -2131,8 +2135,8 @@
           "holdings": {},
           "pendingOrders": [
             {
-              "signalDate": "2026-12-15_day",
-              "targetSession": "2026-12-15_night",
+              "signalDate": "2026-12-15_night",
+              "targetSession": "2026-12-16_day",
               "side": "ENTRY",
               "direction": "long",
               "actionLabel": "挂多",
@@ -2149,7 +2153,7 @@
               "slotPct": 0.2,
               "source": "规则",
               "verdict": "1.0 于 20 日关键位 1030.00 预挂突破多单，守 10 日结构底。",
-              "orderInstruction": "2026-12-15 夜盘 21:00 开盘前（基于 2026-12-15_day 结算后）设置买入条件单：价格向上突破 ¥1030.00 自动买入；同步预设止损条件单：价格下跌突破 ¥968.20 执行止损"
+              "orderInstruction": "2026-12-16 日盘 09:00 开盘前（基于 2026-12-15_night 结算后）设置买入条件单：价格向上突破 ¥1030.00 自动买入；同步预设止损条件单：价格下跌突破 ¥968.20 执行止损"
             }
           ],
           "trades": [],
@@ -2171,6 +2175,11 @@
             },
             {
               "date": "2026-12-15_day",
+              "equity": 200000.0,
+              "retPct": 0.0
+            },
+            {
+              "date": "2026-12-15_night",
               "equity": 200000.0,
               "retPct": 0.0
             }
@@ -2200,11 +2209,11 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2844.0,
+              "price": 2837.0,
               "initialStopPrice": 3032.4,
               "stopPrice": 3032.4,
               "stopUpdatedDate": "2026-12-14_day",
-              "peakPrice": 2838.0,
+              "peakPrice": 2831.0,
               "entryDate": "2026-12-14_day",
               "signalDate": "2026-12-11_night",
               "orderType": "STOP_BREAKOUT",
@@ -2213,7 +2222,7 @@
               "source": "AI",
               "verdict": "豆粕2888空单2手现报2844浮盈880元(+1.52%)，日盘跌穿2873前低打开下行空间，夜盘抱紧3032.40硬容差止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": -1.01,
+              "todayPct": -0.25,
               "t1Trapped": false
             },
             "TA0": {
@@ -2224,7 +2233,7 @@
               "shares": 2,
               "mult": 5.0,
               "cost": 5690.0,
-              "price": 5674.0,
+              "price": 5664.0,
               "initialStopPrice": 5974.5,
               "stopPrice": 5974.5,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2237,7 +2246,7 @@
               "source": "AI",
               "verdict": "PTA5690反向同构空单2手现报5674(+0.28%)，受原油破535.7新低拖累重心下移，夜盘守5974.50止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.07,
+              "todayPct": -0.18,
               "t1Trapped": false
             },
             "RB0": {
@@ -2248,7 +2257,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2949.0,
+              "price": 2962.0,
               "initialStopPrice": 3098.55,
               "stopPrice": 3098.55,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2261,7 +2270,7 @@
               "source": "AI",
               "verdict": "螺纹2951空单2手现报2949微盈，日内小幅反抽受制5日均线压制，夜盘维持3098.55的+5%硬容差止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.03,
+              "todayPct": 0.44,
               "t1Trapped": false
             },
             "HC0": {
@@ -2272,7 +2281,7 @@
               "shares": 1,
               "mult": 10.0,
               "cost": 3090.0,
-              "price": 3095.0,
+              "price": 3122.0,
               "initialStopPrice": 3244.5,
               "stopPrice": 3244.5,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2285,35 +2294,11 @@
               "source": "AI",
               "verdict": "热卷3090空单1手现报3095微亏50元，保证金仅占2.15%，黑色链整体偏弱，夜盘守3244.50硬损观察。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.0,
+              "todayPct": 0.87,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-15_day",
-              "targetSession": "2026-12-15_night",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "STOP_BREAKOUT",
-              "code": "I0",
-              "name": "铁矿石主力",
-              "sectorName": "黑色建材",
-              "mult": 100.0,
-              "triggerPrice": 620.0,
-              "maxChasePrice": null,
-              "stopPrice": 651.0,
-              "lotUnit": 1,
-              "maxSlots": 5,
-              "slotPct": 0.1,
-              "riskPct": 0.015,
-              "sizing": "slot",
-              "source": "AI",
-              "verdict": "黑色系居#1空头主跌格，铁矿日盘收622.5逼近阶段低点，夜盘于620.00预挂反向同构破低追空单，+5%硬容差止损651.00。",
-              "orderInstruction": "2026-12-15 夜盘 21:00 开盘前（基于 2026-12-15_day 结算后）设置开空条件单：价格向下跌破 ¥620.00 自动开空；同步预设止损条件单：价格上涨突破 ¥651.00 执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -2416,13 +2401,18 @@
               "date": "2026-12-15_day",
               "equity": 201009.54,
               "retPct": 0.5
+            },
+            {
+              "date": "2026-12-15_night",
+              "equity": 200719.54,
+              "retPct": 0.36
             }
           ]
         },
         "genggui_3_0": {
           "cash": 149535.97,
           "peakEquity": 202263.97,
-          "maxDrawdownPct": -0.5092,
+          "maxDrawdownPct": -1.1124,
           "closedWins": 0,
           "closedTotal": 0,
           "note": "权益201,853.97(+0.93%)蝉联双场总冠军，保证金24.98%。铁矿(+1,000元)与豆粕(+880元)空单领衔五空单合力创收，夜盘遵循每点乘数以损定仓于2985.00增挂甲醇箱底空单。",
@@ -2443,7 +2433,7 @@
               "shares": 1,
               "mult": 5.0,
               "cost": 5690.0,
-              "price": 5674.0,
+              "price": 5664.0,
               "initialStopPrice": 6002.95,
               "stopPrice": 6002.95,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2456,7 +2446,7 @@
               "source": "AI",
               "verdict": "PTA5690空单现报5674(+0.28%)，跟随原油破位阴跌，单仓保证金仅1.97%，夜盘锁死6002.95水平初损。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.07,
+              "todayPct": -0.18,
               "t1Trapped": false
             },
             "M0": {
@@ -2467,11 +2457,11 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2844.0,
+              "price": 2837.0,
               "initialStopPrice": 3005.48,
               "stopPrice": 3005.48,
               "stopUpdatedDate": "2026-12-14_day",
-              "peakPrice": 2838.0,
+              "peakPrice": 2831.0,
               "entryDate": "2026-12-14_day",
               "signalDate": "2026-12-11_night",
               "orderType": "STOP_BREAKOUT",
@@ -2480,7 +2470,7 @@
               "source": "AI",
               "verdict": "豆粕2888空单2手现报2844浮盈880元(+1.52%)，击穿近端箱底延续主跌浪，夜盘继续锚定3005.48水平止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": -1.01,
+              "todayPct": -0.25,
               "t1Trapped": false
             },
             "I0": {
@@ -2491,7 +2481,7 @@
               "shares": 1,
               "mult": 100.0,
               "cost": 632.5,
-              "price": 622.5,
+              "price": 629.5,
               "initialStopPrice": 659.78,
               "stopPrice": 659.78,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2504,7 +2494,7 @@
               "source": "AI",
               "verdict": "铁矿632.5箱底空单现报622.5浮盈1,000元(+1.58%)，黑色空头结构流畅，未满6根K线成台前守659.78水平初损。",
               "verdictDate": "2026-12-15",
-              "todayPct": -0.16,
+              "todayPct": 1.12,
               "t1Trapped": false
             },
             "RB0": {
@@ -2515,7 +2505,7 @@
               "shares": 4,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2949.0,
+              "price": 2962.0,
               "initialStopPrice": 3022.06,
               "stopPrice": 3022.06,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2528,7 +2518,7 @@
               "source": "AI",
               "verdict": "螺纹2951镜像空单4手现报2949(+0.07%)，2950关口反抽无力未破箱底颈线，夜盘严守3022.06水平止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.03,
+              "todayPct": 0.44,
               "t1Trapped": false
             },
             "HC0": {
@@ -2539,7 +2529,7 @@
               "shares": 3,
               "mult": 10.0,
               "cost": 3090.0,
-              "price": 3095.0,
+              "price": 3122.0,
               "initialStopPrice": 3165.24,
               "stopPrice": 3165.24,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2552,35 +2542,11 @@
               "source": "AI",
               "verdict": "热卷3090空单3手现报3095(-0.16%)窄幅拉锯，距3165.24水平止损仍有2.3%缓冲，夜盘按纪律持空。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.0,
+              "todayPct": 0.87,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-15_day",
-              "targetSession": "2026-12-15_night",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "STOP_BREAKOUT",
-              "code": "MA0",
-              "name": "甲醇主力",
-              "sectorName": "能源化工",
-              "mult": 10.0,
-              "triggerPrice": 2985.0,
-              "maxChasePrice": null,
-              "stopPrice": 3120.0,
-              "lotUnit": 1,
-              "maxSlots": 5,
-              "slotPct": 0.08,
-              "riskPct": 0.015,
-              "sizing": "slot",
-              "source": "AI",
-              "verdict": "原油破底拖累能化板块集体走弱，甲醇收3003贴近水平箱底，夜盘按每点10元以损定仓于2985.00预挂破位空单，水平初损3120.00。",
-              "orderInstruction": "2026-12-15 夜盘 21:00 开盘前（基于 2026-12-15_day 结算后）设置开空条件单：价格向下跌破 ¥2985.00 自动开空；同步预设止损条件单：价格上涨突破 ¥3120.00 执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -2703,13 +2669,18 @@
               "date": "2026-12-15_day",
               "equity": 201853.97,
               "retPct": 0.93
+            },
+            {
+              "date": "2026-12-15_night",
+              "equity": 200013.97,
+              "retPct": 0.01
             }
           ]
         },
         "turtle_m3": {
           "cash": 145118.61,
           "peakEquity": 202300.81,
-          "maxDrawdownPct": -0.6129,
+          "maxDrawdownPct": -1.5966,
           "closedWins": 0,
           "closedTotal": 0,
           "note": "权益201,380.81(+0.69%)稳居次席，保证金27.23%。铁矿豆粕PTA螺纹四路唐奇安空单浮盈，热卷窄幅震荡微亏0.16%，夜盘全线抱紧2N硬止损让空头趋势自然奔跑。",
@@ -2730,11 +2701,11 @@
               "shares": 1,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2844.0,
+              "price": 2837.0,
               "initialStopPrice": 3061.28,
               "stopPrice": 3061.28,
               "stopUpdatedDate": "2026-12-14_day",
-              "peakPrice": 2838.0,
+              "peakPrice": 2831.0,
               "entryDate": "2026-12-14_day",
               "signalDate": "2026-12-11_night",
               "orderType": "STOP_BREAKOUT",
@@ -2743,7 +2714,7 @@
               "source": "AI",
               "verdict": "豆粕2888空单现报2844(+1.52%)再刷阶段新低，空头动量占优，夜盘维持3061.28的2N止损与10日高点退出线。",
               "verdictDate": "2026-12-15",
-              "todayPct": -1.01,
+              "todayPct": -0.25,
               "t1Trapped": false
             },
             "TA0": {
@@ -2754,7 +2725,7 @@
               "shares": 1,
               "mult": 5.0,
               "cost": 5690.0,
-              "price": 5674.0,
+              "price": 5664.0,
               "initialStopPrice": 6095.9,
               "stopPrice": 6095.9,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2767,7 +2738,7 @@
               "source": "AI",
               "verdict": "PTA5690空单现报5674(+0.28%)，能化空头排列完好，夜盘守6095.90的2N止损静待加速。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.07,
+              "todayPct": -0.18,
               "t1Trapped": false
             },
             "I0": {
@@ -2778,7 +2749,7 @@
               "shares": 1,
               "mult": 100.0,
               "cost": 632.5,
-              "price": 622.5,
+              "price": 629.5,
               "initialStopPrice": 656.13,
               "stopPrice": 656.13,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2791,7 +2762,7 @@
               "source": "AI",
               "verdict": "铁矿632.5唐奇安20日下轨空单现报622.5(+1.58%)，空头通道顺畅延伸，夜盘守2N硬损656.13。",
               "verdictDate": "2026-12-15",
-              "todayPct": -0.16,
+              "todayPct": 1.12,
               "t1Trapped": false
             },
             "RB0": {
@@ -2802,7 +2773,7 @@
               "shares": 5,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2949.0,
+              "price": 2962.0,
               "initialStopPrice": 3010.82,
               "stopPrice": 3010.82,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2815,7 +2786,7 @@
               "source": "AI",
               "verdict": "螺纹2951空单5手现报2949(+0.07%)，弱势横盘消化卖压，夜盘严守3010.82的2N硬止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.03,
+              "todayPct": 0.44,
               "t1Trapped": false
             },
             "HC0": {
@@ -2826,7 +2797,7 @@
               "shares": 4,
               "mult": 10.0,
               "cost": 3090.0,
-              "price": 3095.0,
+              "price": 3122.0,
               "initialStopPrice": 3152.76,
               "stopPrice": 3152.76,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2839,7 +2810,7 @@
               "source": "AI",
               "verdict": "热卷3090空单4手现报3095(-0.16%)，未触3152.76的2N止损及10日上轨前按海龟铁律持有。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.0,
+              "todayPct": 0.87,
               "t1Trapped": false
             }
           },
@@ -2966,13 +2937,18 @@
               "date": "2026-12-15_day",
               "equity": 201380.81,
               "retPct": 0.69
+            },
+            {
+              "date": "2026-12-15_night",
+              "equity": 199070.81,
+              "retPct": -0.46
             }
           ]
         },
         "ema_band_m5": {
-          "cash": 160576.88,
+          "cash": 156366.87,
           "peakEquity": 202177.38,
-          "maxDrawdownPct": -1.0684,
+          "maxDrawdownPct": -1.2113,
           "closedWins": 0,
           "closedTotal": 1,
           "note": "权益200,541.48(+0.27%)排第四，保证金18.77%。豆粕(+1,100元)PTA螺卷四笔空单全部浮盈且稳处EMA空头带下方，夜盘维持3ATR保护并顺势轮动沪铝甲醇空头信号。",
@@ -2982,7 +2958,7 @@
             "limitBlockedCount": 0,
             "chaseRejectedCount": 0,
             "universeRejectedCount": 0,
-            "totalFees": 38.52
+            "totalFees": 41.53
           },
           "holdings": {
             "M0": {
@@ -2993,11 +2969,11 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2899.0,
-              "price": 2844.0,
+              "price": 2837.0,
               "initialStopPrice": 3059.2,
               "stopPrice": 3059.2,
               "stopUpdatedDate": "2026-12-14_day",
-              "peakPrice": 2838.0,
+              "peakPrice": 2831.0,
               "entryDate": "2026-12-14_day",
               "signalDate": "2026-12-11_night",
               "orderType": "NEXT_OPEN",
@@ -3006,7 +2982,7 @@
               "source": "AI",
               "verdict": "豆粕2899空单2手现报2844浮盈1,100元(+1.90%)，沿EMA空头带下方加速破底，夜盘守3059.20止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": -1.01,
+              "todayPct": -0.25,
               "t1Trapped": false
             },
             "TA0": {
@@ -3017,7 +2993,7 @@
               "shares": 1,
               "mult": 5.0,
               "cost": 5744.0,
-              "price": 5674.0,
+              "price": 5664.0,
               "initialStopPrice": 6309.2,
               "stopPrice": 6309.2,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3030,7 +3006,7 @@
               "source": "AI",
               "verdict": "PTA5744空单现报5674浮盈350元(+1.22%)，空头均线带斜率向下压制清晰，夜盘守6309.20的3ATR止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.07,
+              "todayPct": -0.18,
               "t1Trapped": false
             },
             "RB0": {
@@ -3041,7 +3017,7 @@
               "shares": 3,
               "mult": 10.0,
               "cost": 2964.0,
-              "price": 2949.0,
+              "price": 2962.0,
               "initialStopPrice": 3060.9,
               "stopPrice": 3060.9,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3054,7 +3030,7 @@
               "source": "AI",
               "verdict": "螺纹2964空单3手现报2949(+0.51%)，仍居慢线下方空头区，夜盘锁3060.90初损，若弹回中性带次根即平。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.03,
+              "todayPct": 0.44,
               "t1Trapped": false
             },
             "HC0": {
@@ -3065,7 +3041,7 @@
               "shares": 3,
               "mult": 10.0,
               "cost": 3109.0,
-              "price": 3095.0,
+              "price": 3122.0,
               "initialStopPrice": 3211.6,
               "stopPrice": 3211.6,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3078,96 +3054,35 @@
               "source": "AI",
               "verdict": "热卷3109空单3手现报3095(+0.45%)，未触慢线1%中性区，夜盘维持3211.60的3ATR保护持空。",
               "verdictDate": "2026-12-15",
-              "todayPct": 0.0,
+              "todayPct": 0.87,
               "t1Trapped": false
-            }
-          },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-15_day",
-              "targetSession": "2026-12-15_night",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "NEXT_OPEN",
-              "code": "AL0",
-              "name": "沪铝主力",
-              "sectorName": "有色金属",
-              "mult": 5.0,
-              "triggerPrice": 19005.0,
-              "stopPrice": 20620.5,
-              "atrRef": 538.5,
-              "maxSlots": 5,
-              "riskPct": 0.018,
-              "slotPct": 0.22,
-              "source": "规则",
-              "verdict": "结算确认下穿 EMA10/20 空头带，预挂 2026-12-15_night 开盘市价开空（3ATR 初损）。",
-              "orderInstruction": "2026-12-15 夜盘 21:00 开盘前（基于 2026-12-15_day 结算后）设置开盘市价开空单；成交后预设止损条件单：价格上涨突破 ¥20620.50 执行止损"
             },
-            {
-              "signalDate": "2026-12-15_day",
-              "targetSession": "2026-12-15_night",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "NEXT_OPEN",
-              "code": "AG0",
-              "name": "沪银主力",
-              "sectorName": "贵金属",
-              "mult": 15.0,
-              "triggerPrice": 10124.0,
-              "stopPrice": 12129.65,
-              "atrRef": 668.55,
-              "maxSlots": 5,
-              "riskPct": 0.018,
-              "slotPct": 0.22,
-              "source": "规则",
-              "verdict": "结算确认下穿 EMA10/20 空头带，预挂 2026-12-15_night 开盘市价开空（3ATR 初损）。",
-              "orderInstruction": "2026-12-15 夜盘 21:00 开盘前（基于 2026-12-15_day 结算后）设置开盘市价开空单；成交后预设止损条件单：价格上涨突破 ¥12129.65 执行止损"
-            },
-            {
-              "signalDate": "2026-12-15_day",
-              "targetSession": "2026-12-15_night",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "NEXT_OPEN",
+            "MA0": {
               "code": "MA0",
               "name": "甲醇主力",
               "sectorName": "能源化工",
-              "mult": 10.0,
-              "triggerPrice": 3003.0,
-              "stopPrice": 3340.65,
-              "atrRef": 112.55,
-              "maxSlots": 5,
-              "riskPct": 0.018,
-              "slotPct": 0.22,
-              "source": "规则",
-              "verdict": "结算确认下穿 EMA10/20 空头带，预挂 2026-12-15_night 开盘市价开空（3ATR 初损）。",
-              "orderInstruction": "2026-12-15 夜盘 21:00 开盘前（基于 2026-12-15_day 结算后）设置开盘市价开空单；成交后预设止损条件单：价格上涨突破 ¥3340.65 执行止损"
-            },
-            {
-              "signalDate": "2026-12-15_day",
-              "targetSession": "2026-12-15_night",
-              "side": "ENTRY",
               "direction": "short",
-              "actionLabel": "挂空",
+              "shares": 1,
+              "mult": 10.0,
+              "cost": 3005.0,
+              "price": 2985.0,
+              "initialStopPrice": 3342.65,
+              "stopPrice": 3342.65,
+              "stopUpdatedDate": "2026-12-15_night",
+              "peakPrice": 2975.0,
+              "entryDate": "2026-12-15_night",
+              "signalDate": "2026-12-15_day",
               "orderType": "NEXT_OPEN",
-              "code": "I0",
-              "name": "铁矿石主力",
-              "sectorName": "黑色建材",
-              "mult": 100.0,
-              "triggerPrice": 622.5,
-              "stopPrice": 658.58,
-              "atrRef": 12.025,
-              "maxSlots": 5,
-              "riskPct": 0.018,
-              "slotPct": 0.22,
+              "entryOrderInstruction": "2026-12-15 夜盘 21:00 开盘前（基于 2026-12-15_day 结算后）设置开盘市价开空单；成交后预设止损条件单：价格上涨突破 ¥3340.65 执行止损",
+              "marginLocked": 4207.0,
               "source": "规则",
               "verdict": "结算确认下穿 EMA10/20 空头带，预挂 2026-12-15_night 开盘市价开空（3ATR 初损）。",
-              "orderInstruction": "2026-12-15 夜盘 21:00 开盘前（基于 2026-12-15_day 结算后）设置开盘市价开空单；成交后预设止损条件单：价格上涨突破 ¥658.58 执行止损"
+              "verdictDate": "2026-12-15_night",
+              "todayPct": -0.6,
+              "t1Trapped": false
             }
-          ],
+          },
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -3287,6 +3202,26 @@
               "orderInstruction": "2026-12-14_night 结算后（2026-12-15_day 开盘前）设置平仓单：开盘市价平空",
               "executionDetail": "2026-12-15_day 按 ¥984.00 平空 3 手（费税 ¥5.90，实现盈亏 -3.04%）",
               "verdict": "2026-12-14_night 收盘回 EMA 中性带，M5 挂 2026-12-15_day 开盘平仓。（2026-12-15_day 开盘 984.00 成交，盈亏 -3.0%）"
+            },
+            {
+              "date": "2026-12-15_night",
+              "signalDate": "2026-12-15_day",
+              "orderType": "NEXT_OPEN",
+              "triggerPrice": 3003.0,
+              "stopPrice": 3342.65,
+              "falseBreakout": false,
+              "action": "SHORT",
+              "actionLabel": "开空",
+              "source": "规则",
+              "code": "MA0",
+              "name": "甲醇主力",
+              "shares": 1,
+              "price": 3005.0,
+              "fee": 3.01,
+              "pnlPct": null,
+              "orderInstruction": "2026-12-15 夜盘 21:00 开盘前（基于 2026-12-15_day 结算后）设置开盘市价开空单；成交后预设止损条件单：价格上涨突破 ¥3340.65 执行止损",
+              "executionDetail": "2026-12-15_night 按 ¥3005.00 成交 1 手（费税 ¥3.01）",
+              "verdict": "结算确认下穿 EMA10/20 空头带，预挂 2026-12-15_night 开盘市价开空（3ATR 初损）。"
             }
           ],
           "equityCurve": [
@@ -3309,6 +3244,11 @@
               "date": "2026-12-15_day",
               "equity": 200541.48,
               "retPct": 0.27
+            },
+            {
+              "date": "2026-12-15_night",
+              "equity": 199728.47,
+              "retPct": -0.14
             }
           ]
         }
