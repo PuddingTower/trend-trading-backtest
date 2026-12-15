@@ -11,9 +11,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Build v2.0 SPA
+        run: |
+          npm ci
+          npm run build
 
       # 夹具不入版本库（避免再分发上游行情），所以 CI 里单测会自动 skip
       # 依赖真实数据的那几条 —— 这是有意的：CI 只保证纯逻辑不回退。
