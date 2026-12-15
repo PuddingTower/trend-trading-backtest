@@ -958,9 +958,83 @@ def build_uzi_portal_meta(overlay_doc: dict = None, shadow_summary: dict = None)
     }
 
 
+def select_shard(
+    shard_name: str,
+    sectors_obj: dict = None,
+    reviews_obj: dict = None,
+    portal_obj: dict = None,
+    overlay_path: pathlib.Path = UZI_OVERLAY_JSON,
+    skip_done: bool = False,
+    min_rr: float = 2.0,
+) -> dict:
+    """按确定性全池分片规则切出 core / ext1 / ext2 / lowrr 标的（供全自动多定时任务无重复扩扫）。"""
+    shard = str(shard_name or "core").strip().lower()
+    if shard not in ("core", "ext1", "ext2", "lowrr"):
+        raise ValueError(f"Unsupported shard: {shard_name!r} (must be core|ext1|ext2|lowrr)")
+
+    sectors_obj = sectors_obj if sectors_obj is not None else (_read_json(SECTORS_JSON, {}) or {})
+    reviews_obj = reviews_obj if reviews_obj is not None else (_read_json(REVIEWS_JSON, {}) or {})
+    portal_obj = portal_obj if portal_obj is not None else (_read_json(PORTAL_JSON, {}) or {})
+
+    sel = select_candidates(sectors_obj, reviews_obj, portal_obj, max_candidates=5, min_rr=min_rr)
+    trade_date = str(sel.get("tradeDate") or "")
+    skip_gate = bool(sel.get("skipRecommended"))
+    core_list = list(sel.get("candidates") or [])
+    excl_list = list(sel.get("excluded") or [])
+    overflow_list = [e for e in excl_list if float(e.get("spaceRR") or 0) >= min_rr]
+    lowrr_list = [e for e in excl_list if float(e.get("spaceRR") or 0) < min_rr]
+
+    shard_meta = {
+        "core": ("core_top5", "uzi_core", core_list),
+        "ext1": ("overflow_rr_pass", "uzi_ext1", overflow_list[:8]),
+        "ext2": ("overflow_rr_pass", "uzi_ext2", overflow_list[8:16]),
+        "lowrr": ("low_rr_watch", "uzi_lowrr", lowrr_list[:10]),
+    }
+    pool_tier, doc_suffix, raw_targets = shard_meta[shard]
+
+    already_done = set()
+    if skip_done and trade_date:
+        ov = _read_json(overlay_path, {}) or {}
+        same_day = next((r for r in (ov.get("runs") or []) if str(r.get("tradeDate") or "") == trade_date), None)
+        if same_day:
+            already_done = {str(x.get("code") or "").strip() for x in (same_day.get("items") or []) if x.get("code")}
+
+    targets = [x for x in raw_targets if str(x.get("code") or "").strip() not in already_done]
+    codes = [str(x.get("code") or "").strip() for x in targets if str(x.get("code") or "").strip()]
+
+    should_skip = skip_gate or len(codes) == 0
+    if skip_gate:
+        skip_reason = "大盘4D/2.0阀门处于空仓禁买区间，自动跳过本分片"
+    elif len(raw_targets) == 0:
+        skip_reason = f"今日分片 {shard} 无候选标的（空片短路）"
+    elif len(codes) == 0:
+        skip_reason = f"今日分片 {shard} 全部 {len(raw_targets)} 只标的已完成扫描（幂等短路）"
+    else:
+        skip_reason = ""
+
+    return {
+        "tradeDate": trade_date,
+        "shard": shard,
+        "poolTier": pool_tier,
+        "batchTag": f"auto_{shard}",
+        "docTitle": f"GengguiObservatoryReview_{trade_date}_{doc_suffix}" if trade_date else "",
+        "skipRecommended": skip_gate,
+        "shouldSkip": should_skip,
+        "skipReason": skip_reason,
+        "rawShardCount": len(raw_targets),
+        "alreadyDoneSkipped": len(raw_targets) - len(targets),
+        "count": len(targets),
+        "codesCsv": ",".join(codes),
+        "gate": sel.get("gate") or {},
+        "targets": targets,
+    }
+
+
 def main():
     ap = argparse.ArgumentParser(description="临界 B 点 · UZI-Skill 外挂排雷与缩圈调度器")
     ap.add_argument("--select", action="store_true", help="输出当前 sectors_bundle.json 前置硬滤后的临界 B 点候选 JSON")
+    ap.add_argument("--select-shard", choices=["core", "ext1", "ext2", "lowrr"], help="输出确定性全池分片候选（core|ext1|ext2|lowrr）")
+    ap.add_argument("--skip-done", action="store_true", help="与 --select-shard 搭配使用：自动跳过当日 uzi_overlay.json 已扫标的")
     ap.add_argument("--prompt", action="store_true", help="生成可直接贴入 Gemini Task (Carbon) 的 UZI 排雷缩圈指令")
     ap.add_argument("--save-prompt", metavar="PATH", help="将生成的 Gemini Task 指令写入指定文件")
     ap.add_argument("--max-candidates", type=int, default=5, help="单批最多送入 UZI 的候选数量（默认 5）")
@@ -980,6 +1054,11 @@ def main():
     if args.select:
         sel = select_candidates(sectors_obj, reviews_obj, portal_obj, args.max_candidates, args.min_rr)
         print(json.dumps(sel, ensure_ascii=False, indent=2))
+        acted = True
+
+    if args.select_shard:
+        sh = select_shard(args.select_shard, sectors_obj, reviews_obj, portal_obj, skip_done=args.skip_done, min_rr=args.min_rr)
+        print(json.dumps(sh, ensure_ascii=False, indent=2))
         acted = True
 
     if args.prompt or args.save_prompt:

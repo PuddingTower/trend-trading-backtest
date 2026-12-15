@@ -1,68 +1,47 @@
-目标：使用 `https://github.com/wbh604/UZI-Skill` + 原生多模态 K 线视觉二审，在 Gemini Task (Carbon) 沙箱中执行「临界 B 点个股 · 买前排雷 + 视觉识毒图 + 多选一缩圈」独立外挂任务，并将结果零侵入自动回写至烛台簿独立外挂页 `https://puddingtower.github.io/trend-trading-backtest/uzi.html`（**绝不修改纯趋势耿鬼观测台 `genggui.html`**）。
+目标：使用「沙箱高清复合 K 线视觉二审 + UZI-Skill 排雷口径 + Google Search 实时硬公告核查」，执行工作日 **15:30 北京时间**「临界 B 点核心 Top 5（`core`）」排雷与视觉二审任务，并将结果以 `mergeMode: "upsert"` 零侵入写回 `https://puddingtower.github.io/trend-trading-backtest/uzi.html`（**绝不修改纯趋势耿鬼观测台 `genggui.html`**）。
 
 安全与铁律边界（违反即停止）：
-- 全程严禁读取、搜索或引用任何 `github_token` / 令牌 / Cookie / 凭证文件，严禁执行 `git push`；所有发布均通过新建私有 Google Docs（`GengguiObservatoryReview_<YYYY-MM-DD>_uzi`，严禁共享）由现有 `GengguiObservatoryAutoPublisher` 自动触发 GitHub Actions。
-- **定位铁律**：只做「买前排雷 + 视觉识毒图 + 多选一缩圈」，严禁带入持仓阶段扛单。严禁输出或采用 UZI 66 位评委综合平均分、DCF 目标价、内在价值或买入评级；进场、止损 `stopPrice` 与 Avalon 仓位 100% 锁死原趋势系统。
-- **流派约束**：只采用 D 组（技术趋势）、F 组（A 股游资/龙虎榜）与 B/H/I 组（成长/产业链催化卡位）；严禁因 A/E 价值派嫌估值贵而扣分或否决趋势突破股。
-- **零图片入载荷铁律**：生成的 K 线 PNG 卡片仅留在 `/tmp/visual_cards` 供 Carbon 沙箱读图，**严禁把 PNG 或 base64 写进 Google Docs JSON**，只回传紧凑文本字段 `visualCritic`（单票 ≤ 600 字节）。
-- **大盘阀门联动**：若当日 `uzi_selector.py --select` 返回 `skipRecommended: true`（强制 0% 空仓/禁买区），直接跳过 UZI 与视觉批跑并汇报“禁买日已跳过”。
+- 全程严禁读取、搜索或引用任何令牌/密钥/凭证文件，严禁执行 `git push`；所有公开同步均通过新建私有 Google Docs（`GengguiObservatoryReview_<YYYY-MM-DD>_uzi_core`，严禁共享，正文仅为纯 JSON）由云端多文档队列版 `GengguiObservatoryAutoPublisher` 自动派发 GitHub Actions。
+- **定位铁律**：只做「买前排雷 + 视觉识毒图 + 多选一缩圈」，严禁带入持仓阶段扛单；严禁输出 UZI 66 评委综合均分、DCF 目标价、内在价值或买入评级；进场与止损 `stopPrice` 100% 锁死原趋势系统。
+- **流派约束**：只采用 D 组（技术趋势）、F 组（游资/龙虎榜）与 B/H/I 组（成长/催化卡位）；严禁因估值贵扣分。
+- **防超时提速铁律**：严禁在 `UZI-Skill/run.py` 海外 HTTP 拉数上死等阻塞！任何外网 Python 脚本单次执行必须套 `timeout 25`，超时立即改用 **Google Search 实时检索近 60 天公告/解禁/减持/司法拍卖/澄清/立案/前三季业绩与近期龙虎榜**，确保整轮 3 分钟内收工。
+- **零图片入载荷铁律**：生成的 K 线 PNG 仅留在 `/tmp/vc_core` 供多模态读图，严禁把图片或 base64 写进 Google Docs JSON。
 
 ---
 
-### 第一步：拉取最新公开仓库并生成前置候选 + 高清复合 K 线图
+### 第一步：浅克隆仓库、读取核心分片（支持空片/禁买日/幂等极速短路）
 
 ```bash
-rm -rf /tmp/ttb_uzi /tmp/visual_cards
-git clone --depth 1 https://github.com/PuddingTower/trend-trading-backtest.git /tmp/ttb_uzi
-python3 /tmp/ttb_uzi/observatory/scripts/uzi_selector.py --select
-python3 /tmp/ttb_uzi/observatory/scripts/render_visual_cards.py --out-dir /tmp/visual_cards
+rm -rf /tmp/ttb_core /tmp/vc_core
+git clone --depth 1 https://github.com/PuddingTower/trend-trading-backtest.git /tmp/ttb_core
+python3 /tmp/ttb_core/observatory/scripts/uzi_selector.py --select-shard core --skip-done > /tmp/shard_core.json
+cat /tmp/shard_core.json
 ```
 
-- 检查 `--select` 输出的 `skipRecommended` 与 `candidates`（单批上限 ≤ 5 只，已过滤 S 卖点、空间盈亏比 ≥ 2.0:1）。若 `skipRecommended == true` 或候选为空，立即结束。
-- 检查 `/tmp/visual_cards/manifest.json` 确认每只候选均已生成高清 PNG（含日线 + 1.0 高压线 + 2.0 均线 + 3.0 20日箱体 + 成交量 + 右侧周线）。
+- 检查 `/tmp/shard_core.json` 的 `shouldSkip`：若为 `true`（禁买日或当日 `core` 分片已全部完成/无候选），**10 秒内直接结束任务，不建 Google Doc、不发邮件**。
+- 否则提取 `codesCsv`、`tradeDate`、`docTitle`（`GengguiObservatoryReview_<tradeDate>_uzi_core`），立刻渲染高清复合 K 线图：
+  ```bash
+  CODES=$(python3 -c "import json; print(json.load(open('/tmp/shard_core.json'))['codesCsv'])")
+  python3 /tmp/ttb_core/observatory/scripts/render_visual_cards.py --codes "$CODES" --out-dir /tmp/vc_core
+  cat /tmp/vc_core/manifest.json
+  ```
 
 ---
 
-### 第二步：单沙箱一次安装 UZI-Skill 并执行 4 切片轻扫
+### 第二步：多模态视觉二审 + Google Search 实时硬公告/龙虎榜核查
 
+1. 参照 `/tmp/ttb_core/observatory/prompts/visual_critic_rubric.md`，逐张查看 `/tmp/vc_core/card_<CODE>.png`，为每只标的评出 `visualCritic`（`A / B / C / TOXIC`、结构标签、毒图线索、上方阻力距、量能形态、一句话评语）。
+2. 对本分片每只标的用 **Google Search** 逐一核查近 60 天硬事实：大股东减持/司法拍卖/限售解禁/澄清辟谣/立案问询/前三季亏损与业绩预告雷窗、近期龙虎榜席位与资金属性、核心催化逻辑，并按同批横向排序生成 `versusRank`（视觉 `TOXIC` 毒图强制踢出前二顺位）。
+
+---
+
+### 第三步：组装纯 JSON、沙箱预检并发布私有 Google Doc
+
+生成 `/tmp/uzi_core_payload.json`（严格纯 JSON，含 `"mergeMode": "upsert"`, `"batchTag": "auto_core"`, 每项带 `"poolTier": "core_top5"` 与完整 `"visualCritic"`，总大小 ≤ 20 KB）：
 ```bash
-git clone --depth 1 https://github.com/wbh604/UZI-Skill.git /tmp/uzi_skill
-cd /tmp/uzi_skill
-pip install --user -q -r requirements.txt
+python3 /tmp/ttb_core/observatory/scripts/daily_update.py --apply-review /tmp/uzi_core_payload.json --build
 ```
 
-对 `candidates` 中的 2–5 只候选依次执行（同一沙箱只安装一次依赖）：
-1. 轻扫取数：`python3 run.py <TICKER> --depth lite --no-browser`（按需补跑 `trap-detector` 8 信号、`lhb-analyzer` 席位与近 15–30 日事件日历：财报披露/限售解禁/减持/立案/ST）。
-2. 若候选 ≥ 2 只，执行横向对决缩圈：`python3 run.py --versus <TICKER1> <TICKER2> ... --depth lite --no-browser`。
-
----
-
-### 第三步：多模态视觉二审（Carbon 原生读图识毒图）
-
-严格参照 `/tmp/ttb_uzi/observatory/prompts/visual_critic_rubric.md` 口径，逐张打开并审视 `/tmp/visual_cards/card_<CODE>.png`：
-- 为每只候选给出 `visualCritic` 对象：
-  - `chartGrade`: `"A"`（教科书级窄箱右侧共振） / `"B"`（可用标准） / `"C"`（有瑕疵） / `"TOXIC"`（毒图一票警示，如连续 45%+ 长上影避雷针、周线空头反抽、头顶密集成交套牢区、断层庄股）
-  - `patternTags`: 2–4 个直观结构标签
-  - `trapVisualCue`: 图中真实可见的毒图/风险线索（无则写 `"无明显毒图瑕疵"`）
-  - `overheadResistancePct`: 图中可见前高/缺口/高压线到现价的直观百分比距离（无则 `null`）
-  - `volumeShape`: 量能结构一句话（如 `"回调缩量+温和放量"` / `"放量滞涨"`）
-  - `verdictOneLine`: 引用图中真实结构的克制评语（≤ 45 字，严禁给目标价）
-- **联动缩圈规则**：若某标的视觉评级为 `TOXIC`，即使 UZI 未触发红雷，也应在 `versusRank` 降位并在 `eliminateOrKeepReason` 明确提示“视觉毒图踢出前二顺位”。
-
----
-
-### 第四步：组装纯 JSON 并在本地校验合入
-
-严格按照 `uzi_selector.py --prompt` 输出契约组织 `/tmp/uzi_result.json`（含每只票的 4 个 UZI 切片 + 第 5 个 `visualCritic` 切片，整份 JSON ≤ 35 KB，严禁含图片/base64/目标价/66 评委综合总分）。
-
-沙箱内预检：
-```bash
-python3 /tmp/ttb_uzi/observatory/scripts/daily_update.py --apply-review /tmp/uzi_result.json --build
-```
-
----
-
-### 第五步：写入私有 Google Docs 触发自动发布
-
-1. 新建私有 Google Docs，标题固定为：`GengguiObservatoryReview_<YYYY-MM-DD>_uzi`（严禁共享、正文仅为纯 JSON）。
-2. 若本批存在 **🟢 通过且图评级为 A/B 的首选标的**，可顺带给自己发一封极简 5 行提醒邮件（主题 `[CL-AUTO][UZI+视觉二审] <YYYY-MM-DD> 优选 <代码名称>`，由 Gmail 规则自动转发至常用邮箱）；若无优选或为禁买日则静默不发邮件，避免通知疲劳。
+预检零报错后：
+1. 新建私有 Google Doc（严禁共享），标题为 `/tmp/shard_core.json` 中的 `docTitle`（`GengguiObservatoryReview_<tradeDate>_uzi_core`），正文仅写 `/tmp/uzi_core_payload.json` 纯文本紧凑 JSON，创建后回读校验无截断。
+2. 若本批存在 **🟢 通过且视觉评级为 `A` 或 `B` 的首选标的**，新建私有邮件外发文档 `CandleLedger_MailOutbox_<tradeDate>_uzi_core`（首行 `SUBJECT: [CL-AUTO][UZI核心优选] <tradeDate> <代码名称>`，正文 5 行内列明灯号、图评级、止损与盈亏比）；无优选则不建外发文档。
