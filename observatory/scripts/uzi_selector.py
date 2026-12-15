@@ -449,15 +449,19 @@ def _sanitize_item(raw_item: dict, pool_by_code: dict, fallback_rank: int) -> di
         "schoolF": str(item.get("schoolF") or ""),
         "narrativeTag": str(item.get("narrativeTag") or "未分类"),
         "eliminateOrKeepReason": str(item.get("eliminateOrKeepReason") or ""),
+        "poolTier": str(item.get("poolTier") or "").strip(),
+        "batchTag": str(item.get("batchTag") or "").strip(),
         "visualCritic": _sanitize_visual_critic(item.get("visualCritic")),
         "dataGaps": [str(x) for x in data_gaps if str(x).strip()],
         "reportUrl": str(item.get("reportUrl") or ""),
     }
 
 
-def _classify_shadow_bucket(veto_flag: str, versus_rank: int) -> str:
+def _classify_shadow_bucket(veto_flag: str, versus_rank: int, pool_tier: str = "") -> str:
     if veto_flag == "red":
         return "red_veto"
+    if pool_tier in ("overflow_rr_pass", "low_rr_watch"):
+        return "rest_pass"
     if veto_flag == "green" and versus_rank <= 2:
         return "top2_green"
     return "rest_pass"
@@ -492,7 +496,7 @@ def _upsert_shadow_log(trade_date: str, items: list, csv_path: pathlib.Path = UZ
             "space_rr": f"{it['spaceRR']:.2f}" if it["spaceRR"] else prev.get("space_rr", ""),
             "veto_flag": it["vetoFlag"],
             "versus_rank": str(it["versusRank"]),
-            "bucket": _classify_shadow_bucket(it["vetoFlag"], int(it["versusRank"])),
+            "bucket": _classify_shadow_bucket(it["vetoFlag"], int(it["versusRank"]), str(it.get("poolTier") or "")),
             "event_risk": it["eventWindow15d"][:120],
             "capital_tag": it["capitalTag"][:40],
             "one_line_verdict": (it["eliminateOrKeepReason"] or it["catalystOneLine"])[:140],
@@ -659,46 +663,117 @@ def merge_uzi_overlay(
     reviews_obj = reviews_obj if reviews_obj is not None else (_read_json(REVIEWS_JSON, {}) or {})
     portal_obj = portal_obj if portal_obj is not None else (_read_json(PORTAL_JSON, {}) or {})
 
+    selection = select_candidates(sectors_obj, reviews_obj, portal_obj)
+    core_codes = {str(c.get("code") or "").strip() for c in (selection.get("candidates") or [])}
+    excl_by_code = {str(e.get("code") or "").strip(): e for e in (selection.get("excluded") or [])}
+
+    def _infer_pool_tier(it: dict) -> str:
+        t = str(it.get("poolTier") or "").strip()
+        if t in ("core_top5", "overflow_rr_pass", "low_rr_watch"):
+            return t
+        c = str(it.get("code") or "").strip()
+        if c in core_codes:
+            return "core_top5"
+        ex = excl_by_code.get(c)
+        if ex:
+            rr = float(ex.get("spaceRR") or it.get("spaceRR") or 0)
+            return "overflow_rr_pass" if rr >= 2.0 else "low_rr_watch"
+        rr = float(it.get("spaceRR") or 0)
+        return "overflow_rr_pass" if rr >= 2.0 else "low_rr_watch"
+
     pool_by_code = {str(x.get("code") or "").strip(): x for x in (sectors_obj.get("stockPool") or [])}
     raw_items = list(raw_overlay.get("items") or [])
-    items = [
+    new_items = [
         _sanitize_item(it, pool_by_code, idx)
         for idx, it in enumerate(raw_items, start=1)
         if str((it or {}).get("code") or "").strip()
     ]
-    items.sort(key=lambda x: (x["versusRank"], {"green": 0, "yellow": 1, "red": 2}.get(x["vetoFlag"], 9)))
+    batch_tag = str(raw_overlay.get("batchTag") or "").strip()
+    for it in new_items:
+        it["poolTier"] = _infer_pool_tier(it)
+        if batch_tag and not it.get("batchTag"):
+            it["batchTag"] = batch_tag
+
+    existing = _read_json(overlay_path, {}) or {}
+    merge_mode = str(raw_overlay.get("mergeMode") or ("upsert" if batch_tag else "replace")).strip().lower()
+    prev_same_day = next((r for r in (existing.get("runs") or []) if str(r.get("tradeDate") or "") == trade_date), None)
+
+    if merge_mode in ("upsert", "append", "merge") and prev_same_day:
+        by_code = {}
+        for old_it in (prev_same_day.get("items") or []):
+            oc = str(old_it.get("code") or "").strip()
+            if oc:
+                old_copy = dict(old_it)
+                old_copy["poolTier"] = _infer_pool_tier(old_copy)
+                by_code[oc] = old_copy
+        for it in new_items:
+            prev_it = by_code.get(it["code"])
+            if prev_it and not it.get("visualCritic") and prev_it.get("visualCritic"):
+                it["visualCritic"] = prev_it["visualCritic"]
+            by_code[it["code"]] = it
+        items = list(by_code.values())
+        grade_ord = {"A": 0, "B": 1, "C": 2, "TOXIC": 4}
+        tier_ord = {"core_top5": 0, "overflow_rr_pass": 1, "low_rr_watch": 2}
+        items.sort(
+            key=lambda x: (
+                {"green": 0, "yellow": 1, "red": 2}.get(x.get("vetoFlag"), 9),
+                grade_ord.get(((x.get("visualCritic") or {}).get("chartGrade") or ""), 3),
+                tier_ord.get(x.get("poolTier") or "", 3),
+                -float(x.get("spaceRR") or 0),
+                int(x.get("versusRank") or 999),
+            )
+        )
+        for rank_i, it in enumerate(items, start=1):
+            it["versusRank"] = rank_i
+    else:
+        items = new_items
+        items.sort(key=lambda x: (x["versusRank"], {"green": 0, "yellow": 1, "red": 2}.get(x["vetoFlag"], 9)))
 
     counts = {
         "total": len(items),
         "green": sum(1 for x in items if x["vetoFlag"] == "green"),
         "yellow": sum(1 for x in items if x["vetoFlag"] == "yellow"),
         "red": sum(1 for x in items if x["vetoFlag"] == "red"),
+        "coreTop5": sum(1 for x in items if x.get("poolTier") == "core_top5"),
+        "overflowRrPass": sum(1 for x in items if x.get("poolTier") == "overflow_rr_pass"),
+        "lowRrWatch": sum(1 for x in items if x.get("poolTier") == "low_rr_watch"),
     }
 
     top_picks = [str(c).strip().split(".")[0] for c in (raw_overlay.get("topPicks") or []) if str(c).strip()]
-    if not top_picks:
-        top_picks = [x["code"] for x in items if x["vetoFlag"] != "red"][:2]
+    if merge_mode in ("upsert", "append", "merge") or not top_picks:
+        top_picks = [
+            x["code"]
+            for x in items
+            if x["vetoFlag"] != "red" and ((x.get("visualCritic") or {}).get("chartGrade") != "TOXIC")
+        ][:5]
 
+    merged_summary = str(raw_overlay.get("versusSummary") or "").strip()
+    if merge_mode in ("upsert", "append", "merge") and prev_same_day and prev_same_day.get("versusSummary"):
+        prev_sum = str(prev_same_day.get("versusSummary") or "").strip()
+        if merged_summary and merged_summary not in prev_sum:
+            merged_summary = (prev_sum + " | " + merged_summary)[-600:]
+        elif not merged_summary:
+            merged_summary = prev_sum
+
+    headline_default = f"{trade_date} 全池 {counts['total']} 只买点排雷+视觉二审：{counts['green']} 绿 / {counts['yellow']} 黄 / {counts['red']} 红"
     run_record = {
         "tradeDate": trade_date,
         "updatedAt": _now_bj_iso(),
-        "runMode": str(raw_overlay.get("runMode") or "lite_batch_4slice"),
-        "skillVersion": str(raw_overlay.get("skillVersion") or "UZI-Skill v3.9.4"),
+        "runMode": "multi_session_full_pool" if counts["total"] > 5 else str(raw_overlay.get("runMode") or "lite_batch_4slice"),
+        "skillVersion": str(raw_overlay.get("skillVersion") or "UZI-Skill v3.9.4 + VisualCritic"),
         "gateSnapshot": str(raw_overlay.get("gateSnapshot") or _extract_gate_context(reviews_obj, portal_obj)["regimeTag"]),
-        "headline": str(raw_overlay.get("headline") or f"{trade_date} 临界 B 点排雷完成：{counts['green']} 绿 / {counts['yellow']} 黄 / {counts['red']} 红"),
-        "versusSummary": str(raw_overlay.get("versusSummary") or ""),
+        "headline": headline_default if (merge_mode in ("upsert", "append", "merge") and counts["total"] > 5) else str(raw_overlay.get("headline") or headline_default),
+        "versusSummary": merged_summary,
         "topPicks": top_picks,
         "counts": counts,
         "items": items,
     }
 
-    existing = _read_json(overlay_path, {}) or {}
     old_runs = [r for r in (existing.get("runs") or []) if str(r.get("tradeDate") or "") != trade_date]
     runs = [run_record] + old_runs
     runs.sort(key=lambda r: str(r.get("tradeDate") or ""), reverse=True)
     runs = runs[:30]
 
-    selection = select_candidates(sectors_obj, reviews_obj, portal_obj)
     prompt_text = generate_gemini_prompt(selection, include_publish_contract=True)
 
     if items:

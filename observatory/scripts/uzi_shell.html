@@ -581,11 +581,16 @@
       </div>
 
       <div id="resultsTableWrap" class="hidden">
-        <div class="filter-row" id="vetoFilterBar" style="margin-bottom:10px;">
-          <button class="pill-btn is-active" type="button" data-veto="all">全部</button>
+        <div class="filter-row" id="vetoFilterBar" style="margin-bottom:8px;">
+          <button class="pill-btn is-active" type="button" data-veto="all">全部灯号</button>
           <button class="pill-btn" type="button" data-veto="green">🟢 通过</button>
           <button class="pill-btn" type="button" data-veto="yellow">🟡 事件留意</button>
           <button class="pill-btn" type="button" data-veto="red">🔴 硬雷剔除</button>
+          <span style="opacity:.35;margin:0 2px;">|</span>
+          <button class="pill-btn is-active" type="button" data-tier="all">全池</button>
+          <button class="pill-btn" type="button" data-tier="core_top5">核心 Top5</button>
+          <button class="pill-btn" type="button" data-tier="overflow_rr_pass">顺延扩扫 (RR≥2)</button>
+          <button class="pill-btn" type="button" data-tier="low_rr_watch">低 RR 补扫 (&lt;2)</button>
         </div>
         <div class="table-scroll">
           <table class="list-table" aria-label="临界B点 UZI 排雷缩圈汇总表">
@@ -720,6 +725,7 @@
         tab: "results",
         selectedRunDate: (UZI_OVERLAY.runs && UZI_OVERLAY.runs[0]) ? UZI_OVERLAY.runs[0].tradeDate : "",
         vetoFilter: "all",
+        tierFilter: "all",
         expandedCodes: {}
       };
 
@@ -891,11 +897,17 @@
         document.querySelectorAll("#vetoFilterBar [data-veto]").forEach((btn) => {
           btn.classList.toggle("is-active", btn.getAttribute("data-veto") === state.vetoFilter);
         });
+        document.querySelectorAll("#vetoFilterBar [data-tier]").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.getAttribute("data-tier") === state.tierFilter);
+        });
 
         const allItems = Array.isArray(run.items) ? run.items : [];
-        const items = state.vetoFilter === "all"
-          ? allItems
-          : allItems.filter((x) => x.vetoFlag === state.vetoFilter);
+        const items = allItems.filter((x) => {
+          const okVeto = state.vetoFilter === "all" || x.vetoFlag === state.vetoFilter;
+          const tier = x.poolTier || "core_top5";
+          const okTier = state.tierFilter === "all" || tier === state.tierFilter;
+          return okVeto && okTier;
+        });
 
         const tbody = document.getElementById("resultsTableBody");
         if (!items.length) {
@@ -932,6 +944,13 @@
                 '</p></div>'
             : "";
 
+          const tierMap = {
+            core_top5: '<span class="chip chip-accent" style="font-size:10.5px;">核心Top5</span>',
+            overflow_rr_pass: '<span class="chip chip-neutral" style="font-size:10.5px;">顺延扩扫</span>',
+            low_rr_watch: '<span class="chip chip-yellow" style="font-size:10.5px;">低RR补扫</span>'
+          };
+          const tierBadge = tierMap[x.poolTier] || "";
+
           const mainRow =
             '<tr>' +
               '<td class="mono"><b>#' + escHtml(x.versusRank) + '</b></td>' +
@@ -939,6 +958,7 @@
                 '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
                   '<button class="code-copy" type="button" data-copy="' + escHtml(x.code) + '" title="点击复制代码">' + escHtml(x.code) + '</button>' +
                   '<b>' + escHtml(x.name) + '</b>' +
+                  tierBadge +
                   vcChip +
                   (qHref ? '<a class="chip chip-accent" href="' + escHtml(qHref) + '" target="_blank" rel="noopener noreferrer" title="百度股市通 FinScope 实时分时与盘口">分时 ↗</a>' : '') +
                 '</div>' +
@@ -1134,6 +1154,12 @@
         const vetoBtn = ev.target.closest("[data-veto]");
         if (vetoBtn) {
           state.vetoFilter = vetoBtn.getAttribute("data-veto");
+          renderResults();
+          return;
+        }
+        const tierBtn = ev.target.closest("[data-tier]");
+        if (tierBtn) {
+          state.tierFilter = tierBtn.getAttribute("data-tier");
           renderResults();
           return;
         }
