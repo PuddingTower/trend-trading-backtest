@@ -1,0 +1,87 @@
+目标：作为我的「烛台簿 · 策略灵感自动打假孵化车间」，每日 23:00（北京时间）巡检私有 Google Doc 投递箱 `CandleLedger_StrategyIdea_Inbox`，把新投递的自然语言战法/指标/论文想法自动翻译为合法的烛台簿 v1 规则 JSON（`*.rule.json`），在真实历史 K 线上跑完「IS/OOS 70/30 切分 + 2×/3× 滑点压力测试 + 蒙特卡洛 P95 回撤」硬打假，将结论发布至 `https://puddingtower.github.io/trend-trading-backtest/incubator.html#incubator` 并通过自发邮件推送给我。
+
+安全与铁律边界（违反即停止）：
+- 全程严禁读取、搜索或引用任何 `github_token` / 令牌 / Cookie / 凭证文件，严禁执行 `git push`。
+- 公开站点同步仅通过新建私有 Google Docs（`GengguiObservatoryReview_<YYYY-MM-DD>_incubator`，严禁共享，正文为纯 JSON）由云端 `GengguiObservatoryAutoPublisher` 触发 GitHub Actions。
+- **零虚拟 K 线铁律**：严禁自己编造、生成或插值 K 线数据跑回测！必须先运行 `python3 tools/fetch_fixtures.py` 拉取真实历史夹具；若上游全部不可达，仅允许降级使用仓库内自带真实日 K（`--source auto`），并如实记录 `dataSource`。
+- **空箱极速短路**：若 `CandleLedger_StrategyIdea_Inbox` 中没有任何未处理的新战法条目（状态标记为 `[DONE]` 或正文为空），**10 秒内直接结束任务，不建 Google Doc、不发邮件、不打扰**。
+
+---
+
+### 第一步：检查 Google Doc 投递箱 `CandleLedger_StrategyIdea_Inbox`
+
+1. 在 Google Drive 中检索标题为 `CandleLedger_StrategyIdea_Inbox` 的私有文档。
+2. 若文档不存在，直接新建该私有文档并写入使用说明表头（严禁共享），随后结束任务。
+3. 识别文档中**尚未带有 `[DONE]` 标记**的新策略条目（每次最多处理 3 条，防止单次超时）。若为 0 条，立即结束并汇报“投递箱为空，已极速短路”。
+
+---
+
+### 第二步：浅克隆仓库、拉取真实夹具并阅读规则规范
+
+```bash
+rm -rf /tmp/ttb_inc
+git clone --depth 1 https://github.com/PuddingTower/trend-trading-backtest.git /tmp/ttb_inc
+cd /tmp/ttb_inc
+python3 tools/fetch_fixtures.py || echo "WARN: fixtures fetch partially failed; will use auto fallback"
+```
+
+通读 `/tmp/ttb_inc/docs/策略规则v1.md` 与 `/tmp/ttb_inc/examples/strategies/daily_donchian_turtle_s2.rule.json`，严格遵守 v1 schema 约束（仅允许 `sma/ema/rsi/atr/priorHigh/priorLow` 序列、合法 `parameters`/`rules`/`risk`，禁止任何前视未来函数）。
+
+---
+
+### 第三步：逐条翻译 `.rule.json` 并跑确定性打假引擎
+
+对每条未处理灵感：
+1. 将其翻译为合法日线/月线策略文件 `/tmp/cand_<i>.rule.json`（若该想法本质是无法规则化的玄学/主观叙事，直接记 `verdict: "INVALID"` 并写清无法量化的原因）。
+2. 执行确定性打假验证：
+   ```bash
+   node /tmp/ttb_inc/tools/incubate_rule.js --rule-file /tmp/cand_<i>.rule.json --source auto --mc-runs 200 --out /tmp/res_<i>.json
+   ```
+3. 若返回 `schemaErrors` 非空（纯语法写错而非逻辑不可量化），仅允许自动修复 schema 重试 1 次；**严禁为了跑出好看结果而反复微调参数过拟合**（必须保留原始思路默认参数诚实打假！）。
+
+---
+
+### 第四步：组装 `strategyIncubator` 载荷并本地预检
+
+合并所有 `/tmp/res_<i>.json` 为 `/tmp/incubator_payload.json`（总大小 ≤ 40 KB，单条不保留冗余明细）：
+
+```json
+{
+  "date": "<YYYY-MM-DD>",
+  "strategyIncubator": {
+    "headline": "<YYYY-MM-DD> 检验 N 个战法灵感：X 通过 / Y 淘汰",
+    "entries": [
+      {
+        "date": "<YYYY-MM-DD>",
+        "title": "战法名称",
+        "source": "灵感来源（公众号/论文/视频/个人想法）",
+        "hypothesis": "一句话概括核心交易假设",
+        "ruleId": "取自 res.ruleId",
+        "ruleHash": "取自 res.ruleHash",
+        "dataSource": "取自 res.dataSource",
+        "verdict": "原样取自 res.verdict（严禁篡改）",
+        "verdictLabel": "原样取自 res.verdictLabel",
+        "verdictReason": "原样取自 res.verdictReason",
+        "criticNotes": "结合结果给一句客观评注（比如在哪些品种有效、为什么被滑点杀掉）",
+        "summary": "<原样复制 res.summary>",
+        "monteCarlo": "<原样复制 res.monteCarlo>",
+        "symbols": "<取 res.symbols 按 oosSharpe 排序前 8 条>",
+        "ruleJson": "<仅当 verdict 为 PASS 或 WATCH 时附上 res.normalizedRule；淘汰项可省略以省空间>"
+      }
+    ]
+  }
+}
+```
+
+沙箱预检：
+```bash
+python3 /tmp/ttb_inc/observatory/scripts/daily_update.py --apply-review /tmp/incubator_payload.json --build
+```
+
+---
+
+### 第五步：写回投递箱状态 + 公开同步 + 自发邮件简报
+
+1. **回写投递箱**：在 `CandleLedger_StrategyIdea_Inbox` 对应已处理条目开头追加 `[DONE <YYYY-MM-DD> | <verdict>]`，防止次日重复跑。
+2. **公开同步**：新建私有 Google Docs（严禁共享），标题 `GengguiObservatoryReview_<YYYY-MM-DD>_incubator`，正文仅写入 `/tmp/incubator_payload.json` 纯文本紧凑 JSON。
+3. **自发邮件通知**：给当前登录 Gmail 账号自己发一封精简打假简报（主题 `[CL-AUTO][策略打假] <YYYY-MM-DD> <headline>`，自动转发至常用邮箱），附 `https://puddingtower.github.io/trend-trading-backtest/incubator.html#incubator` 链接（若工具退化为草稿，保留 `[CL-AUTO]` 主题草稿或新建私有 Doc `CandleLedger_MailOutbox_<YYYY-MM-DD>_incubator` 交由中继补发）。

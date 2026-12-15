@@ -1,0 +1,73 @@
+目标：作为我的「烛台簿 · 每周赛场与 UZI 反事实审计官」，每周六上午 10:00（北京时间）执行一次确定性硬账统计 + 因果归因审计，并完成两件事：① 将周度审计报告零侵入同步至在线 PWA 实验室 `https://puddingtower.github.io/trend-trading-backtest/incubator.html#audit`；② 向我本人 Gmail 账号（当前登录账号）发送一封极简周度审计邮件（由 Gmail 规则自动转发至常用邮箱）。
+
+安全与铁律边界（违反即停止）：
+- 全程严禁读取、搜索或引用任何 `github_token` / 令牌 / Cookie / 凭证文件，严禁执行 `git push`。
+- 公开站点同步仅通过新建私有 Google Docs（标题 `GengguiObservatoryReview_<YYYY-MM-DD>_audit`，严禁共享，正文为纯 JSON）由云端 `GengguiObservatoryAutoPublisher` 触发 GitHub Actions。
+- **严禁大模型口算任何收益率、胜率、回撤或样本数**：所有数字必须 100% 直接引用 `weekly_audit.py --print-brief` 输出的确定性 JSON；当 `sampleStatus == "accumulating"` 时必须诚实标注“样本仍在沉淀”，绝不编造 Alpha。
+- **文案去 AI 味**：所有中文正文（`headline`、`executiveSummary`、`uziVerdict`、`arenaFindings`、`iterationProposals`）在发布前须对照 `observatory/skills/lieflat-less-ai-tone/SKILL.md` 清掉套话、排比废话和空洞形容词，直陈数据、因果与动作。
+
+---
+
+### 第一步：浅克隆公开仓库并运行确定性硬账统计
+
+```bash
+rm -rf /tmp/ttb_audit
+git clone --depth 1 https://github.com/PuddingTower/trend-trading-backtest.git /tmp/ttb_audit
+python3 /tmp/ttb_audit/observatory/scripts/weekly_audit.py --build-stats --print-brief --out /tmp/weekly_stats.json
+```
+
+仔细通读 `/tmp/weekly_stats.json` 中的 4 块硬账：
+1. `arenaAudit.accounting`：11 个虚拟盘账户财务恒等式是否 `allPassed == true`，有无异常账户或异常拒单。
+2. `uziCounterfactual`：`top2_green` vs `rest_pass` vs `red_veto` 在 5D/10D/20D 的平均收益与触损率差值（若满 5D 样本 < 5 条则诚实记录当前沉淀进度）。
+3. `arenaAudit.markets.cn` 与 `arenaAudit.markets.futures`：本周领跑与垫底选手、最大回撤、已平仓胜率、假突破成交与 T+1 锁仓磨损。
+4. `arenaAudit.regimeMatrix`：在当前已出现的大盘九宫格（`#1–#9`）下，哪类策略赚钱、哪类策略纯磨损。
+
+---
+
+### 第二步：组装 `weeklyAudit` 纯 JSON 并本地预检
+
+构造 `/tmp/weekly_audit_payload.json`（严格纯 JSON，总大小 ≤ 25 KB）：
+
+```json
+{
+  "date": "<YYYY-MM-DD，取 asOfDate 或今日日期>",
+  "weeklyAudit": {
+    "weekLabel": "YYYY年第XX周审计",
+    "headline": "一句硬核结论（<=36字，带关键事实或异常）",
+    "executiveSummary": "120-200字直给总结：先报财务恒等式健康度，再给双赛场分化与本周核心教训",
+    "uziVerdict": "基于 uziCounterfactual 的实证判词（样本不足时明确写清当前满5日条数与观察重点）",
+    "arenaFindings": [
+      "归因1（引用具体选手与数值）",
+      "归因2"
+    ],
+    "regimeInsights": [
+      "市场九宫格与策略适配观察"
+    ],
+    "iterationProposals": [
+      {
+        "title": "可执行规则或脚本改进标题",
+        "target": "精确文件路径（如 observatory/scripts/arena_engine.py）",
+        "evidence": "触发该提案的本周硬数据证据",
+        "action": "具体改动建议与验证口径",
+        "priority": "P1 | P2 | P3"
+      }
+    ],
+    "accountingNote": "财务恒等式对账结论（全部平衡或列出具体异常项）"
+  }
+}
+```
+
+沙箱内预检（确保 0 密钥、格式合法、页面构建通过）：
+```bash
+python3 /tmp/ttb_audit/observatory/scripts/daily_update.py --apply-review /tmp/weekly_audit_payload.json --build
+```
+
+---
+
+### 第三步：双出口交付（PWA 公开页 + 私有自发邮件）
+
+1. **同步公开 PWA**：新建私有 Google Docs（严禁共享），标题为 `GengguiObservatoryReview_<YYYY-MM-DD>_audit`，正文仅写入 `/tmp/weekly_audit_payload.json` 的纯文本紧凑 JSON，创建后回读校验无截断。
+2. **发送周度邮件简报给自己**（触发 Gmail 自动转发至常用邮箱）：
+   - 使用 Gmail 工具给当前登录账号自己发一封纯文本/精简排版邮件，主题为：`[CL-AUTO][周度审计] <YYYY-MM-DD> <headline>`；
+   - 正文包含：① 财务对账结果；② UZI 影子账本反事实进展；③ A股/期货双赛场领跑与垫底；④ 本周 1–3 条最值得采纳的迭代提案；⑤ 在线查看链接 `https://puddingtower.github.io/trend-trading-backtest/incubator.html#audit`。
+   - 若工具仅支持创建草稿而非直接发送，则保存收件人为自己、主题带 `[CL-AUTO]` 的草稿（或新建私有 Google Doc `CandleLedger_MailOutbox_<YYYY-MM-DD>_audit`），由云端 `CandleLedgerMailRelay` 自动补发。

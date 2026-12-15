@@ -41,13 +41,17 @@ PORTAL_SNAPSHOT_JSON = OBS_DIR / "data" / "portal_snapshot.json"
 VIDEOS_DIGEST_JSON = OBS_DIR / "data" / "videos_digest.json"
 UZI_OVERLAY_JSON = OBS_DIR / "data" / "uzi_overlay.json"
 UZI_SHADOW_CSV = OBS_DIR / "data" / "uzi_shadow_log.csv"
+WEEKLY_AUDIT_JSON = OBS_DIR / "data" / "weekly_audit.json"
+STRATEGY_INCUBATOR_JSON = OBS_DIR / "data" / "strategy_incubator.json"
 SHELL_HTML = SCRIPT_DIR / "app_shell.html"
 PORTAL_SHELL_HTML = SCRIPT_DIR / "portal_shell.html"
 UZI_SHELL_HTML = SCRIPT_DIR / "uzi_shell.html"
+INCUBATOR_SHELL_HTML = SCRIPT_DIR / "incubator_shell.html"
 OUT_ROOT_HTML = REPO_ROOT / "genggui.html"
 OUT_SUB_HTML = OBS_DIR / "index.html"
 OUT_INDEX_HTML = REPO_ROOT / "index.html"
 OUT_UZI_HTML = REPO_ROOT / "uzi.html"
+OUT_INCUBATOR_HTML = REPO_ROOT / "incubator.html"
 
 SINA_FUT_TEN = ["AU0", "AG0", "CU0", "AL0", "RB0", "I0", "SC0", "TA0", "M0", "CF0"]
 SINA_SNAP_SIX = [
@@ -221,7 +225,11 @@ def fetch_sina_futures_bundle(existing_comm_bars: list, start_iso: str = "2026-0
     return [existing_map[k] for k in sorted(existing_map.keys())], snaps
 
 
-SECRET_RE = re.compile(r"(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,})")
+SECRET_RE = re.compile(
+    r"(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}"
+    r"|AIza[0-9A-Za-z\-_]{30,}|CandleLedger_PrivateWatch|private_watch_positions)",
+    re.IGNORECASE,
+)
 
 
 def _assert_no_secrets(text: str, label: str = "payload"):
@@ -733,9 +741,24 @@ def _merge_video_digest(trade_date: str, payload: dict, rb: dict):
 
 
 def _load_uzi_selector():
-    sys.path.insert(0, str(SCRIPT_DIR))
+    if str(SCRIPT_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPT_DIR))
     import uzi_selector
     return uzi_selector
+
+
+def _load_weekly_audit():
+    if str(SCRIPT_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPT_DIR))
+    import weekly_audit
+    return weekly_audit
+
+
+def _load_incubator_store():
+    if str(SCRIPT_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPT_DIR))
+    import incubator_store
+    return incubator_store
 
 
 def apply_uzi_overlay_file(uzi_json_path: str):
@@ -780,12 +803,15 @@ def apply_daily_review(review_json_path: str):
             "portalPatch",
             "videoDigest",
             "uziOverlay",
+            "visualCritic",
+            "weeklyAudit",
+            "strategyIncubator",
         )
     ):
-        raise ValueError("review payload must contain at least 'eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'videoDigest', or 'uziOverlay'")
+        raise ValueError("review payload must contain at least one supported review/overlay/audit/incubator key")
 
     trade_date = payload["date"]
-    has_non_uzi = any(
+    has_core_review = any(
         k in payload
         for k in (
             "eveningReview",
@@ -809,8 +835,26 @@ def apply_daily_review(review_json_path: str):
             f"[apply-review] Merged uziOverlay for {trade_date} "
             f"(total={c.get('total', 0)}, G={c.get('green', 0)}, Y={c.get('yellow', 0)}, R={c.get('red', 0)})"
         )
-        if not has_non_uzi:
-            return
+    if payload.get("visualCritic"):
+        us = _load_uzi_selector()
+        vc_res = us.merge_visual_critic_patch(payload["visualCritic"], trade_date)
+        print(
+            f"[apply-review] Merged visualCritic for {trade_date} "
+            f"(attached={vc_res['attached']}/{vc_res['totalSubmitted']})"
+        )
+    if payload.get("weeklyAudit"):
+        wa = _load_weekly_audit()
+        wa.merge_weekly_audit_payload(payload["weeklyAudit"], trade_date)
+        print(f"[apply-review] Merged weeklyAudit for {trade_date} -> {WEEKLY_AUDIT_JSON}")
+    if payload.get("strategyIncubator"):
+        inc = _load_incubator_store()
+        inc_doc = inc.merge_incubator_payload(payload["strategyIncubator"], trade_date)
+        print(
+            f"[apply-review] Merged strategyIncubator for {trade_date} "
+            f"(total={inc_doc['stats']['total']}, pass={inc_doc['stats']['pass']})"
+        )
+    if not has_core_review:
+        return
 
     if payload.get("marketPatch"):
         _merge_market_patch(payload["marketPatch"])
@@ -880,6 +924,8 @@ def build_portal_snapshot(
     portal_obj: dict,
     videos_obj: dict = None,
     uzi_meta: dict = None,
+    weekly_audit_meta: dict = None,
+    incubator_meta: dict = None,
 ) -> dict:
     """编译根目录 index.html PWA 所需的轻量中枢快照（约 20KB，离线秒开 + 在线热刷新）。"""
     index_order = [
@@ -1071,6 +1117,8 @@ def build_portal_snapshot(
             "featuredCourses": featured_courses,
         },
         "uzi": uzi_meta or {},
+        "weeklyAudit": weekly_audit_meta or {},
+        "incubator": incubator_meta or {},
     }
 
 
@@ -1166,6 +1214,48 @@ def build_pages():
         OUT_UZI_HTML.write_text(uzi_html, encoding="utf-8", newline="\n")
         print(f"[build] Built {OUT_UZI_HTML} ({OUT_UZI_HTML.stat().st_size} bytes)")
 
+    weekly_audit_doc = {}
+    weekly_audit_meta = {}
+    try:
+        wa = _load_weekly_audit()
+        weekly_audit_doc = wa.load_or_build_audit_doc(preserve_llm=True)
+        wa_text = json.dumps(weekly_audit_doc, ensure_ascii=False, indent=2)
+        _assert_no_secrets(wa_text, "weekly_audit.json")
+        WEEKLY_AUDIT_JSON.write_text(wa_text + "\n", encoding="utf-8", newline="\n")
+        weekly_audit_meta = wa.build_weekly_audit_portal_meta(weekly_audit_doc)
+    except Exception as exc:
+        print(f"[build] WARN sync weekly_audit skipped: {exc}", file=sys.stderr)
+
+    incubator_doc = {}
+    incubator_meta = {}
+    try:
+        inc = _load_incubator_store()
+        incubator_doc = inc.ensure_incubator_file()
+        incubator_meta = inc.build_incubator_portal_meta(incubator_doc)
+    except Exception as exc:
+        print(f"[build] WARN sync strategy_incubator skipped: {exc}", file=sys.stderr)
+
+    if INCUBATOR_SHELL_HTML.exists():
+        ishell = INCUBATOR_SHELL_HTML.read_text(encoding="utf-8")
+        assert "/*__WEEKLY_AUDIT_SLOT__*/" in ishell, "Missing WEEKLY_AUDIT_SLOT in incubator_shell.html"
+        assert "/*__STRATEGY_INCUBATOR_SLOT__*/" in ishell, "Missing STRATEGY_INCUBATOR_SLOT in incubator_shell.html"
+        wa_compact = json.dumps(weekly_audit_doc, ensure_ascii=False, separators=(",", ":"))
+        inc_compact = json.dumps(incubator_doc, ensure_ascii=False, separators=(",", ":"))
+        _assert_no_secrets(wa_compact, "weekly_audit.json")
+        _assert_no_secrets(inc_compact, "strategy_incubator.json")
+        wa_safe = wa_compact.replace("</", "<\\/")
+        inc_safe = inc_compact.replace("</", "<\\/")
+        inc_html = ishell.replace(
+            "/*__WEEKLY_AUDIT_SLOT__*/",
+            f"      let WEEKLY_AUDIT = {wa_safe};",
+        )
+        inc_html = inc_html.replace(
+            "/*__STRATEGY_INCUBATOR_SLOT__*/",
+            f"      let STRATEGY_INCUBATOR = {inc_safe};",
+        )
+        OUT_INCUBATOR_HTML.write_text(inc_html, encoding="utf-8", newline="\n")
+        print(f"[build] Built {OUT_INCUBATOR_HTML} ({OUT_INCUBATOR_HTML.stat().st_size} bytes)")
+
     if PORTAL_SHELL_HTML.exists():
         pshell = PORTAL_SHELL_HTML.read_text(encoding="utf-8")
         assert "/*__PORTAL_SNAPSHOT_SLOT__*/" in pshell, "Missing PORTAL_SNAPSHOT_SLOT in portal_shell.html"
@@ -1177,6 +1267,8 @@ def build_pages():
             json.loads(portal_raw),
             json.loads(videos_raw),
             uzi_meta=uzi_meta,
+            weekly_audit_meta=weekly_audit_meta,
+            incubator_meta=incubator_meta,
         )
         snap_compact = json.dumps(snap_obj, ensure_ascii=False, separators=(",", ":"))
         _assert_no_secrets(snap_compact, "portal_snapshot")

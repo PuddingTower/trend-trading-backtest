@@ -17,6 +17,7 @@ ROOT_FILES = [
     "index.html",
     "genggui.html",
     "uzi.html",
+    "incubator.html",
     "futures.html",
     "ashare.html",
     "futures_replay_trader.html",
@@ -42,6 +43,7 @@ REQUIRED_NON_EMPTY = [
     "genggui.html",
     "observatory/index.html",
     "uzi.html",
+    "incubator.html",
     "futures.html",
     "ashare.html",
     "sw-genggui.js",
@@ -53,6 +55,8 @@ REQUIRED_NON_EMPTY = [
     "src/app/shell.html",
     "observatory/data/portal_snapshot.json",
     "observatory/data/market_bundle.json",
+    "observatory/data/weekly_audit.json",
+    "observatory/data/strategy_incubator.json",
 ]
 
 
@@ -121,6 +125,7 @@ def verify_live_site(base_url: str, retries: int = 3, delay_sec: float = 8.0) ->
         ("genggui.html", 50000),
         ("observatory/", 50000),
         ("uzi.html", 10000),
+        ("incubator.html", 8000),
         ("futures.html", 500),
         ("ashare.html", 500),
         ("sw-genggui.js", 1000),

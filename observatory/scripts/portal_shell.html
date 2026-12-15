@@ -781,6 +781,7 @@
         <div class="eco-strip">
           <span>研究与配套页面：</span>
           <a class="btn btn-sm btn-soft" href="uzi.html" id="uziOverlayEcoLink" title="独立外挂：仅作买前排雷与多选一缩圈，零侵入纯趋势观测台">临界 B 点 · UZI 排雷缩圈 <span class="mono" id="uziEcoBadge" style="opacity:.88;"></span></a>
+          <a class="btn btn-sm btn-soft" href="incubator.html#audit" id="labEcoLink" title="每周赛场与 UZI 反事实审计 + 策略灵感自动打假车间">周度审计 &amp; 策略打假 <span class="mono" id="labEcoBadge" style="opacity:.88;"></span></a>
           <a class="btn btn-sm" href="trendline_algorithms.html">划线与趋势线算法科普</a>
           <span id="pinnedLinksWrap" style="display:inline-flex;flex-wrap:wrap;gap:8px;"></span>
           <a class="btn btn-sm" href="https://github.com/PuddingTower/trend-trading-backtest" rel="noopener">GitHub 源码</a>
@@ -1372,6 +1373,16 @@
           } else {
             uziBadge.textContent = "";
           }
+        }
+        const labBadge = document.getElementById("labEcoBadge");
+        if (labBadge) {
+          const wa = snap.weeklyAudit || {};
+          const inc = snap.incubator || {};
+          const parts = [];
+          if (wa.accountingOk === false) parts.push("⚠账本异常");
+          else if (wa.asOfDate) parts.push("账平");
+          if (inc.total > 0) parts.push("打假" + inc.total + "(过" + (inc.passCount || 0) + ")");
+          labBadge.textContent = parts.length ? "· " + parts.join(" / ") : "";
         }
       }
 

@@ -503,6 +503,7 @@
 
       <div class="header-actions">
         <a class="btn btn-sm" href="index.html">← 返回烛台簿</a>
+        <a class="btn btn-sm btn-soft" href="incubator.html#audit">周度审计 &amp; 孵化</a>
         <button class="btn btn-sm" id="btnSyncUzi" type="button">同步数据</button>
         <button class="btn btn-sm" id="btnThemeToggle" type="button" aria-label="切换明暗主题">明暗</button>
       </div>
@@ -789,6 +790,16 @@
         return "chip chip-yellow";
       }
 
+      function visualGradeChip(vc) {
+        if (!vc || !vc.chartGrade) return "";
+        const g = String(vc.chartGrade).toUpperCase();
+        if (g === "A") return '<span class="chip chip-green mono" title="多模态视觉二审：教科书级干净形态">图 A</span>';
+        if (g === "B") return '<span class="chip chip-accent mono" title="多模态视觉二审：标准可用形态">图 B</span>';
+        if (g === "C") return '<span class="chip chip-yellow mono" title="多模态视觉二审：存在结构瑕疵">图 C</span>';
+        if (g === "TOXIC") return '<span class="chip chip-red mono" title="多模态视觉二审：毒图警示">☠ 毒图</span>';
+        return "";
+      }
+
       function getCurrentRun() {
         const runs = Array.isArray(UZI_OVERLAY.runs) ? UZI_OVERLAY.runs : [];
         if (!runs.length) return null;
@@ -908,6 +919,18 @@
             ? ' <a class="btn btn-sm" href="' + escHtml(repHref) + '" target="_blank" rel="noopener">完整 HTML 报告 →</a>'
             : "";
           const qHref = buildQuoteUrl(x.code);
+          const vc = x.visualCritic || (UZI_OVERLAY.visualCriticByCode && UZI_OVERLAY.visualCriticByCode[x.code]) || null;
+          const vcChip = visualGradeChip(vc);
+          const vcSliceHtml = vc
+            ? '<div class="slice-box" style="grid-column:1 / -1;"><div class="slice-title">切片⑤ 多模态 K 线形态视觉二审（Visual Critic · ' + escHtml(vc.chartGrade) + '）</div>' +
+                '<p class="slice-text"><b>视觉结论：</b>' + escHtml(vc.verdictOneLine || "--") +
+                  (vc.volumeShape ? ' · <b>量能形态：</b>' + escHtml(vc.volumeShape) : '') +
+                  (vc.overheadResistancePct != null ? ' · <b>上方阻力距：</b>' + escHtml(vc.overheadResistancePct) + '%' : '') +
+                '</p>' +
+                '<p class="slice-text"><b>毒图线索：</b>' + escHtml(vc.trapVisualCue || "无明显毒图瑕疵") +
+                  ((vc.patternTags && vc.patternTags.length) ? ' · <b>标签：</b>' + escHtml(vc.patternTags.join(" / ")) : '') +
+                '</p></div>'
+            : "";
 
           const mainRow =
             '<tr>' +
@@ -916,6 +939,7 @@
                 '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
                   '<button class="code-copy" type="button" data-copy="' + escHtml(x.code) + '" title="点击复制代码">' + escHtml(x.code) + '</button>' +
                   '<b>' + escHtml(x.name) + '</b>' +
+                  vcChip +
                   (qHref ? '<a class="chip chip-accent" href="' + escHtml(qHref) + '" target="_blank" rel="noopener noreferrer" title="百度股市通 FinScope 实时分时与盘口">分时 ↗</a>' : '') +
                 '</div>' +
                 '<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">' + escHtml(x.sectorName + secTag) + ' · ' + escHtml(x.boardLabel || "主板") + '</div>' +
@@ -924,7 +948,7 @@
                 '<div><span class="chip chip-neutral">' + escHtml(x.signal || "--") + '</span> 收 ' + Number(x.close || 0).toFixed(2) + ' <span class="' + fmtChgCls(x.chgPct) + '">' + fmtPct(x.chgPct) + '</span></div>' +
                 '<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">止损 ' + Number(x.stopPrice || 0).toFixed(2) + ' (-' + Number(x.stopPct || 0).toFixed(1) + '%) · RR ' + Number(x.spaceRR || 0).toFixed(2) + ':1</div>' +
               '</td>' +
-              '<td><span class="' + vetoChipClass(x.vetoFlag) + '">' + escHtml(x.vetoLabel) + '</span></td>' +
+              '<td><span class="' + vetoChipClass(x.vetoFlag) + '">' + escHtml(x.vetoLabel) + '</span>' + (vc && vc.verdictOneLine ? '<div style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">' + escHtml(vc.verdictOneLine.slice(0, 28)) + '</div>' : '') + '</td>' +
               '<td style="max-width:220px;font-size:12.5px;color:var(--text-secondary);">' + escHtml(x.eventWindow15d) + '</td>' +
               '<td style="max-width:190px;">' +
                 '<span class="chip chip-accent">' + escHtml(x.capitalTag) + '</span>' +
@@ -932,7 +956,7 @@
               '</td>' +
               '<td>' +
                 '<div class="filter-row">' +
-                  '<button class="btn btn-sm" type="button" data-toggle-detail="' + escHtml(x.code) + '">' + (open ? "收起切片" : "4切片详情") + '</button>' +
+                  '<button class="btn btn-sm" type="button" data-toggle-detail="' + escHtml(x.code) + '">' + (open ? "收起切片" : (vc ? "5切片详情" : "4切片详情")) + '</button>' +
                   '<a class="btn btn-sm btn-soft" href="' + avalonHref + '" title="前往烛台簿 Avalon 以损定仓（' + (isStar ? "科创200股" : "主板100股") + '）">定仓</a>' +
                 '</div>' +
               '</td>' +
@@ -945,6 +969,7 @@
                   '<div class="slice-box"><div class="slice-title">切片② 资金与板块辨识度（LHB + F 组游资）</div><p class="slice-text"><b>龙虎榜：</b>' + escHtml(x.lhbSummary) + '</p>' + (x.schoolF ? '<p class="slice-text"><b>F 组游资视角：</b>' + escHtml(x.schoolF) + '</p>' : '') + '</div>' +
                   '<div class="slice-box"><div class="slice-title">切片③ 趋势/催化共振（D 组 + B/H/I 组）</div><p class="slice-text"><b>催化逻辑：</b>' + escHtml(x.catalystOneLine) + '</p>' + (x.schoolD ? '<p class="slice-text"><b>D 组趋势校验：</b>' + escHtml(x.schoolD) + '</p>' : '') + '</div>' +
                   '<div class="slice-box"><div class="slice-title">切片④ 同日 --versus 留存/淘汰理由</div><p class="slice-text">' + escHtml(x.eliminateOrKeepReason || "按综合排雷与板块辨识度排序。") + '</p>' + gapHtml + (repLink ? '<div style="margin-top:6px;">' + repLink + '</div>' : '') + '</div>' +
+                  vcSliceHtml +
                 '</div>' +
               '</td></tr>'
             : "";

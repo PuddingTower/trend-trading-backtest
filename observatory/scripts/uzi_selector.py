@@ -20,6 +20,7 @@ import json
 import pathlib
 import re
 import sys
+from typing import Any, Optional
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 OBS_DIR = SCRIPT_DIR.parent
@@ -345,6 +346,14 @@ pip install --user -q -r requirements.txt
         "schoolF": "F组游资派一句话筹码与板块辨识度校验",
         "narrativeTag": "产业链卡位 | 业绩拐点 | 涨价周期 | 政策催化 | 消费复苏 | 纯技术博弈",
         "eliminateOrKeepReason": "相对同日其他候选保留或淘汰的核心一句理由",
+        "visualCritic": {{
+          "chartGrade": "A | B | C | TOXIC",
+          "patternTags": ["窄箱缩量蓄势", "周线右侧共振"],
+          "trapVisualCue": "无明显毒图瑕疵 | 近5日多次长上影滞涨",
+          "overheadResistancePct": 12.5,
+          "volumeShape": "回调缩量+温和放量 | 放量滞涨 | 缩量虚涨",
+          "verdictOneLine": "引用K线卡片真实结构的一句评语(<=45字)"
+        }},
         "dataGaps": ["如某数据源降级/缺失，如实列出，否则 []"]
       }}
     ]
@@ -353,6 +362,34 @@ pip install --user -q -r requirements.txt
 ```
 {publish_section}"""
     return prompt.strip() + "\n"
+
+
+ALLOWED_CHART_GRADES = {"A", "B", "C", "TOXIC"}
+
+
+def _sanitize_visual_critic(raw_vc: Any) -> Optional[dict]:
+    if not isinstance(raw_vc, dict) or not raw_vc:
+        return None
+    grade = str(raw_vc.get("chartGrade") or "").strip().upper()
+    if grade not in ALLOWED_CHART_GRADES:
+        return None
+    tags = raw_vc.get("patternTags")
+    if not isinstance(tags, list):
+        tags = [str(tags)] if tags else []
+    ov = raw_vc.get("overheadResistancePct")
+    try:
+        ov_val = round(float(ov), 1) if ov is not None and str(ov).strip() != "" else None
+    except (TypeError, ValueError):
+        ov_val = None
+    verdict = str(raw_vc.get("verdictOneLine") or "").strip()[:120]
+    return {
+        "chartGrade": grade,
+        "patternTags": [str(x).strip()[:24] for x in tags if str(x).strip()][:5],
+        "trapVisualCue": str(raw_vc.get("trapVisualCue") or "无明显毒图瑕疵").strip()[:80],
+        "overheadResistancePct": ov_val,
+        "volumeShape": str(raw_vc.get("volumeShape") or "").strip()[:40],
+        "verdictOneLine": verdict,
+    }
 
 
 def _sanitize_item(raw_item: dict, pool_by_code: dict, fallback_rank: int) -> dict:
@@ -412,6 +449,7 @@ def _sanitize_item(raw_item: dict, pool_by_code: dict, fallback_rank: int) -> di
         "schoolF": str(item.get("schoolF") or ""),
         "narrativeTag": str(item.get("narrativeTag") or "未分类"),
         "eliminateOrKeepReason": str(item.get("eliminateOrKeepReason") or ""),
+        "visualCritic": _sanitize_visual_critic(item.get("visualCritic")),
         "dataGaps": [str(x) for x in data_gaps if str(x).strip()],
         "reportUrl": str(item.get("reportUrl") or ""),
     }
@@ -696,6 +734,59 @@ def merge_uzi_overlay(
     overlay_path.parent.mkdir(parents=True, exist_ok=True)
     overlay_path.write_text(out_text, encoding="utf-8", newline="\n")
     return doc
+
+
+def merge_visual_critic_patch(
+    raw_patch: dict,
+    trade_date: str,
+    overlay_path: pathlib.Path = UZI_OVERLAY_JSON,
+) -> dict:
+    """增量将独立 visualCritic 评审结果附加到 uzi_overlay.json 对应日期的标的卡片中（零侵入其他字段）。"""
+    if not isinstance(raw_patch, dict):
+        raise ValueError("visualCritic payload must be a JSON object")
+    _assert_no_secrets(json.dumps(raw_patch, ensure_ascii=False), "visualCritic")
+
+    raw_items = raw_patch.get("items") or []
+    vc_by_code = {}
+    for entry in raw_items:
+        if not isinstance(entry, dict):
+            continue
+        code = str(entry.get("code") or "").strip().split(".")[0]
+        vc = _sanitize_visual_critic(entry.get("visualCritic") if isinstance(entry.get("visualCritic"), dict) else entry)
+        if code and vc:
+            vc_by_code[code] = vc
+
+    doc = _read_json(overlay_path, {}) or {}
+    runs = doc.get("runs") or []
+    target_run = None
+    for r in runs:
+        if str(r.get("tradeDate") or "") == trade_date:
+            target_run = r
+            break
+    if target_run is None and runs:
+        target_run = runs[0]
+
+    attached = 0
+    if target_run is not None:
+        for it in target_run.get("items") or []:
+            c = str(it.get("code") or "").strip()
+            if c in vc_by_code:
+                it["visualCritic"] = vc_by_code[c]
+                attached += 1
+        target_run["visualCriticUpdatedAt"] = _now_bj_iso()
+        if raw_patch.get("summary"):
+            target_run["visualCriticSummary"] = str(raw_patch["summary"]).strip()[:240]
+
+    by_code_top = doc.get("visualCriticByCode") or {}
+    for c, vc in vc_by_code.items():
+        by_code_top[c] = {**vc, "tradeDate": trade_date}
+    doc["visualCriticByCode"] = by_code_top
+    doc["updatedAt"] = _now_bj_iso()
+
+    out_text = json.dumps(doc, ensure_ascii=False, indent=2)
+    _assert_no_secrets(out_text, str(overlay_path))
+    overlay_path.write_text(out_text, encoding="utf-8", newline="\n")
+    return {"attached": attached, "totalSubmitted": len(vc_by_code), "tradeDate": trade_date}
 
 
 def sync_pending_selection(

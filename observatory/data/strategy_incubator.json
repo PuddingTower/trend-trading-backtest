@@ -1,0 +1,16 @@
+{
+  "version": "1.0",
+  "updatedAt": "2026-12-15T10:47:26+08:00",
+  "inboxDocTitle": "CandleLedger_StrategyIdea_Inbox",
+  "stats": {
+    "total": 0,
+    "pass": 0,
+    "watch": 0,
+    "overfit": 0,
+    "costKilled": 0,
+    "invalidOrShort": 0
+  },
+  "latestDate": "",
+  "latestHeadline": "投递箱待命：将策略想法或链接写入 Google Doc CandleLedger_StrategyIdea_Inbox，每晚自动翻译为 .rule.json 并跑真实样本外+滑点打假。",
+  "entries": []
+}

@@ -10,7 +10,7 @@
  *   2. 静态图标、PWA 清单、theme.css 与本地 Tailwind 脚本：采用 Stale-While-Revalidate，零第三方 CDN 依赖。
  *   3. 严格边界隔离：绝不拦截任何 /api/* 本地代理请求，绝不拦截东财/腾讯/新浪第三方行情接口。
  */
-const CACHE_NAME = 'genggui-pwa-v9';
+const CACHE_NAME = 'genggui-pwa-v10';
 
 // 安装期仅预缓存轻量核心文件，避免弱网/代理下一次性并发拉取数 MB 大包触发连接重置；
 // genggui.html / sectors_bundle.json / videos_digest.json 等大包在访问时走运行时按需缓存。
@@ -18,6 +18,7 @@ const PRECACHE_URLS = [
   './',
   './index.html',
   './uzi.html',
+  './incubator.html',
   './manifest.webmanifest',
   './genggui.webmanifest',
   './futures.html',

@@ -63,6 +63,7 @@ jobs:
               ('genggui.html', 50000),
               ('observatory/', 50000),
               ('uzi.html', 10000),
+              ('incubator.html', 8000),
               ('futures.html', 500),
               ('ashare.html', 500),
               ('sw-genggui.js', 1000),
