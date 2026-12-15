@@ -226,7 +226,9 @@ export function renderBaseLayer0(
     ctx.moveTo(0, y);
     ctx.lineTo(layout.mainWidth, y);
   }
-  const timeStep = Math.max(10, Math.floor(layout.mainWidth / (barPitch * 6)));
+  const maxDateTicks = Math.max(2, Math.floor(layout.mainWidth / 96));
+  const visibleCount = Math.max(1, endIdx - startIdx + 1);
+  const timeStep = Math.max(6, Math.ceil(visibleCount / maxDateTicks));
   const firstTick = Math.ceil(startIdx / timeStep) * timeStep;
   for (let i = firstTick; i <= endIdx; i += timeStep) {
     const x = barIndexToX(i, vp);

@@ -98,7 +98,12 @@ function repoStaticPlugin(): Plugin {
       server.middlewares.use(createStaticMiddleware());
     },
     closeBundle() {
-      const filesToCopy: string[] = ['assets/favicon.svg', 'manifest.webmanifest', 'genggui.webmanifest'];
+      const filesToCopy: string[] = [
+        'assets/favicon.svg',
+        'manifest.webmanifest',
+        'genggui.webmanifest',
+        'sw-genggui.js',
+      ];
       const pwaDir = path.join(repoRoot, 'assets', 'pwa');
       if (fs.existsSync(pwaDir)) {
         for (const entry of fs.readdirSync(pwaDir)) {

@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone"],
   "orientation": "any",
-  "background_color": "#101215",
-  "theme_color": "#15181C",
+  "background_color": "#F8F9FB",
+  "theme_color": "#635BFF",
   "categories": ["finance", "productivity"],
   "icons": [
     {
@@ -55,7 +55,7 @@
     {
       "name": "今日中枢",
       "short_name": "今日中枢",
-      "url": "./index.html#hub",
+      "url": "./index.html#/today",
       "icons": [
         {
           "src": "assets/pwa/ledger-icon-192.png",
@@ -91,7 +91,7 @@
     {
       "name": "以损定仓计算器",
       "short_name": "以损定仓",
-      "url": "./index.html#tools",
+      "url": "./index.html#/workbench/ashare",
       "icons": [
         {
           "src": "assets/pwa/ledger-icon-192.png",

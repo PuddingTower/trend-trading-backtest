@@ -2,6 +2,7 @@ import type { VNode } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BacktestEngine } from '../../../src/core/backtestEngine.js';
 import { ASHARE_SPEC } from '../../../src/markets/instrumentSpec.js';
+import { rulesFor } from '../../../src/markets/marketRules.js';
 import { computeMetrics } from '../../../src/report/metrics.js';
 import { donchianBreak, maCross } from '../../../src/strategy/library.js';
 import { cscvPbo } from '../../../src/validation/cscv.js';
@@ -578,20 +579,25 @@ export function ArenaWorkspace({
     const barsOOS = bars.slice(Math.max(0, splitIdx - 30));
 
     const runOnSlice = (slice: typeof bars, feeMult: number) => {
-      const sigs = strat.signals(slice, params);
+      const sigs = strat.signals(slice, { ...params, bothWays: false });
       const spec = {
         ...ASHARE_SPEC,
-        commissionRate: 0.00025 * feeMult,
+        fee: { mode: 'rate', value: 0.00025 * feeMult, min: 5 },
         stampTax: 0.0005 * feeMult,
-        slippageBps: 5 * feeMult,
       };
-      const eng = new BacktestEngine({
-        bars: slice,
-        spec,
-        initialCapital: 200000,
+      const eng = new BacktestEngine(slice, spec, {
+        capital: 200000,
+        allowShort: false,
+        slippageTicks: Math.round(feeMult),
+        rules: rulesFor(spec),
       });
-      const res = eng.run((ctx) => sigs[ctx.i] || null);
-      return computeMetrics(res, res.equity, 200000);
+      const res = eng.run(sigs);
+      return computeMetrics({
+        equityCurve: res.equityCurve,
+        trades: res.trades,
+        capital: 200000,
+        bars: slice,
+      });
     };
 
     const mIS = runOnSlice(barsIS, 1);
@@ -600,7 +606,7 @@ export function ArenaWorkspace({
     const mStress = runOnSlice(bars, 2.2);
 
     // 1) Causal Prefix Leak Probe
-    const leak = signalPrefixProbe(bars.slice(0, 90), (b: typeof bars) => strat.signals(b, params));
+    const leak = signalPrefixProbe(strat, bars.slice(0, Math.min(bars.length, 120)), { ...params, bothWays: false }, { count: 16 });
 
     // 2) 6-Variant CSCV Overfitting PBO Matrix
     const candidateVariants = [
@@ -614,31 +620,46 @@ export function ArenaWorkspace({
     const returnMatrix = candidateVariants.map((v) => {
       const p =
         incStrategyId === 'maCross'
-          ? { ...maCross.params, fast: v.fast, slow: v.slow, stopAtr: incStopAtr }
-          : { ...donchianBreak.params, entry: v.fast * 2, exit: Math.max(5, v.fast), stopAtr: incStopAtr };
+          ? { ...maCross.params, fast: v.fast, slow: v.slow, stopAtr: incStopAtr, bothWays: false }
+          : { ...donchianBreak.params, entry: v.fast * 2, exit: Math.max(5, v.fast), stopAtr: incStopAtr, bothWays: false };
       const s = strat.signals(bars, p);
-      const eng = new BacktestEngine({ bars, spec: ASHARE_SPEC, initialCapital: 200000 });
-      const r = eng.run((ctx) => s[ctx.i] || null);
-      const eq = r.equity || [];
-      const rets = new Float64Array(Math.max(1, eq.length - 1));
+      const eng = new BacktestEngine(bars, ASHARE_SPEC, {
+        capital: 200000,
+        allowShort: false,
+        rules: rulesFor(ASHARE_SPEC),
+      });
+      const r = eng.run(s);
+      const eq = r.equityCurve || [];
+      const rets = new Array<number>(Math.max(1, eq.length - 1));
       for (let i = 1; i < eq.length; i++) {
         const prev = eq[i - 1].equity || 200000;
         rets[i - 1] = prev > 0 ? (eq[i].equity - prev) / prev : 0;
       }
       return rets;
     });
-    const pboRes = cscvPbo(returnMatrix, 6);
-    const pbo = Number.isFinite(pboRes?.pbo) ? pboRes.pbo : 0.25;
+    const seriesLen = returnMatrix[0]?.length || 0;
+    const blocks = seriesLen >= 120 ? 6 : 4;
+    const pboRes = cscvPbo(returnMatrix, {
+      blocks,
+      minBlockLen: Math.max(6, Math.floor(seriesLen / (blocks * 2))),
+      maxPartitions: 40,
+    });
+    const pbo = typeof pboRes?.pbo === 'number' && Number.isFinite(pboRes.pbo) ? pboRes.pbo : 0.25;
+
+    const srIS = mIS.sharpe ?? 0;
+    const srOOS = mOOS.sharpe ?? 0;
+    const srFull = mFull.sharpe ?? 0;
+    const srStress = mStress.sharpe ?? 0;
 
     let verdict: 'PASS' | 'WATCH' | 'OVERFIT' | 'COST_KILLED' = 'PASS';
     let verdictTone: 'down' | 'warn' | 'up' = 'down';
-    if (!leak.ok || pbo > 0.55 || (mIS.sharpe > 0.8 && mOOS.sharpe < -0.2)) {
+    if (!leak.ok || pbo > 0.55 || (srIS > 0.8 && srOOS < -0.2)) {
       verdict = 'OVERFIT';
       verdictTone = 'up';
-    } else if (mFull.sharpe > 0 && mStress.sharpe < 0) {
+    } else if (srFull > 0 && srStress < 0) {
       verdict = 'COST_KILLED';
       verdictTone = 'up';
-    } else if (mOOS.sharpe < 0.25 || mFull.trades < 3) {
+    } else if (srOOS < 0.25 || (mFull.trades || 0) < 3) {
       verdict = 'WATCH';
       verdictTone = 'warn';
     }
@@ -646,10 +667,10 @@ export function ArenaWorkspace({
     setIncResult({
       verdict,
       verdictTone,
-      sharpeIS: mIS.sharpe || 0,
-      sharpeOOS: mOOS.sharpe || 0,
-      sharpe2xCost: mStress.sharpe || 0,
-      maxDD: (mFull.maxDrawdown || 0) * 100,
+      sharpeIS: srIS,
+      sharpeOOS: srOOS,
+      sharpe2xCost: srStress,
+      maxDD: (mFull.maxDDPct || 0) * 100,
       trades: mFull.trades || 0,
       pbo,
       leakClean: Boolean(leak.ok),

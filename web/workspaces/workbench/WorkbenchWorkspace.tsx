@@ -348,9 +348,16 @@ export function WorkbenchWorkspace({
       const idxData = store.sectorsIndex;
 
       if (!forceLive && period === 'daily') {
-        if (!isFutures) {
-          // 1) Check bars_chunks/{code}.json
-          const chunk = await fetchStaticJson<BarChunkJson>(`./observatory/data/bars_chunks/${symbol}.json`);
+        if (!isFutures && !isFuturesCode(symbol)) {
+          // 1) Check bars_chunks/{code}.json ONLY when symbol belongs to sectors_index (zero 404s on static hosts!)
+          const hasStaticBarChunk = Boolean(
+            idxData &&
+              (idxData.sectors.some((s) => s.code === symbol) ||
+                idxData.stockPool.some((s) => s.code === symbol)),
+          );
+          const chunk = hasStaticBarChunk
+            ? await fetchStaticJson<BarChunkJson>(`./observatory/data/bars_chunks/${symbol}.json`)
+            : null;
           if (chunk?.bars && chunk.bars.length >= 5) {
             const loaded = tuplesToBars(chunk.bars);
             setBars(loaded);
@@ -880,7 +887,7 @@ export function WorkbenchWorkspace({
     const runFn = (inputBars: BarRecord[]) => {
       const sigs = strat.signals(inputBars, params);
       return new BacktestEngine(inputBars, tradeSpecInfo.spec, {
-        initialCapital: accountCapital,
+        capital: accountCapital,
         rules: rulesFor(tradeSpecInfo.spec),
       }).run(sigs);
     };

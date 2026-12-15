@@ -60,11 +60,19 @@ test('注入壳的 #app-root 带 flex 链（缺了它成交量会掉到视口外
   }
 });
 
-test('工作台入口页都指向 bootPage，且声明了 data-market', () => {
-  for (const page of ['futures.html', 'ashare.html']) {
+test('工作台入口页兼容跳转壳 (<1 KB) 与 v2 双市场路由隔离就位', () => {
+  for (const [page, expectedRoute] of [
+    ['futures.html', '/workbench/futures'],
+    ['ashare.html', '/workbench/ashare'],
+  ]) {
     const html = read(page);
-    assert.ok(html.includes('id="app-root"'), `${page} 没有 #app-root 挂载点`);
-    assert.ok(/data-market="(futures|ashare)"/.test(html), `${page} 缺 data-market`);
-    assert.ok(html.includes('bootPage.js'), `${page} 没挂 bootPage`);
+    assert.ok(Buffer.byteLength(html, 'utf8') < 1024, `${page} 兼容跳转壳必须严格 < 1 KB`);
+    assert.ok(html.includes(expectedRoute), `${page} 必须重定向至 ${expectedRoute}`);
+    assert.ok(html.includes('location.replace('), `${page} 必须通过 location.replace 无白屏继承参数跳转`);
   }
+  const wbSrc = read('web', 'workspaces', 'workbench', 'WorkbenchWorkspace.tsx');
+  assert.ok(
+    wbSrc.includes('ASHARE_SPEC') && wbSrc.includes('rulesFor') && wbSrc.includes('T+1') && wbSrc.includes('T+0'),
+    'v2 WorkbenchWorkspace 必须严格隔离 A股 T+1 与期货 T+0 账户及表单'
+  );
 });

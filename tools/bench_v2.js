@@ -897,14 +897,15 @@ function fmtKB(bytes) {
 }
 
 function printReport(snap, baseline) {
+  const leg = baseline ? baseline.payload.legacy : snap.payload.legacy;
   console.log('\n=== Candle Ledger v2.0 Performance Benchmark ===');
   console.log(`Mode: ${snap.mode} | Timestamp: ${snap.timestamp}`);
   console.log('\n[A] First-Screen Payload & Data Index');
   console.log(
-    `  Legacy monolith (genggui.html + tailwind JIT): ${fmtKB(snap.payload.legacy.firstScreenRawBytes)} raw | ${fmtKB(snap.payload.legacy.firstScreenGzipBytes)} gzip`
+    `  Legacy monolith (genggui.html + tailwind JIT): ${fmtKB(leg.firstScreenRawBytes)} raw | ${fmtKB(leg.firstScreenGzipBytes)} gzip`
   );
   console.log(
-    `  Legacy sectors_bundle.json                   : ${fmtKB(snap.payload.legacy.sectorsBundle.rawBytes)} raw | ${fmtKB(snap.payload.legacy.sectorsBundle.gzipBytes)} gzip`
+    `  Legacy sectors_bundle.json                   : ${fmtKB(leg.sectorsBundle.rawBytes)} raw | ${fmtKB(leg.sectorsBundle.gzipBytes)} gzip`
   );
   if (snap.payload.v2.dist.exists) {
     console.log(

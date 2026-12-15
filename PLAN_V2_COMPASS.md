@@ -13,8 +13,8 @@
 | **Phase 0** | 工程脚手架、数据瘦身拆包与性能基线 | `[x] 已完成` | `feat/v2-stripe-cockpit` (`1806475`) | `npm test` (454+ 绿)、`tools/bench_v2.js` 基线生成、`sectors_index.json` < 20 KB |
 | **Phase 1** | 新 `DESIGN.md`/`LAYOUT.md`、统一 SPA 外壳、56px Rail、`⌘K` 与旧链接兼容壳 | `[x] 已完成` | `feat/v2-stripe-cockpit` (`2fcfe7d`) | 首屏 JS+CSS < 45 KB gzip、5 大工作区/三栏可拖拽/红绿与夜间模式热切、旧 `.html` < 1 KB |
 | **Phase 2** | 120fps 三层 Canvas 金融图表引擎、2N 止损走廊拖拽联动、Worker 池与「② 复盘与回测」 | `[x] 已完成` | `feat/v2-stripe-cockpit` (`c19faaa`) | 十字准星 < 0.1ms/帧、5000 根缩放 < 2ms/帧、1000 次寻优提速 >= 50×、A股/期货隔离全通 |
-| **Phase 3** | 收编「① 今日中枢」「③ 行业与排雷」「④ 赛场与孵化」「⑤ 规则与精读」4 大工作区 | `[x] 已完成` | `feat/v2-stripe-cockpit` | 90 行业虚拟列表 < 1ms、UZI 可开关图层、视频精读秒搜、全站零孤岛页面 |
-| **Phase 4** | CI/CD 与 GitHub Pages 升级、全量性能验收报告、多断点视觉巡检与上线合并 | `[ ] 未开始` | — | `stage_pages_site.py` 全绿、`npm run bench` 对比达标、1440/1280/iPad/390px 截图零瑕疵 |
+| **Phase 3** | 收编「① 今日中枢」「③ 行业与排雷」「④ 赛场与孵化」「⑤ 规则与精读」4 大工作区 | `[x] 已完成` | `feat/v2-stripe-cockpit` (`543b25c`) | 90 行业虚拟列表 < 1ms、UZI 可开关图层、视频精读秒搜、全站零孤岛页面 |
+| **Phase 4** | CI/CD 与 GitHub Pages 升级、全量性能验收报告、多断点视觉巡检与上线合并 | `[x] 已完成` | `feat/v2-stripe-cockpit` (HEAD) | `stage_pages_site.py` 全绿、`npm run bench` 对比达标、1440/1280/iPad/390px 截图零瑕疵 |
 
 ---
 
@@ -257,13 +257,13 @@ trend-trading-backtest/
 - [x] **Phase 3 验收**：5 大工作区功能 100% 覆盖原有 9 个页面全部能力且零孤岛页面；更新进度表并 commit。
 
 ### Phase 4：CI/CD 升级、全量性能实测与多端视觉验收
-- [ ] 升级 `observatory/scripts/daily_update.py`（停止生成 1.47 MB 巨石 HTML 内联副本，仅专注数据流同步与轻量索引分片更新）与 `observatory/scripts/stage_pages_site.py`（改为拷贝 Vite 构建产物 `dist/` + 兼容跳转壳 + `observatory/data/`，保留 ASCII-only 与非零字节门禁）。
-- [ ] 更新 `.github/workflows/pages.yml`（接入 `npm ci && npm run build` 后执行 `stage_pages_site.py` 与更新后的 live smoke probes）与 `.github/workflows/genggui-publish.yml`；同步更新 `tests/onlinePages.test.js`、`tests/stylewiring.test.js` 与 PWA `sw-genggui.js` 缓存清单。
-- [ ] 运行全量验收门禁：
+- [x] 升级 `observatory/scripts/daily_update.py`（停止生成 1.47 MB 巨石 HTML 内联副本，仅专注数据流同步与轻量索引分片更新）与 `observatory/scripts/stage_pages_site.py`（改为拷贝 Vite 构建产物 `dist/` + 兼容跳转壳 + `observatory/data/`，保留 ASCII-only 与非零字节门禁）。
+- [x] 更新 `.github/workflows/pages.yml`（接入 `npm ci && npm run build` 后执行 `stage_pages_site.py` 与更新后的 live smoke probes）与 `.github/workflows/genggui-publish.yml`；同步更新 `tests/onlinePages.test.js`、`tests/stylewiring.test.js` 与 PWA `sw-genggui.js` 缓存清单。
+- [x] 运行全量验收门禁：
   - `npm test` 全部通过（含新增 v2 架构/性能/回归单测）；
   - `node tools/bench_v2.js --compare` 输出完整的重构前后实测对比表（体积、TTI、Canvas 帧耗时、1000 次寻优耗时、90 行业渲染耗时）；
   - 在桌面 `1440px`、`1280px`、iPad 横竖屏与手机 `390px` 下检查 5 大工作区截图及 Night Dark 模式，确认零文字截断、零横向溢出、零控制台报错。
-- [ ] 更新本罗盘进度表至全部完成并准备合并说明。
+- [x] 更新本罗盘进度表至全部完成并准备合并说明。
 
 ---
 
