@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-15T12:01:12+08:00",
+  "updatedAt": "2026-12-15T13:24:49+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-14",
   "disciplineGuard": {
@@ -19,7 +19,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-15",
-    "generatedAt": "2026-12-15T12:01:12+08:00",
+    "generatedAt": "2026-12-15T13:24:49+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -440,7 +440,19 @@
           "dataGaps": [
             "境外沙箱东财全市场横截面接口降级，龙虎榜与公告已通过上交所及公开财报交叉核验"
           ],
-          "reportUrl": ""
+          "reportUrl": "",
+          "visualCritic": {
+            "chartGrade": "A",
+            "patternTags": [
+              "20日5.0%极窄箱蓄势",
+              "日线三均线多头顺排",
+              "周线W-MA10上方高旗"
+            ],
+            "trapVisualCue": "无明显毒图瑕疵",
+            "overheadResistancePct": 2.1,
+            "volumeShape": "突破后回调缩量，箱内量能平稳(1.04x)",
+            "verdictOneLine": "20日箱宽仅5.0%且三均线多头顺排，周线站稳W-MA10高旗蓄势。"
+          }
         },
         {
           "code": "600114",
@@ -473,7 +485,19 @@
           "dataGaps": [
             "境外沙箱东财全市场横截面接口降级，龙虎榜与公告已通过上交所及公开财报交叉核验"
           ],
-          "reportUrl": ""
+          "reportUrl": "",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "20日42.3%超宽V反箱体",
+              "偏离MA20达20%追高",
+              "紧贴23元前套牢区"
+            ],
+            "trapVisualCue": "周线W-MA10仍陡峭下行，深跌V反直接顶到下行MA60与前密集成交区",
+            "overheadResistancePct": 5.6,
+            "volumeShape": "底部急拉放量1.72x，缺乏右侧窄幅换手消化",
+            "verdictOneLine": "20日箱宽42.3%且偏离MA20近20%，紧贴前套牢区不宜追高。"
+          }
         },
         {
           "code": "600737",
@@ -506,7 +530,19 @@
           "dataGaps": [
             "境外沙箱东财全市场横截面接口降级，龙虎榜与公告已通过上交所及公开财报交叉核验"
           ],
-          "reportUrl": ""
+          "reportUrl": "",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "20日18.4%过宽箱体",
+              "下行MA60压顶",
+              "缩量斜上熊旗隐患"
+            ],
+            "trapVisualCue": "近5日3次50%-67%长上影受阻于下行MA60及14元套牢区",
+            "overheadResistancePct": 2.0,
+            "volumeShape": "底部反抽量能低迷，触及MA60滞涨留影",
+            "verdictOneLine": "箱宽18.4%偏大且三次长上影受制下行MA60，防斜上反抽回落。"
+          }
         },
         {
           "code": "600221",
@@ -539,7 +575,19 @@
           "dataGaps": [
             "境外沙箱东财全市场横截面接口降级，龙虎榜与公告已通过上交所及公开财报交叉核验"
           ],
-          "reportUrl": ""
+          "reportUrl": "",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "1元低价分格失真图",
+              "近5日4次50%+长上影",
+              "周线空头下跌中继"
+            ],
+            "trapVisualCue": "近5日4根长上影且当根放量1.44x收66.7%倒锤阴线受阻下行MA60",
+            "overheadResistancePct": 2.5,
+            "volumeShape": "冲高1.22放量1.44x滞涨回落，抛压沉重",
+            "verdictOneLine": "周线空头排列且近5日4次长上影，放量冲高回落属毒图。"
+          }
         },
         {
           "code": "600108",
@@ -572,9 +620,23 @@
           "dataGaps": [
             "境外沙箱东财全市场横截面接口降级，龙虎榜与公告已通过上交所及公开财报交叉核验"
           ],
-          "reportUrl": ""
+          "reportUrl": "",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "前高6元一字断层崩跌",
+              "周线W-MA10陡峭下行",
+              "73.3%巨长上影避雷针"
+            ],
+            "trapVisualCue": "9月连板断层暴跌腰斩后空头反抽，当根73.3%长上影受阻MA60",
+            "overheadResistancePct": 7.8,
+            "volumeShape": "暴跌后低量横盘，冲高3.35遇抛压打回原形",
+            "verdictOneLine": "前轮断层腰斩且周线空头下行，当根73.3%长上影属典型毒图。"
+          }
         }
-      ]
+      ],
+      "visualCriticUpdatedAt": "2026-12-15T13:24:49+08:00",
+      "visualCriticSummary": "12-14临界B点视觉二审：601169/600511窄箱多头评A，600036评B，600737/600114宽箱评C，600108/600221评TOXIC。"
     }
   ]
 }
