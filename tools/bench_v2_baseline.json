@@ -1,0 +1,88 @@
+{
+  "version": "2.0",
+  "mode": "baseline",
+  "timestamp": "2026-12-15T07:55:05.800Z",
+  "nodeVersion": "v24.19.0",
+  "platform": "win32-x64",
+  "payload": {
+    "legacy": {
+      "gengguiHtml": {
+        "path": "genggui.html",
+        "rawBytes": 1471427,
+        "gzipBytes": 423469
+      },
+      "tailwindJit": {
+        "path": "assets/vendor/tailwindcss-3.4.17.js",
+        "rawBytes": 407279,
+        "gzipBytes": 123499
+      },
+      "sectorsBundle": {
+        "path": "observatory/data/sectors_bundle.json",
+        "rawBytes": 903861,
+        "gzipBytes": 261845
+      },
+      "firstScreenRawBytes": 1878706,
+      "firstScreenGzipBytes": 546968
+    },
+    "v2": {
+      "dist": {
+        "exists": true,
+        "htmlRawBytes": 760,
+        "htmlGzipBytes": 425,
+        "jsCssRawBytes": 14744,
+        "jsCssGzipBytes": 6482,
+        "totalFirstScreenRawBytes": 15504,
+        "totalFirstScreenGzipBytes": 6907,
+        "assets": [
+          {
+            "file": "dist/assets/index-BLg_ntbs.css",
+            "rawBytes": 2355,
+            "gzipBytes": 995
+          },
+          {
+            "file": "dist/assets/index-CI5l8SZN.js",
+            "rawBytes": 12389,
+            "gzipBytes": 5487
+          }
+        ]
+      },
+      "sectorsIndex": {
+        "path": "observatory/data/sectors_index.json",
+        "rawBytes": 18350,
+        "gzipBytes": 5347
+      }
+    }
+  },
+  "canvas": {
+    "bars": 5000,
+    "logScale": true,
+    "crosshairMsPerFrame": 1.1512,
+    "zoom5000MsPerFrame": 0.6142,
+    "drawCallsPerFrame": 15021,
+    "mathLogCallsPerFrame": 104966
+  },
+  "optimizer": {
+    "combos": 1000,
+    "bars": 1500,
+    "totalMs": 2034.32,
+    "msPerCombo": 2.0343,
+    "topSharpe": 0.7787,
+    "topFinalEquity": 112173.47,
+    "topTrades": 388,
+    "topParams": {
+      "fast": 5,
+      "slow": 35,
+      "atrLen": 14,
+      "stopAtr": 1.5,
+      "trailAtr": 2,
+      "mode": "ema",
+      "bothWays": true
+    }
+  },
+  "sectorList": {
+    "sectorsCount": 90,
+    "sector90FilterRenderMs": 0.033,
+    "rows5000FilterRenderMs": 2.5719,
+    "_sinkChecksum": 28281780
+  }
+}

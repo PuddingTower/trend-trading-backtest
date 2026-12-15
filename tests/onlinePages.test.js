@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, assert } from './harness.js';
 import { viaEastmoneyDirect, fetchBars, mightHaveLocalBackend } from '../src/data/sources.js';
+import { BacktestEngine } from '../src/core/backtestEngine.js';
 import { backendHasOcr } from '../src/watchlist/imageImport.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -170,20 +171,41 @@ test('在线契约 4：shell.html 盲复盘控件齐全且所有静态 getElemen
   assert.ok(appJs.includes('this.activeSymbolCode()'), '周期/复权/同步切换应保持当前自定义品种不跳回默认下拉项');
 });
 
-test('在线契约 5：全站 HTML 无 http:// 混合内容链接且首页演示遵循次根开盘成交', () => {
-  for (const page of ['index.html', 'futures.html', 'ashare.html', 'futures_replay_trader.html', 'trendline_algorithms.html', 'genggui.html']) {
-    const html = read(page);
+test('在线契约 5：全站 HTML 无 http:// 混合内容链接、零大包内联且撮合内核遵循次根开盘成交', () => {
+  const htmlTargets = [
+    ['web', 'index.html'],
+    ['dist', 'index.html'],
+    ['index.html'],
+    ['futures.html'],
+    ['ashare.html'],
+    ['futures_replay_trader.html'],
+    ['trendline_algorithms.html'],
+    ['genggui.html'],
+    ['uzi.html'],
+    ['incubator.html'],
+    ['observatory', 'index.html'],
+  ];
+  for (const parts of htmlTargets) {
+    const label = parts.join('/');
+    const html = read(...parts);
     const badHttp = [...html.matchAll(/(?:href|src)=["'](http:\/\/[^"']+)["']/g)].map(m => m[1]);
-    assert.eq(badHttp.length, 0, `${page} 存在不安全的 http:// 资源或外链：${badHttp.join(', ')}`);
+    assert.eq(badHttp.length, 0, `${label} 存在不安全的 http:// 资源或外链：${badHttp.join(', ')}`);
     const rootRel = [...html.matchAll(/(?:href|src)=["'](\/[^/"'][^"']*)["']/g)].map(m => m[1]);
-    assert.eq(rootRel.length, 0, `${page} 存在破坏 GitHub Pages 子路径的根相对引用：${rootRel.join(', ')}`);
+    assert.eq(rootRel.length, 0, `${label} 存在破坏 GitHub Pages 子路径的根相对引用：${rootRel.join(', ')}`);
+    assert.ok(Buffer.byteLength(html, 'utf8') < 4096, `${label} 必须保持极简 (<4 KB)，严禁内联数百 KB JSON`);
   }
-  const indexHtml = read('index.html');
-  assert.ok(indexHtml.includes('entryIdx: i + 1, entryRaw: bars[i + 1].o'),
-    'index.html 首页交互演示必须在信号次根开盘成交（i + 1），与内核零未来函数口径一致');
+  const demoBars = [
+    { date: '2026-12-01', open: 100, high: 105, low: 99, close: 104, volume: 1000 },
+    { date: '2026-12-02', open: 108, high: 112, low: 107, close: 110, volume: 1200 },
+    { date: '2026-12-03', open: 111, high: 115, low: 110, close: 114, volume: 1100 },
+  ];
+  const eng = new BacktestEngine(demoBars, { multiplier: 1, tick: 0.01, marginRate: 1, fee: { mode: 'fixed', value: 0 } });
+  const res = eng.run([{ dir: 1 }, null, null]);
+  assert.eq(res.trades[0].entryIdx, 1, '信号在 i=0 产生时必须在次根 i=1 成交');
+  assert.eq(res.trades[0].entryPrice, 108, '成交价必须等于次根开盘价 bars[i+1].open，坚守零未来函数口径');
 });
 
-test('在线契约 6：耿鬼趋势观测台 PWA 清单、iPad 主屏图标与 Service Worker 接线完整', () => {
+test('在线契约 6：耿鬼趋势观测台 PWA 清单、iPad 主屏图标与兼容跳转壳接线完整', () => {
   const rootHtml = read('genggui.html');
   const subHtml = read('observatory', 'index.html');
   const manifestRaw = read('genggui.webmanifest');
@@ -197,48 +219,35 @@ test('在线契约 6：耿鬼趋势观测台 PWA 清单、iPad 主屏图标与 S
   }
   assert.ok(fs.existsSync(path.join(root, 'sw-genggui.js')), '根目录缺少 sw-genggui.js Service Worker');
 
-  assert.ok(rootHtml.includes('href="genggui.webmanifest"'), 'genggui.html 未挂载 genggui.webmanifest');
-  assert.ok(rootHtml.includes('apple-mobile-web-app-capable" content="yes"'), 'genggui.html 缺少 iPadOS standalone meta');
-  assert.ok(rootHtml.includes('viewport-fit=cover'), 'genggui.html 缺少 iPad 全面屏安全区 viewport-fit=cover');
-  assert.ok(rootHtml.includes('href="assets/pwa/genggui-apple-touch-icon.png"'), 'genggui.html 缺少 180x180 apple-touch-icon');
-  assert.ok(rootHtml.includes('href="assets/pwa/genggui-icon-167.png"'), 'genggui.html 缺少 iPad Pro 167x167 touch-icon');
-
-  assert.ok(subHtml.includes('href="../genggui.webmanifest"'), 'observatory/index.html 未正确重写 manifest 相对路径');
-  assert.ok(subHtml.includes('href="../assets/pwa/genggui-apple-touch-icon.png"'), 'observatory/index.html 未正确重写图标相对路径');
-  assert.ok(subHtml.includes("const PWA_SW_PATH = '../sw-genggui.js';"), 'observatory/index.html 未正确重写 SW 路径');
-  assert.ok(subHtml.includes("const DATA_BASE_PATH = 'data';"), 'observatory/index.html 未正确重写 JSON 热刷新路径');
-
-  const domIds = new Set([...rootHtml.matchAll(/id="([^"]+)"/g)].map(m => m[1]));
-  const dynamicGengguiIds = new Set(['btnInlineRunSim', 'btnJumpPrevAligned']);
-  const missingIds = [];
-  for (const m of rootHtml.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)) {
-    if (!domIds.has(m[1]) && !dynamicGengguiIds.has(m[1])) missingIds.push(m[1]);
-  }
-  assert.eq(missingIds.length, 0, 'genggui.html 存在悬空 getElementById：' + missingIds.join(', '));
+  assert.ok(Buffer.byteLength(rootHtml, 'utf8') < 1024, 'genggui.html 兼容跳转壳必须 < 1 KB');
+  assert.ok(rootHtml.includes('./index.html') && rootHtml.includes('/today'), 'genggui.html 必须跳转至统一 SPA #/today');
+  assert.ok(Buffer.byteLength(subHtml, 'utf8') < 1024, 'observatory/index.html 兼容跳转壳必须 < 1 KB');
+  assert.ok(subHtml.includes('../index.html') && subHtml.includes('/today'), 'observatory/index.html 必须相对跳转至 ../index.html#/today');
 });
 
-test('在线契约 7：genggui.html 同花顺二级行业划线与个股 B/S 点工作台接线及 PWA 缓存完整', () => {
-  const genggui = read('genggui.html');
+test('在线契约 7：v2 行业与排雷工作区（90 二级行业虚拟池 + B1/B2/PRE_B/S 分片 + PWA 缓存）接线完整', () => {
+  const radarTsx = read('web', 'workspaces', 'radar', 'RadarWorkspace.tsx');
   const sw = read('sw-genggui.js');
-  for (const id of [
-    'sectionSectorsWorkbench', 'sectorFilterBar', 'sectorSearchInput', 'sectorListContainer',
-    'sectorKlineCanvas', 'sectorVerdictGrid', 'sectionStocksWorkbench', 'stockSignalFilterBar',
-    'stockSearchInput', 'stockListContainer', 'stockKlineCanvas', 'stockTradeParamsStrip'
-  ]) {
-    assert.ok(genggui.includes(`id="${id}"`), `genggui.html 缺少工作台关键节点 #${id}`);
+  const secIdx = JSON.parse(read('observatory', 'data', 'sectors_index.json'));
+
+  assert.eq(secIdx.sectors.length, 90, 'sectors_index.json 必须完整覆盖 90 二级行业');
+  assert.ok(radarTsx.includes('VirtualList') && radarTsx.includes('InteractiveKlineStage'),
+    'RadarWorkspace 必须接入 VirtualList 与三层交互式 ChartEngine');
+  assert.ok(radarTsx.includes('./observatory/data/bars_chunks/'), 'RadarWorkspace 必须按需懒加载 K 线分片');
+  for (const sig of ["'B1'", "'B2'", "'PRE_B'", "'S'"]) {
+    assert.ok(radarTsx.includes(sig), `RadarWorkspace 缺少信号类型支持 ${sig}`);
   }
-  assert.ok(genggui.includes('let SECTORS_BUNDLE ='), 'genggui.html 必须静态注入 let SECTORS_BUNDLE 支持离线与热刷新');
-  assert.ok(sw.includes('sectors_bundle.json'), 'sw-genggui.js 必须纳入 sectors_bundle.json 的预缓存与 Network-First 策略');
-  for (const sig of ['data-stk-flt="B1"', 'data-stk-flt="B2"', 'data-stk-flt="PRE_B"', 'data-stk-flt="S"']) {
-    assert.ok(genggui.includes(sig), `genggui.html 缺少个股信号过滤项 ${sig}`);
-  }
+  assert.ok(sw.includes('sectors_index.json') && sw.includes('/bars_chunks/'),
+    'sw-genggui.js 必须纳入 sectors_index.json 与 bars_chunks 分片的 Network-First 策略');
 });
 
-test('在线契约 8：根目录 index.html 中枢 PWA 清单、图标、统一 Service Worker、Gemini Task 数据槽与工作台接线完整', () => {
-  const indexHtml = read('index.html');
+test('在线契约 8：v2 SPA 入口 PWA 清单、iPad 图标、统一 Service Worker、Gemini Task 数据槽与路由监听完整', () => {
+  const webHtml = read('web', 'index.html');
+  const mainTsx = read('web', 'main.tsx');
+  const routerTs = read('web', 'router', 'router.ts');
+  const storeTs = read('web', 'store', 'cockpitStore.ts');
   const sw = read('sw-genggui.js');
-  const manifestRaw = read('manifest.webmanifest');
-  const manifest = JSON.parse(manifestRaw);
+  const manifest = JSON.parse(read('manifest.webmanifest'));
   const portalBundle = JSON.parse(read('observatory', 'data', 'portal_bundle.json'));
 
   assert.eq(manifest.id, './index.html', '根 PWA manifest id 必须为 ./index.html');
@@ -253,37 +262,22 @@ test('在线契约 8：根目录 index.html 中枢 PWA 清单、图标、统一 
     assert.ok(portalBundle[k] !== undefined, `portal_bundle.json 缺少字段 ${k}`);
   }
 
-  assert.ok(indexHtml.includes('href="manifest.webmanifest"'), 'index.html 未挂载 manifest.webmanifest');
-  assert.ok(indexHtml.includes('apple-mobile-web-app-capable" content="yes"'), 'index.html 缺少 iOS/iPadOS standalone meta');
-  assert.ok(indexHtml.includes('viewport-fit=cover'), 'index.html 缺少 viewport-fit=cover');
-  assert.ok(indexHtml.includes('href="assets/pwa/ledger-apple-touch-icon.png"'), 'index.html 缺少 180x180 apple-touch-icon');
-  assert.ok(indexHtml.includes('href="assets/pwa/ledger-icon-167.png"'), 'index.html 缺少 167x167 iPad Pro icon');
-  assert.ok(indexHtml.includes('sw-genggui.js'), 'index.html 未接线统一 Service Worker sw-genggui.js');
-  assert.ok(indexHtml.includes('let PORTAL_SNAPSHOT ='), 'index.html 必须静态注入 let PORTAL_SNAPSHOT 支持离线秒开');
-  assert.ok(indexHtml.includes('portal_snapshot.json'), 'index.html 热刷新必须优先请求轻量 portal_snapshot.json');
-  assert.ok(indexHtml.includes('hashchange'), 'index.html 必须监听 hashchange 兼容前进/后退切页');
-  assert.ok(indexHtml.includes('data-avalon-stock'), 'index.html 信号雷达需支持一键带入 Avalon 3.0 以损定仓');
+  assert.ok(webHtml.includes('manifest.webmanifest'), 'web/index.html 未挂载 manifest.webmanifest');
+  assert.ok(webHtml.includes('apple-mobile-web-app-capable" content="yes"'), 'web/index.html 缺少 iOS/iPadOS standalone meta');
+  assert.ok(webHtml.includes('viewport-fit=cover'), 'web/index.html 缺少 viewport-fit=cover');
+  assert.ok(webHtml.includes('assets/pwa/ledger-apple-touch-icon.png'), 'web/index.html 缺少 180x180 apple-touch-icon');
+  assert.ok(webHtml.includes('assets/pwa/ledger-icon-167.png'), 'web/index.html 缺少 167x167 iPad Pro icon');
+  assert.ok(mainTsx.includes('sw-genggui.js'), 'web/main.tsx 未注册统一 Service Worker sw-genggui.js');
+  assert.ok(storeTs.includes('portal_snapshot.json'), 'cockpitStore 必须加载轻量 portal_snapshot.json');
+  assert.ok(routerTs.includes('hashchange'), 'router.ts 必须监听 hashchange 兼容前进/后退切页');
 
-  assert.ok(sw.includes('portal_bundle.json'), 'sw-genggui.js 必须纳入 portal_bundle.json 的预缓存与 Network-First 策略');
-  assert.ok(sw.includes('portal_snapshot.json'), 'sw-genggui.js 必须纳入 portal_snapshot.json 的预缓存与 Network-First 策略');
+  assert.ok(sw.includes('portal_bundle.json') && sw.includes('portal_snapshot.json'),
+    'sw-genggui.js 必须纳入 portal_bundle.json 与 portal_snapshot.json 的 Network-First 策略');
   assert.ok(fs.existsSync(path.join(root, 'observatory', 'data', 'portal_snapshot.json')), '缺少 observatory/data/portal_snapshot.json');
   assert.ok(sw.includes('manifest.webmanifest'), 'sw-genggui.js 必须纳入 manifest.webmanifest');
-
-  for (const wb of ['futures.html', 'ashare.html']) {
-    const wbHtml = read(wb);
-    assert.ok(wbHtml.includes('href="manifest.webmanifest"'), `${wb} 未挂载 manifest.webmanifest`);
-    assert.ok(wbHtml.includes('apple-mobile-web-app-capable" content="yes"'), `${wb} 缺少 standalone meta`);
-  }
-
-  const domIds = new Set([...indexHtml.matchAll(/id="([^"]+)"/g)].map(m => m[1]));
-  const missingIds = [];
-  for (const m of indexHtml.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)) {
-    if (!domIds.has(m[1])) missingIds.push(m[1]);
-  }
-  assert.eq(missingIds.length, 0, 'index.html 存在悬空 getElementById：' + missingIds.join(', '));
 });
 
-test('在线契约 9：视频精读库、策略规则书、去AI化技能与双端调度带接线完整', () => {
+test('在线契约 9：视频精读库、策略规则书、去AI化技能与 Python 3.11 兼容守卫完整', () => {
   const videosRaw = read('observatory', 'data', 'videos_digest.json');
   const videos = JSON.parse(videosRaw);
   assert.ok(Array.isArray(videos.episodes) && videos.episodes.length >= 30, 'videos_digest.json 至少应包含 30 期视频精读');
@@ -292,19 +286,11 @@ test('在线契约 9：视频精读库、策略规则书、去AI化技能与双�
     assert.ok(seriesSet.has(s), `videos_digest.json 缺少系列 ${s}`);
   }
 
-  const genggui = read('genggui.html');
-  assert.ok(genggui.includes('let VIDEOS_DIGEST ='), 'genggui.html 未静态注入 let VIDEOS_DIGEST =');
-  for (const id of ['dispatchStrip', 'sectionVideoDigest', 'videoDigestList', 'videoDigestReader']) {
-    assert.ok(genggui.includes(`id="${id}"`), `genggui.html 缺少核心节点 #${id}`);
-  }
-  assert.ok(genggui.includes('策略规则书'), 'genggui.html 缺少 策略规则书 标签或标题');
-  for (const term of ['唐奇安', 'Minervini', 'EMA', '轮回化势诀', 'Avalon']) {
-    assert.ok(genggui.includes(term), `genggui.html 策略规则书缺少关键体系说明：${term}`);
-  }
-
-  const indexHtml = read('index.html');
-  assert.ok(indexHtml.includes('id="portalVideoDigestList"'), 'index.html 缺少每日视频精读容器 #portalVideoDigestList');
-  assert.ok(indexHtml.includes('策略规则书'), 'index.html 缺少 策略规则书 入口链接');
+  const libTsx = read('web', 'workspaces', 'library', 'LibraryWorkspace.tsx');
+  assert.ok(libTsx.includes('RULEBOOK_SPECS') && libTsx.includes('Avalon') && libTsx.includes('EMA'),
+    'LibraryWorkspace 必须完整收编六大体系规则书（含 Avalon / EMA / 海龟 2N / UZI 等）');
+  assert.ok(libTsx.includes('filteredEpisodes') && libTsx.includes('reading-prose'),
+    'LibraryWorkspace 必须提供 37 期视频精读全文秒搜与 <=62ch 阅读排版');
 
   const portalSnap = JSON.parse(read('observatory', 'data', 'portal_snapshot.json'));
   assert.ok(portalSnap.videoDigests && portalSnap.videoDigests.totalCount >= 30, 'portal_snapshot.json 缺少 videoDigests 或期数不足');
@@ -331,20 +317,21 @@ test('在线契约 9：视频精读库、策略规则书、去AI化技能与双�
   }
 });
 
-test('在线契约 10：全站零外链 Tailwind CDN 阻塞、SW 防 0 字节缓存投毒、工作日每小时调度与干净打包脚本就位', () => {
-  const genggui = read('genggui.html');
-  const sub = read('observatory', 'index.html');
+test('在线契约 10：彻底根除 407 KB Tailwind Play JIT、SW 防 0 字节缓存投毒、每小时调度与 v2 干净打包就位', () => {
+  const webHtml = read('web', 'index.html');
+  const distHtml = read('dist', 'index.html');
   const sw = read('sw-genggui.js');
   const wf = read('.github', 'workflows', 'genggui-publish.yml');
   const pagesWf = read('.github', 'workflows', 'pages.yml');
 
-  assert.ok(!genggui.includes('cdn.tailwindcss.com'), 'genggui.html 不得依赖容易超时的外链 cdn.tailwindcss.com');
-  assert.ok(!sub.includes('cdn.tailwindcss.com'), 'observatory/index.html 不得依赖外链 cdn.tailwindcss.com');
-  assert.ok(genggui.includes('src="assets/vendor/tailwindcss-3.4.17.js"'), 'genggui.html 应使用本地 Tailwind 运行时');
-  assert.ok(sub.includes('src="../assets/vendor/tailwindcss-3.4.17.js"'), 'observatory/index.html 应使用 ../assets/vendor/tailwindcss-3.4.17.js');
-  assert.ok(fs.existsSync(path.join(root, 'assets', 'vendor', 'tailwindcss-3.4.17.js')), '缺少本地 Tailwind 运行时文件');
+  assert.ok(!webHtml.includes('tailwindcss') && !distHtml.includes('tailwindcss'),
+    'v2 SPA HTML 严禁引入外链或本地运行时 Tailwind Play JIT');
+  assert.ok(!sw.includes('tailwindcss-3.4.17.js'), 'sw-genggui.js 必须移除废弃的 407 KB Tailwind JIT 预缓存');
+  assert.ok(!fs.existsSync(path.join(root, 'assets', 'vendor', 'tailwindcss-3.4.17.js')),
+    '仓库必须彻底删除 407 KB assets/vendor/tailwindcss-3.4.17.js');
   assert.ok(sw.includes('isValidNonEmptyResponse'), 'sw-genggui.js 必须具备 0 字节响应拦截，防止空响应污染本地缓存');
   assert.ok(fs.existsSync(path.join(root, 'observatory', 'scripts', 'stage_pages_site.py')), '缺少 Pages 干净打包与验活脚本');
   assert.ok(wf.includes("cron: '8 * * * 1-5'"), 'genggui-publish.yml 必须配置工作日每小时自动更新 cron');
-  assert.ok(pagesWf.includes('stage_pages_site.py --out _site'), 'pages.yml 必须走干净 ASCII _site 目录部署');
+  assert.ok(pagesWf.includes('npm run build') && pagesWf.includes('stage_pages_site.py --out _site'),
+    'pages.yml 必须先执行 npm run build 再走干净 ASCII _site 目录部署');
 });

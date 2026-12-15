@@ -23,3 +23,9 @@ tools/backtest_result.json
 
 # Impeccable 设计流程产物（评审截图 / 测试台 / 中间文件），不入库
 .impeccable/
+
+# v2 Vite + TypeScript build & staging artifacts
+node_modules/
+dist/
+_site/
+tools/bench_v2_latest.json

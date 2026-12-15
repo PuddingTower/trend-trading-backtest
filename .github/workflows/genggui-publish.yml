@@ -67,7 +67,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
+          cache: 'npm'
 
       - name: Decode & route trigger (dispatch / cron / manual)
         id: decode
@@ -186,9 +187,11 @@ jobs:
             python observatory/scripts/daily_update.py --sync-arena --arena-mode "$AMODE" --build
           fi
 
-      - name: Run zero-lookahead causality gate & full JS regression suite
+      - name: Build v2.0 SPA & run zero-lookahead causality + full JS regression suite
         if: steps.decode.outputs.should_run == 'true'
         run: |
+          npm ci
+          npm run build
           python observatory/scripts/arena_engine.py --verify-causality
           out=$(node tests/run.js 2>&1)
           echo "$out" | tail -n 20
@@ -208,6 +211,8 @@ jobs:
               'observatory/data/market_bundle.json',
               'observatory/data/reviews_bundle.json',
               'observatory/data/sectors_bundle.json',
+              'observatory/data/sectors_index.json',
+              'observatory/data/bars_chunks',
               'observatory/data/arena_bundle.json',
               'observatory/data/arena_state.json',
               'observatory/data/arena_etf_bars.json',
@@ -238,6 +243,8 @@ jobs:
             observatory/data/market_bundle.json \
             observatory/data/reviews_bundle.json \
             observatory/data/sectors_bundle.json \
+            observatory/data/sectors_index.json \
+            observatory/data/bars_chunks \
             observatory/data/arena_bundle.json \
             observatory/data/arena_state.json \
             observatory/data/arena_etf_bars.json \
@@ -300,18 +307,18 @@ jobs:
 
           base = (os.environ.get('PAGE_URL') or 'https://puddingtower.github.io/trend-trading-backtest/').rstrip('/') + '/'
           probes = [
-              ('', 10000),
-              ('index.html', 10000),
-              ('genggui.html', 50000),
-              ('observatory/', 50000),
-              ('uzi.html', 10000),
-              ('incubator.html', 8000),
-              ('futures.html', 500),
-              ('ashare.html', 500),
+              ('', 300),
+              ('index.html', 300),
+              ('genggui.html', 200),
+              ('observatory/', 200),
+              ('uzi.html', 200),
+              ('incubator.html', 200),
+              ('futures.html', 200),
+              ('ashare.html', 200),
               ('sw-genggui.js', 1000),
-              ('src/app/bootPage.js', 500),
-              ('assets/vendor/tailwindcss-3.4.17.js', 50000),
+              ('manifest.webmanifest', 300),
               ('observatory/data/portal_snapshot.json', 1000),
+              ('observatory/data/sectors_index.json', 1000),
           ]
           encodings = ['gzip, deflate', 'identity']
           time.sleep(5)

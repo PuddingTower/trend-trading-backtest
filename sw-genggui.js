@@ -1,36 +1,35 @@
 /**
- * 烛台簿 & 耿鬼趋势观测台 · 统一 PWA Service Worker (sw-genggui.js)
+ * 烛台簿 · Candle Ledger v2.0 统一 PWA Service Worker (sw-genggui.js)
  *
- * 缓存策略（适配工作日每小时自动更新行情/90行业分析 + 15:15 收盘 / 22:00 晚间复盘）：
- *   1. HTML、/src/ 工作台模块与行情/复盘/中枢 JSON
+ * 缓存策略（适配工作日每小时自动更新行情/90行业分析 + 15:35 收盘 / 晚间复盘）：
+ *   1. SPA HTML、兼容跳转壳与行情/行业分片/复盘/赛场 JSON
  *      (index.html / genggui.html / observatory/ / futures.html / ashare.html / uzi.html /
- *       portal_snapshot.json / portal_bundle.json / market_bundle.json / sectors_bundle.json /
- *       reviews_bundle.json / arena_bundle.json / videos_digest.json / uzi_overlay.json)：
+ *       portal_snapshot.json / portal_bundle.json / sectors_index.json / bars_chunks/*.json /
+ *       market_bundle.json / sectors_bundle.json / reviews_bundle.json / arena_bundle.json /
+ *       videos_digest.json / uzi_overlay.json / weekly_audit.json / strategy_incubator.json)：
  *      采用 Network-First（5s 超时回退缓存），并强制执行非空响应体校验（严禁返回或缓存 GitHub Pages 偶发 0 字节响应）。
- *   2. 静态图标、PWA 清单、theme.css 与本地 Tailwind 脚本：采用 Stale-While-Revalidate，零第三方 CDN 依赖。
+ *   2. Vite 哈希静态包 (/assets/*)、图标与 PWA 清单：采用 Stale-While-Revalidate，零第三方 CDN、零运行时 Tailwind JIT。
  *   3. 严格边界隔离：绝不拦截任何 /api/* 本地代理请求，绝不拦截东财/腾讯/新浪第三方行情接口。
  */
-const CACHE_NAME = 'genggui-pwa-v10';
+const CACHE_NAME = 'genggui-pwa-v20';
 
-// 安装期仅预缓存轻量核心文件，避免弱网/代理下一次性并发拉取数 MB 大包触发连接重置；
-// genggui.html / sectors_bundle.json / videos_digest.json 等大包在访问时走运行时按需缓存。
 const PRECACHE_URLS = [
   './',
   './index.html',
+  './genggui.html',
   './uzi.html',
   './incubator.html',
-  './manifest.webmanifest',
-  './genggui.webmanifest',
   './futures.html',
   './ashare.html',
+  './manifest.webmanifest',
+  './genggui.webmanifest',
   './assets/favicon.svg',
-  './assets/theme.css',
-  './assets/vendor/tailwindcss-3.4.17.js',
   './assets/pwa/ledger-apple-touch-icon.png',
   './assets/pwa/ledger-icon-192.png',
   './assets/pwa/genggui-apple-touch-icon.png',
   './assets/pwa/genggui-icon-192.png',
-  './observatory/data/portal_snapshot.json'
+  './observatory/data/portal_snapshot.json',
+  './observatory/data/sectors_index.json'
 ];
 
 async function isValidNonEmptyResponse(res) {
@@ -65,7 +64,6 @@ async function getValidCached(cache, cacheKey) {
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    // 分批小并发预缓存，降低弱网/代理下 SSL EOF 概率
     const batchSize = 4;
     for (let i = 0; i < PRECACHE_URLS.length; i += batchSize) {
       const slice = PRECACHE_URLS.slice(i, i + batchSize);
@@ -114,13 +112,14 @@ function isObservatoryAsset(url) {
     p.endsWith('/genggui.html') ||
     p.endsWith('/genggui.webmanifest') ||
     p.endsWith('/futures.html') ||
+    p.endsWith('/futures_replay_trader.html') ||
     p.endsWith('/ashare.html') ||
     p.endsWith('/uzi.html') ||
+    p.endsWith('/incubator.html') ||
     p.endsWith('/trendline_algorithms.html') ||
     p.endsWith('/observatory') ||
     p.includes('/observatory/') ||
     p.includes('/assets/') ||
-    p.includes('/src/') ||
     p.includes('/examples/')
   );
 }
@@ -133,6 +132,8 @@ function isDynamicDataOrHtml(url, request) {
     p.endsWith('.html') ||
     p.endsWith('/observatory') ||
     p.endsWith('/trend-trading-backtest') ||
+    p.includes('/bars_chunks/') ||
+    p.endsWith('sectors_index.json') ||
     p.endsWith('portal_bundle.json') ||
     p.endsWith('portal_snapshot.json') ||
     p.endsWith('uzi_overlay.json') ||
@@ -141,14 +142,14 @@ function isDynamicDataOrHtml(url, request) {
     p.endsWith('reviews_bundle.json') ||
     p.endsWith('sectors_bundle.json') ||
     p.endsWith('arena_bundle.json') ||
-    p.includes('/src/')
+    p.endsWith('weekly_audit.json') ||
+    p.endsWith('strategy_incubator.json')
   );
 }
 
 async function fetchNonEmptyWithRetry(request) {
   const first = await fetch(new Request(request, { cache: 'no-store' }));
   if (await isValidNonEmptyResponse(first)) return first;
-  // 遇到偶发 0 字节响应时，追加时间戳做一次防缓存重试
   const retryUrl = new URL(request.url);
   retryUrl.searchParams.set('_sw_retry', String(Date.now()));
   const second = await fetch(retryUrl.href, { cache: 'reload' });
@@ -180,7 +181,7 @@ async function networkFirstWithTimeout(request, cacheKey, timeoutMs) {
     } catch (_) {
       return new Response(
         request.mode === 'navigate'
-          ? '<!DOCTYPE html><meta charset="utf-8"><title>网络暂时不可达</title><body style="font-family:system-ui;padding:32px;background:#101215;color:#f0eee9;"><h2>页面加载超时或网络异常</h2><p>请点击下方按钮重试加载，若持续异常可检查网络或代理设置。</p><button onclick="location.reload()" style="padding:10px 18px;font-size:15px;cursor:pointer;">重新加载</button></body>'
+          ? '<!DOCTYPE html><meta charset="utf-8"><title>网络暂时不可达</title><body style="font-family:system-ui;padding:32px;background:#F8F9FB;color:#141416;"><h2>页面加载超时或网络异常</h2><p>请点击下方按钮重试加载，若持续异常可检查网络或代理设置。</p><button onclick="location.reload()" style="padding:10px 18px;font-size:15px;cursor:pointer;background:#635BFF;color:#fff;border:0;border-radius:6px;">重新加载</button></body>'
           : '',
         {
           status: 503,

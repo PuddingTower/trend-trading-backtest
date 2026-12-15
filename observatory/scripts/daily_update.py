@@ -1122,13 +1122,78 @@ def build_portal_snapshot(
     }
 
 
+V2_LEGACY_REDIRECT_SPECS = [
+    ("genggui.html", "耿鬼观测台 · 烛台簿", "./index.html", "/today", True),
+    ("observatory/index.html", "观测台 · 烛台簿", "../index.html", "/today", True),
+    ("uzi.html", "UZI排雷 · 烛台簿", "./index.html", "/radar?layer=uzi", False),
+    ("incubator.html", "赛场孵化 · 烛台簿", "./index.html", "/arena?tab=incubator", False),
+    ("ashare.html", "A股工作台 · 烛台簿", "./index.html", "/workbench/ashare", False),
+    ("futures.html", "期货工作台 · 烛台簿", "./index.html", "/workbench/futures", False),
+    ("futures_replay_trader.html", "期货复盘 · 烛台簿", "./index.html", "/workbench/futures", False),
+    ("trendline_algorithms.html", "趋势线算法 · 烛台簿", "./index.html", "/library?tab=algorithms", False),
+]
+
+
+def _render_v2_redirect_html(title: str, target_base: str, default_route: str, with_genggui_map: bool) -> str:
+    hash_map_json = (
+        '{"#sectors":"/radar","#uzi":"/radar?layer=uzi","#arena":"/arena","#skills":"/library?tab=rules","#videos":"/library?tab=videos"}'
+        if with_genggui_map
+        else "{}"
+    )
+    fallback_href = f"{target_base}#{default_route}"
+    html = (
+        '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">'
+        f'<meta http-equiv="refresh" content="0;url={fallback_href}">'
+        f"<title>{title}</title>"
+        f"<script>(function(){{var m={hash_map_json};var h=location.hash||'';"
+        f"var r=m[h]||(h.indexOf('#/')===0?h.slice(1):'{default_route}');"
+        "var q=location.search?location.search.slice(1):'';"
+        "if(q)r+=(r.indexOf('?')>=0?'&':'?')+q;"
+        f"location.replace('{target_base}#'+r);}})();</script></head>"
+        f'<body><a href="{fallback_href}">进入烛台簿 v2.0</a></body></html>'
+    )
+    raw_len = len(html.encode("utf-8"))
+    assert raw_len < 1024, f"Redirect shell exceeds 1 KB: {raw_len} bytes"
+    return html
+
+
+def _write_v2_redirect_shells():
+    """写出 < 1 KB 的向下兼容跳转壳与根启动壳，彻底停止生成 1.47 MB 内联 JSON 巨石 HTML。"""
+    for rel_path, title, target_base, default_route, with_map in V2_LEGACY_REDIRECT_SPECS:
+        out_p = REPO_ROOT / rel_path
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(
+            _render_v2_redirect_html(title, target_base, default_route, with_map),
+            encoding="utf-8",
+            newline="\n",
+        )
+
+    root_launcher = (
+        '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">'
+        '<meta name="apple-mobile-web-app-capable" content="yes">'
+        '<title>烛台簿 · Candle Ledger v2.0</title>'
+        '<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">'
+        '<link rel="manifest" href="./manifest.webmanifest">'
+        '<link rel="apple-touch-icon" sizes="180x180" href="./assets/pwa/ledger-apple-touch-icon.png">'
+        '<link rel="apple-touch-icon" sizes="167x167" href="./assets/pwa/ledger-icon-167.png">'
+        '<script>location.replace("./dist/index.html"+(location.search||"")+(location.hash||"#/today"));</script>'
+        '</head><body><a href="./dist/index.html#/today">进入烛台簿 v2.0</a></body></html>'
+    )
+    assert len(root_launcher.encode("utf-8")) < 1024
+    OUT_INDEX_HTML.write_text(root_launcher, encoding="utf-8", newline="\n")
+
+
 def build_pages():
-    """将各数据束编译注入 genggui.html、observatory/index.html 与根目录 index.html。"""
-    shell = SHELL_HTML.read_text(encoding="utf-8")
+    """v2.0 数据流构建器：同步轻量分片索引、UZI/审计/孵化元数据与 portal_snapshot.json，并保持 < 1 KB 兼容跳转壳。"""
     market_raw = MARKET_JSON.read_text(encoding="utf-8").strip()
     reviews_raw = REVIEWS_JSON.read_text(encoding="utf-8").strip()
     if SECTORS_JSON.exists():
         sectors_raw = SECTORS_JSON.read_text(encoding="utf-8").strip()
+        try:
+            _load_sectors_scanner().export_sectors_sharded_assets(json.loads(sectors_raw), SECTORS_JSON.parent)
+        except Exception as exc:
+            print(f"[build] WARN export sectors shards skipped: {exc}", file=sys.stderr)
     else:
         sectors_raw = json.dumps(
             {"tradeDate": "", "sectors": [], "sectorBars": {}, "stockPool": [], "stockBars": {}, "summary": {}},
@@ -1154,31 +1219,6 @@ def build_pages():
     _assert_no_secrets(portal_raw, "portal_bundle.json")
     _assert_no_secrets(videos_raw, "videos_digest.json")
 
-    assert "/*__MARKET_BUNDLE_SLOT__*/" in shell, "Missing MARKET_BUNDLE_SLOT in app_shell.html"
-    assert "/*__REVIEWS_BUNDLE_SLOT__*/" in shell, "Missing REVIEWS_BUNDLE_SLOT in app_shell.html"
-    assert "/*__SECTORS_BUNDLE_SLOT__*/" in shell, "Missing SECTORS_BUNDLE_SLOT in app_shell.html"
-    assert "/*__ARENA_BUNDLE_SLOT__*/" in shell, "Missing ARENA_BUNDLE_SLOT in app_shell.html"
-    assert "/*__VIDEOS_DIGEST_SLOT__*/" in shell, "Missing VIDEOS_DIGEST_SLOT in app_shell.html"
-
-    html_root = shell.replace("/*__MARKET_BUNDLE_SLOT__*/", f"    let MARKET_BUNDLE = {market_raw};")
-    html_root = html_root.replace("/*__REVIEWS_BUNDLE_SLOT__*/", f"    let REVIEWS_BUNDLE = {reviews_raw};")
-    html_root = html_root.replace("/*__SECTORS_BUNDLE_SLOT__*/", f"    let SECTORS_BUNDLE = {sectors_raw};")
-    html_root = html_root.replace("/*__ARENA_BUNDLE_SLOT__*/", f"    let ARENA_BUNDLE = {arena_raw};")
-    videos_safe = videos_raw.replace("</", "<\\/")
-    html_root = html_root.replace("/*__VIDEOS_DIGEST_SLOT__*/", f"    let VIDEOS_DIGEST = {videos_safe};")
-    OUT_ROOT_HTML.write_text(html_root, encoding="utf-8", newline="\n")
-
-    html_sub = html_root.replace('href="assets/favicon.svg"', 'href="../assets/favicon.svg"')
-    html_sub = html_sub.replace('href="assets/pwa/', 'href="../assets/pwa/')
-    html_sub = html_sub.replace('src="assets/vendor/tailwindcss-3.4.17.js"', 'src="../assets/vendor/tailwindcss-3.4.17.js"')
-    html_sub = html_sub.replace('href="genggui.webmanifest"', 'href="../genggui.webmanifest"')
-    html_sub = html_sub.replace("const PWA_SW_PATH = 'sw-genggui.js';", "const PWA_SW_PATH = '../sw-genggui.js';")
-    html_sub = html_sub.replace("const PWA_SW_SCOPE = './';", "const PWA_SW_SCOPE = '../';")
-    html_sub = html_sub.replace("const DATA_BASE_PATH = 'observatory/data';", "const DATA_BASE_PATH = 'data';")
-    html_sub = html_sub.replace('href="index.html"', 'href="../index.html"')
-    OUT_SUB_HTML.write_text(html_sub, encoding="utf-8", newline="\n")
-    print(f"[build] Built {OUT_ROOT_HTML} ({OUT_ROOT_HTML.stat().st_size} bytes) and {OUT_SUB_HTML}")
-
     uzi_doc = {}
     uzi_shadow = {}
     uzi_meta = {}
@@ -1193,26 +1233,10 @@ def build_pages():
     except Exception as exc:
         print(f"[build] WARN sync UZI overlay skipped: {exc}", file=sys.stderr)
 
-    if UZI_SHELL_HTML.exists():
-        ushell = UZI_SHELL_HTML.read_text(encoding="utf-8")
-        assert "/*__UZI_OVERLAY_SLOT__*/" in ushell, "Missing UZI_OVERLAY_SLOT in uzi_shell.html"
-        assert "/*__UZI_SHADOW_SLOT__*/" in ushell, "Missing UZI_SHADOW_SLOT in uzi_shell.html"
-        uzi_compact = json.dumps(uzi_doc, ensure_ascii=False, separators=(",", ":"))
-        shadow_compact = json.dumps(uzi_shadow, ensure_ascii=False, separators=(",", ":"))
-        _assert_no_secrets(uzi_compact, "uzi_overlay.json")
-        _assert_no_secrets(shadow_compact, "uzi_shadow_log.csv")
-        uzi_safe = uzi_compact.replace("</", "<\\/")
-        shadow_safe = shadow_compact.replace("</", "<\\/")
-        uzi_html = ushell.replace(
-            "/*__UZI_OVERLAY_SLOT__*/",
-            f"      let UZI_OVERLAY = {uzi_safe};",
-        )
-        uzi_html = uzi_html.replace(
-            "/*__UZI_SHADOW_SLOT__*/",
-            f"      let UZI_SHADOW = {shadow_safe};",
-        )
-        OUT_UZI_HTML.write_text(uzi_html, encoding="utf-8", newline="\n")
-        print(f"[build] Built {OUT_UZI_HTML} ({OUT_UZI_HTML.stat().st_size} bytes)")
+    uzi_compact = json.dumps(uzi_doc, ensure_ascii=False, separators=(",", ":"))
+    shadow_compact = json.dumps(uzi_shadow, ensure_ascii=False, separators=(",", ":"))
+    _assert_no_secrets(uzi_compact, "uzi_overlay.json")
+    _assert_no_secrets(shadow_compact, "uzi_shadow_log.csv")
 
     weekly_audit_doc = {}
     weekly_audit_meta = {}
@@ -1235,48 +1259,25 @@ def build_pages():
     except Exception as exc:
         print(f"[build] WARN sync strategy_incubator skipped: {exc}", file=sys.stderr)
 
-    if INCUBATOR_SHELL_HTML.exists():
-        ishell = INCUBATOR_SHELL_HTML.read_text(encoding="utf-8")
-        assert "/*__WEEKLY_AUDIT_SLOT__*/" in ishell, "Missing WEEKLY_AUDIT_SLOT in incubator_shell.html"
-        assert "/*__STRATEGY_INCUBATOR_SLOT__*/" in ishell, "Missing STRATEGY_INCUBATOR_SLOT in incubator_shell.html"
-        wa_compact = json.dumps(weekly_audit_doc, ensure_ascii=False, separators=(",", ":"))
-        inc_compact = json.dumps(incubator_doc, ensure_ascii=False, separators=(",", ":"))
-        _assert_no_secrets(wa_compact, "weekly_audit.json")
-        _assert_no_secrets(inc_compact, "strategy_incubator.json")
-        wa_safe = wa_compact.replace("</", "<\\/")
-        inc_safe = inc_compact.replace("</", "<\\/")
-        inc_html = ishell.replace(
-            "/*__WEEKLY_AUDIT_SLOT__*/",
-            f"      let WEEKLY_AUDIT = {wa_safe};",
-        )
-        inc_html = inc_html.replace(
-            "/*__STRATEGY_INCUBATOR_SLOT__*/",
-            f"      let STRATEGY_INCUBATOR = {inc_safe};",
-        )
-        OUT_INCUBATOR_HTML.write_text(inc_html, encoding="utf-8", newline="\n")
-        print(f"[build] Built {OUT_INCUBATOR_HTML} ({OUT_INCUBATOR_HTML.stat().st_size} bytes)")
+    snap_obj = build_portal_snapshot(
+        json.loads(market_raw),
+        json.loads(reviews_raw),
+        json.loads(sectors_raw),
+        json.loads(arena_raw),
+        json.loads(portal_raw),
+        json.loads(videos_raw),
+        uzi_meta=uzi_meta,
+        weekly_audit_meta=weekly_audit_meta,
+        incubator_meta=incubator_meta,
+    )
+    snap_compact = json.dumps(snap_obj, ensure_ascii=False, separators=(",", ":"))
+    _assert_no_secrets(snap_compact, "portal_snapshot")
+    PORTAL_SNAPSHOT_JSON.write_text(snap_compact, encoding="utf-8", newline="\n")
 
-    if PORTAL_SHELL_HTML.exists():
-        pshell = PORTAL_SHELL_HTML.read_text(encoding="utf-8")
-        assert "/*__PORTAL_SNAPSHOT_SLOT__*/" in pshell, "Missing PORTAL_SNAPSHOT_SLOT in portal_shell.html"
-        snap_obj = build_portal_snapshot(
-            json.loads(market_raw),
-            json.loads(reviews_raw),
-            json.loads(sectors_raw),
-            json.loads(arena_raw),
-            json.loads(portal_raw),
-            json.loads(videos_raw),
-            uzi_meta=uzi_meta,
-            weekly_audit_meta=weekly_audit_meta,
-            incubator_meta=incubator_meta,
-        )
-        snap_compact = json.dumps(snap_obj, ensure_ascii=False, separators=(",", ":"))
-        _assert_no_secrets(snap_compact, "portal_snapshot")
-        PORTAL_SNAPSHOT_JSON.write_text(snap_compact, encoding="utf-8", newline="\n")
-        snap_raw = snap_compact.replace("</", "<\\/")
-        portal_html = pshell.replace("/*__PORTAL_SNAPSHOT_SLOT__*/", f"    let PORTAL_SNAPSHOT = {snap_raw};")
-        OUT_INDEX_HTML.write_text(portal_html, encoding="utf-8", newline="\n")
-        print(f"[build] Built {OUT_INDEX_HTML} ({OUT_INDEX_HTML.stat().st_size} bytes) & {PORTAL_SNAPSHOT_JSON} ({PORTAL_SNAPSHOT_JSON.stat().st_size} bytes)")
+    _write_v2_redirect_shells()
+    snap_bytes = PORTAL_SNAPSHOT_JSON.stat().st_size
+    genggui_bytes = OUT_ROOT_HTML.stat().st_size
+    print(f"[build] Synced portal_snapshot.json ({snap_bytes} bytes) & v2 <1KB redirect shells (genggui.html={genggui_bytes} bytes)")
 
 
 def main():

@@ -28,6 +28,8 @@ const round2 = (v) => Math.round(v * 100) / 100;
 const isLeveragedSpec = (spec) => (spec?.marginRate ?? 0.1) < 1 - 1e-9;
 /** 带钟点的 bar 才是分钟级：只有它能在日内按成交量估当日结算价。 */
 const hasClock = (date) => /\d{2}:\d{2}/.test(String(date));
+/** 同一组不可变 bars 在百组参数寻优时无需重复构建千次日历与正则解析。 */
+const SETTLEMENT_CALENDAR_CACHE = new WeakMap();
 
 export class BacktestEngine {
   /**
@@ -115,6 +117,14 @@ export class BacktestEngine {
     this.maintenanceRatio = opts.maintenanceRatio ?? this.settlement?.maintenanceRatio ?? 0.75;
     /** ATR 移动止损的周期：策略给的 trailAtr 是倍数，倍数要乘在当日 ATR 上才是止损位。 */
     this.atrLen = opts.atrLen ?? 14;
+    this.fastMode = Boolean(opts.fastMode);
+    this._skipAtrTrailScan = opts.hasTrailAtr === false;
+    this._sharedEqVals = opts.sharedEquityBuffer instanceof Float64Array ? opts.sharedEquityBuffer : null;
+    const tickVal = this.spec.tick || 1;
+    const tickStr = String(tickVal);
+    const dotIdx = tickStr.indexOf('.');
+    this._slipDec = dotIdx >= 0 ? tickStr.length - dotIdx - 1 : 0;
+    this._slipScale = this._slipDec > 0 ? Math.pow(10, this._slipDec) : 1;
     this.marginNotices = [];
     this.forcedLiquidations = [];
     this.liquidationNotices = [];
@@ -122,10 +132,51 @@ export class BacktestEngine {
     this._settleSource = null;
     this._settledReal = 0;
     this._settledProxy = 0;
+    this._mtmScratch = { cash: 0, equity: 0, segPnl: 0, notice: null, liquidate: false, settle: 0 };
+    this._fastTrades = 0;
+    this._fastWins = 0;
+    this._fastLosses = 0;
+    this._fastGrossWin = 0;
+    this._fastGrossLoss = 0;
+    this._fastTotalFees = 0;
+    this._fastStopSlot = { kind: ORDER_KIND.STOP, price: 0, qtyLots: 0, label: '止损' };
+    this._fastTargetSlot = { kind: ORDER_KIND.TARGET, price: 0, qtyLots: 0, label: '止盈' };
+    this._fastOrders1 = [this._fastStopSlot];
+    this._fastOrders2 = [this._fastStopSlot, this._fastTargetSlot];
+    this._fastOrders0 = [];
+    this._fastPosSlot = {
+      dir: 0, lots: 0, entryPrice: 0, entryIdx: 0, entryDate: '',
+      margin: 0, feePaid: 0, stop: null, target: null,
+      trail: null, reason: 'signal', openBarIdx: 0,
+      orders: this._fastOrders0,
+      trailPrice: null, trailCfg: null, stopOrder: null, hasAdd: false,
+      lastSettle: 0, riskPerUnit: null, beDone: false, addCount: 0,
+      _noticeDay: null, _liqTriggered: false, _liqTriggerPrice: null, _liqTriggerIdx: null, _blockedDay: null, settledIdx: -1
+    };
     this.trades = [];
     this.rejects = [];
     this.equityCurve = [];
+    this.equityValues = null;
     this.rejected = { margin: 0, noLiquidity: 0, shortDisabled: 0, boardLockClose: 0, suspendedClose: 0 };
+  }
+
+  resetFast() {
+    this._pendingTimeStop = -1;
+    this._pendingLiquidation = -1;
+    this._settledReal = 0;
+    this._settledProxy = 0;
+    this._endCash = undefined;
+    this._fastTrades = 0;
+    this._fastWins = 0;
+    this._fastLosses = 0;
+    this._fastGrossWin = 0;
+    this._fastGrossLoss = 0;
+    this._fastTotalFees = 0;
+    if (this.trades.length) this.trades.length = 0;
+    if (this.marginNotices.length) this.marginNotices.length = 0;
+    if (this.forcedLiquidations.length) this.forcedLiquidations.length = 0;
+    if (this.liquidationNotices.length) this.liquidationNotices.length = 0;
+    if (this.rejects.length) this.rejects.length = 0;
   }
 
   _fee(price, lots, { closeToday = false, side = 'buy', sell = false } = {}) {
@@ -141,8 +192,8 @@ export class BacktestEngine {
     const t = this.spec.tick || 1;
     const steps = this.slippageTicks * t;
     const p = dir === 'buy' ? price + steps : price - steps;
-    const dec = String(t).includes('.') ? (String(t).split('.')[1] || '').length : 0;
-    return Number(p.toFixed(dec));
+    if (this._slipDec === 0) return p >= 0 ? Math.round(p) : Number(p.toFixed(0));
+    return Math.round((p + Math.sign(p) * 1e-12) * this._slipScale) / this._slipScale;
   }
 
   /**
@@ -194,11 +245,16 @@ export class BacktestEngine {
      * trailCfg.atr 那条分支永远进不去，六个策略暴露的 trailAtr 参数全是摆设。
      * 取值一律用 i-1：本根的 ATR 含本根高低，用它给本根的止损定价就是偷看本根行情。
      */
-    const needsAtrTrail = signals.some(s => s && Number(s.trailAtr) > 0);
-    const atrSeries = needsAtrTrail ? atr(bars, this.atrLen) : null;
+    this._prepareSettlementCalendar(bars);
+    const needsAtrTrail = this._skipAtrTrailScan ? false : signals.some(s => s && Number(s.trailAtr) > 0);
+    const atrSeries = needsAtrTrail ? this._getCachedAtr(bars, this.atrLen) : null;
     // 冲击模型需要逐根的"截至前一根"日波动率，一次性预算而不是每次成交现算
     this._volSeries = this.impact ? dailyVolSeries(bars, this.impact.volLookback) : null;
-    this._prepareSettlementCalendar(bars);
+    const fastMode = this.fastMode;
+    const eqVals = fastMode
+      ? (this._sharedEqVals && this._sharedEqVals.length === bars.length ? this._sharedEqVals : new Float64Array(bars.length))
+      : null;
+    if (eqVals) this.equityValues = eqVals;
 
     let cash = this.capital0;
     let pos = null;       // {dir, lots, entryPrice, entryIdx, entryDate, margin, feePaid, stop, target, trail, reason, orders}
@@ -308,17 +364,81 @@ export class BacktestEngine {
                 if (lots > 0) this.rejected.margin++;          // 资金不足就不开仓，而不是强行开进去
               } else {
                 cash -= (margin + fee);
-                pos = {
-                  dir: wantDir, lots, entryPrice: px, entryIdx: i, entryDate: bar.date,
-                  margin, feePaid: fee, stop: sig.stop ?? null, target: sig.target ?? null,
-                  trail: sig.trail ?? null, reason: sig.reason || 'signal', openBarIdx: i,
-                  orders: this._buildOrders(sig, wantDir, px, lots),
-                  lastSettle: px,
-                  // 初始风险（每单位价格距离）：保本止损的"1R"就是它。没挂止损就没有 R，不猜。
-                  riskPerUnit: (sig.stop !== null && sig.stop !== undefined) ? Math.abs(px - sig.stop) : null,
-                  beDone: false,
-                  addCount: 0
-                };
+                if (fastMode && !this.pyramid && !(Array.isArray(sig.orders) && sig.orders.length)) {
+                  const pSlot = this._fastPosSlot;
+                  const sVal = sig.stop ?? null;
+                  const tVal = sig.target ?? null;
+                  let ordArr = this._fastOrders0;
+                  let stopOrd = null;
+                  if (sVal !== null && tVal !== null) {
+                    this._fastStopSlot.price = sVal;
+                    this._fastStopSlot.qtyLots = lots;
+                    const frac = Number(sig.takeProfitFraction);
+                    const qty = Number.isFinite(frac) && frac > 0 && frac < 1
+                      ? Math.max(1, Math.min(lots - 1, Math.floor(lots * frac))) : lots;
+                    this._fastTargetSlot.price = tVal;
+                    this._fastTargetSlot.qtyLots = qty;
+                    ordArr = this._fastOrders2;
+                    stopOrd = this._fastStopSlot;
+                  } else if (sVal !== null) {
+                    this._fastStopSlot.price = sVal;
+                    this._fastStopSlot.qtyLots = lots;
+                    ordArr = this._fastOrders1;
+                    stopOrd = this._fastStopSlot;
+                  } else if (tVal !== null) {
+                    const frac = Number(sig.takeProfitFraction);
+                    const qty = Number.isFinite(frac) && frac > 0 && frac < 1
+                      ? Math.max(1, Math.min(lots - 1, Math.floor(lots * frac))) : lots;
+                    this._fastTargetSlot.price = tVal;
+                    this._fastTargetSlot.qtyLots = qty;
+                    ordArr = [this._fastTargetSlot];
+                  }
+                  pSlot.dir = wantDir;
+                  pSlot.lots = lots;
+                  pSlot.entryPrice = px;
+                  pSlot.entryIdx = i;
+                  pSlot.entryDate = bar.date;
+                  pSlot.margin = margin;
+                  pSlot.feePaid = fee;
+                  pSlot.stop = sVal;
+                  pSlot.target = tVal;
+                  pSlot.trail = sig.trail ?? null;
+                  pSlot.reason = sig.reason || 'signal';
+                  pSlot.openBarIdx = i;
+                  pSlot.orders = ordArr;
+                  pSlot.trailPrice = (sig.trail !== null && sig.trail !== undefined) ? sig.trail : null;
+                  pSlot.trailCfg = (sig.trailPct || sig.trailAtr) ? { pct: sig.trailPct, atr: sig.trailAtr } : null;
+                  pSlot.stopOrder = stopOrd;
+                  pSlot.hasAdd = false;
+                  pSlot.lastSettle = px;
+                  pSlot.riskPerUnit = sVal !== null ? Math.abs(px - sVal) : null;
+                  pSlot.beDone = false;
+                  pSlot.addCount = 0;
+                  pSlot._noticeDay = null;
+                  pSlot._liqTriggered = false;
+                  pSlot._liqTriggerPrice = null;
+                  pSlot._liqTriggerIdx = null;
+                  pSlot._blockedDay = null;
+                  pSlot.settledIdx = -1;
+                  pos = pSlot;
+                } else {
+                  const built = this._buildOrders(sig, wantDir, px, lots);
+                  pos = {
+                    dir: wantDir, lots, entryPrice: px, entryIdx: i, entryDate: bar.date,
+                    margin, feePaid: fee, stop: sig.stop ?? null, target: sig.target ?? null,
+                    trail: sig.trail ?? null, reason: sig.reason || 'signal', openBarIdx: i,
+                    orders: built.orders,
+                    trailPrice: built.trailPrice,
+                    trailCfg: built.trailCfg,
+                    stopOrder: built.stopOrder,
+                    hasAdd: built.hasAdd,
+                    lastSettle: px,
+                    // 初始风险（每单位价格距离）：保本止损的"1R"就是它。没挂止损就没有 R，不猜。
+                    riskPerUnit: (sig.stop !== null && sig.stop !== undefined) ? Math.abs(px - sig.stop) : null,
+                    beDone: false,
+                    addCount: 0
+                  };
+                }
                 peak = -Infinity;
                 trough = Infinity;
                 this._pendingLiquidation = -1;
@@ -357,13 +477,14 @@ export class BacktestEngine {
                 : pos.entryPrice * (1 - this.breakeven.extraPct);
               pos.stop = ratchetStop(pos.stop ?? null, to, pos.dir);
               pos.beDone = true;
+              this._syncStopOrder(pos);
             }
           }
         }
         if (pendingTrail !== null) {
           pos.stop = ratchetStop(pos.stop ?? null, pendingTrail, pos.dir);
+          this._syncStopOrder(pos);
         }
-        this._syncStopOrder(pos);
 
         const exit = this._checkExit(pos, bar, i);
         if (exit) {
@@ -406,7 +527,7 @@ export class BacktestEngine {
       // 只在交易日最后一根结算，不是每根 bar 都结算 —— 60 分钟线每天结算一次，
       // 不是每小时把浮盈划一次现金。
       if (pos && this.settlement && this._dayEnd[i]) {
-        const sp = this._settlePriceByDay.get(this._dayKeys[i]);
+        const sp = this._settlePriceAt ? this._settlePriceAt[i] : this._settlePriceByDay.get(this._dayKeys[i]);
         const s = this._markToMarket(pos, sp, cash, i);
         cash = s.cash;
         equity = s.equity;                       // 划转后 cash + margin 恒等于原盯市权益
@@ -414,7 +535,8 @@ export class BacktestEngine {
         settled = true;
         settledPnl = s.segPnl;
         settlePrice = sp;
-        if (this._settleRealByDay.get(this._dayKeys[i])) this._settledReal++;
+        const isReal = this._settleRealAt ? this._settleRealAt[i] === 1 : this._settleRealByDay.get(this._dayKeys[i]);
+        if (isReal) this._settledReal++;
         else this._settledProxy++;
         if (s.notice) this._noteMarginCall(pos, this._dayKeys[i], i, sp, equity, s.margin);
         if (s.liquidate && !pos._liqTriggered) {
@@ -426,14 +548,18 @@ export class BacktestEngine {
       }
       // margin 一并记下来：组合回测要算「合并保证金占用」才能执行总仓位上限，
       // 曲线里没这个数，上层就只能靠成交记录反推，反推出来的敞口是错的。
-      this.equityCurve.push({ idx: i, date: bar.date, equity, cash, margin: pos ? pos.margin : 0,
-                             floating: recordFloat, settled, settledPnl, settlePrice,
-                             inPosition: !!pos, dir: pos ? pos.dir : 0 });
+      if (eqVals) {
+        eqVals[i] = equity;
+      } else {
+        this.equityCurve.push({ idx: i, date: bar.date, equity, cash, margin: pos ? pos.margin : 0,
+                               floating: recordFloat, settled, settledPnl, settlePrice,
+                               inPosition: !!pos, dir: pos ? pos.dir : 0 });
+      }
     }
 
     // 收尾：末根收盘强平，避免最后一笔浮盈被当成已实现收益
-    const tail = this.equityCurve[this.equityCurve.length - 1] || null;
-    let endCash = tail ? tail.cash : this.capital0;
+    const tail = eqVals ? null : (this.equityCurve[this.equityCurve.length - 1] || null);
+    let endCash = eqVals ? cash : (tail ? tail.cash : this.capital0);
     if (pos) {
       const last = bars[bars.length - 1];
       endCash = this._closePosition(pos, last.close, bars.length - 1, 'end_of_data', endCash);
@@ -442,6 +568,7 @@ export class BacktestEngine {
     // 漏掉的话「期末权益 = 本金 + Σ净盈亏」会差出一笔平仓费，报表末值也跟着偏高，
     // 而组合回测按末值相加时品种越多差得越明显。
     this._endCash = Math.round(endCash * 100) / 100;
+    if (eqVals && bars.length > 0) eqVals[bars.length - 1] = this._endCash;
     if (tail) { tail.equity = this._endCash; tail.cash = this._endCash; tail.margin = 0; tail.floating = 0; tail.inPosition = false; tail.dir = 0; }
     return this.result();
   }
@@ -477,6 +604,10 @@ export class BacktestEngine {
    */
   _limitBaseFor(idx) {
     if (idx <= 0) return null;
+    if (this._limitBaseAt) {
+      const v = this._limitBaseAt[idx];
+      return Number.isNaN(v) ? null : v;
+    }
     const k = this._dayIdx?.[idx];
     if (!Number.isInteger(k) || k <= 0) {
       // 没建日历（理论上不会）时退回昨收；A股日内也至少不能拿当天上一根冒充昨收。
@@ -492,11 +623,44 @@ export class BacktestEngine {
     return Number.isFinite(p) && p > 0 ? p : null;
   }
 
+  _getCachedAtr(bars, len) {
+    let byMode = SETTLEMENT_CALENDAR_CACHE.get(bars);
+    if (!byMode) {
+      byMode = {};
+      SETTLEMENT_CALENDAR_CACHE.set(bars, byMode);
+    }
+    if (!byMode.atrByLen) byMode.atrByLen = new Map();
+    let series = byMode.atrByLen.get(len);
+    if (!series || series.length !== bars.length) {
+      series = atr(bars, len);
+      byMode.atrByLen.set(len, series);
+    }
+    return series;
+  }
+
   /**
    * 逐日盯市日历：按真实交易日分组（夜盘算次日），最后一个 bar 才是结算 bar。
    * 分钟级序列用当日成交量加权均价近似结算价；日线及以上只有收盘价，明确标成代理值。
    */
   _prepareSettlementCalendar(bars) {
+    const cacheSlot = this._leveraged ? 'lev' : 'spot';
+    let byMode = SETTLEMENT_CALENDAR_CACHE.get(bars);
+    if (byMode && byMode[cacheSlot] && byMode[cacheSlot].len === bars.length) {
+      const hit = byMode[cacheSlot];
+      this._dayKeys = hit.dayKeys;
+      this._dayOrder = hit.dayOrder;
+      this._dayIdx = hit.dayIdx;
+      this._dayLastIdx = hit.dayLastIdx;
+      this._staleDays = hit.staleDays;
+      this._dayEnd = hit.dayEnd;
+      this._settlePriceByDay = hit.settlePriceByDay;
+      this._settleRealByDay = hit.settleRealByDay;
+      this._settlePriceAt = hit.settlePriceAt;
+      this._settleRealAt = hit.settleRealAt;
+      this._limitBaseAt = hit.limitBaseAt;
+      this._settleSource = hit.settleSource;
+      return;
+    }
     const dayKeys = bars.map(b => tradingDayOf(b.date));
     const dayOrder = [];
     const groups = new Map();
@@ -543,6 +707,29 @@ export class BacktestEngine {
       const hh = Number(String(lastBar.date).slice(11, 13));
       if (Number.isFinite(hh) && hh < 14) dayEnd[lastIdx] = false;
     }
+    const settlePriceAt = new Float64Array(bars.length);
+    const settleRealAt = new Uint8Array(bars.length);
+    const limitBaseAt = new Float64Array(bars.length);
+    limitBaseAt.fill(NaN);
+    for (let i = 0; i < bars.length; i++) {
+      const dk = dayKeys[i];
+      settlePriceAt[i] = settlePriceByDay.get(dk);
+      settleRealAt[i] = settleRealByDay.get(dk) ? 1 : 0;
+      if (i > 0) {
+        const k = dayIdx[i];
+        if (!Number.isInteger(k) || k <= 0) {
+          if (!this._leveraged && bars[i - 1]) limitBaseAt[i] = bars[i - 1].close;
+        } else if (!this._leveraged) {
+          if (!staleDays.has(dk)) {
+            const prev = dayLastIdx.get(dayOrder[k - 1]);
+            if (prev !== undefined) limitBaseAt[i] = bars[prev].close;
+          }
+        } else {
+          const p = settlePriceByDay.get(dayOrder[k - 1]);
+          if (Number.isFinite(p) && p > 0) limitBaseAt[i] = p;
+        }
+      }
+    }
     this._dayKeys = dayKeys;
     this._dayOrder = dayOrder;
     this._dayIdx = dayIdx;
@@ -551,9 +738,31 @@ export class BacktestEngine {
     this._dayEnd = dayEnd;
     this._settlePriceByDay = settlePriceByDay;
     this._settleRealByDay = settleRealByDay;
+    this._settlePriceAt = settlePriceAt;
+    this._settleRealAt = settleRealAt;
+    this._limitBaseAt = limitBaseAt;
     this._settleSource = exchangeDays
       ? ((vwapDays || closeDays) ? 'mixed' : 'exchange')
       : (vwapDays && closeDays ? 'mixed' : (vwapDays ? 'vwap' : 'close'));
+    if (!byMode) {
+      byMode = {};
+      SETTLEMENT_CALENDAR_CACHE.set(bars, byMode);
+    }
+    byMode[cacheSlot] = {
+      len: bars.length,
+      dayKeys,
+      dayOrder,
+      dayIdx,
+      dayLastIdx,
+      staleDays,
+      dayEnd,
+      settlePriceByDay,
+      settleRealByDay,
+      settlePriceAt,
+      settleRealAt,
+      limitBaseAt,
+      settleSource: this._settleSource
+    };
   }
 
   /** 强平触发价：权益 = 当前价 × 乘数 × 手数 × 保证金率 × ratio 的那个价。 */
@@ -571,6 +780,7 @@ export class BacktestEngine {
   _noteMarginCall(pos, day, i, price, equity, margin) {
     if (pos._noticeDay === day) return;
     pos._noticeDay = day;
+    if (this.fastMode) return;
     this.marginNotices.push({
       idx: i, date: this.bars[i]?.date, kind: 'margin_call',
       price: round2(price), equity: round2(equity), margin: round2(margin ?? pos.margin)
@@ -585,18 +795,22 @@ export class BacktestEngine {
     if (!this.settlement) return;
     const qty = this.spec.multiplier * pos.lots;
     if (!(qty > 0)) return;
-    const rate = this.spec.marginRate ?? 0.1;
     const base = pos.lastSettle ?? pos.entryPrice;
+    const isLong = pos.dir === DIR.LONG;
+    const adverse = isLong ? bar.low : bar.high;
+    // Fast exact prune: if free cash >= 0 and adverse extreme did not move against lastSettle,
+    // equity at adverse >= margin_at_adverse, so neither margin call (1.0) nor maintenance breach (<1.0) can occur.
+    if (cash >= 0 && (isLong ? adverse >= base : adverse <= base)) return;
+
+    const rate = this.spec.marginRate ?? 0.1;
     const callPx = this._breachPrice(pos.dir, cash, pos.margin, base, qty, rate, 1.0);
     const liqPx = this._breachPrice(pos.dir, cash, pos.margin, base, qty, rate, this.maintenanceRatio);
-    const adverse = pos.dir === DIR.LONG ? bar.low : bar.high;
-    const hit = (p) => p !== null && (pos.dir === DIR.LONG ? adverse <= p + 1e-9 : adverse >= p - 1e-9);
 
-    if (hit(callPx)) {
-      const eq = cash + pos.margin + (pos.dir === DIR.LONG ? callPx - base : base - callPx) * qty;
+    if (callPx !== null && (isLong ? adverse <= callPx + 1e-9 : adverse >= callPx - 1e-9)) {
+      const eq = cash + pos.margin + (isLong ? callPx - base : base - callPx) * qty;
       this._noteMarginCall(pos, this._dayKeys[i], i, callPx, eq, callPx * qty * rate);
     }
-    if (hit(liqPx) && !pos._liqTriggered) {
+    if (!pos._liqTriggered && liqPx !== null && (isLong ? adverse <= liqPx + 1e-9 : adverse >= liqPx - 1e-9)) {
       pos._liqTriggered = true;
       pos._liqTriggerPrice = liqPx;
       pos._liqTriggerIdx = i;
@@ -604,7 +818,7 @@ export class BacktestEngine {
       this.liquidationNotices.push({
         idx: i, date: bar.date, kind: 'liquidation_pending',
         triggerPrice: round2(liqPx),
-        equity: round2(cash + pos.margin + (pos.dir === DIR.LONG ? liqPx - base : base - liqPx) * qty)
+        equity: round2(cash + pos.margin + (isLong ? liqPx - base : base - liqPx) * qty)
       });
     }
   }
@@ -743,9 +957,14 @@ export class BacktestEngine {
     pos.settledIdx = i;
 
     const maintenance = pos.margin * this.maintenanceRatio;
-    const notice = nextCash < 0 ? 'margin_call' : null;                 // 可用资金为负 → 追保通知
-    const liquidate = equity < maintenance;                             // 权益跌破维持线 → 强平
-    return { cash: nextCash, equity, segPnl, notice, liquidate, settle };
+    const out = this._mtmScratch;
+    out.cash = nextCash;
+    out.equity = equity;
+    out.segPnl = segPnl;
+    out.notice = nextCash < 0 ? 'margin_call' : null;                 // 可用资金为负 → 追保通知
+    out.liquidate = equity < maintenance;                             // 权益跌破维持线 → 强平
+    out.settle = settle;
+    return out;
   }
 
   /**
@@ -762,7 +981,8 @@ export class BacktestEngine {
    * 和实际发生的次数对不上。
    */
   _settleAdds(pos, bar, idx, cash) {
-    if (!pos.orders || !pos.orders.some(o => o.kind === ORDER_KIND.ADD)) return cash;
+    if (!pos.orders || pos.hasAdd === false) return cash;
+    if (pos.hasAdd === undefined && !pos.orders.some(o => o.kind === ORDER_KIND.ADD)) return cash;
     if (idx <= pos.entryIdx) return cash;
     const adds = evalAddOrders(pos.orders, bar, pos.dir);
     for (const a of adds) {
@@ -866,8 +1086,8 @@ export class BacktestEngine {
       }
     }
     // 策略给的吊灯止损候选位（价格）转成一条可ratchet的移动止损
-    if (sig.trail !== null && sig.trail !== undefined) orders.trailPrice = sig.trail;
-    if (sig.trailPct || sig.trailAtr) orders.trailCfg = { pct: sig.trailPct, atr: sig.trailAtr };
+    const trailPrice = (sig.trail !== null && sig.trail !== undefined) ? sig.trail : null;
+    const trailCfg = (sig.trailPct || sig.trailAtr) ? { pct: sig.trailPct, atr: sig.trailAtr } : null;
 
     if (this.pyramid) {
       const scales = pyramidScales(this.pyramid.maxAdds, this.pyramid.decay);
@@ -881,18 +1101,19 @@ export class BacktestEngine {
         });
       });
     }
-    return orders;
+    let stopRef = null;
+    let hasAdd = false;
+    for (let i = 0; i < orders.length; i++) {
+      const k = orders[i].kind;
+      if (!stopRef && k === ORDER_KIND.STOP) stopRef = orders[i];
+      else if (k === ORDER_KIND.ADD) hasAdd = true;
+    }
+    return { orders, trailPrice, trailCfg, stopOrder: stopRef, hasAdd };
   }
 
-  /**
-   * 移动止损的收紧：只用「截至上一根」的极值，不用本根 ——
-   * 拿本根最高价抬止损、又在同一根判触发，等于假设盘中你永远在最有利的那一下按了按钮。
-   * 同时同步 pos.stop（老字段）与 STOP 单的价格（新路径），两条读法不能给两个数。
-   */
   _applyTrails(pos, peak, trough, atrValue) {
-    const orders = pos.orders || [];
-    const cfg = orders.trailCfg || null;
-    let candidate = orders.trailPrice ?? null;
+    const cfg = pos.trailCfg || null;
+    let candidate = pos.trailPrice ?? null;
     if (cfg) {
       const base = pos.dir === DIR.LONG ? peak : trough;
       if (Number.isFinite(Number(cfg.pct)) && Number(cfg.pct) > 0 && Number.isFinite(base)) {
@@ -906,18 +1127,27 @@ export class BacktestEngine {
     this._syncStopOrder(pos);
   }
 
-  /**
-   * pos.stop 与 STOP 条件单必须亦步亦趋。
-   * 只给 trail 不给 stop 的策略（MACD 趋势、HH/LL 结构）本来没有止损单，
-   * 止损位是靠移动止损候选价推出来的 —— 不同步就会出现最坏的一种错：
-   * 止损价每天都在动、报表也写着有止损，实际上永远不会触发。
-   */
   _syncStopOrder(pos) {
     if (pos.stop === null || pos.stop === undefined) return;
-    const orders = pos.orders || (pos.orders = []);
-    const hit = orders.find(o => o.kind === ORDER_KIND.STOP);
-    if (hit) hit.price = pos.stop;
-    else orders.push({ kind: ORDER_KIND.STOP, price: pos.stop, qtyLots: pos.lots, label: '移动止损' });
+    let hit = pos.stopOrder;
+    if (hit === undefined) {
+      const orders = pos.orders || (pos.orders = []);
+      hit = orders.find(o => o.kind === ORDER_KIND.STOP) || null;
+      pos.stopOrder = hit;
+    }
+    if (hit) {
+      hit.price = pos.stop;
+    } else if (this.fastMode && pos === this._fastPosSlot) {
+      this._fastStopSlot.price = pos.stop;
+      this._fastStopSlot.qtyLots = pos.lots;
+      pos.orders = pos.orders === this._fastOrders0 ? this._fastOrders1 : [...pos.orders, this._fastStopSlot];
+      pos.stopOrder = this._fastStopSlot;
+    } else {
+      const orders = pos.orders || (pos.orders = []);
+      const created = { kind: ORDER_KIND.STOP, price: pos.stop, qtyLots: pos.lots, label: '移动止损' };
+      orders.push(created);
+      pos.stopOrder = created;
+    }
   }
 
   /**
@@ -969,7 +1199,9 @@ export class BacktestEngine {
     const cashPnl = (pos.dir === DIR.LONG ? price - settleBase : settleBase - price) * this.spec.multiplier * closing;
     // 平今按**交易日**判：夜盘 21:00 开的仓，次日 09:00 平仍算平今（同一交易日），
     // 用 bar 下标比较会把夜盘和日盘当成两天，平今费整段漏收。
-    const sameDay = tradingDayOf(this.bars[idx].date) === tradingDayOf(this.bars[pos.entryIdx].date);
+    const sameDay = this._dayKeys
+      ? this._dayKeys[idx] === this._dayKeys[pos.entryIdx]
+      : tradingDayOf(this.bars[idx].date) === tradingDayOf(this.bars[pos.entryIdx].date);
     const exitSide = pos.dir === DIR.LONG ? 'sell' : 'buy';
     const exitFee = this._fee(price, closing, { closeToday: sameDay, side: exitSide, sell: exitSide === 'sell' });
     // 建仓时已按整笔手数扣过的开仓费，这里只按比例摊到本次平仓上，避免部分平仓重复扣。
@@ -980,6 +1212,20 @@ export class BacktestEngine {
     pos.margin = Math.round((pos.margin - marginReleased) * 100) / 100;
     pos.feePaid = Math.round((pos.feePaid - entryFeeShare) * 100) / 100;
     if (pos.lots <= 0) { pos.lots = 0; pos.margin = 0; pos.feePaid = 0; }
+    if (this.fastMode) {
+      const roundedFee = Math.round((entryFeeShare + exitFee) * 100) / 100;
+      const roundedNet = Math.round(net * 100) / 100;
+      this._fastTrades++;
+      this._fastTotalFees += roundedFee;
+      if (roundedNet > 0) {
+        this._fastWins++;
+        this._fastGrossWin += roundedNet;
+      } else {
+        this._fastLosses++;
+        this._fastGrossLoss += Math.abs(roundedNet);
+      }
+      return cash;
+    }
     this.trades.push({
       id: this.trades.length + 1,
       dir: pos.dir === DIR.LONG ? 'long' : 'short',
@@ -998,7 +1244,388 @@ export class BacktestEngine {
     return cash;
   }
 
+  canRunColumnarFast() {
+    return !this.rules && !this.impact && !this.pyramid && !this.breakeven && !this.timeStop;
+  }
+
+  _prepareColumnarCalendar(col) {
+    let hit = SETTLEMENT_CALENDAR_CACHE.get(col);
+    if (hit && hit.len === col.length) return hit;
+    const n = col.length;
+    let isSimpleDaily = col.isDaily === true;
+    if (!isSimpleDaily) {
+      isSimpleDaily = true;
+      const dates = col.dates;
+      if (dates && dates.length === n) {
+        for (let i = 0; i < n; i++) {
+          if (dates[i].length > 10) {
+            isSimpleDaily = false;
+            break;
+          }
+        }
+      }
+    }
+    const dayIdx = new Int32Array(n);
+    const dayEndAt = new Uint8Array(n);
+    const settlePriceAt = new Float64Array(n);
+    if (isSimpleDaily) {
+      let curDay = -1;
+      let prevTs = Number.NaN;
+      for (let i = 0; i < n; i++) {
+        const t = col.ts[i];
+        if (t !== prevTs) {
+          if (i > 0) dayEndAt[i - 1] = 1;
+          curDay++;
+          prevTs = t;
+        }
+        dayIdx[i] = curDay;
+      }
+      if (n > 0) dayEndAt[n - 1] = 1;
+      for (let i = 0; i < n; i++) {
+        if (dayEndAt[i] === 1) {
+          const sp = col.close[i];
+          let j = i;
+          const d = dayIdx[i];
+          while (j >= 0 && dayIdx[j] === d) {
+            settlePriceAt[j] = sp;
+            j--;
+          }
+        }
+      }
+    } else {
+      const bars = this.bars;
+      this._prepareSettlementCalendar(bars);
+      for (let i = 0; i < n; i++) {
+        dayIdx[i] = this._dayIdx[i];
+        dayEndAt[i] = this._dayEnd[i] ? 1 : 0;
+        settlePriceAt[i] = this._settlePriceAt[i];
+      }
+    }
+    hit = { len: n, dayIdx, dayEndAt, settlePriceAt };
+    SETTLEMENT_CALENDAR_CACHE.set(col, hit);
+    return hit;
+  }
+
+  /**
+   * 零堆分配列式回测执行器（与 run(signals) 共用完全一致的次根开盘、跳空止损、ratchetStop、平今费与逐日盯市强平数学逻辑）。
+   * 仅在 canRunColumnarFast() 为真（无板锁 rules / L2 impact / 金字塔加仓 / 保本 / 时间止损）时由寻优 Worker 调用。
+   */
+  runColumnar(col, typedSignals) {
+    const n = col.length;
+    const { open, high, low, close } = col;
+    const {
+      hasSignal,
+      dir: sigDir,
+      stop: sigStop,
+      trail: sigTrail,
+      useDirLookup,
+      stopLong,
+      stopShort,
+      trailLong,
+      trailShort,
+    } = typedSignals;
+    const cal = this._prepareColumnarCalendar(col);
+    const { dayIdx, dayEndAt, settlePriceAt } = cal;
+
+    const eqVals =
+      this._sharedEqVals && this._sharedEqVals.length === n ? this._sharedEqVals : new Float64Array(n);
+    this.equityValues = eqVals;
+
+    const mult = this.spec.multiplier;
+    const marginRate = this.spec.marginRate ?? 0.1;
+    const maintRatio = this.maintenanceRatio;
+    const leveraged = this._leveraged;
+    const allowShort = this.allowShort;
+    const isNotional = this.sizing === 'notional';
+    const notionalPct = this.notionalPct;
+    const fixedLots = this.lots;
+    const slipSteps = this.slippageTicks * (this.spec.tick || 1);
+    const slipDec = this._slipDec;
+    const slipScale = this._slipScale;
+
+    const feePlan = this.spec.fee;
+    const closeTodayPlan = this.spec.closeTodayFee || feePlan;
+    const openFeeIsRate = feePlan ? feePlan.mode === 'rate' : false;
+    const openFeeVal = feePlan ? feePlan.value : 0;
+    const ctFeeIsRate = closeTodayPlan ? closeTodayPlan.mode === 'rate' : false;
+    const ctFeeVal = closeTodayPlan ? closeTodayPlan.value : 0;
+
+    const calcSlipFill = (raw, bHigh, bLow, isBuy) => {
+      const p = isBuy ? raw + slipSteps : raw - slipSteps;
+      let px =
+        slipDec === 0
+          ? p >= 0
+            ? Math.round(p)
+            : Number(p.toFixed(0))
+          : Math.round((p + Math.sign(p) * 1e-12) * slipScale) / slipScale;
+      return isBuy ? (px < bHigh ? px : bHigh) : (px > bLow ? px : bLow);
+    };
+
+    const calcFee = (price, lots, closeToday) => {
+      if (closeToday) {
+        if (!closeTodayPlan) return 0;
+        const raw = ctFeeIsRate ? price * mult * lots * ctFeeVal : ctFeeVal * lots;
+        return Math.round(raw * 100) / 100;
+      }
+      if (!feePlan) return 0;
+      const raw = openFeeIsRate ? price * mult * lots * openFeeVal : openFeeVal * lots;
+      return Math.round(raw * 100) / 100;
+    };
+
+    let cash = this.capital0;
+    let posDir = 0;
+    let posLots = 0;
+    let posEntryPrice = 0;
+    let posEntryIdx = 0;
+    let posMargin = 0;
+    let posFeePaid = 0;
+    let posLastSettle = 0;
+    let posStop = Number.NaN;
+    let posTrailPrice = Number.NaN;
+    let posLiqTriggered = false;
+    let pendingLiq = -1;
+    let blockedEntryBar = -1;
+
+    let tradesCount = 0;
+    let wins = 0;
+    let losses = 0;
+    let grossWin = 0;
+    let grossLoss = 0;
+    let totalFees = 0;
+
+    const closeAll = (price, exitIdx) => {
+      const gross = (posDir === 1 ? price - posEntryPrice : posEntryPrice - price) * mult * posLots;
+      const cashPnl = (posDir === 1 ? price - posLastSettle : posLastSettle - price) * mult * posLots;
+      const sameDay = dayIdx[exitIdx] === dayIdx[posEntryIdx];
+      const exitFee = calcFee(price, posLots, sameDay);
+      const net = gross - posFeePaid - exitFee;
+      cash += posMargin + cashPnl - exitFee;
+      const roundedFee = Math.round((posFeePaid + exitFee) * 100) / 100;
+      const roundedNet = Math.round(net * 100) / 100;
+      tradesCount++;
+      totalFees += roundedFee;
+      if (roundedNet > 0) {
+        wins++;
+        grossWin += roundedNet;
+      } else {
+        losses++;
+        grossLoss += Math.abs(roundedNet);
+      }
+      posDir = 0;
+      posLots = 0;
+      posMargin = 0;
+      posFeePaid = 0;
+      posStop = Number.NaN;
+      posTrailPrice = Number.NaN;
+      posLiqTriggered = false;
+      pendingLiq = -1;
+    };
+
+    for (let i = 0; i < n; i++) {
+      const bOpen = open[i];
+      const bHigh = high[i];
+      const bLow = low[i];
+      const bClose = close[i];
+
+      // 0. Open risk / pending forced liquidation
+      if (posDir !== 0 && leveraged) {
+        const qty = mult * posLots;
+        const marginAtOpen = bOpen * qty * marginRate;
+        const maintAtOpen = marginAtOpen * maintRatio;
+        const eqOpen =
+          cash + posMargin + (posDir === 1 ? bOpen - posLastSettle : posLastSettle - bOpen) * qty;
+        if (pendingLiq >= 0) {
+          if (eqOpen >= maintAtOpen) {
+            pendingLiq = -1;
+            posLiqTriggered = false;
+          } else {
+            const px = calcSlipFill(bOpen, bHigh, bLow, posDir !== 1);
+            closeAll(px, i);
+            blockedEntryBar = i;
+          }
+        } else if (eqOpen < maintAtOpen) {
+          const px = calcSlipFill(bOpen, bHigh, bLow, posDir !== 1);
+          closeAll(px, i);
+          blockedEntryBar = i;
+        }
+      } else if (posDir === 0) {
+        pendingLiq = -1;
+      }
+
+      // 1. Previous bar signal executed at current bar open
+      let pendingTrail = Number.NaN;
+      if (i > 0 && hasSignal[i - 1] === 1) {
+        const wantDir = sigDir[i - 1];
+        const tr = useDirLookup
+          ? wantDir === 1
+            ? trailLong
+              ? trailLong[i - 1]
+              : Number.NaN
+            : trailShort
+              ? trailShort[i - 1]
+              : Number.NaN
+          : sigTrail[i - 1];
+        if (!Number.isNaN(tr)) pendingTrail = tr;
+
+        if (posDir !== 0 && wantDir !== posDir) {
+          const px = calcSlipFill(bOpen, bHigh, bLow, posDir !== 1);
+          closeAll(px, i);
+        }
+
+        if (wantDir !== 0 && posDir === 0) {
+          if (i !== blockedEntryBar && !(wantDir === -1 && !allowShort)) {
+            const px = calcSlipFill(bOpen, bHigh, bLow, wantDir === 1);
+            const perLotMargin = px * mult * marginRate;
+            const lots = isNotional
+              ? Math.max(1, Math.floor((cash * notionalPct) / (perLotMargin || Infinity)))
+              : fixedLots;
+            const margin = perLotMargin * lots;
+            const fee = calcFee(px, lots, false);
+            if (lots > 0 && cash - margin - fee >= 0) {
+              cash -= margin + fee;
+              posDir = wantDir;
+              posLots = lots;
+              posEntryPrice = px;
+              posEntryIdx = i;
+              posMargin = margin;
+              posFeePaid = fee;
+              posLastSettle = px;
+              posStop = useDirLookup
+                ? wantDir === 1
+                  ? stopLong
+                    ? stopLong[i - 1]
+                    : Number.NaN
+                  : stopShort
+                    ? stopShort[i - 1]
+                    : Number.NaN
+                : sigStop[i - 1];
+              posTrailPrice = tr;
+              posLiqTriggered = false;
+              pendingLiq = -1;
+            }
+          }
+        }
+      }
+
+      // 3. Trailing stop ratchet & stop-order intrabar trigger
+      if (posDir !== 0) {
+        if (i > posEntryIdx && !Number.isNaN(posTrailPrice)) {
+          posStop = Number.isNaN(posStop)
+            ? posTrailPrice
+            : ratchetStop(posStop, posTrailPrice, posDir);
+        }
+        if (!Number.isNaN(pendingTrail)) {
+          posStop = Number.isNaN(posStop)
+            ? pendingTrail
+            : ratchetStop(posStop, pendingTrail, posDir);
+        }
+        if (i > posEntryIdx && !Number.isNaN(posStop)) {
+          let hit = false;
+          let rawPx = 0;
+          if (posDir === 1) {
+            if (bOpen <= posStop) {
+              hit = true;
+              rawPx = bOpen;
+            } else if (bLow <= posStop) {
+              hit = true;
+              rawPx = posStop;
+            }
+          } else {
+            if (bOpen >= posStop) {
+              hit = true;
+              rawPx = bOpen;
+            } else if (bHigh >= posStop) {
+              hit = true;
+              rawPx = posStop;
+            }
+          }
+          if (hit) {
+            const px = calcSlipFill(rawPx, bHigh, bLow, posDir !== 1);
+            closeAll(px, i);
+          }
+        }
+      }
+
+      // 4. Account-level maintenance margin breach check (executes next bar open)
+      if (posDir !== 0 && leveraged && !posLiqTriggered) {
+        const adverse = posDir === 1 ? bLow : bHigh;
+        if (!(cash >= 0 && (posDir === 1 ? adverse >= posLastSettle : adverse <= posLastSettle))) {
+          const qty = mult * posLots;
+          const liqPx = this._breachPrice(
+            posDir,
+            cash,
+            posMargin,
+            posLastSettle,
+            qty,
+            marginRate,
+            maintRatio,
+          );
+          if (
+            liqPx !== null &&
+            (posDir === 1 ? adverse <= liqPx + 1e-9 : adverse >= liqPx - 1e-9)
+          ) {
+            posLiqTriggered = true;
+            if (pendingLiq < 0) pendingLiq = i;
+          }
+        }
+      }
+
+      // 5. Daily mark-to-market settlement & equity recording
+      if (posDir === 0) {
+        eqVals[i] = cash;
+      } else if (leveraged && dayEndAt[i] === 1) {
+        const sp = settlePriceAt[i];
+        const qty = mult * posLots;
+        const segPnl = (posDir === 1 ? sp - posLastSettle : posLastSettle - sp) * qty;
+        const equity = cash + posMargin + segPnl;
+        posMargin = Math.round(sp * qty * marginRate * 100) / 100;
+        cash = equity - posMargin;
+        posLastSettle = sp;
+        if (equity < posMargin * maintRatio && !posLiqTriggered) {
+          posLiqTriggered = true;
+          if (pendingLiq < 0) pendingLiq = i;
+        }
+        eqVals[i] = equity;
+      } else {
+        eqVals[i] =
+          cash +
+          posMargin +
+          (posDir === 1 ? bClose - posLastSettle : posLastSettle - bClose) * mult * posLots;
+      }
+    }
+
+    if (posDir !== 0 && n > 0) {
+      closeAll(close[n - 1], n - 1);
+    }
+    this._endCash = Math.round(cash * 100) / 100;
+    if (n > 0) eqVals[n - 1] = this._endCash;
+    this._fastTrades = tradesCount;
+    this._fastWins = wins;
+    this._fastLosses = losses;
+    this._fastGrossWin = grossWin;
+    this._fastGrossLoss = grossLoss;
+    this._fastTotalFees = totalFees;
+    return this.result();
+  }
+
   result() {
+    if (this.fastMode) {
+      return {
+        trades: this.trades,
+        equityCurve: this.equityCurve,
+        equityValues: this.equityValues,
+        finalEquity: this._endCash ?? this.capital0,
+        capital: this.capital0,
+        fastTradeStats: {
+          trades: this._fastTrades,
+          wins: this._fastWins,
+          losses: this._fastLosses,
+          grossWin: this._fastGrossWin,
+          grossLoss: this._fastGrossLoss,
+          totalFees: this._fastTotalFees
+        }
+      };
+    }
     const bits = [];
     if (this._settledReal) bits.push(`${this._settledReal} 根用交易所结算价`);
     if (this._settledProxy) {

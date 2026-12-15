@@ -46,6 +46,8 @@ DATA_DIR = OBS_DIR / "data"
 MARKET_JSON = DATA_DIR / "market_bundle.json"
 REVIEWS_JSON = DATA_DIR / "reviews_bundle.json"
 SECTORS_JSON = DATA_DIR / "sectors_bundle.json"
+SECTORS_INDEX_JSON = DATA_DIR / "sectors_index.json"
+BARS_CHUNKS_DIR = DATA_DIR / "bars_chunks"
 
 SECRET_RE = re.compile(
     r"(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,})"
@@ -1994,6 +1996,7 @@ def run_full_sync(
     serialized = json.dumps(bundle, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     _assert_no_secrets(serialized, str(out_json_path))
     out_json_path.write_text(serialized, encoding="utf-8")
+    export_sectors_sharded_assets(bundle, out_json_path.parent)
 
     elapsed = time.time() - t0
     print(
@@ -2022,11 +2025,145 @@ def run_align_review(
     serialized = json.dumps(bundle, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     _assert_no_secrets(serialized, str(sectors_json_path))
     sectors_json_path.write_text(serialized, encoding="utf-8")
+    export_sectors_sharded_assets(bundle, sectors_json_path.parent)
     print(
         f"[align-review] Aligned {video_info.get('matchedCount', 0)} sectors against "
         f"{video_info.get('bvid')} ({video_info.get('alignedDate')}) -> {sectors_json_path}"
     )
     return bundle
+
+
+def export_sectors_sharded_assets(
+    bundle: dict,
+    data_dir: pathlib.Path = DATA_DIR,
+) -> dict:
+    """
+    在不修改 sectors_bundle.json 的前提下，额外拆出：
+      1. sectors_index.json（严格 < 20 KB 轻量索引，供 SPA 首屏零延迟加载）
+      2. bars_chunks/{code}.json（每个行业与信号股的完整 detail 对象 + 历史 bars 分片）
+    """
+    data_dir = pathlib.Path(data_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    chunks_dir = data_dir / "bars_chunks"
+    chunks_dir.mkdir(parents=True, exist_ok=True)
+
+    trade_date = bundle.get("tradeDate") or ""
+    bg = bundle.get("broadGate") or {}
+    sm = dict(bundle.get("summary") or {})
+    sm.pop("prioritySectors", None)
+
+    sectors = bundle.get("sectors") or []
+    stock_pool = bundle.get("stockPool") or []
+    sec_bars_map = bundle.get("sectorBars") or {}
+    stk_bars_map = bundle.get("stockBars") or {}
+
+    idx_sectors = [
+        {
+            "code": s["code"],
+            "name": s["name"],
+            "close": s["close"],
+            "chg": s["chgPct"],
+            "cell": s["cellNo"],
+            "score": round(float(s.get("score") or 0), 1),
+            "ex": 1 if (s.get("pLine") or {}).get("exited") else 0,
+            "rr": s.get("spaceRR", 0),
+            "cnt": s.get("signalStockCount", 0),
+            "vid": 1 if (s.get("videoMention") or {}).get("mentioned") else 0,
+        }
+        for s in sectors
+    ]
+    idx_stocks = [
+        {
+            "code": x["code"],
+            "name": x["name"],
+            "sec": x["sectorCode"],
+            "sig": x["signal"],
+            "close": x["close"],
+            "chg": x["chgPct"],
+            "cell": x["cellNo"],
+            "trig": x.get("triggerPrice", 0),
+            "stop": x.get("stopPrice", 0),
+            "spct": x.get("stopPct", 0),
+            "rr": x.get("spaceRR", 0),
+        }
+        for x in stock_pool
+    ]
+
+    idx_obj = {
+        "version": "2.0",
+        "tradeDate": trade_date,
+        "updatedAt": bundle.get("updatedAt") or "",
+        "chunkDir": "bars_chunks",
+        "broadGate": {
+            k: bg.get(k)
+            for k in (
+                "code",
+                "name",
+                "date",
+                "close",
+                "chgPct",
+                "ma20",
+                "ma60",
+                "pLineProj",
+                "distToPLinePct",
+                "underPressure",
+                "posCap",
+                "posture",
+            )
+        },
+        "summary": sm,
+        "signalMeta": bundle.get("signalMeta") or SIGNAL_META,
+        "sectors": idx_sectors,
+        "stockPool": idx_stocks,
+    }
+
+    idx_raw = json.dumps(idx_obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    _assert_no_secrets(idx_raw, "sectors_index.json")
+    idx_bytes = len(idx_raw.encode("utf-8"))
+    if idx_bytes >= 20480:
+        raise ValueError(f"sectors_index.json size {idx_bytes} bytes exceeds 20 KB budget (<20480)")
+
+    index_path = data_dir / "sectors_index.json"
+    index_path.write_text(idx_raw, encoding="utf-8", newline="\n")
+
+    written_codes = set()
+    items_to_write = []
+    for sec in sectors:
+        code = str(sec["code"])
+        items_to_write.append(("sector", code, sec, sec_bars_map.get(code) or []))
+    for stk in stock_pool:
+        code = str(stk["code"])
+        items_to_write.append(("stock", code, stk, stk_bars_map.get(code) or []))
+
+    for kind, code, full_item, bars in items_to_write:
+        if not re.match(r"^[A-Za-z0-9_-]+$", code):
+            raise ValueError(f"Non-ASCII or unsafe shard code: {code}")
+        chunk_obj = {
+            "version": "2.0",
+            "kind": kind,
+            "code": code,
+            "tradeDate": trade_date,
+            "detail": full_item,
+            "bars": bars,
+        }
+        chunk_raw = json.dumps(chunk_obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        _assert_no_secrets(chunk_raw, f"bars_chunks/{code}.json")
+        (chunks_dir / f"{code}.json").write_text(chunk_raw, encoding="utf-8", newline="\n")
+        written_codes.add(code)
+
+    for stale in chunks_dir.glob("*.json"):
+        if stale.stem not in written_codes:
+            stale.unlink()
+
+    print(
+        f"[sectors-shards] Exported {index_path} ({idx_bytes:,} bytes) + "
+        f"{len(written_codes)} shards -> {chunks_dir}"
+    )
+    return {
+        "indexPath": str(index_path),
+        "indexBytes": idx_bytes,
+        "chunkCount": len(written_codes),
+    }
 
 
 def extract_sectors_patch(
@@ -2339,6 +2476,7 @@ def merge_sectors_patch(
     raw = json.dumps(bundle, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     _assert_no_secrets(raw, str(target_path))
     target_path.write_text(raw, encoding="utf-8")
+    export_sectors_sharded_assets(bundle, target_path.parent)
     print(f"[merge-sectors-patch] Merged sectors patch for {bundle.get('tradeDate')} -> {target_path}")
     return bundle
 
@@ -2349,6 +2487,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--align-review", action="store_true", help="基于最新 reviews_bundle.json 重新对齐现有 sectors_bundle.json 的 videoMention")
     ap.add_argument("--extract-patch", metavar="PATCH_PATH", help="导出 <25KB 轻量跨云端补丁 JSON")
     ap.add_argument("--merge-patch", metavar="PATCH_PATH", help="将轻量补丁合并入 sectors_bundle.json")
+    ap.add_argument("--export-shards", action="store_true", help="离线将现有 sectors_bundle.json 拆分为 <20KB 索引与 bars_chunks/*.json 分片")
     ap.add_argument("--out", default=str(SECTORS_JSON), help="输出 sectors_bundle.json 路径")
     ap.add_argument("--workers", type=int, default=3, help="并发 HTTP 请求线程数上限（默认 3，温和限速）")
     return ap
@@ -2359,7 +2498,7 @@ def main():
     args = ap.parse_args()
     out_path = pathlib.Path(args.out)
 
-    if not (args.sync or args.align_review or args.extract_patch or args.merge_patch):
+    if not (args.sync or args.align_review or args.extract_patch or args.merge_patch or args.export_shards):
         ap.print_help()
         return
 
@@ -2372,6 +2511,11 @@ def main():
         run_align_review(sectors_json_path=out_path)
     if args.extract_patch:
         extract_sectors_patch(args.extract_patch, sectors_json_path=out_path)
+    if args.export_shards and not args.sync:
+        if not out_path.exists():
+            raise FileNotFoundError(f"{out_path} does not exist; run --sync first.")
+        bundle_obj = json.loads(out_path.read_text(encoding="utf-8"))
+        export_sectors_sharded_assets(bundle_obj, out_path.parent)
 
 
 if __name__ == "__main__":

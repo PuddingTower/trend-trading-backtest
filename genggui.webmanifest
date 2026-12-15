@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone"],
   "orientation": "any",
-  "background_color": "#101215",
-  "theme_color": "#15181C",
+  "background_color": "#F8F9FB",
+  "theme_color": "#635BFF",
   "categories": ["finance", "productivity"],
   "icons": [
     {
@@ -55,7 +55,7 @@
     {
       "name": "今日盘面",
       "short_name": "今日盘面",
-      "url": "./genggui.html#dashboard",
+      "url": "./index.html#/today",
       "icons": [
         {
           "src": "assets/pwa/genggui-icon-192.png",
@@ -67,7 +67,7 @@
     {
       "name": "历史信号台账",
       "short_name": "信号台账",
-      "url": "./genggui.html#ledger",
+      "url": "./index.html#/radar?layer=uzi",
       "icons": [
         {
           "src": "assets/pwa/genggui-icon-192.png",
@@ -79,7 +79,7 @@
     {
       "name": "策略规则书",
       "short_name": "规则书",
-      "url": "./genggui.html#skills",
+      "url": "./index.html#/library?tab=rules",
       "icons": [
         {
           "src": "assets/pwa/genggui-icon-192.png",

@@ -1,66 +1,79 @@
 #!/usr/bin/env python3
 """
-Stage a clean, ASCII-only static site directory for GitHub Pages deployment,
-and optionally run post-deploy HTTP smoke checks across gzip & identity encodings.
+Stage a clean, ASCII-only static site directory for GitHub Pages deployment (Candle Ledger v2.0),
+combining Vite precompiled dist/ assets, <1 KB legacy redirect shells, PWA manifests/SW,
+and observatory/data/ JSON + sharded bar chunks.
 """
 
 import argparse
 import pathlib
 import shutil
-import sys
 import time
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
+DIST_DIR = REPO_ROOT / "dist"
 
-ROOT_FILES = [
-    "index.html",
-    "genggui.html",
-    "uzi.html",
-    "incubator.html",
-    "futures.html",
-    "ashare.html",
-    "futures_replay_trader.html",
-    "trendline_algorithms.html",
+EXTRA_ROOT_FILES = [
     "sw-genggui.js",
     "manifest.webmanifest",
     "genggui.webmanifest",
 ]
 
 COPY_DIRS = [
-    "assets",
-    "src",
-    "examples",
     "observatory/data",
+    "examples",
 ]
 
-EXTRA_FILES = [
-    "observatory/index.html",
-]
-
-REQUIRED_NON_EMPTY = [
-    "index.html",
+LEGACY_REDIRECT_SHELLS = [
     "genggui.html",
     "observatory/index.html",
     "uzi.html",
     "incubator.html",
     "futures.html",
     "ashare.html",
-    "sw-genggui.js",
-    "manifest.webmanifest",
-    "genggui.webmanifest",
-    "assets/theme.css",
-    "assets/vendor/tailwindcss-3.4.17.js",
-    "src/app/bootPage.js",
-    "src/app/shell.html",
-    "observatory/data/portal_snapshot.json",
-    "observatory/data/market_bundle.json",
-    "observatory/data/weekly_audit.json",
-    "observatory/data/strategy_incubator.json",
+    "futures_replay_trader.html",
+    "trendline_algorithms.html",
 ]
+
+REQUIRED_NON_EMPTY = [
+    ("index.html", 300),
+    ("genggui.html", 200),
+    ("observatory/index.html", 200),
+    ("uzi.html", 200),
+    ("incubator.html", 200),
+    ("futures.html", 200),
+    ("ashare.html", 200),
+    ("futures_replay_trader.html", 200),
+    ("trendline_algorithms.html", 200),
+    ("sw-genggui.js", 1000),
+    ("manifest.webmanifest", 300),
+    ("genggui.webmanifest", 300),
+    ("assets/favicon.svg", 100),
+    ("observatory/data/portal_snapshot.json", 1000),
+    ("observatory/data/sectors_index.json", 1000),
+    ("observatory/data/market_bundle.json", 1000),
+    ("observatory/data/weekly_audit.json", 500),
+    ("observatory/data/strategy_incubator.json", 100),
+]
+
+FORBIDDEN_STAGE_PATHS = {
+    "assets/vendor/tailwindcss-3.4.17.js",
+}
+
+
+def _assert_ascii_path(rel_posix: str) -> None:
+    if any(ord(ch) > 127 for ch in rel_posix):
+        raise ValueError(f"Non-ASCII path found in staged site: {rel_posix}")
 
 
 def stage_site(out_dir: pathlib.Path) -> int:
+    dist_index = DIST_DIR / "index.html"
+    if not dist_index.exists():
+        raise FileNotFoundError(
+            f"Missing Vite build artifact {dist_index}; run 'npm run build' before stage_pages_site.py"
+        )
+
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -69,15 +82,33 @@ def stage_site(out_dir: pathlib.Path) -> int:
     (out_dir / ".nojekyll").write_text("", encoding="utf-8")
 
     copied = 0
-    for rel in ROOT_FILES + EXTRA_FILES:
-        src = REPO_ROOT / rel
-        if not src.exists():
-            raise FileNotFoundError(f"Missing required site file: {src}")
+
+    # 1) Copy precompiled Vite dist/ (index.html, hashed assets/*, PWA icons, <1KB redirect shells)
+    for src in sorted(DIST_DIR.rglob("*")):
+        if not src.is_file():
+            continue
+        rel = src.relative_to(DIST_DIR)
+        rel_posix = rel.as_posix()
+        if rel_posix in FORBIDDEN_STAGE_PATHS:
+            continue
+        _assert_ascii_path(rel_posix)
         dst = out_dir / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
         copied += 1
 
+    # 2) Ensure latest root PWA Service Worker & manifests are copied
+    for rel_name in EXTRA_ROOT_FILES:
+        src = REPO_ROOT / rel_name
+        if not src.exists():
+            raise FileNotFoundError(f"Missing required root file: {src}")
+        _assert_ascii_path(rel_name)
+        dst = out_dir / rel_name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        copied += 1
+
+    # 3) Copy observatory/data/ (including sectors_index.json & bars_chunks/*.json) + examples/
     for rel_dir in COPY_DIRS:
         src_dir = REPO_ROOT / rel_dir
         if not src_dir.exists():
@@ -89,29 +120,56 @@ def stage_site(out_dir: pathlib.Path) -> int:
                 continue
             rel = src.relative_to(REPO_ROOT)
             rel_posix = rel.as_posix()
-            if any(ord(ch) > 127 for ch in rel_posix):
-                raise ValueError(f"Non-ASCII path found in staged site: {rel_posix}")
+            if rel_posix in FORBIDDEN_STAGE_PATHS:
+                continue
+            _assert_ascii_path(rel_posix)
             dst = out_dir / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             copied += 1
 
-    # Integrity gate: verify every required file exists and is non-zero
+    # 4) Integrity gates: zero-byte check, forbidden JIT check, <1KB redirect shells, non-empty required files
     zero_files = []
     for p in out_dir.rglob("*"):
-        if p.is_file() and p.name != ".nojekyll" and p.stat().st_size == 0:
-            zero_files.append(p.relative_to(out_dir).as_posix())
+        if not p.is_file():
+            continue
+        rel_posix = p.relative_to(out_dir).as_posix()
+        _assert_ascii_path(rel_posix)
+        if rel_posix in FORBIDDEN_STAGE_PATHS:
+            raise RuntimeError(f"Forbidden legacy runtime found in staged site: {rel_posix}")
+        if p.name != ".nojekyll" and p.stat().st_size == 0:
+            zero_files.append(rel_posix)
     if zero_files:
         raise RuntimeError(f"Zero-byte files detected in staged site: {zero_files}")
 
-    for req in REQUIRED_NON_EMPTY:
-        rp = out_dir / req
-        if not rp.exists() or rp.stat().st_size < 100:
+    for shell_rel in LEGACY_REDIRECT_SHELLS:
+        sp = out_dir / shell_rel
+        if not sp.exists():
+            raise RuntimeError(f"Missing legacy redirect shell in staged site: {shell_rel}")
+        sz = sp.stat().st_size
+        if sz >= 1024:
+            raise RuntimeError(f"Legacy redirect shell must stay < 1 KB: {shell_rel} (size={sz})")
+
+    for req_rel, min_sz in REQUIRED_NON_EMPTY:
+        rp = out_dir / req_rel
+        if not rp.exists() or rp.stat().st_size < min_sz:
             size = rp.stat().st_size if rp.exists() else -1
-            raise RuntimeError(f"Required site file missing or too small: {req} (size={size})")
+            raise RuntimeError(f"Required site file missing or too small: {req_rel} (size={size}, min={min_sz})")
+
+    assets_dir = out_dir / "assets"
+    js_entries = list(assets_dir.glob("index-*.js")) if assets_dir.exists() else []
+    css_entries = list(assets_dir.glob("index-*.css")) if assets_dir.exists() else []
+    if not js_entries or not css_entries:
+        raise RuntimeError("Missing hashed Vite entry bundle assets/index-*.js or assets/index-*.css in staged site")
+
+    chunks_dir = out_dir / "observatory" / "data" / "bars_chunks"
+    chunk_files = list(chunks_dir.glob("*.json")) if chunks_dir.exists() else []
+    if len(chunk_files) < 90:
+        raise RuntimeError(f"Expected >= 90 bar shard files in observatory/data/bars_chunks, got {len(chunk_files)}")
 
     total_bytes = sum(p.stat().st_size for p in out_dir.rglob("*") if p.is_file())
-    print(f"[stage-pages] Staged {copied} files ({total_bytes / 1024:.1f} KB) into {out_dir}")
+    total_kb = total_bytes / 1024.0
+    print(f"[stage-pages] Staged {copied} files ({total_kb:.1f} KB) into {out_dir}")
     return copied
 
 
@@ -120,18 +178,18 @@ def verify_live_site(base_url: str, retries: int = 3, delay_sec: float = 8.0) ->
 
     base = base_url.rstrip("/") + "/"
     probes = [
-        ("", 10000),
-        ("index.html", 10000),
-        ("genggui.html", 50000),
-        ("observatory/", 50000),
-        ("uzi.html", 10000),
-        ("incubator.html", 8000),
-        ("futures.html", 500),
-        ("ashare.html", 500),
+        ("", 300),
+        ("index.html", 300),
+        ("genggui.html", 200),
+        ("observatory/", 200),
+        ("uzi.html", 200),
+        ("incubator.html", 200),
+        ("futures.html", 200),
+        ("ashare.html", 200),
         ("sw-genggui.js", 1000),
-        ("src/app/bootPage.js", 500),
-        ("assets/vendor/tailwindcss-3.4.17.js", 100000),
+        ("manifest.webmanifest", 300),
         ("observatory/data/portal_snapshot.json", 1000),
+        ("observatory/data/sectors_index.json", 1000),
     ]
     encodings = ["gzip, deflate, br", "identity"]
 
@@ -148,25 +206,28 @@ def verify_live_site(base_url: str, retries: int = 3, delay_sec: float = 8.0) ->
                         timeout=20,
                     )
                     n = len(r.content)
+                    etag = r.headers.get("ETag")
                     if r.status_code != 200 or n < min_bytes:
                         errors.append(
-                            f"{path_part or '/'} [{ae}] -> status={r.status_code} len={n} (<{min_bytes}) ETag={r.headers.get('ETag')}"
+                            f"{path_part or '/'} [{ae}] -> status={r.status_code} len={n} (<{min_bytes}) ETag={etag}"
                         )
                 except Exception as exc:
-                    errors.append(f"{path_part or '/'} [{ae}] -> {type(exc).__name__}: {exc}")
+                    err_name = type(exc).__name__
+                    errors.append(f"{path_part or '/'} [{ae}] -> {err_name}: {exc}")
         if not errors:
-            print(f"[verify-live] All {len(probes) * len(encodings)} probes passed on attempt {attempt}.")
+            total_probes = len(probes) * len(encodings)
+            print(f"[verify-live] All {total_probes} probes passed on attempt {attempt}.")
             return
         last_errors = errors
-        print(f"[verify-live] Attempt {attempt}/{retries} found {len(errors)} issue(s):")
+        err_count = len(errors)
+        print(f"[verify-live] Attempt {attempt}/{retries} found {err_count} issue(s):")
         for e in errors:
             print(f"  - {e}")
         if attempt < retries:
             time.sleep(delay_sec)
 
-    raise SystemExit(
-        "Live GitHub Pages verification failed:\n" + "\n".join("  " + e for e in last_errors)
-    )
+    joined = "\n".join("  " + e for e in last_errors)
+    raise SystemExit("Live GitHub Pages verification failed:\n" + joined)
 
 
 def main():

@@ -5,6 +5,20 @@
   "type": "module",
   "description": "烛台簿 · Candle Ledger —— 期货与 A股 分开复盘的纯前端回测工具，配薄本地 Python 服务器。type:module 仅为让 node 能直接跑 src/ 下的 ES module 单测。",
   "scripts": {
-    "test": "node tests/run.js"
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node tests/run.js",
+    "bench": "node tools/bench_v2.js",
+    "bench:baseline": "node tools/bench_v2.js --baseline"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.3"
   }
 }

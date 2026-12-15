@@ -209,6 +209,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=DIRECTORY, **kwargs)
 
+    def translate_path(self, path):
+        resolved = super().translate_path(path)
+        rel = os.path.relpath(resolved, DIRECTORY)
+        if not rel.startswith(".."):
+            dist_dir = os.path.join(DIRECTORY, "dist")
+            dist_candidate = os.path.join(dist_dir, rel)
+            if os.path.isfile(dist_candidate):
+                return dist_candidate
+            if os.path.isdir(dist_candidate) and os.path.isfile(os.path.join(dist_candidate, "index.html")):
+                return os.path.join(dist_candidate, "index.html")
+        return resolved
+
     # ES module 必须以 JS MIME 提供，否则浏览器拒绝执行；Windows 注册表常把 .js 映射错。
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
