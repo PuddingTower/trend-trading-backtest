@@ -1,8 +1,9 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-15T13:24:49+08:00",
+  "updatedAt": "2026-12-15T13:26:48+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-14",
+  "visualCriticByCode": {},
   "disciplineGuard": {
     "role": "买前排雷 + 多选一缩圈（纯外挂，零侵入耿鬼纯趋势观测台）",
     "forbidden": [
@@ -19,7 +20,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-15",
-    "generatedAt": "2026-12-15T13:24:49+08:00",
+    "generatedAt": "2026-12-15T13:26:48+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,

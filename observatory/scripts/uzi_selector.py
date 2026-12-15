@@ -705,11 +705,17 @@ def merge_uzi_overlay(
         _upsert_shadow_log(trade_date, items, csv_path=shadow_csv_path)
         refresh_shadow_outcomes(sectors_obj, csv_path=shadow_csv_path)
 
+    by_code_merged = dict(existing.get("visualCriticByCode") or {})
+    for it in items:
+        if it.get("visualCritic"):
+            by_code_merged[it["code"]] = {**it["visualCritic"], "tradeDate": trade_date}
+
     doc = {
         "version": "1.0",
         "updatedAt": _now_bj_iso(),
         "status": "ready" if runs else "awaiting_first_run",
         "latestRunDate": runs[0]["tradeDate"] if runs else "",
+        "visualCriticByCode": by_code_merged,
         "disciplineGuard": {
             "role": "买前排雷 + 多选一缩圈（纯外挂，零侵入耿鬼纯趋势观测台）",
             "forbidden": [
@@ -819,6 +825,7 @@ def sync_pending_selection(
         "updatedAt": _now_bj_iso(),
         "status": "ready" if runs else "awaiting_first_run",
         "latestRunDate": runs[0]["tradeDate"] if runs else "",
+        "visualCriticByCode": dict(existing.get("visualCriticByCode") or {}),
         "disciplineGuard": {
             "role": "买前排雷 + 多选一缩圈（纯外挂，零侵入耿鬼纯趋势观测台）",
             "forbidden": [
