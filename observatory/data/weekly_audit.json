@@ -1,14 +1,14 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-15T13:24:49+08:00",
+  "updatedAt": "2026-12-15T14:29:00+08:00",
   "asOfDate": "2026-12-15",
   "stats": {
     "asOfDate": "2026-12-15",
-    "computedAt": "2026-12-15T13:24:49+08:00",
+    "computedAt": "2026-12-15T14:29:00+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
-      "loggedDays": 1,
-      "totalEntries": 9,
+      "loggedDays": 2,
+      "totalEntries": 39,
       "refreshedNow": 0,
       "maturedCounts": {
         "d5": 0,
@@ -19,7 +19,7 @@
       "sampleStatusLabel": "样本沉淀期（满5日 0 / 最低5条）",
       "groups": {
         "top2_green": {
-          "count": 3,
+          "count": 4,
           "avgRet5d": null,
           "avgRet10d": null,
           "avgRet20d": null,
@@ -27,7 +27,7 @@
           "stopHitRate10d": null
         },
         "rest_pass": {
-          "count": 5,
+          "count": 31,
           "avgRet5d": null,
           "avgRet10d": null,
           "avgRet20d": null,
@@ -35,7 +35,7 @@
           "stopHitRate10d": null
         },
         "red_veto": {
-          "count": 1,
+          "count": 4,
           "avgRet5d": null,
           "avgRet10d": null,
           "avgRet20d": null,
@@ -43,7 +43,7 @@
           "stopHitRate10d": null
         },
         "non_top2_all": {
-          "count": 6,
+          "count": 35,
           "avgRet5d": null,
           "avgRet10d": null,
           "avgRet20d": null,
