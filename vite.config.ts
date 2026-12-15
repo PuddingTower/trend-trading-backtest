@@ -4,6 +4,11 @@ import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, type Plugin, type PluginOption } from 'vite';
 import preact from '@preact/preset-vite';
+import {
+  LEGACY_REDIRECT_SPECS,
+  renderLegacyRedirectHtml,
+  type LegacyRedirectSpec,
+} from './web/router/legacyRedirects.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = __dirname;
@@ -14,6 +19,14 @@ const STATIC_ROOT_FILES = new Set([
   '/genggui.webmanifest',
   '/sw-genggui.js',
 ]);
+
+const LEGACY_REDIRECT_MAP = new Map<string, LegacyRedirectSpec>();
+for (const spec of LEGACY_REDIRECT_SPECS) {
+  LEGACY_REDIRECT_MAP.set('/' + spec.filename, spec);
+  if (spec.filename === 'observatory/index.html') {
+    LEGACY_REDIRECT_MAP.set('/observatory/', spec);
+  }
+}
 
 const MIME_TYPES: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
@@ -36,6 +49,15 @@ function createStaticMiddleware() {
   return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const rawUrl = req.url ?? '/';
     const pathname = decodeURIComponent(rawUrl.split('?')[0] ?? '/');
+
+    const redirectSpec = LEGACY_REDIRECT_MAP.get(pathname);
+    if (redirectSpec) {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.end(renderLegacyRedirectHtml(redirectSpec));
+      return;
+    }
+
     const isAllowed =
       STATIC_ROOT_FILES.has(pathname) ||
       STATIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
@@ -76,7 +98,7 @@ function repoStaticPlugin(): Plugin {
       server.middlewares.use(createStaticMiddleware());
     },
     closeBundle() {
-      const filesToCopy: string[] = ['assets/favicon.svg', 'manifest.webmanifest'];
+      const filesToCopy: string[] = ['assets/favicon.svg', 'manifest.webmanifest', 'genggui.webmanifest'];
       const pwaDir = path.join(repoRoot, 'assets', 'pwa');
       if (fs.existsSync(pwaDir)) {
         for (const entry of fs.readdirSync(pwaDir)) {
@@ -95,6 +117,13 @@ function repoStaticPlugin(): Plugin {
         const dst = path.join(outDir, rel);
         fs.mkdirSync(path.dirname(dst), { recursive: true });
         fs.copyFileSync(src, dst);
+      }
+
+      for (const spec of LEGACY_REDIRECT_SPECS) {
+        const html = renderLegacyRedirectHtml(spec);
+        const dst = path.join(outDir, spec.filename);
+        fs.mkdirSync(path.dirname(dst), { recursive: true });
+        fs.writeFileSync(dst, html, 'utf8');
       }
     },
   };

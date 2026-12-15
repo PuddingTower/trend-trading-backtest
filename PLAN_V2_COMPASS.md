@@ -10,8 +10,8 @@
 
 | 阶段 | 名称 | 状态 | 对应 Branch / Commit | 核心验收门禁 |
 |---|---|---|---|---|
-| **Phase 0** | 工程脚手架、数据瘦身拆包与性能基线 | `[x] 已完成` | `feat/v2-stripe-cockpit` | `npm test` (454+ 绿)、`tools/bench_v2.js` 基线生成、`sectors_index.json` < 20 KB |
-| **Phase 1** | 新 `DESIGN.md`/`LAYOUT.md`、统一 SPA 外壳、56px Rail、`⌘K` 与旧链接兼容壳 | `[ ] 未开始` | — | 首屏 JS+CSS < 45 KB gzip、5 大工作区/三栏可拖拽/红绿与夜间模式热切、旧 `.html` < 1 KB |
+| **Phase 0** | 工程脚手架、数据瘦身拆包与性能基线 | `[x] 已完成` | `feat/v2-stripe-cockpit` (`1806475`) | `npm test` (454+ 绿)、`tools/bench_v2.js` 基线生成、`sectors_index.json` < 20 KB |
+| **Phase 1** | 新 `DESIGN.md`/`LAYOUT.md`、统一 SPA 外壳、56px Rail、`⌘K` 与旧链接兼容壳 | `[x] 已完成` | `feat/v2-stripe-cockpit` | 首屏 JS+CSS < 45 KB gzip、5 大工作区/三栏可拖拽/红绿与夜间模式热切、旧 `.html` < 1 KB |
 | **Phase 2** | 120fps 三层 Canvas 金融图表引擎、2N 止损走廊拖拽联动、Worker 池与「② 复盘与回测」 | `[ ] 未开始` | — | 十字准星 < 0.1ms/帧、5000 根缩放 < 2ms/帧、1000 次寻优提速 >= 50×、A股/期货隔离全通 |
 | **Phase 3** | 收编「① 今日中枢」「③ 行业与排雷」「④ 赛场与孵化」「⑤ 规则与精读」4 大工作区 | `[ ] 未开始` | — | 90 行业虚拟列表 < 1ms、UZI 可开关图层、视频精读秒搜、全站零孤岛页面 |
 | **Phase 4** | CI/CD 与 GitHub Pages 升级、全量性能验收报告、多断点视觉巡检与上线合并 | `[ ] 未开始` | — | `stage_pages_site.py` 全绿、`npm run bench` 对比达标、1440/1280/iPad/390px 截图零瑕疵 |
@@ -231,11 +231,11 @@ trend-trading-backtest/
 - [x] **Phase 0 验收**：`npm test`（454 passed, 0 failed）、`npm run build` 成功输出精简 `dist/`、`node tools/bench_v2.js --baseline` 跑通；更新进度表并 commit。
 
 ### Phase 1：新 `DESIGN.md`/`LAYOUT.md`、统一外壳、56px Rail 与 `⌘K` 面板
-- [ ] 重写仓库根目录 `DESIGN.md`（Stripe Light 默认 + Night Dark 切换 Token、A股红涨绿跌）并新建 `LAYOUT.md`（三栏多窗驾驶舱 × 宽松密度 × L2 全量层 + 4 条超链接治理规范）。
-- [ ] 构建 `web/styles/tokens.css` & `cockpit.css`：完整实现 `#F8F9FB` 画布、`#FFFFFF` 三栏、`1px` 细线分栏、`tabular-nums`、移动端输入 `>= 16px`、宽松/标准/高密度 CSS 变量以及 `L0/L1/L2` 渐进披露控制。
-- [ ] 构建核心外壳组件：`AppRail.tsx`（56px 左栏 5 大工作区图标 + 底部触发 `⌘K` 与系统抽屉）、`ThreePaneShell.tsx`（支持左/右栏宽拖拽与记忆、移动端底部单行导航+滑出抽屉）、`CommandPalette.tsx`（`⌘K` 秒搜标的/行业/策略/视频/工作区）、`SystemDrawer.tsx`（Night Dark 夜间开关、国际绿涨红跌切换、`L0/L1/L2` 与密度热键、外部链接与数据源新鲜度探针）。
-- [ ] 实现哈希路由 `web/router/` 及 7 个旧 HTML 文件的 `< 1 KB` 向下兼容跳转壳（或统一由构建产物同步生成，确保 `tests/onlinePages.test.js` 通过）。
-- [ ] **Phase 1 验收**：`npm run build` 产出的核心 JS+CSS 首屏加载 `< 45 KB gzipped`；无头浏览器或 `html_preview`/Vite 本地服务验证 5 大工作区秒切零白屏、夜间模式与 `L0/L1/L2` 热切正常；更新进度表并 commit。
+- [x] 重写仓库根目录 `DESIGN.md`（Stripe Light 默认 + Night Dark 切换 Token、A股红涨绿跌）并新建 `LAYOUT.md`（三栏多窗驾驶舱 × 宽松密度 × L2 全量层 + 4 条超链接治理规范）。
+- [x] 构建 `web/styles/tokens.css` & `cockpit.css`：完整实现 `#F8F9FB` 画布、`#FFFFFF` 三栏、`1px` 细线分栏、`tabular-nums`、移动端输入 `>= 16px`、宽松/标准/高密度 CSS 变量以及 `L0/L1/L2` 渐进披露控制。
+- [x] 构建核心外壳组件：`AppRail.tsx`（56px 左栏 5 大工作区图标 + 底部触发 `⌘K` 与系统抽屉）、`ThreePaneShell.tsx`（支持左/右栏宽拖拽与记忆、移动端底部单行导航+滑出抽屉）、`CommandPalette.tsx`（`⌘K` 秒搜标的/行业/策略/视频/工作区）、`SystemDrawer.tsx`（Night Dark 夜间开关、国际绿涨红跌切换、`L0/L1/L2` 与密度热键、外部链接与数据源新鲜度探针）。
+- [x] 实现哈希路由 `web/router/` 及 7 个旧 HTML 文件的 `< 1 KB` 向下兼容跳转壳（或统一由构建产物同步生成，确保 `tests/onlinePages.test.js` 通过）。
+- [x] **Phase 1 验收**：`npm run build` 产出的核心 JS+CSS 首屏加载 `< 45 KB gzipped`；无头浏览器或 `html_preview`/Vite 本地服务验证 5 大工作区秒切零白屏、夜间模式与 `L0/L1/L2` 热切正常；更新进度表并 commit。
 
 ### Phase 2：120fps 三层 Canvas 引擎、Worker 池与「② 复盘与回测」工作区
 - [ ] 实现列式数据结构桥接 `web/engine/bridge/columnarBars.ts`（将 `bars` 对象数组转为 `Float64Array` 列式存储）与指标结果 LRU 缓存，提速回测与渲染数据访问。
