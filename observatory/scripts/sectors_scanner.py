@@ -659,10 +659,13 @@ def fetch_ths_industry_bars(code: str) -> list:
     if not sorted_keys and not today_obj:
         return []
 
-    sample_tail = [raw_rows[k] for k in sorted_keys[-25:]]
-    use_amount = bool(sample_tail) and all(len(p) >= 7 and float(p[6] or 0) > 0 for p in sample_tail)
-    if today_obj and use_amount and float(today_obj[1].get("19") or 0) <= 0:
-        use_amount = False
+    if sorted_keys:
+        sample_tail = [raw_rows[k] for k in sorted_keys[-25:]]
+        use_amount = all(len(p) >= 7 and float(p[6] or 0) > 0 for p in sample_tail)
+        if today_obj and use_amount and float(today_obj[1].get("19") or 0) <= 0:
+            use_amount = False
+    else:
+        use_amount = bool(today_obj and float(today_obj[1].get("19") or 0) > 0)
 
     bmap = {}
     for k in sorted_keys:
@@ -1814,6 +1817,48 @@ def _build_summary(sectors: list, stock_pool: list, video_align_info: dict) -> d
     }
 
 
+def _load_cached_sector_bars(out_json_path: pathlib.Path) -> dict:
+    """从已有 sectors_bundle.json 与 bars_chunks/881*.json 读取行业历史 K 线缓存作为断流兜底。"""
+    cached = {}
+    try:
+        if out_json_path.exists():
+            bundle = json.loads(out_json_path.read_text(encoding="utf-8"))
+            for code, bars in (bundle.get("sectorBars") or {}).items():
+                if isinstance(bars, list) and len(bars) >= 35:
+                    cached[str(code)] = bars
+    except Exception:
+        pass
+
+    chunks_dir = out_json_path.parent / "bars_chunks"
+    try:
+        if chunks_dir.exists():
+            for p in chunks_dir.glob("881*.json"):
+                code = p.stem
+                if code in cached:
+                    continue
+                try:
+                    chunk = json.loads(p.read_text(encoding="utf-8"))
+                    bars = chunk.get("bars") if isinstance(chunk, dict) else None
+                    if isinstance(bars, list) and len(bars) >= 35:
+                        cached[code] = bars
+                except Exception:
+                    continue
+    except Exception:
+        pass
+
+    return cached
+
+
+def _merge_bars_by_date(base_bars: list, patch_bars: list) -> list:
+    """按日期键合并 K 线数组（patch_bars 覆盖或追加至 base_bars 后按日期升序返回）。"""
+    bmap = {}
+    for src in (base_bars or [], patch_bars or []):
+        for b in src:
+            if isinstance(b, (list, tuple)) and len(b) >= 5 and b[0]:
+                bmap[str(b[0])] = list(b)
+    return [bmap[k] for k in sorted(bmap.keys())]
+
+
 def run_full_sync(
     out_json_path: pathlib.Path = SECTORS_JSON,
     market_json_path: pathlib.Path = MARKET_JSON,
@@ -1822,11 +1867,13 @@ def run_full_sync(
 ) -> dict:
     """执行全量同花顺二级行业扫描 + 重点行业成分股穿透评估并写入 sectors_bundle.json。"""
     t0 = time.time()
+    cached_sector_bars = _load_cached_sector_bars(out_json_path)
     broad_gate = compute_broad_gate(market_json_path)
     industries = discover_ths_industries()
     print(f"[sectors-scanner] Discovered {len(industries)} THS 881xxx secondary industries. Broad gate: {broad_gate['posCap']}")
 
     raw_sector_bars = {}
+    partial_sector_bars = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
         fut_map = {pool.submit(fetch_ths_industry_bars, code): (code, name) for code, name in industries.items()}
         for fut in concurrent.futures.as_completed(fut_map):
@@ -1835,21 +1882,58 @@ def run_full_sync(
                 bars = fut.result()
                 if len(bars) >= 35:
                     raw_sector_bars[code] = bars
+                elif bars:
+                    partial_sector_bars[code] = bars
             except Exception:
                 pass
 
-    # 对偶发抖动未拿满的行业执行单线程补拉，确保 90/90 完整率
+    # 对偶发抖动未拿满的行业执行退避重试 + 清连接会话，最后再用本地历史缓存兜底确保 90/90 完整率
     missed = [code for code in industries if code not in raw_sector_bars]
-    for code in missed:
-        time.sleep(0.25)
-        bars = fetch_ths_industry_bars(code)
-        if len(bars) >= 35:
-            raw_sector_bars[code] = bars
-        else:
-            print(f"[sectors-scanner] WARN {code} {industries[code]} returned {len(bars)} bars after retry", file=sys.stderr)
+    for retry_idx, delay in enumerate((0.5, 1.5)):
+        pending = [code for code in missed if code not in raw_sector_bars]
+        if not pending:
+            break
+        if retry_idx >= 1:
+            _TLS.session = None
+        for code in pending:
+            time.sleep(delay)
+            try:
+                bars = fetch_ths_industry_bars(code)
+            except Exception:
+                bars = []
+            if len(bars) >= 35:
+                raw_sector_bars[code] = bars
+            elif len(bars) > len(partial_sector_bars.get(code) or []):
+                partial_sector_bars[code] = bars
 
     if len(raw_sector_bars) < 70:
         raise RuntimeError(f"Insufficient THS industries fetched ({len(raw_sector_bars)} < 70); check network.")
+
+    for code in industries:
+        if code in raw_sector_bars:
+            continue
+        cached = cached_sector_bars.get(code)
+        partial = partial_sector_bars.get(code) or []
+        if cached and len(cached) >= 35:
+            if partial:
+                raw_sector_bars[code] = _merge_bars_by_date(cached, partial)
+                print(
+                    f"[sectors-scanner] FALLBACK {code} {industries[code]} "
+                    f"merged {len(partial)} live bar(s) onto {len(cached)} cached bars",
+                    file=sys.stderr,
+                )
+            else:
+                raw_sector_bars[code] = cached
+                print(
+                    f"[sectors-scanner] FALLBACK {code} {industries[code]} "
+                    f"using {len(cached)} cached bars (last={cached[-1][0]})",
+                    file=sys.stderr,
+                )
+        else:
+            print(
+                f"[sectors-scanner] WARN {code} {industries[code]} returned {len(partial)} bars after retry (no local cache)",
+                file=sys.stderr,
+            )
 
     latest_dates = [b[-1][0] for b in raw_sector_bars.values() if b]
     trade_date = statistics.mode(latest_dates)
