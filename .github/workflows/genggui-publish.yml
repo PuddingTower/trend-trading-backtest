@@ -193,12 +193,16 @@ jobs:
           npm ci
           npm run build
           python observatory/scripts/arena_engine.py --verify-causality
+          set +e
           out=$(node tests/run.js 2>&1)
-          echo "$out" | tail -n 20
-          if echo "$out" | grep -q " 0 failed"; then
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ] && grep -q " 0 failed" <<<"$out"; then
+            tail -n 30 <<<"$out"
             echo "All unit tests passed."
           else
-            echo "::error::Unit tests failed!"
+            grep -E -n -C 4 "✗|Error:" <<<"$out" || echo "$out"
+            echo "::error::Unit tests failed (exit=$rc)!"
             exit 1
           fi
 

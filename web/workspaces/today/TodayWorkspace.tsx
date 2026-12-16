@@ -8,6 +8,7 @@ import type {
   PortalIndexItem,
 } from '../../store/cockpitStore';
 import { formatPrice, formatSignedPct } from '../../utils/format';
+import { indexLatestUziItems, uziStatusClass, type UziOverlayData } from '../radar/uziUtils';
 import {
   buildThreeSystemOverlay,
   computeRangePct,
@@ -87,6 +88,18 @@ function mapIndexIdToMarketKey(item: PortalIndexItem): string {
   return id;
 }
 
+function computeRecentBox20(records: ReadonlyArray<{ high: number; low: number }>): [number, number] | undefined {
+  if (records.length < 20) return undefined;
+  const tail = records.slice(-20);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const r of tail) {
+    if (r.low < lo) lo = r.low;
+    if (r.high > hi) hi = r.high;
+  }
+  return Number.isFinite(lo) && Number.isFinite(hi) && hi > lo ? [lo, hi] : undefined;
+}
+
 export function TodayWorkspace({
   route,
   store,
@@ -98,6 +111,9 @@ export function TodayWorkspace({
   const secIdx = store.sectorsIndex;
   const { data: marketBundle } = useLazyJson<MarketBundleData>('./observatory/data/market_bundle.json');
   const { data: reviewsBundle } = useLazyJson<ReviewsBundleData>('./observatory/data/reviews_bundle.json');
+  const { data: uziData } = useLazyJson<UziOverlayData>('./observatory/data/uzi_overlay.json');
+
+  const uziByCode = useMemo(() => indexLatestUziItems(uziData).byCode, [uziData]);
 
   const [previewKey, setPreviewKey] = useState<string>('883421');
   const [milestoneDate, setMilestoneDate] = useState<string>('');
@@ -130,33 +146,54 @@ export function TodayWorkspace({
     if (mbDetail && Array.isArray(mbDetail.bars) && mbDetail.bars.length > 0) {
       const records = tupleBarsToRecords(mbDetail.bars);
       const projOverride = previewKey === '883421' ? broadGate?.pLineProj : undefined;
-      const overlay = buildThreeSystemOverlay(records, {
+      const baseOverlay = buildThreeSystemOverlay(records, {
         pLine: mbDetail.pLine
           ? {
               ...mbDetail.pLine,
               proj: projOverride,
-              exited: previewKey === '883421' ? !broadGate?.underPressure : undefined,
+              exited:
+                previewKey === '883421'
+                  ? broadGate
+                    ? !broadGate.underPressure
+                    : undefined
+                  : (mbDetail.pLine as { exited?: boolean }).exited,
             }
           : undefined,
+        macroLine: mbDetail.macroLine,
+        box20: computeRecentBox20(records),
         keyLevels: mbDetail.keyLevels,
       });
+      if (
+        baseOverlay?.pLine &&
+        baseOverlay.pLine.exited === undefined &&
+        typeof baseOverlay.pLine.proj === 'number' &&
+        records.length > 0
+      ) {
+        baseOverlay.pLine.exited = records[records.length - 1].close > baseOverlay.pLine.proj;
+      }
       return {
         symbol: mbDetail.code || previewKey,
         title: `${mbDetail.shortName || mbDetail.fullName} (${mbDetail.code || previewKey})`,
         market: 'ashare' as const,
         bars: records,
-        overlay,
+        overlay: baseOverlay,
       };
     }
 
     if (previewKey === 'comm_fut' && snap?.replayReal?.comm_fut?.length) {
       const records = tupleBarsToRecords(snap.replayReal.comm_fut as RawTupleBar[]);
+      const commMeta = marketBundle?.indices?.comm_fut;
+      const overlay = buildThreeSystemOverlay(records, {
+        pLine: commMeta?.pLine,
+        box20: computeRecentBox20(records),
+        keyLevels: commMeta?.keyLevels,
+      });
       return {
-        symbol: 'RB0',
+        symbol: 'comm_fut',
         title: '文华商品期货联动序列 (comm_fut)',
         market: 'futures' as const,
         bars: records,
-        overlay: null,
+        overlay,
       };
     }
 
@@ -166,6 +203,7 @@ export function TodayWorkspace({
       pLine: broadGate?.pLineProj
         ? { proj: broadGate.pLineProj, exited: !broadGate.underPressure, label: '对数高压线' }
         : undefined,
+      box20: computeRecentBox20(records),
     });
     return {
       symbol: '883421',
@@ -374,10 +412,19 @@ export function TodayWorkspace({
             <span class="ws-kpi-val tabular-nums">
               B1 {secIdx?.summary?.signalCounts?.B1 || 0} / Pre-B {secIdx?.summary?.signalCounts?.PRE_B || 0}
             </span>
-            <span class="ws-muted tabular-nums l2-only">
-              B2 破底翻 {secIdx?.summary?.signalCounts?.B2 || 0} · UZI 绿灯 {snap?.uzi?.counts?.green ?? '—'} / 红灯{' '}
-              {snap?.uzi?.counts?.red ?? '—'}
-            </span>
+            <div class="ws-row l2-only">
+              <span class="ws-muted tabular-nums">
+                B2 {secIdx?.summary?.signalCounts?.B2 || 0} · UZI 绿 {snap?.uzi?.counts?.green ?? '—'} / 红{' '}
+                {snap?.uzi?.counts?.red ?? '—'}
+              </span>
+              <button
+                type="button"
+                class="ws-sm-btn"
+                onClick={() => navigateTo('radar', { query: { layer: 'uzi', mode: 'stocks', filter: 'uzi_all' } })}
+              >
+                看排雷池 →
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -482,7 +529,7 @@ export function TodayWorkspace({
             <button
               type="button"
               class="ws-sm-btn"
-              onClick={() => navigateTo('radar', { query: { layer: 'uzi', mode: 'stocks' } })}
+              onClick={() => navigateTo('radar', { query: { layer: 'uzi', mode: 'stocks', filter: 'uzi_all' } })}
             >
               叠开 UZI 买前排雷 →
             </button>
@@ -503,6 +550,15 @@ export function TodayWorkspace({
               <tbody>
                 {topSignals.map((stk) => {
                   const pct = formatSignedPct(stk.chg);
+                  const uziItem = uziByCode.get(stk.code);
+                  const uziBtnText =
+                    uziItem?.vetoFlag === 'green'
+                      ? '🟢 绿灯排雷'
+                      : uziItem?.vetoFlag === 'red'
+                        ? '🔴 红灯排雷'
+                        : uziItem?.vetoFlag === 'yellow'
+                          ? '🟡 黄灯排雷'
+                          : '排雷';
                   return (
                     <tr key={stk.code}>
                       <td>
@@ -524,14 +580,15 @@ export function TodayWorkspace({
                         <div class="ws-wrap">
                           <button
                             type="button"
-                            class="ws-sm-btn"
+                            class={`ws-sm-btn ${uziItem ? uziStatusClass(uziItem.vetoFlag) : ''}`}
+                            title={uziItem ? `查看 ${stk.name} UZI 四切片排雷详情` : `进入 UZI 排雷池查看 ${stk.name}`}
                             onClick={() =>
                               navigateTo('radar', {
-                                query: { symbol: stk.code, layer: 'uzi' },
+                                query: { symbol: stk.code, layer: 'uzi', mode: 'stocks' },
                               })
                             }
                           >
-                            排雷
+                            {uziBtnText}
                           </button>
                           <button
                             type="button"

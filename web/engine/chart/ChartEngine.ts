@@ -396,6 +396,13 @@ export class ChartEngine {
     if (this.layer0Options.threeSystem?.pLine?.proj) {
       extra.push(this.layer0Options.threeSystem.pLine.proj);
     }
+    if (this.layer0Options.threeSystem?.macroLine?.proj && this.col.length > 0) {
+      const mProj = this.layer0Options.threeSystem.macroLine.proj;
+      const lastClose = this.col.close[this.col.length - 1];
+      if (lastClose > 0 && mProj <= lastClose * 1.35 && mProj >= lastClose * 0.75) {
+        extra.push(mProj);
+      }
+    }
     if (this.layer0Options.threeSystem?.box20) {
       extra.push(this.layer0Options.threeSystem.box20[0], this.layer0Options.threeSystem.box20[1]);
     }

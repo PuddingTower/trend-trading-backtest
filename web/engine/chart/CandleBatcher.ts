@@ -121,17 +121,21 @@ export interface PivotLevelOverlay {
   touches: number;
 }
 
+export interface ThreeSystemAnchorLine {
+  x1Idx?: number;
+  y1Price?: number;
+  x2Idx?: number;
+  y2Price?: number;
+  proj?: number;
+  exited?: boolean;
+  label?: string;
+}
+
 export interface ThreeSystemOverlay {
-  /** 对数左包下降高压线（支持两点锚定或当前延伸投影价） */
-  pLine?: {
-    x1Idx?: number;
-    y1Price?: number;
-    x2Idx?: number;
-    y2Price?: number;
-    proj?: number;
-    exited?: boolean;
-    label?: string;
-  };
+  /** 对数左包下降高压线（支持两点锚定向右延伸投影或当前延伸投影价） */
+  pLine?: ThreeSystemAnchorLine;
+  /** 宏观上层压力线（虚线向右延伸投影） */
+  macroLine?: ThreeSystemAnchorLine;
   /** 3.0 Avalon 20 日水平箱体 [low, high] */
   box20?: readonly [number, number];
   /** 关键价位线 */
@@ -196,6 +200,192 @@ function fastBarY(
     return cachedLogToY(logVal, vp, layout);
   }
   return priceToY(price, vp, layout);
+}
+
+function clipLineSegment(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number,
+): [number, number, number, number] | null {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const checks: Array<[number, number]> = [
+    [-dx, x1 - minX],
+    [dx, maxX - x1],
+    [-dy, y1 - minY],
+    [dy, maxY - y1],
+  ];
+  for (const [p, q] of checks) {
+    if (Math.abs(p) < 1e-9) {
+      if (q < 0) return null;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return null;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return null;
+      if (r < t1) t1 = r;
+    }
+  }
+  return [x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy];
+}
+
+function evalAnchorPriceAt(
+  pl: ThreeSystemAnchorLine,
+  barIdx: number,
+  totalBars: number,
+  useLog: boolean,
+): number | null {
+  if (
+    typeof pl.x1Idx !== 'number' ||
+    typeof pl.y1Price !== 'number' ||
+    typeof pl.x2Idx !== 'number' ||
+    typeof pl.y2Price !== 'number' ||
+    pl.x2Idx <= pl.x1Idx ||
+    pl.y1Price <= 0 ||
+    pl.y2Price <= 0
+  ) {
+    return null;
+  }
+  if (useLog && barIdx === totalBars - 1 && typeof pl.proj === 'number' && pl.proj > 0) {
+    return pl.proj;
+  }
+  const t = (barIdx - pl.x1Idx) / (pl.x2Idx - pl.x1Idx);
+  if (useLog) {
+    const l1 = Math.log(pl.y1Price);
+    const l2 = Math.log(pl.y2Price);
+    return Math.exp(l1 + (l2 - l1) * t);
+  }
+  return pl.y1Price + (pl.y2Price - pl.y1Price) * t;
+}
+
+function renderAnchorTrendLine(
+  ctx: Canvas2DLike,
+  pl: ThreeSystemAnchorLine,
+  col: ColumnarBars,
+  vp: ViewportSlice,
+  layout: ChartLayoutMetrics,
+  palette: ChartThemePalette,
+  symbol: string | undefined,
+  isMacro: boolean,
+  avoidLabelY?: number | null,
+): number | null {
+  const { startIdx, endIdx } = vp;
+  const { high } = col;
+  ctx.save();
+  ctx.strokeStyle = isMacro ? palette.textMuted : pl.exited ? palette.up : palette.warn;
+  ctx.lineWidth = isMacro ? 1.2 : 1.7;
+  ctx.setLineDash(isMacro ? [5, 4] : []);
+
+  let endPrice: number | null = null;
+  let endX = barIndexToX(endIdx, vp);
+  let endY = 0;
+  let drawnLabelY: number | null = null;
+
+  if (
+    typeof pl.x1Idx === 'number' &&
+    typeof pl.y1Price === 'number' &&
+    typeof pl.x2Idx === 'number' &&
+    typeof pl.y2Price === 'number' &&
+    pl.x2Idx > pl.x1Idx &&
+    pl.x1Idx <= endIdx
+  ) {
+    const drawStartIdx = Math.max(startIdx, pl.x1Idx);
+    const pStart = evalAnchorPriceAt(pl, drawStartIdx, col.length, vp.useLog);
+    const pEnd = evalAnchorPriceAt(pl, endIdx, col.length, vp.useLog);
+    if (pStart && pEnd && pStart > 0 && pEnd > 0) {
+      const xA = barIndexToX(drawStartIdx, vp);
+      const yA = priceToY(pStart, vp, layout);
+      const xB = barIndexToX(endIdx, vp);
+      const yB = priceToY(pEnd, vp, layout);
+      const clipped = clipLineSegment(xA, yA, xB, yB, 0, layout.klineTop, layout.mainWidth, layout.klineBottom);
+      if (clipped) {
+        ctx.beginPath();
+        ctx.moveTo(clipped[0], clipped[1]);
+        ctx.lineTo(clipped[2], clipped[3]);
+        ctx.stroke();
+
+        // Anchor dots for primary line when inside visible plot
+        if (!isMacro) {
+          ctx.setLineDash([]);
+          ctx.fillStyle = ctx.strokeStyle;
+          for (const [axIdx, ayPrice] of [
+            [pl.x1Idx, pl.y1Price],
+            [pl.x2Idx, pl.y2Price],
+          ] as const) {
+            if (axIdx >= startIdx && axIdx <= endIdx) {
+              const ax = barIndexToX(axIdx, vp);
+              const ay = priceToY(ayPrice, vp, layout);
+              if (ay >= layout.klineTop && ay <= layout.klineBottom) {
+                ctx.beginPath();
+                ctx.arc(ax, ay, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        }
+        const wasClippedShort = Math.abs(clipped[2] - xB) > 2;
+        if (wasClippedShort) {
+          const clippedIdx = Math.max(
+            drawStartIdx,
+            Math.min(endIdx, startIdx + Math.round(clipped[2] / Math.max(1e-6, vp.barPitch) - 0.5)),
+          );
+          endPrice = evalAnchorPriceAt(pl, clippedIdx, col.length, vp.useLog);
+        } else {
+          endPrice = pEnd;
+        }
+        endX = clipped[2];
+        endY = clipped[3];
+      }
+    }
+  } else if (!isMacro && typeof pl.proj === 'number' && pl.proj > 0) {
+    // Fallback when only current projected pLine value is available
+    let peakIdx = startIdx;
+    for (let i = startIdx; i <= Math.max(startIdx, endIdx - 5); i++) {
+      if (high[i] > high[peakIdx]) peakIdx = i;
+    }
+    const x1 = barIndexToX(peakIdx, vp);
+    const y1 = priceToY(high[peakIdx], vp, layout);
+    const x2 = barIndexToX(endIdx, vp);
+    const y2 = priceToY(pl.proj, vp, layout);
+    const clipped = clipLineSegment(x1, y1, x2, y2, 0, layout.klineTop, layout.mainWidth, layout.klineBottom);
+    if (clipped) {
+      ctx.beginPath();
+      ctx.moveTo(clipped[0], clipped[1]);
+      ctx.lineTo(clipped[2], clipped[3]);
+      ctx.stroke();
+      endPrice = Math.abs(clipped[2] - x2) > 2 ? null : pl.proj;
+      endX = clipped[2];
+      endY = clipped[3];
+    }
+  }
+
+  if (endPrice !== null && endPrice > 0) {
+    ctx.setLineDash([]);
+    ctx.fillStyle = isMacro ? palette.textSecondary : pl.exited ? palette.up : palette.warn;
+    ctx.font = isMacro ? '10.5px monospace' : 'bold 11px monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    const labelText = `${pl.label || (isMacro ? '上层压力线' : '对数高压线')} ${formatPrice(endPrice, symbol)}`;
+    const labelX = Math.min(layout.mainWidth - 8, Math.max(88, endX));
+    let labelY = Math.min(layout.klineBottom - 4, Math.max(layout.klineInnerTop + 12, endY - 4));
+    if (typeof avoidLabelY === 'number' && Math.abs(labelY - avoidLabelY) < 14) {
+      labelY = Math.max(layout.klineInnerTop + 12, avoidLabelY - 14);
+    }
+    ctx.fillText(labelText, labelX, labelY);
+    drawnLabelY = labelY;
+  }
+  ctx.restore();
+  return drawnLabelY;
 }
 
 /**
@@ -490,51 +680,12 @@ export function renderBaseLayer0(
     ctx.restore();
   }
 
-  // 7. Optional 3-System Geometric High-Pressure Line (pLine) & Signal Markers
-  if (opts.threeSystem?.pLine) {
-    const pl = opts.threeSystem.pLine;
-    ctx.save();
-    ctx.strokeStyle = pl.exited ? palette.up : palette.warn;
-    ctx.lineWidth = 1.6;
-    if (
-      typeof pl.x1Idx === 'number' &&
-      typeof pl.y1Price === 'number' &&
-      typeof pl.x2Idx === 'number' &&
-      typeof pl.y2Price === 'number'
-    ) {
-      const x1 = barIndexToX(pl.x1Idx, vp);
-      const y1 = priceToY(pl.y1Price, vp, layout);
-      const x2 = barIndexToX(pl.x2Idx, vp);
-      const y2 = priceToY(pl.y2Price, vp, layout);
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-    } else if (typeof pl.proj === 'number' && pl.proj > 0) {
-      // Draw descending high-pressure line from local peak in visible window to current projected pLine value
-      let peakIdx = startIdx;
-      for (let i = startIdx; i <= Math.max(startIdx, endIdx - 5); i++) {
-        if (high[i] > high[peakIdx]) peakIdx = i;
-      }
-      const x1 = barIndexToX(peakIdx, vp);
-      const y1 = priceToY(high[peakIdx], vp, layout);
-      const x2 = barIndexToX(endIdx, vp);
-      const y2 = priceToY(pl.proj, vp, layout);
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-      ctx.fillStyle = pl.exited ? palette.up : palette.warn;
-      ctx.font = '11px monospace';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(
-        `${pl.label || '对数高压线'} ${formatPrice(pl.proj, opts.symbol)}`,
-        Math.min(layout.mainWidth - 6, x2),
-        Math.max(14, y2 - 4),
-      );
-    }
-    ctx.restore();
+  // 7. Optional 3-System Geometric High-Pressure Line (pLine / macroLine) & Key Levels & Signal Markers
+  const pLineLabelY = opts.threeSystem?.pLine
+    ? renderAnchorTrendLine(ctx, opts.threeSystem.pLine, col, vp, layout, palette, opts.symbol, false)
+    : null;
+  if (opts.threeSystem?.macroLine) {
+    renderAnchorTrendLine(ctx, opts.threeSystem.macroLine, col, vp, layout, palette, opts.symbol, true, pLineLabelY);
   }
 
   if (opts.threeSystem?.keyLevels && opts.threeSystem.keyLevels.length > 0) {
@@ -545,11 +696,17 @@ export function renderBaseLayer0(
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
     const drawnLabelYs: number[] = [];
-    for (const kl of opts.threeSystem.keyLevels.slice(0, 4)) {
+    for (const kl of opts.threeSystem.keyLevels.slice(0, 5)) {
       if (!(kl.price > 0)) continue;
       const y = priceToY(kl.price, vp, layout);
       if (y < layout.klineTop || y > layout.klineBottom) continue;
-      ctx.strokeStyle = palette.textMuted;
+      const lvlColor =
+        kl.type === 'gap'
+          ? palette.warn
+          : kl.type === 'sup' || kl.type === 'major_sup'
+            ? palette.down
+            : palette.textMuted;
+      ctx.strokeStyle = lvlColor;
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(layout.mainWidth, y);
@@ -557,7 +714,7 @@ export function renderBaseLayer0(
       const labelY = Math.max(12, y - 2);
       if (!drawnLabelYs.some((py) => Math.abs(py - labelY) < 13)) {
         drawnLabelYs.push(labelY);
-        ctx.fillStyle = palette.textSecondary;
+        ctx.fillStyle = kl.type === 'gap' ? palette.warn : palette.textSecondary;
         ctx.fillText(`${kl.label} ${formatPrice(kl.price, opts.symbol)}`, 8, labelY);
       }
     }

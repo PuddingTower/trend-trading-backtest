@@ -42,13 +42,21 @@ test('Phase 0 契约 2：bars_chunks/*.json 路径纯 ASCII 且与 sectors_bundl
   const chunksDir = path.join(dataDir, 'bars_chunks');
   assert.ok(fs.existsSync(chunksDir), '缺少 observatory/data/bars_chunks 目录');
 
+  const bundle = JSON.parse(fs.readFileSync(path.join(dataDir, 'sectors_bundle.json'), 'utf8'));
   const files = fs.readdirSync(chunksDir);
-  assert.ok(files.length >= 120, `bars_chunks 分片数量异常偏少：${files.length}`);
+  assert.ok(files.length >= 90, `bars_chunks 分片数量异常偏少：${files.length}`);
+  const expectedCount = new Set([
+    ...bundle.sectors.map((s) => s.code),
+    ...bundle.stockPool.map((s) => s.code),
+  ]).size;
+  assert.eq(
+    files.filter((f) => f.endsWith('.json')).length,
+    expectedCount,
+    'bars_chunks/*.json 数量必须与 sectors_bundle.json 严格 1-to-1 对齐',
+  );
   for (const f of files) {
     assert.ok(/^[\x00-\x7F]+$/.test(f), `bars_chunks 出现非 ASCII 文件名：${f}`);
   }
-
-  const bundle = JSON.parse(fs.readFileSync(path.join(dataDir, 'sectors_bundle.json'), 'utf8'));
   for (const sec of bundle.sectors) {
     const p = path.join(chunksDir, `${sec.code}.json`);
     assert.ok(fs.existsSync(p), `缺少行业分片 bars_chunks/${sec.code}.json`);

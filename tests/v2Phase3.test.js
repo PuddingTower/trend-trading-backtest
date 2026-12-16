@@ -7,6 +7,13 @@ import { CHECKLIST, groupStats, makeEntry, reconcile } from '../src/replay/journ
 import { filterAndWindowRows } from '../web/components/virtualWindow.ts';
 import { ChartEngine } from '../web/engine/chart/ChartEngine.ts';
 import { buildThreeSystemOverlay, tupleBarsToRecords } from '../web/workspaces/chartOverlayUtils.ts';
+import {
+  compareRadarEntries,
+  filterRadarEntry,
+  gradeStatusClass,
+  indexLatestUziItems,
+  uziStatusClass,
+} from '../web/workspaces/radar/uziUtils.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -215,4 +222,107 @@ test('Phase 3 契约 5：iPad Pro 适配与 Arena auditNotes 对象防崩守卫'
 
   const radarSrc = fs.readFileSync(path.join(REPO_ROOT, 'web/workspaces/radar/RadarWorkspace.tsx'), 'utf8');
   assert.ok(radarSrc.includes('ws-seg-grid'), 'RadarWorkspace 行业/信号股/全池混排切换必须使用 ws-seg-grid 防挤出');
+});
+
+test('Phase 3 契约 6：对数/线性高压线向右投影、越界日期保护与 UZI 最新批次纯函数契约', () => {
+  // 1) Deterministic 130-bar downtrend synthetic fixture (immune to live data rolling)
+  const synTuples = [];
+  for (let i = 0; i < 130; i++) {
+    const dt = new Date(Date.UTC(2026, 5, 1 + i));
+    const dStr = dt.toISOString().slice(0, 10);
+    const base = 1400 * Math.pow(0.9985, i);
+    synTuples.push([dStr, base, base * 1.01, base * 0.99, base, 1000]);
+  }
+  const bars = tupleBarsToRecords(synTuples);
+  const d1 = bars[60].date;
+  const d2 = bars[95].date;
+  const overlay = buildThreeSystemOverlay(bars, {
+    pLine: { d1, h1: bars[60].high, d2, h2: bars[95].high, label: '下降趋势线' },
+    macroLine: { d1: bars[25].date, h1: bars[25].high * 1.04, d2, h2: bars[95].high * 1.04, label: '上层压力线' },
+    keyLevels: [{ price: bars[129].close, label: '现价参考', type: 'sup' }],
+  });
+
+  assert.eq(overlay?.pLine?.x1Idx, 60);
+  assert.eq(overlay?.pLine?.x2Idx, 95);
+  assert.ok(overlay?.macroLine?.x1Idx === 25, 'macroLine 必须解析锚点索引');
+
+  // Pre-window date guard: d1 older than bars[0].date must return undefined instead of clamping to idx=0
+  const preWindow = buildThreeSystemOverlay(bars, {
+    pLine: { d1: '2020-01-01', h1: 2000, d2, h2: bars[95].high, label: '过期锚点' },
+  });
+  assert.eq(preWindow?.pLine?.x1Idx, undefined, '早于首根K线的 d1 不得错误钳位到 idx=0');
+
+  class RecordingCtx extends Mock2DCtx {
+    constructor() {
+      super();
+      this.lines = [];
+      this.texts = [];
+      this._last = null;
+    }
+    moveTo(x, y) { this._last = [x, y]; }
+    lineTo(x, y) { if (this._last) { this.lines.push([this._last[0], this._last[1], x, y]); this._last = [x, y]; } }
+    fillText(t, x, y) { this.texts.push({ t, x, y }); }
+  }
+
+  for (const logScale of [true, false]) {
+    const ctx0 = new RecordingCtx();
+    const engine = new ChartEngine({
+      theme: 'light',
+      upDownMode: 'cn',
+      logScale,
+      symbol: '883421',
+      layer0Options: { symbol: '883421', showMA: true, showMA60: true, threeSystem: overlay },
+    });
+    engine.attachHeadlessContexts(ctx0, new Mock2DCtx(), new Mock2DCtx(), 960, 330);
+    engine.setData(bars, { visibleEndIdx: bars.length, visibleBars: 100, resetScroll: true });
+    engine.flushDirtyLayers();
+
+    const vp = engine.getViewport();
+    const endBarX = ((vp.endIdx - vp.startIdx) + 0.5) * vp.barPitch;
+    const x2AnchorX = ((95 - vp.startIdx) + 0.5) * vp.barPitch;
+    assert.ok(
+      ctx0.lines.some((seg) => seg[2] > x2AnchorX + 20 && Math.abs(seg[2] - endBarX) < 12),
+      `logScale=${logScale} 下趋势线必须向右延伸至最新K线`,
+    );
+    assert.ok(
+      ctx0.lines.every((seg) => seg[0] >= -1 && seg[2] <= 960),
+      '裁剪后的线段不得溢出画布左右边界',
+    );
+    assert.ok(ctx0.texts.some((item) => item.t.includes('下降趋势线')), '必须绘制高压线价格标签');
+    assert.ok(ctx0.texts.some((item) => item.t.includes('上层压力线')), '必须绘制上层压力线标签');
+  }
+
+  // 2) UZI latestRunDate scoping & sorting behavioral tests
+  const uziIndexed = indexLatestUziItems({
+    latestRunDate: '2026-12-15',
+    runs: [
+      {
+        tradeDate: '2026-12-15',
+        items: [
+          { code: '600018', name: '上港集团', vetoFlag: 'green', versusRank: 1, spaceRR: 4.9 },
+          { code: '601118', name: '海南橡胶', vetoFlag: 'red', versusRank: 20, spaceRR: 2.1 },
+        ],
+      },
+      {
+        tradeDate: '2026-12-14',
+        items: [
+          { code: '999999', name: '昨日过期票', vetoFlag: 'green', versusRank: 1, spaceRR: 9.9 },
+        ],
+      },
+    ],
+  });
+  assert.eq(uziIndexed.counts.total, 2, '过期历史批次不得混入当日 UZI 统计');
+  assert.eq(uziIndexed.byCode.has('999999'), false, '过期标的不得污染当日 vetoFlag');
+
+  const entries = [
+    { key: 'a', kind: 'stock', code: '000001', name: '待排雷', close: 10, chgPct: 1, cellNo: 5, score: 95, exitedPLine: true, rr: 3 },
+    { key: 'b', kind: 'stock', code: '601118', name: '红灯', close: 5, chgPct: 2, cellNo: 6, score: 90, exitedPLine: true, rr: 2, vetoFlag: 'red', versusRank: 20 },
+    { key: 'c', kind: 'stock', code: '600018', name: '绿灯', close: 6, chgPct: 1, cellNo: 5, score: 85, exitedPLine: false, rr: 4.9, vetoFlag: 'green', versusRank: 1 },
+  ];
+  const sorted = [...entries].sort((a, b) => compareRadarEntries(a, b, true));
+  assert.eq(sorted.map((x) => x.code).join(','), '600018,601118,000001');
+  assert.eq(entries.filter((e) => filterRadarEntry(e, '', 'uzi_all')).length, 2);
+  assert.eq(uziStatusClass('green'), 'status-pass');
+  assert.eq(uziStatusClass('red'), 'status-veto');
+  assert.eq(gradeStatusClass('TOXIC'), 'status-veto');
 });

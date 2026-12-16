@@ -44,19 +44,72 @@ export function tupleBarsToRecords(tuples: readonly RawTupleBar[] | null | undef
   return out;
 }
 
+export interface RawAnchorLineMeta {
+  d1?: string;
+  h1?: number;
+  d2?: string;
+  h2?: number;
+  proj?: number;
+  exited?: boolean;
+  label?: string;
+}
+
 export interface RawThreeSystemMeta {
-  pLine?: {
-    d1?: string;
-    h1?: number;
-    d2?: string;
-    h2?: number;
-    proj?: number;
-    exited?: boolean;
-    label?: string;
-  } | null;
+  pLine?: RawAnchorLineMeta | null;
+  macroLine?: RawAnchorLineMeta | null;
   box20?: readonly [number, number] | null;
   keyLevels?: ReadonlyArray<{ type?: string; price: number; label: string }> | null;
   markers?: ReadonlyArray<{ date: string; kind: 'B1' | 'B2' | 'PRE_B' | 'S'; price: number; label: string }> | null;
+}
+
+function resolveAnchorIdx(
+  bars: readonly BarRecord[],
+  dateToIdx: Map<string, number>,
+  rawDate: string | undefined,
+): number | undefined {
+  if (!rawDate || bars.length === 0) return undefined;
+  const target = rawDate.slice(0, 10);
+  const exact = dateToIdx.get(target);
+  if (exact !== undefined) return exact;
+  const firstDate = bars[0].date.slice(0, 10);
+  if (target < firstDate) return undefined;
+  // Fallback to the nearest trading bar on or after target date when holiday/non-trading date is given
+  for (let i = 0; i < bars.length; i++) {
+    if (bars[i].date.slice(0, 10) >= target) return i;
+  }
+  return undefined;
+}
+
+function buildAnchorLine(
+  bars: readonly BarRecord[],
+  dateToIdx: Map<string, number>,
+  raw: RawAnchorLineMeta | null | undefined,
+  defaultLabel: string,
+): ThreeSystemOverlay['pLine'] | undefined {
+  if (!raw) return undefined;
+  const x1Idx = resolveAnchorIdx(bars, dateToIdx, raw.d1);
+  const x2Idx = resolveAnchorIdx(bars, dateToIdx, raw.d2);
+  let proj = raw.proj;
+  if (
+    proj === undefined &&
+    x1Idx !== undefined &&
+    x2Idx !== undefined &&
+    x2Idx > x1Idx &&
+    raw.h1 &&
+    raw.h2
+  ) {
+    const slopeLog = (Math.log(raw.h2) - Math.log(raw.h1)) / (x2Idx - x1Idx);
+    proj = Math.exp(Math.log(raw.h1) + slopeLog * (bars.length - 1 - x1Idx));
+  }
+  return {
+    x1Idx,
+    y1Price: raw.h1,
+    x2Idx,
+    y2Price: raw.h2,
+    proj,
+    exited: raw.exited,
+    label: raw.label || defaultLabel,
+  };
 }
 
 export function buildThreeSystemOverlay(
@@ -69,32 +122,8 @@ export function buildThreeSystemOverlay(
     dateToIdx.set(bars[i].date.slice(0, 10), i);
   }
 
-  let pLine: ThreeSystemOverlay['pLine'] | undefined;
-  if (meta.pLine) {
-    const x1Idx = meta.pLine.d1 ? dateToIdx.get(meta.pLine.d1.slice(0, 10)) : undefined;
-    const x2Idx = meta.pLine.d2 ? dateToIdx.get(meta.pLine.d2.slice(0, 10)) : undefined;
-    let proj = meta.pLine.proj;
-    if (
-      proj === undefined &&
-      x1Idx !== undefined &&
-      x2Idx !== undefined &&
-      x2Idx > x1Idx &&
-      meta.pLine.h1 &&
-      meta.pLine.h2
-    ) {
-      const slopeLog = (Math.log(meta.pLine.h2) - Math.log(meta.pLine.h1)) / (x2Idx - x1Idx);
-      proj = Math.exp(Math.log(meta.pLine.h1) + slopeLog * (bars.length - 1 - x1Idx));
-    }
-    pLine = {
-      x1Idx,
-      y1Price: meta.pLine.h1,
-      x2Idx,
-      y2Price: meta.pLine.h2,
-      proj,
-      exited: meta.pLine.exited,
-      label: meta.pLine.label || '对数高压线',
-    };
-  }
+  const pLine = buildAnchorLine(bars, dateToIdx, meta.pLine, '对数高压线');
+  const macroLine = buildAnchorLine(bars, dateToIdx, meta.macroLine, '上层压力线');
 
   const signals: Array<{ barIdx: number; price: number; kind: 'B1' | 'B2' | 'PRE_B' | 'S'; label: string }> = [];
   if (meta.markers) {
@@ -111,6 +140,7 @@ export function buildThreeSystemOverlay(
 
   return {
     pLine,
+    macroLine,
     box20: meta.box20 ?? undefined,
     keyLevels: meta.keyLevels ?? undefined,
     signals: signals.length ? signals : undefined,

@@ -76,68 +76,20 @@ interface BarChunkPayload {
   bars?: RawTupleBar[];
 }
 
-interface VisualCriticRecord {
-  chartGrade?: 'A' | 'B' | 'C' | 'TOXIC' | string;
-  patternTags?: string[];
-  trapVisualCue?: string;
-  overheadResistancePct?: number;
-  volumeShape?: string;
-  verdictOneLine?: string;
-  tradeDate?: string;
-}
+import {
+  compareRadarEntries,
+  filterRadarEntry,
+  gradeStatusClass,
+  indexLatestUziItems,
+  uziStatusClass,
+  type RadarListEntry,
+  type RadarQuickFilter,
+  type UziOverlayData,
+} from './uziUtils';
 
-interface UziRunItem {
-  code: string;
-  name: string;
-  sectorName?: string;
-  signal?: string;
-  vetoFlag?: 'green' | 'yellow' | 'red';
-  vetoLabel?: string;
-  eventWindow15d?: string;
-  eliminateOrKeepReason?: string;
-  visualCritic?: VisualCriticRecord;
-}
-
-interface UziOverlayData {
-  updatedAt?: string;
-  latestRunDate?: string;
-  visualCriticByCode?: Record<string, VisualCriticRecord>;
-  disciplineGuard?: { role?: string };
-  runs?: Array<{ runDate?: string; items?: UziRunItem[] }>;
-}
-
-export interface RadarListEntry {
-  key: string;
-  kind: 'sector' | 'stock';
-  code: string;
-  name: string;
-  close: number;
-  chgPct: number;
-  cellNo: number;
-  score: number;
-  exitedPLine: boolean;
-  rr: number;
-  signal?: string;
-  sectorCode?: string;
-  trig?: number;
-  stop?: number;
-  stopPct?: number;
-  vetoFlag?: 'green' | 'yellow' | 'red';
-  vetoLabel?: string;
-  chartGrade?: string;
-}
-
+export type { RadarListEntry };
 type PoolMode = 'sectors' | 'stocks' | 'all';
-type QuickFilter =
-  | 'ALL'
-  | 'cell56'
-  | 'cell89'
-  | 'exited'
-  | 'B1'
-  | 'B2'
-  | 'PRE_B'
-  | 'uzi_green'
-  | 'uzi_red';
+type QuickFilter = RadarQuickFilter;
 
 export function RadarWorkspace({
   route,
@@ -151,14 +103,17 @@ export function RadarWorkspace({
 
   const [uziEnabled, setUziEnabled] = useState<boolean>(() => route.query.layer === 'uzi');
   const [poolMode, setPoolMode] = useState<PoolMode>(() => {
+    if (route.query.sector) return 'sectors';
     if (route.query.symbol || route.query.mode === 'stocks' || route.query.layer === 'uzi') {
-      return route.query.sector ? 'sectors' : route.query.symbol ? 'all' : 'all';
+      return 'stocks';
     }
     return 'sectors';
   });
   const [quickFilter, setQuickFilter] = useState<QuickFilter>(() => {
     const f = route.query.filter as QuickFilter | undefined;
-    return f || 'ALL';
+    if (f) return f;
+    if (route.query.layer === 'uzi' && !route.query.symbol) return 'uzi_all';
+    return 'ALL';
   });
   const [searchQuery, setSearchQuery] = useState<string>(() => route.query.q || '');
   const [selectedCode, setSelectedCode] = useState<string>(() => {
@@ -175,44 +130,51 @@ export function RadarWorkspace({
     if (route.query.layer === 'uzi') {
       setUziEnabled(true);
     }
-    if (route.query.symbol) {
-      setSelectedCode(route.query.symbol);
-      setPoolMode('all');
-    } else if (route.query.sector) {
+    if (route.query.sector) {
       setSelectedCode(route.query.sector);
       setPoolMode('sectors');
-    }
-    if (route.query.filter) {
+    } else if (route.query.symbol) {
+      setSelectedCode(route.query.symbol);
+      setPoolMode('stocks');
+      setQuickFilter((route.query.filter as QuickFilter) || 'ALL');
+    } else if (route.query.mode === 'stocks' || route.query.layer === 'uzi') {
+      setPoolMode('stocks');
+      if (route.query.filter) {
+        setQuickFilter(route.query.filter as QuickFilter);
+      } else if (route.query.layer === 'uzi') {
+        setQuickFilter('uzi_all');
+      }
+    } else if (route.query.filter) {
       setQuickFilter(route.query.filter as QuickFilter);
     }
-  }, [route.query.layer, route.query.symbol, route.query.sector, route.query.filter]);
+  }, [route.query.layer, route.query.symbol, route.query.sector, route.query.mode, route.query.filter]);
 
-  // Index UZI items by code
-  const uziByCode = useMemo(() => {
-    const map = new Map<string, UziRunItem>();
-    for (const run of uziData?.runs || []) {
-      for (const item of run.items || []) {
-        if (item.code && !map.has(item.code)) {
-          map.set(item.code, item);
-        }
-      }
+  const uziIndexed = useMemo(() => indexLatestUziItems(uziData), [uziData]);
+  const uziByCode = uziIndexed.byCode;
+  const uziSortedList = uziIndexed.sortedList;
+  const uziSummaryCounts = uziIndexed.counts;
+
+  const topUziGreen = useMemo(
+    () => uziSortedList.find((x) => x.vetoFlag === 'green') || uziSortedList[0] || null,
+    [uziSortedList],
+  );
+
+  // When entering UZI mode without a specific stock symbol, auto-focus Top1 UZI green pick once (never hijack user drill-down clicks)
+  useEffect(() => {
+    if (!uziEnabled || route.query.symbol || route.query.sector) return;
+    if (quickFilter.startsWith('uzi_') && topUziGreen && !uziByCode.has(selectedCode)) {
+      setSelectedCode(topUziGreen.code);
     }
-    return map;
-  }, [uziData]);
+  }, [uziEnabled, quickFilter, topUziGreen, uziByCode, route.query.symbol, route.query.sector]);
 
-  const uziSummaryCounts = useMemo(() => {
-    let green = 0;
-    let yellow = 0;
-    let red = 0;
-    for (const item of uziByCode.values()) {
-      if (item.vetoFlag === 'green') green++;
-      else if (item.vetoFlag === 'yellow') yellow++;
-      else if (item.vetoFlag === 'red') red++;
-    }
-    return { green, yellow, red, total: uziByCode.size };
-  }, [uziByCode]);
+  const mergedStockCount = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of secIdx?.stockPool || []) set.add(s.code);
+    for (const c of uziByCode.keys()) set.add(c);
+    return set.size;
+  }, [secIdx, uziByCode]);
 
-  // Merge 90 sectors + 38 signal/UZI stocks into unified typed entries
+  // Merge 90 sectors + signal/UZI stocks into unified typed entries
   const rawEntries = useMemo<RadarListEntry[]>(() => {
     const out: RadarListEntry[] = [];
     const sectors = secIdx?.sectors || [];
@@ -259,52 +221,67 @@ export function RadarWorkspace({
           stopPct: st.spct,
           vetoFlag: uzi?.vetoFlag,
           vetoLabel: uzi?.vetoLabel,
+          versusRank: uzi?.versusRank,
+          chartGrade: vc?.chartGrade,
+        });
+      }
+      for (const uzi of uziSortedList) {
+        if (seenStocks.has(uzi.code)) continue;
+        seenStocks.add(uzi.code);
+        const vc = uzi.visualCritic || uziData?.visualCriticByCode?.[uzi.code];
+        out.push({
+          key: `stk_${uzi.code}`,
+          kind: 'stock',
+          code: uzi.code,
+          name: uzi.name,
+          close: uzi.close || 0,
+          chgPct: uzi.chgPct || 0,
+          cellNo: uzi.sectorCellNo || 5,
+          score: 75 + (uzi.spaceRR || 0) * 3,
+          exitedPLine: uzi.signal === 'B1' || uzi.signal === 'B2',
+          rr: uzi.spaceRR || 0,
+          signal: uzi.signal,
+          sectorName: uzi.sectorName,
+          trig: uzi.triggerPrice,
+          stop: uzi.stopPrice,
+          stopPct: uzi.stopPct,
+          vetoFlag: uzi.vetoFlag,
+          vetoLabel: uzi.vetoLabel,
+          versusRank: uzi.versusRank,
           chartGrade: vc?.chartGrade,
         });
       }
     }
     return out;
-  }, [secIdx, poolMode, uziByCode, uziData]);
+  }, [secIdx, poolMode, uziByCode, uziSortedList, uziData]);
 
   // < 1ms VirtualList filter + sort pipeline
   const filteredEntries = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const prioritizeUzi = uziEnabled || quickFilter.startsWith('uzi_');
     const res = filterAndWindowRows(
       rawEntries,
-      (item) => {
-        if (q && !item.code.toLowerCase().includes(q) && !item.name.toLowerCase().includes(q)) {
-          return false;
-        }
-        switch (quickFilter) {
-          case 'cell56':
-            return item.cellNo === 5 || item.cellNo === 6;
-          case 'cell89':
-            return item.cellNo === 8 || item.cellNo === 9;
-          case 'exited':
-            return item.exitedPLine;
-          case 'B1':
-          case 'B2':
-          case 'PRE_B':
-            return item.signal === quickFilter;
-          case 'uzi_green':
-            return item.vetoFlag === 'green';
-          case 'uzi_red':
-            return item.vetoFlag === 'red';
-          default:
-            return true;
-        }
-      },
-      (a, b) => {
-        const prio = (c: number) => (c === 5 || c === 6 || c === 9 || c === 8 ? 0 : 1);
-        return prio(a.cellNo) - prio(b.cellNo) || b.score - a.score || b.chgPct - a.chgPct;
-      },
+      (item) => filterRadarEntry(item, searchQuery, quickFilter),
+      (a, b) => compareRadarEntries(a, b, prioritizeUzi),
       0,
       999999,
       58,
       0,
     );
     return res.filteredRows;
-  }, [rawEntries, searchQuery, quickFilter]);
+  }, [rawEntries, searchQuery, quickFilter, uziEnabled]);
+
+  const jumpToUziBucket = (bucket: 'uzi_all' | 'uzi_green' | 'uzi_yellow' | 'uzi_red') => {
+    setUziEnabled(true);
+    setPoolMode('stocks');
+    setQuickFilter(bucket);
+    const match =
+      bucket === 'uzi_all'
+        ? topUziGreen || uziSortedList[0]
+        : uziSortedList.find((x) => `uzi_${x.vetoFlag}` === bucket);
+    if (match) {
+      setSelectedCode(match.code);
+    }
+  };
 
   // Load selected sector/stock bar shard on-demand (< 6 KB per shard, ASCII path)
   const chunkUrl = selectedCode ? `./observatory/data/bars_chunks/${selectedCode}.json` : null;
@@ -331,6 +308,7 @@ export function RadarWorkspace({
     const stk = secIdx?.stockPool?.find((s: StockPoolIndexRow) => s.code === selectedCode);
     if (stk) {
       const uzi = uziByCode.get(stk.code);
+      const vc = uzi?.visualCritic || uziData?.visualCriticByCode?.[stk.code];
       return {
         key: `stk_${stk.code}`,
         kind: 'stock' as const,
@@ -340,7 +318,7 @@ export function RadarWorkspace({
         chgPct: stk.chg,
         cellNo: stk.cell,
         score: 85,
-        exitedPLine: stk.sig === 'B1',
+        exitedPLine: stk.sig === 'B1' || stk.sig === 'B2',
         rr: stk.rr,
         signal: stk.sig,
         sectorCode: stk.sec,
@@ -349,10 +327,35 @@ export function RadarWorkspace({
         stopPct: stk.spct,
         vetoFlag: uzi?.vetoFlag,
         vetoLabel: uzi?.vetoLabel,
+        versusRank: uzi?.versusRank,
+        chartGrade: vc?.chartGrade,
+      };
+    }
+    const uziOnly = uziByCode.get(selectedCode);
+    if (uziOnly) {
+      return {
+        key: `stk_${uziOnly.code}`,
+        kind: 'stock' as const,
+        code: uziOnly.code,
+        name: uziOnly.name,
+        close: uziOnly.close || 0,
+        chgPct: uziOnly.chgPct || 0,
+        cellNo: uziOnly.sectorCellNo || 5,
+        score: 80,
+        exitedPLine: uziOnly.signal === 'B1' || uziOnly.signal === 'B2',
+        rr: uziOnly.spaceRR || 0,
+        signal: uziOnly.signal,
+        sectorName: uziOnly.sectorName,
+        trig: uziOnly.triggerPrice,
+        stop: uziOnly.stopPrice,
+        stopPct: uziOnly.stopPct,
+        vetoFlag: uziOnly.vetoFlag,
+        vetoLabel: uziOnly.vetoLabel,
+        versusRank: uziOnly.versusRank,
       };
     }
     return null;
-  }, [rawEntries, selectedCode, secIdx, uziByCode]);
+  }, [rawEntries, selectedCode, secIdx, uziByCode, uziData]);
 
   const chartBars = useMemo(() => tupleBarsToRecords(chunkPayload?.bars), [chunkPayload]);
   const detail = chunkPayload?.detail;
@@ -421,7 +424,7 @@ export function RadarWorkspace({
           {(
             [
               ['sectors', `行业 ${secIdx?.sectors?.length || 90}`],
-              ['stocks', `信号股 ${secIdx?.stockPool?.length || 38}`],
+              ['stocks', `信号+排雷 ${mergedStockCount}`],
               ['all', '全池混排'],
             ] as const
           ).map(([m, label]) => (
@@ -475,23 +478,31 @@ export function RadarWorkspace({
             <>
               <button
                 type="button"
-                class={`ws-sm-btn ${quickFilter === 'uzi_green' ? 'is-active' : ''}`}
-                onClick={() => {
-                  setQuickFilter('uzi_green');
-                  if (poolMode === 'sectors') setPoolMode('stocks');
-                }}
+                class={`ws-sm-btn ${quickFilter === 'uzi_all' ? 'is-active' : ''}`}
+                onClick={() => jumpToUziBucket('uzi_all')}
               >
-                UZI绿灯
+                已排雷 {uziSummaryCounts.total}
+              </button>
+              <button
+                type="button"
+                class={`ws-sm-btn ${quickFilter === 'uzi_green' ? 'is-active' : ''}`}
+                onClick={() => jumpToUziBucket('uzi_green')}
+              >
+                🟢绿 {uziSummaryCounts.green}
+              </button>
+              <button
+                type="button"
+                class={`ws-sm-btn ${quickFilter === 'uzi_yellow' ? 'is-active' : ''}`}
+                onClick={() => jumpToUziBucket('uzi_yellow')}
+              >
+                🟡黄 {uziSummaryCounts.yellow}
               </button>
               <button
                 type="button"
                 class={`ws-sm-btn ${quickFilter === 'uzi_red' ? 'is-active' : ''}`}
-                onClick={() => {
-                  setQuickFilter('uzi_red');
-                  if (poolMode === 'sectors') setPoolMode('stocks');
-                }}
+                onClick={() => jumpToUziBucket('uzi_red')}
               >
-                UZI红灯
+                🔴红 {uziSummaryCounts.red}
               </button>
             </>
           )}
@@ -534,18 +545,15 @@ export function RadarWorkspace({
                     #{item.cellNo}
                   </span>
                   {item.signal && <span class={pillClass(item.signal)}>{item.signal}</span>}
-                  {uziEnabled && item.vetoFlag && (
-                    <span
-                      class={pillClass(
-                        item.vetoFlag === 'green'
-                          ? 'down'
-                          : item.vetoFlag === 'red'
-                            ? 'up'
-                            : 'warn',
-                      )}
-                    >
-                      {item.vetoFlag === 'green' ? '绿灯' : item.vetoFlag === 'red' ? '红灯否决' : '黄灯'}
-                    </span>
+                  {uziEnabled && item.kind === 'stock' && (
+                    item.vetoFlag ? (
+                      <span class={`badge-pill ${uziStatusClass(item.vetoFlag)}`}>
+                        {item.vetoFlag === 'green' ? '🟢绿灯' : item.vetoFlag === 'red' ? '🔴否决' : '🟡谨慎'}
+                        {item.versusRank ? ` #${item.versusRank}` : ''}
+                      </span>
+                    ) : (
+                      <span class="badge-pill">待排雷</span>
+                    )
                   )}
                 </span>
                 <span class="tabular-nums">
@@ -596,40 +604,151 @@ export function RadarWorkspace({
           <button
             type="button"
             class={`ws-sm-btn ${uziEnabled ? 'is-active' : ''}`}
-            onClick={() => setUziEnabled((v) => !v)}
+            onClick={() => {
+              const next = !uziEnabled;
+              setUziEnabled(next);
+              if (next && poolMode === 'sectors') {
+                setPoolMode('stocks');
+                setQuickFilter('uzi_all');
+                if (topUziGreen && !uziByCode.has(selectedCode)) {
+                  setSelectedCode(topUziGreen.code);
+                }
+              } else if (!next && quickFilter.startsWith('uzi_')) {
+                setQuickFilter('ALL');
+              }
+            }}
           >
             UZI排雷层 {uziEnabled ? '已开启' : '已关闭'}
           </button>
           <button
             type="button"
             class="ws-sm-btn is-primary"
-            onClick={() =>
+            onClick={() => {
+              const resolvedStop = detail?.stopPrice ?? selectedEntry?.stop;
               navigateTo('workbench', {
                 market: 'ashare',
                 query: {
                   symbol: selectedCode,
                   date: chunkPayload?.tradeDate || secIdx?.tradeDate,
-                  ...(detail?.stopPrice ? { stop: String(detail.stopPrice) } : {}),
+                  ...(resolvedStop ? { stop: String(resolvedStop) } : {}),
                 },
-              })
-            }
+              });
+            }}
           >
             复盘验证 →
           </button>
         </div>
       </div>
 
-      <InteractiveKlineStage
-        symbol={chunkPayload?.kind === 'sector' ? '883421' : selectedCode}
-        title={`${detail?.name || selectedEntry?.name || selectedCode} (${selectedCode})`}
-        bars={chartBars}
-        theme={store.theme}
-        upDownMode={store.upDownMode}
-        threeSystem={threeSystemOverlay}
-        corridor={stockCorridor}
-        defaultVisibleBars={105}
-        heightPx={350}
-      />
+      {uziEnabled && (
+        <div class="ws-hair-panel" style={{ margin: '8px var(--pane-pad) 0' }}>
+          <div class="ws-row" style={{ flexWrap: 'wrap', gap: '8px' }}>
+            <div class="ws-wrap">
+              <strong>UZI 买前排雷导览</strong>
+              {activeUziItem ? (
+                <>
+                  <span class={`badge-pill ${uziStatusClass(activeUziItem.vetoFlag)}`}>
+                    {activeUziItem.vetoLabel || activeUziItem.vetoFlag?.toUpperCase()}
+                    {activeUziItem.versusRank ? ` · PK第${activeUziItem.versusRank}顺位` : ''}
+                  </span>
+                  {activeUziItem.capitalTag && <span class="badge-pill">{activeUziItem.capitalTag}</span>}
+                </>
+              ) : selectedEntry?.kind === 'stock' ? (
+                <span class="badge-pill">⏳ 尚未入批 UZI 排雷（仅做趋势观察）</span>
+              ) : (
+                <span class="badge-pill">行业指数视图 · 点左侧或右侧按钮切换个股排雷</span>
+              )}
+            </div>
+            <div class="ws-wrap">
+              <button
+                type="button"
+                class={`ws-sm-btn ${quickFilter === 'uzi_all' ? 'is-active' : ''}`}
+                onClick={() => jumpToUziBucket('uzi_all')}
+              >
+                全部已排雷 ({uziSummaryCounts.total})
+              </button>
+              <button
+                type="button"
+                class={`ws-sm-btn ${quickFilter === 'uzi_green' ? 'is-active' : ''}`}
+                onClick={() => jumpToUziBucket('uzi_green')}
+              >
+                🟢 绿灯 ({uziSummaryCounts.green})
+              </button>
+              <button
+                type="button"
+                class={`ws-sm-btn ${quickFilter === 'uzi_yellow' ? 'is-active' : ''}`}
+                onClick={() => jumpToUziBucket('uzi_yellow')}
+              >
+                🟡 黄灯 ({uziSummaryCounts.yellow})
+              </button>
+              <button
+                type="button"
+                class={`ws-sm-btn ${quickFilter === 'uzi_red' ? 'is-active' : ''}`}
+                onClick={() => jumpToUziBucket('uzi_red')}
+              >
+                🔴 红灯 ({uziSummaryCounts.red})
+              </button>
+              {!activeUziItem && topUziGreen && (
+                <button
+                  type="button"
+                  class="ws-sm-btn is-primary"
+                  onClick={() => {
+                    setPoolMode('stocks');
+                    setQuickFilter('uzi_all');
+                    setSelectedCode(topUziGreen.code);
+                  }}
+                >
+                  看绿灯 Top1 {topUziGreen.name} →
+                </button>
+              )}
+            </div>
+          </div>
+          <div class="ws-sub" style={{ marginTop: '4px' }}>
+            {activeUziItem
+              ? activeUziItem.eliminateOrKeepReason || activeUziItem.eventWindow15d || '已通过买前排雷检查。'
+              : selectedEntry?.kind === 'stock'
+                ? `${selectedEntry.name} (${selectedEntry.code}) 属于今日信号池，尚未进入最近一批 UZI 重点排雷名单；可点击右侧「全部已排雷 (${uziSummaryCounts.total})」或「看绿灯 Top1」直接浏览已排雷标的。`
+                : '当前选中的是二级行业指数；点击上方「🟢 绿灯」或「全部已排雷」即可切到已完成 4 切片排雷的单只个股。'}
+          </div>
+        </div>
+      )}
+
+      {!chunkLoading && chartBars.length === 0 && activeUziItem ? (
+        <div class="ws-hair-panel" style={{ margin: 'var(--pane-pad)' }}>
+          <div class="ws-row" style={{ marginBottom: '6px' }}>
+            <strong>{activeUziItem.name} ({activeUziItem.code}) · UZI 批次独立入选股</strong>
+            <span class="badge-pill">{activeUziItem.runTradeDate || uziData?.latestRunDate || '最近批次'}</span>
+          </div>
+          <div class="ws-sub" style={{ marginBottom: '8px' }}>
+            该标的为最近 UZI 排雷批次入选股（{activeUziItem.sectorName || '信号池'} / {activeUziItem.signalLabel || activeUziItem.signal || '临界买点'}），暂未随最新扫描生成日K分片文件；下方与右栏已完整展示触发位、2N止损、VisualCritic 形态评级与四切片排雷报告。
+          </div>
+          {secIdx?.stockPool?.[0] && (
+            <button
+              type="button"
+              class="ws-sm-btn"
+              onClick={() => {
+                setPoolMode('stocks');
+                setQuickFilter('ALL');
+                setSelectedCode(secIdx.stockPool[0].code);
+              }}
+            >
+              切到今日带 K 线信号股 ({secIdx.stockPool[0].name}) →
+            </button>
+          )}
+        </div>
+      ) : (
+        <InteractiveKlineStage
+          symbol={chunkPayload?.kind === 'sector' ? '883421' : selectedCode}
+          title={`${detail?.name || selectedEntry?.name || selectedCode} (${selectedCode})`}
+          bars={chartBars}
+          theme={store.theme}
+          upDownMode={store.upDownMode}
+          threeSystem={threeSystemOverlay}
+          corridor={stockCorridor}
+          defaultVisibleBars={105}
+          heightPx={350}
+        />
+      )}
 
       <div style={{ padding: 'var(--pane-pad)' }} class="ws-col-scroll">
         {/* L2 Key Quantitative Metrics Grid */}
@@ -671,7 +790,9 @@ export function RadarWorkspace({
             <div class="mono tabular-nums" style={{ fontSize: '13px', fontWeight: 600, marginTop: '2px' }}>
               {detail?.triggerPrice && detail?.stopPrice
                 ? `${formatPrice(detail.triggerPrice, selectedCode)} / ${formatPrice(detail.stopPrice, selectedCode)} (-${(detail.stopPct || 0).toFixed(1)}%)`
-                : `空间盈亏比 ${(detail?.spaceRR ?? selectedEntry?.rr ?? 0).toFixed(2)} : 1`}
+                : selectedEntry?.trig && selectedEntry?.stop
+                  ? `${formatPrice(selectedEntry.trig, selectedCode)} / ${formatPrice(selectedEntry.stop, selectedCode)} (-${(selectedEntry.stopPct || 0).toFixed(1)}%)`
+                  : `空间盈亏比 ${(detail?.spaceRR ?? selectedEntry?.rr ?? 0).toFixed(2)} : 1`}
             </div>
           </div>
 
@@ -690,15 +811,7 @@ export function RadarWorkspace({
             <div class="ws-head" style={{ marginBottom: '6px' }}>
               <div class="ws-wrap">
                 <strong style={{ fontSize: '12.5px' }}>VisualCritic 形态学评审</strong>
-                <span
-                  class={pillClass(
-                    activeVisualCritic.chartGrade === 'A'
-                      ? 'down'
-                      : activeVisualCritic.chartGrade === 'TOXIC' || activeVisualCritic.chartGrade === 'C'
-                        ? 'up'
-                        : 'warn',
-                  )}
-                >
+                <span class={`badge-pill ${gradeStatusClass(activeVisualCritic.chartGrade)}`}>
                   形态评级 {activeVisualCritic.chartGrade || 'B'}
                 </span>
                 {activeVisualCritic.volumeShape && (
@@ -738,7 +851,11 @@ export function RadarWorkspace({
               <button
                 type="button"
                 class="ws-sm-btn"
-                onClick={() => setSelectedCode(detail.sectorCode!)}
+                onClick={() => {
+                  setPoolMode('sectors');
+                  setQuickFilter('ALL');
+                  setSelectedCode(detail.sectorCode!);
+                }}
               >
                 ↑ 查看所属行业 {detail.sectorName} ({detail.sectorCode})
               </button>
@@ -752,23 +869,21 @@ export function RadarWorkspace({
                   key={st.code}
                   type="button"
                   class={`ws-sm-btn ${selectedCode === st.code ? 'is-active' : ''}`}
-                  onClick={() => setSelectedCode(st.code)}
+                  onClick={() => {
+                    setPoolMode('stocks');
+                    if (quickFilter.startsWith('uzi_') && !uziByCode.has(st.code)) {
+                      setQuickFilter('ALL');
+                    }
+                    setSelectedCode(st.code);
+                  }}
                 >
                   <span>{st.name}</span>
                   <span class="mono">{st.code}</span>
                   <span class={pillClass(st.sig)}>{st.sig}</span>
                   {uziEnabled && uzi?.vetoFlag && (
-                    <span
-                      class="ws-legend-dot"
-                      style={{
-                        background:
-                          uzi.vetoFlag === 'green'
-                            ? 'var(--down)'
-                            : uzi.vetoFlag === 'red'
-                              ? 'var(--up)'
-                              : 'var(--warn)',
-                      }}
-                    />
+                    <span class={`badge-pill ${uziStatusClass(uzi.vetoFlag)}`}>
+                      {uzi.vetoFlag === 'green' ? '🟢' : uzi.vetoFlag === 'red' ? '🔴' : '🟡'}
+                    </span>
                   )}
                 </button>
               );
@@ -789,14 +904,26 @@ export function RadarWorkspace({
             <button
               type="button"
               class={`ws-sm-btn ${uziEnabled ? 'is-primary' : ''}`}
-              onClick={() => setUziEnabled((v) => !v)}
+              onClick={() => {
+                const next = !uziEnabled;
+                setUziEnabled(next);
+                if (next && poolMode === 'sectors') {
+                  setPoolMode('stocks');
+                  setQuickFilter('uzi_all');
+                  if (topUziGreen && !uziByCode.has(selectedCode)) {
+                    setSelectedCode(topUziGreen.code);
+                  }
+                } else if (!next && quickFilter.startsWith('uzi_')) {
+                  setQuickFilter('ALL');
+                }
+              }}
             >
               {uziEnabled ? '● 已开启排雷' : '○ 纯趋势视图'}
             </button>
           </div>
           <div class="ws-muted">
             {uziEnabled
-              ? `已叠开 15 日事件窗口与形态一票否决（全池绿灯 ${uziSummaryCounts.green} / 黄灯 ${uziSummaryCounts.yellow} / 红灯 ${uziSummaryCounts.red}）`
+              ? `已叠开 15 日事件窗口与形态一票否决（已排雷 ${uziSummaryCounts.total} 只：绿 ${uziSummaryCounts.green} / 黄 ${uziSummaryCounts.yellow} / 红 ${uziSummaryCounts.red}）`
               : '当前已关闭排雷噪音，保持 100% 纯粹三系统价格行为与九宫格趋势视图。'}
           </div>
         </div>
@@ -806,36 +933,92 @@ export function RadarWorkspace({
             <div class="ws-row" style={{ marginBottom: '6px' }}>
               <strong style={{ fontSize: '12.5px' }}>当前标的排雷结论</strong>
               {activeUziItem ? (
-                <span
-                  class={pillClass(
-                    activeUziItem.vetoFlag === 'green'
-                      ? 'down'
-                      : activeUziItem.vetoFlag === 'red'
-                        ? 'up'
-                        : 'warn',
-                  )}
-                >
+                <span class={`badge-pill ${uziStatusClass(activeUziItem.vetoFlag)}`}>
                   {activeUziItem.vetoLabel || activeUziItem.vetoFlag?.toUpperCase()}
                 </span>
+              ) : selectedEntry?.kind === 'stock' ? (
+                <span class="badge-pill">⏳ 尚未入批 UZI 排雷</span>
               ) : (
-                <span class="badge-pill">行业指数 / 无个股否决项</span>
+                <span class="badge-pill">行业指数视图</span>
               )}
             </div>
             {activeUziItem ? (
               <>
+                <div class="ws-wrap" style={{ marginBottom: '6px' }}>
+                  {activeUziItem.versusRank !== undefined && (
+                    <span class="badge-pill">同日PK 第{activeUziItem.versusRank}顺位</span>
+                  )}
+                  {activeUziItem.trapScore !== undefined && (
+                    <span class="badge-pill">毒图/陷阱分 {activeUziItem.trapScore}</span>
+                  )}
+                  {activeUziItem.capitalTag && <span class="badge-pill">{activeUziItem.capitalTag}</span>}
+                  {activeUziItem.narrativeTag && <span class="badge-pill">{activeUziItem.narrativeTag}</span>}
+                </div>
                 <div class="ws-sub" style={{ marginBottom: '6px' }}>
                   {activeUziItem.eliminateOrKeepReason || '满足买前排雷纪律。'}
                 </div>
+                {activeUziItem.trapSignalsHit?.length ? (
+                  <div class="ws-sub" style={{ marginBottom: '6px' }}>
+                    <strong>命中硬雷：</strong>
+                    {activeUziItem.trapSignalsHit.join(' · ')}
+                  </div>
+                ) : null}
                 {activeUziItem.eventWindow15d && (
-                  <div class="mono ws-muted" style={{ fontSize: '11.5px' }}>
-                    15日事件窗：{activeUziItem.eventWindow15d}
+                  <div class="mono ws-muted" style={{ fontSize: '11.5px', marginBottom: '6px' }}>
+                    <strong>① 15日事件窗：</strong>
+                    {activeUziItem.eventWindow15d}
+                  </div>
+                )}
+                {activeUziItem.lhbSummary && (
+                  <div class="ws-muted" style={{ fontSize: '11.5px', marginBottom: '6px' }}>
+                    <strong>② 资金与龙虎榜：</strong>
+                    {activeUziItem.lhbSummary}
+                  </div>
+                )}
+                {activeUziItem.catalystOneLine && (
+                  <div class="ws-muted" style={{ fontSize: '11.5px', marginBottom: '4px' }}>
+                    <strong>③ 催化共振：</strong>
+                    {activeUziItem.catalystOneLine}
+                  </div>
+                )}
+                {(activeUziItem.schoolD || activeUziItem.schoolF) && (
+                  <div class="ws-muted" style={{ fontSize: '11.5px' }}>
+                    {activeUziItem.schoolD ? `D组技术：${activeUziItem.schoolD}` : ''}
+                    {activeUziItem.schoolD && activeUziItem.schoolF ? ' ｜ ' : ''}
+                    {activeUziItem.schoolF ? `F组资金：${activeUziItem.schoolF}` : ''}
                   </div>
                 )}
               </>
             ) : (
-              <div class="ws-muted">
-                点选左栏「信号股」或中栏底部关联个股，即可查看单票 15 日解禁/财报/减持排雷与 VisualCritic 诱多识别。
-              </div>
+              <>
+                <div class="ws-muted" style={{ marginBottom: '8px' }}>
+                  {selectedEntry?.kind === 'stock'
+                    ? `${selectedEntry.name} (${selectedEntry.code}) 暂未列入最近一批 UZI 4 切片排雷名单。请点击下方按钮直接定位到已完成排雷的标的：`
+                    : '当前正在查看行业指数（非单只个股）。点击下方按钮切到已排雷个股池查看单票 15 日解禁/财报/减持排雷：'}
+                </div>
+                <div class="ws-wrap">
+                  {topUziGreen && (
+                    <button
+                      type="button"
+                      class="ws-sm-btn is-primary"
+                      onClick={() => {
+                        setPoolMode('stocks');
+                        setQuickFilter('uzi_all');
+                        setSelectedCode(topUziGreen.code);
+                      }}
+                    >
+                      查看绿灯 Top1 ({topUziGreen.name}) →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    class="ws-sm-btn"
+                    onClick={() => jumpToUziBucket('uzi_all')}
+                  >
+                    仅看全部已排雷 ({uziSummaryCounts.total})
+                  </button>
+                </div>
+              </>
             )}
           </div>
         )}
