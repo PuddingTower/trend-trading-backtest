@@ -53,15 +53,15 @@
       "tag": "NightWatch"
     }
   ],
-  "lastSyncNote": "工作日每小时自动更新行情与 90 行业/信号分析（最近 2026-12-16 03:53 CST） · 晚间 22:00 对齐 B 站复盘",
+  "lastSyncNote": "工作日每小时自动更新行情与 90 行业/信号分析（最近 2026-12-16 15:59 CST） · 晚间 22:00 对齐 B 站复盘",
   "hourlyPulse": {
-    "updatedAt": "2026-12-16T03:53:48+08:00",
-    "tradeDate": "2026-12-15",
-    "allAClose": 1210.31,
-    "allAChgPct": -0.31,
-    "grid6": 4,
-    "grid5": 21,
+    "updatedAt": "2026-12-16T15:59:17+08:00",
+    "tradeDate": "2026-12-16",
+    "allAClose": 1202.13,
+    "allAChgPct": -0.68,
+    "grid6": 2,
+    "grid5": 17,
     "grid9": 0,
-    "signalTotal": 41
+    "signalTotal": 33
   }
 }
