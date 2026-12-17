@@ -1,10 +1,10 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-18T02:04:29+08:00",
+  "updatedAt": "2026-12-18T03:42:37+08:00",
   "asOfDate": "2026-12-17",
   "stats": {
     "asOfDate": "2026-12-17",
-    "computedAt": "2026-12-18T02:04:29+08:00",
+    "computedAt": "2026-12-18T03:42:37+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 2,
@@ -144,19 +144,9 @@
             "playerId": "genggui_3_0",
             "name": "耿鬼 3.0 · Avalon",
             "ok": true,
-            "equity": 197536.22,
+            "equity": 198036.22,
             "cash": 151951.22,
-            "marketValue": 45585.0,
-            "identityDiff": 0.0
-          },
-          {
-            "market": "futures",
-            "playerId": "genggui_2_0",
-            "name": "耿鬼 2.0",
-            "ok": true,
-            "equity": 196938.57,
-            "cash": 176453.37,
-            "marketValue": 20485.2,
+            "marketValue": 46085.0,
             "identityDiff": 0.0
           },
           {
@@ -164,9 +154,19 @@
             "playerId": "turtle_m3",
             "name": "海龟 Donchian",
             "ok": true,
-            "equity": 196580.81,
+            "equity": 197130.81,
             "cash": 145118.61,
-            "marketValue": 51462.2,
+            "marketValue": 52012.2,
+            "identityDiff": 0.0
+          },
+          {
+            "market": "futures",
+            "playerId": "genggui_2_0",
+            "name": "耿鬼 2.0",
+            "ok": true,
+            "equity": 196828.57,
+            "cash": 176453.37,
+            "marketValue": 20375.2,
             "identityDiff": 0.0
           },
           {
@@ -174,9 +174,9 @@
             "playerId": "ema_band_m5",
             "name": "EMA 趋势带",
             "ok": true,
-            "equity": 194878.47,
-            "cash": 156366.87,
-            "marketValue": 38511.6,
+            "equity": 194512.21,
+            "cash": 160758.41,
+            "marketValue": 33753.8,
             "identityDiff": 0.0
           }
         ]
@@ -322,11 +322,11 @@
         },
         "futures": {
           "label": "商品期货",
-          "tradeDate": "2026-12-17_day",
-          "lastSettledSession": "2026-12-17_day",
-          "nextTargetSession": "2026-12-17_night",
+          "tradeDate": "2026-12-17_night",
+          "lastSettledSession": "2026-12-17_night",
+          "nextTargetSession": "2026-12-18_day",
           "playerCount": 5,
-          "totalClosedTrades": 3,
+          "totalClosedTrades": 5,
           "leader": {
             "id": "genggui_1_0",
             "name": "耿鬼 1.0",
@@ -346,18 +346,18 @@
           "laggard": {
             "id": "ema_band_m5",
             "name": "EMA 趋势带",
-            "equity": 194878.47,
-            "totalReturnPct": -2.56,
-            "maxDrawdownPct": -3.61,
-            "closedTrades": 1,
+            "equity": 194512.21,
+            "totalReturnPct": -2.74,
+            "maxDrawdownPct": -3.79,
+            "closedTrades": 3,
             "winRatePct": 0.0,
             "payoffRatio": null,
-            "exposurePct": 21.5,
-            "positionCount": 5,
-            "pendingCount": 2,
+            "exposurePct": 17.3,
+            "positionCount": 3,
+            "pendingCount": 3,
             "falseBreakoutFills": 0,
             "t1TrappedCount": 0,
-            "totalFees": 41.53
+            "totalFees": 47.79
           },
           "leaderboard": [
             {
@@ -379,13 +379,13 @@
             {
               "id": "genggui_3_0",
               "name": "耿鬼 3.0 · Avalon",
-              "equity": 197536.22,
-              "totalReturnPct": -1.23,
+              "equity": 198036.22,
+              "totalReturnPct": -0.98,
               "maxDrawdownPct": -2.34,
               "closedTrades": 1,
               "winRatePct": 0.0,
               "payoffRatio": null,
-              "exposurePct": 23.5,
+              "exposurePct": 23.4,
               "positionCount": 4,
               "pendingCount": 5,
               "falseBreakoutFills": 0,
@@ -393,11 +393,27 @@
               "totalFees": 39.03
             },
             {
+              "id": "turtle_m3",
+              "name": "海龟 Donchian",
+              "equity": 197130.81,
+              "totalReturnPct": -1.43,
+              "maxDrawdownPct": -2.83,
+              "closedTrades": 0,
+              "winRatePct": null,
+              "payoffRatio": null,
+              "exposurePct": 27.8,
+              "positionCount": 5,
+              "pendingCount": 0,
+              "falseBreakoutFills": 0,
+              "t1TrappedCount": 0,
+              "totalFees": 39.19
+            },
+            {
               "id": "genggui_2_0",
               "name": "耿鬼 2.0",
-              "equity": 196938.57,
-              "totalReturnPct": -1.53,
-              "maxDrawdownPct": -2.03,
+              "equity": 196828.57,
+              "totalReturnPct": -1.59,
+              "maxDrawdownPct": -2.08,
               "closedTrades": 1,
               "winRatePct": 0.0,
               "payoffRatio": null,
@@ -409,36 +425,20 @@
               "totalFees": 26.43
             },
             {
-              "id": "turtle_m3",
-              "name": "海龟 Donchian",
-              "equity": 196580.81,
-              "totalReturnPct": -1.71,
-              "maxDrawdownPct": -2.83,
-              "closedTrades": 0,
-              "winRatePct": null,
-              "payoffRatio": null,
-              "exposurePct": 27.9,
-              "positionCount": 5,
-              "pendingCount": 0,
-              "falseBreakoutFills": 0,
-              "t1TrappedCount": 0,
-              "totalFees": 39.19
-            },
-            {
               "id": "ema_band_m5",
               "name": "EMA 趋势带",
-              "equity": 194878.47,
-              "totalReturnPct": -2.56,
-              "maxDrawdownPct": -3.61,
-              "closedTrades": 1,
+              "equity": 194512.21,
+              "totalReturnPct": -2.74,
+              "maxDrawdownPct": -3.79,
+              "closedTrades": 3,
               "winRatePct": 0.0,
               "payoffRatio": null,
-              "exposurePct": 21.5,
-              "positionCount": 5,
-              "pendingCount": 2,
+              "exposurePct": 17.3,
+              "positionCount": 3,
+              "pendingCount": 3,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
-              "totalFees": 41.53
+              "totalFees": 47.79
             }
           ]
         }
