@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-18T16:00:49+08:00",
+  "updatedAt": "2026-12-18T16:06:16+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-18",
   "visualCriticByCode": {
@@ -535,7 +535,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-18",
-    "generatedAt": "2026-12-18T16:00:49+08:00",
+    "generatedAt": "2026-12-18T16:06:16+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -818,12 +818,12 @@
   "runs": [
     {
       "tradeDate": "2026-12-18",
-      "updatedAt": "2026-12-18T16:00:49+08:00",
+      "updatedAt": "2026-12-18T16:06:15+08:00",
       "runMode": "multi_session_full_pool",
       "skillVersion": "UZI-Skill v3.9.4 + VisualCritic",
-      "gateSnapshot": "多头临界 · ≤30%保守",
+      "gateSnapshot": "多头临界 · <=30%保守",
       "headline": "2026-12-18 全池 12 只买点排雷+视觉二审：6 绿 / 5 黄 / 1 红",
-      "versusSummary": "北京银行(601169)凭4.6%极窄箱体、0.56倍缩量蓄势与视觉A级形态拿下第一，止损仅2.77%且盈亏比6.03:1。上港集团(600018)前三季净利增16.08%领跑全场，MA5/20/60多头顺排且缩量至0.44倍，跨板块配置列第二。江苏银行(600919)同样绿灯B级但与北京银行同属银行且近5日见两根缩量上影，列第三备选。宁波港Q3净利降17.16%弱于上港，丰立智能前三季亏3195万元且近5日两根放量避雷针触发TOXIC毒图红线，后两只淘汰。 | 中国中车(601766)以6.9%极窄箱体、日周多头顺排、0.45x缩量蓄势与4.24:1空间盈亏比摘得本片首位(🟢+图A)；时代电气(688187)放量1.70x突破48.96箱顶且业绩稳健列次席(🟢+图B)，但须留意-13.0%宽损与科创200股门槛。建设银行(601939)基本面稳但周线四连阴破W-MA10评图C；中国通号(688009)形态极窄评图A但前三季净利降11.5%列黄灯；新宙邦与中恒电气箱宽逾23%至45%属超跌急弹评图C；天龙股份(603266)放量3.82x高开低走阴线受阻下行MA60叠加Q3净利腰斩，判TOXIC否决后置。",
+      "versusSummary": "能前三季亏3195万元且近5日两根放量避雷针触发TOXIC毒图红线，后两只淘汰。 | 中国中车(601766)以6.9%极窄箱体、日周多头顺排、0.45x缩量蓄势与4.24:1空间盈亏比摘得本片首位(🟢+图A)；时代电气(688187)放量1.70x突破48.96箱顶且业绩稳健列次席(🟢+图B)，但须留意-13.0%宽损与科创200股门槛。建设银行(601939)基本面稳但周线四连阴破W-MA10评图C；中国通号(688009)形态极窄评图A但前三季净利降11.5%列黄灯；新宙邦与中恒电气箱宽逾23%至45%属超跌急弹评图C；天龙股份(603266)放量3.82x高开低走阴线受阻下行MA60叠加Q3净利腰斩，判TOXIC否决后置。 | 中国中车(601766)以6.9%极窄箱体、日周多头顺排、0.45x缩量蓄势与4.24:1空间盈亏比摘得本片首位(绿灯+图A)；时代电气(688187)放量1.70x突破48.96箱顶且业绩稳健列次席(绿灯+图B)，但须留意-13.0%宽损与科创200股门槛。建设银行(601939)基本面稳但周线四连阴破W-MA10评图C；中国通号(688009)形态极窄评图A但前三季净利降11.5%列黄灯；新宙邦与中恒电气箱宽逾23%至45%属超跌急弹评图C；天龙股份(603266)放量3.82x高开低走阴线受阻下行MA60叠加Q3净利腰斩，判TOXIC否决后置。",
       "topPicks": [
         "601169",
         "601766",
@@ -902,7 +902,7 @@
           "stopPct": 4.26,
           "spaceRR": 4.24,
           "vetoFlag": "green",
-          "vetoLabel": "🟢 通过",
+          "vetoLabel": "绿灯 通过",
           "versusRank": 2,
           "trapScore": 9,
           "trapSignalsHit": [],
@@ -913,7 +913,7 @@
           "schoolD": "20日箱体[6.52,6.97]仅宽6.9%，日线MA5>MA20>MA60多头顺排且周线沿W-MA10稳步抬升，缩量0.45x紧贴6.97上沿蓄势，止损-4.3%配4.24:1盈亏比",
           "schoolF": "虽所属轨交板块处#1弱格，但个股独立走强居#6皇冠预备态，窄止损高赔率契合全A三成总仓下的右侧试错纪律",
           "narrativeTag": "央企轨交右侧蓄势",
-          "eliminateOrKeepReason": "本片唯一🟢绿灯+图A遗珠，窄箱多头顺排且无硬伤雷，保留为ext1首选",
+          "eliminateOrKeepReason": "本片唯一绿灯+图A遗珠，窄箱多头顺排且无硬伤雷，保留为ext1首选",
           "poolTier": "overflow_rr_pass",
           "batchTag": "auto_ext1",
           "visualCritic": {
@@ -1036,7 +1036,7 @@
           "stopPct": 12.96,
           "spaceRR": 2.85,
           "vetoFlag": "green",
-          "vetoLabel": "🟢 通过",
+          "vetoLabel": "绿灯 通过",
           "versusRank": 5,
           "trapScore": 8,
           "trapSignalsHit": [],
@@ -1081,7 +1081,7 @@
           "stopPct": 3.39,
           "spaceRR": 2.74,
           "vetoFlag": "green",
-          "vetoLabel": "🟢 通过",
+          "vetoLabel": "绿灯 通过",
           "versusRank": 6,
           "trapScore": 8,
           "trapSignalsHit": [],
@@ -1126,7 +1126,7 @@
           "stopPct": 2.71,
           "spaceRR": 6.01,
           "vetoFlag": "yellow",
-          "vetoLabel": "🟡 事件留意",
+          "vetoLabel": "黄灯 事件留意",
           "versusRank": 7,
           "trapScore": 8,
           "trapSignalsHit": [
@@ -1217,7 +1217,7 @@
           "stopPct": 9.75,
           "spaceRR": 3.24,
           "vetoFlag": "yellow",
-          "vetoLabel": "🟡 事件留意",
+          "vetoLabel": "黄灯 事件留意",
           "versusRank": 9,
           "trapScore": 6,
           "trapSignalsHit": [
@@ -1266,14 +1266,14 @@
           "stopPct": 15.08,
           "spaceRR": 2.91,
           "vetoFlag": "yellow",
-          "vetoLabel": "🟡 事件留意",
+          "vetoLabel": "黄灯 事件留意",
           "versusRank": 10,
           "trapScore": 7,
           "trapSignalsHit": [
             "止损幅15.1%超13%硬损上限",
             "20日箱宽23.2%过宽且受制下行MA60"
           ],
-          "eventWindow15d": "12月11-15日密集披露1亿-2亿元自有资金回购(≤75元/股)及覆盖805人的2026限制性股票激励计划，近60日无减持立案雷",
+          "eventWindow15d": "12月11-15日密集披露1亿-2亿元自有资金回购(<=75元/股)及覆盖805人的2026限制性股票激励计划，近60日无减持立案雷",
           "capitalTag": "机构与回购护盘",
           "lhbSummary": "近60日无龙虎榜，半年腰斩后借回购与股权激励展开底部修复",
           "catalystOneLine": "2026年Q3营收46.02亿元(+94.34%)、归母净利5.59亿元(+111.41%)高增，叠加1-2亿元回购护盘催化",
@@ -1361,7 +1361,7 @@
           "stopPct": 11.56,
           "spaceRR": 3.24,
           "vetoFlag": "red",
-          "vetoLabel": "🔴 否决",
+          "vetoLabel": "红灯 否决",
           "versusRank": 12,
           "trapScore": 3,
           "trapSignalsHit": [
