@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-18T22:17:41+08:00",
+  "generatedAt": "2026-12-19T00:47:20+08:00",
   "tradeDate": "2026-12-18",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -27,22 +27,23 @@
     "601398",
     "601988",
     "601939",
+    "600368",
     "600984",
     "000923",
+    "600519",
     "603266",
     "600715",
     "301168",
-    "600977",
     "600376",
     "002139",
     "603578",
+    "000886",
+    "603091",
     "002045",
     "603995",
-    "000651",
-    "000567",
-    "002011",
-    "301215",
-    "600547"
+    "002357",
+    "002823",
+    "002011"
   ],
   "shards": {
     "core": {
@@ -216,10 +217,10 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 7,
+      "rawShardCount": 8,
       "alreadyDoneSkipped": 2,
-      "count": 5,
-      "codesCsv": "600984,000923,600715,301168,600977",
+      "count": 6,
+      "codesCsv": "600368,600984,000923,600519,600715,301168",
       "gate": {
         "date": "2026-12-17",
         "posCap": "总仓位 10%–30%",
@@ -228,6 +229,16 @@
         "consensus": "沪深全A微涨0.26%收1205.28，日内摸高1212.77三度刺穿对数高压线1208.34后缩量退回线下0.25%。全市场49涨41跌呈收敛待变，契合视频保守再保守定调，周五总仓锁死三成等1230.62箱顶放量。"
       },
       "targets": [
+        {
+          "code": "600368",
+          "name": "五洲交通",
+          "signal": "B2",
+          "sectorName": "公路铁路运输",
+          "sectorCellNo": 5,
+          "spaceRR": 2.39,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600368.png"
+        },
         {
           "code": "600984",
           "name": "建设机械",
@@ -249,6 +260,16 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000923.png"
         },
         {
+          "code": "600519",
+          "name": "XD贵州茅",
+          "signal": "PRE_B",
+          "sectorName": "白酒",
+          "sectorCellNo": 3,
+          "spaceRR": 2.24,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600519.png"
+        },
+        {
           "code": "600715",
           "name": "文投控股",
           "signal": "B2",
@@ -267,16 +288,6 @@
           "spaceRR": 4.51,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301168.png"
-        },
-        {
-          "code": "600977",
-          "name": "中国电影",
-          "signal": "B2",
-          "sectorName": "影视院线",
-          "sectorCellNo": 1,
-          "spaceRR": 2.45,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600977.png"
         }
       ]
     },
@@ -290,9 +301,9 @@
       "shouldSkip": false,
       "skipReason": "",
       "rawShardCount": 10,
-      "alreadyDoneSkipped": 4,
-      "count": 6,
-      "codesCsv": "600376,002139,002045,603995,000651,600547",
+      "alreadyDoneSkipped": 2,
+      "count": 8,
+      "codesCsv": "600376,002139,000886,603091,002045,603995,002357,002823",
       "gate": {
         "date": "2026-12-17",
         "posCap": "总仓位 10%–30%",
@@ -322,6 +333,26 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002139.png"
         },
         {
+          "code": "000886",
+          "name": "海南高速",
+          "signal": "B1",
+          "sectorName": "公路铁路运输",
+          "sectorCellNo": 5,
+          "spaceRR": 1.39,
+          "reason": "空间盈亏比 1.39:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000886.png"
+        },
+        {
+          "code": "603091",
+          "name": "众鑫股份",
+          "signal": "B1",
+          "sectorName": "家居用品",
+          "sectorCellNo": 5,
+          "spaceRR": 1.36,
+          "reason": "空间盈亏比 1.36:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603091.png"
+        },
+        {
           "code": "002045",
           "name": "国光电器",
           "signal": "B1",
@@ -342,24 +373,24 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603995.png"
         },
         {
-          "code": "000651",
-          "name": "格力电器",
-          "signal": "B2",
-          "sectorName": "白色家电",
+          "code": "002357",
+          "name": "富临运业",
+          "signal": "B1",
+          "sectorName": "公路铁路运输",
           "sectorCellNo": 5,
-          "spaceRR": 1.43,
-          "reason": "空间盈亏比 1.43:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000651.png"
+          "spaceRR": 1.66,
+          "reason": "空间盈亏比 1.66:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002357.png"
         },
         {
-          "code": "600547",
-          "name": "山东黄金",
+          "code": "002823",
+          "name": "凯中精密",
           "signal": "PRE_B",
-          "sectorName": "贵金属",
-          "sectorCellNo": 1,
-          "spaceRR": 1.49,
-          "reason": "空间盈亏比 1.49:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600547.png"
+          "sectorName": "电机",
+          "sectorCellNo": 5,
+          "spaceRR": 1.75,
+          "reason": "空间盈亏比 1.75:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002823.png"
         }
       ]
     }
