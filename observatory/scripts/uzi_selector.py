@@ -31,8 +31,10 @@ SECTORS_JSON = DATA_DIR / "sectors_bundle.json"
 REVIEWS_JSON = DATA_DIR / "reviews_bundle.json"
 PORTAL_JSON = DATA_DIR / "portal_bundle.json"
 UZI_OVERLAY_JSON = DATA_DIR / "uzi_overlay.json"
+UZI_SHARDS_JSON = DATA_DIR / "uzi_shards.json"
 UZI_SHADOW_CSV = DATA_DIR / "uzi_shadow_log.csv"
 UZI_PROMPT_TXT = OBS_DIR / "prompts" / "uzi_bpoint_screen_task.txt"
+PAGES_BASE_URL = "https://puddingtower.github.io/trend-trading-backtest"
 
 SECRET_RE = re.compile(
     r"(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,})"
@@ -273,51 +275,42 @@ def generate_gemini_prompt(selection: dict, include_publish_contract: bool = Tru
             f"- {c['code']} ({_ticker_with_suffix(c['code'])}) {c['name']} | "
             f"{c['signalLabel']} | 板块:{c['sectorName']}(#{c['sectorCellNo']}) | "
             f"收盘:{c['close']} 触发:{c['triggerPrice']} 止损:{c['stopPrice']}(-{c['stopPct']}%) | "
-            f"盈亏比:{c['spaceRR']}:1"
+            f"盈亏比:{c['spaceRR']}:1 | K线图: {PAGES_BASE_URL}/observatory/visual_cards/card_{c['code']}.png"
         )
     cand_block = "\n".join(cand_lines) if cand_lines else "- （当日无满足前置硬滤的临界候选票）"
 
     publish_section = ""
     if include_publish_contract:
         publish_section = f"""
-### 第四步：零密钥自动回写烛台簿（与现有云端发布链完全复用）
+### 第三步：零密钥自动回写烛台簿（与现有云端发布链完全复用）
 
-1. 将第三步校验通过的完整 JSON 写入新建私有 Google Docs，文档名固定为：
+1. 将第二步校验通过的完整 JSON 写入新建私有 Google Docs，文档名固定为：
    `GengguiObservatoryReview_{trade_date}_uzi`
 2. 严禁共享该文档、严禁在内容中出现任何 Token/Cookie/密钥、严禁执行 `git push`。
-3. 既有 `GengguiObservatoryAutoPublisher` 将在 5 分钟内自动收割并触发 GitHub Actions，只更新 `observatory/data/uzi_overlay.json`、`observatory/data/uzi_shadow_log.csv`、`uzi.html` 与 `index.html`（**绝不修改纯趋势 `genggui.html` 观测台**）。
+3. 既有 `GengguiObservatoryAutoPublisher` 将在 5 分钟内自动收割并触发 GitHub Actions，只更新 `observatory/data/uzi_overlay.json`、`observatory/data/uzi_shards.json`、`observatory/data/uzi_shadow_log.csv`、`uzi.html` 与 `index.html`（**绝不修改纯趋势 `genggui.html` 观测台**）。
 """
 
-    prompt = f"""目标：在当前沙箱使用 `https://github.com/wbh604/UZI-Skill`，对 **{trade_date}** 由趋势系统前置硬滤出的 **{len(candidates)} 只临界 B 点候选股** 执行「买前排雷 + 多选一缩圈」单批分析。
+    prompt = f"""目标：对 **{trade_date}** 由趋势系统前置硬滤出的 **{len(candidates)} 只临界 B 点候选股** 执行「高清 K 线视觉二审 + UZI 口径买前排雷 + 多选一缩圈」单批分析（全程只读公开静态资源与 Google Search，严禁 `git clone` 或执行任何下载脚本）。
 
 ### 铁律边界（违反即判定任务失败）
 1. **定位铁律**：本次分析仅为趋势系统的**买前排雷与相对排序外挂**，绝不用于买后扛单。**严禁输出或引用 DCF 内在价值、目标价、买入评级、66 位评委综合平均分**。
 2. **禁止覆写趋势参数**：每只票的 `close / triggerPrice / stopPrice / spaceRR` 由趋势系统锁死，严禁建议放宽止损或越过大盘仓位阀门（当日大盘状态：`{gate.get('regimeTag', '常规')}` / `{gate.get('posCap', '--')}`）。
-3. **单沙箱一次安装 + 轻扫降噪**：同一沙箱只 clone & `pip install --user` 一次；个股统一跑 `--depth lite`（避免限流与超时），补跑杀猪盘 8 信号、龙虎榜席位与未来 15-30 天事件日历，最后用 `--versus` 做横向排位。
+3. **只读免授权铁律**：严禁 `git clone`、严禁 `rm -rf`、严禁执行任何外部仓库 Python 脚本；仅通过只读 `curl -fsSL` 下载云端预渲染好的 K 线 PNG 卡片与评审口径，结合 **Google Search** 实时检索近 60 天公告、减持、解禁、司法拍卖、立案问询、业绩雷窗与龙虎榜席位。
 4. **流派约束**：只采用 **D 组（技术趋势：利弗莫尔/米内尔维尼/达瓦斯）**、**F 组（A 股游资/龙虎榜）** 与 **B/H/I 组（成长/产业链催化卡位）** 视角；**严禁因 A/E 价值派嫌估值贵而扣分或否决趋势突破票**。
 5. **去 AI 腔**：结论只写事实、数据、日期、席位与逻辑，禁用“基本面良好 / 前景广阔 / 值得关注 / 综上所述”等空话。
 
 ### 今日待审临界候选清单（{trade_date}，共 {len(candidates)} 只）
 {cand_block}
 
-### 第一步：沙箱准备（一次性）
-```bash
-git clone --depth 1 https://github.com/wbh604/UZI-Skill.git /tmp/uzi_skill
-cd /tmp/uzi_skill
-pip install --user -q -r requirements.txt
-```
+### 第一步：拉取云端预渲染 K 线卡片并执行 4 切片排雷 + 视觉二审
+1. 仅使用只读 `curl -fsSL` 下载上述每只标的对应的预渲染 PNG 卡片（以及口径文档 `{PAGES_BASE_URL}/observatory/visual_cards/visual_critic_rubric.md`）到 `/tmp/vc_manual/`，逐张原生多模态读图评定 `visualCritic`（`A / B / C / TOXIC`）。
+2. 对上述 {len(candidates)} 只候选逐一使用 **Google Search** 核查近 60 天硬事实：
+   - 切片① 硬雷一票否决（大股东减持/司法拍卖/限售解禁/立案问询/ST退市风险/近15-30日财报雷窗与杀猪盘特征）；
+   - 切片② 资金与辨识度（近30日龙虎榜席位、机构/游资属性、同板块辨识度排名）；
+   - 切片③ 趋势/催化共振（D 组趋势形态与量价 + B/H/I 组产业链催化或业绩拐点）；
+   - 切片④ 同批横向对决排序 `versusRank`（视觉 `TOXIC` 毒图强制踢出前二顺位）。
 
-### 第二步：单批执行 4 个趋势适配切片
-在 `/tmp/uzi_skill` 中对上述 {len(candidates)} 只候选依次执行：
-1. 轻扫取数（含财务异常、公告事件、资金流、龙虎榜、技术趋势与游资规则）：
-   - 逐只运行：`python3 run.py <TICKER> --depth lite --no-browser`
-   - 必要时补查龙虎榜与杀猪盘 8 信号（`skills/lhb-analyzer` / `skills/trap-detector` 数据脚本）以及未来 15-30 天关键日历（财报披露日、限售解禁、大股东减持、问询函/立案/ST风险）。
-2. 若候选 ≥ 2 只，执行横向对决缩圈：
-   ```bash
-   python3 run.py --versus {ticker_args} --depth lite --no-browser
-   ```
-
-### 第三步：严格按以下 JSON 契约输出最终结果（不要包 Markdown 之外的多余闲聊）
+### 第二步：严格按以下 JSON 契约输出最终结果（不要包 Markdown 之外的多余闲聊）
 ```json
 {{
   "date": "{trade_date}",
@@ -1026,14 +1019,93 @@ def select_shard(
         "count": len(targets),
         "codesCsv": ",".join(codes),
         "gate": sel.get("gate") or {},
-        "targets": targets,
+        "targets": [
+            {
+                **t,
+                "cardUrl": f"{PAGES_BASE_URL}/observatory/visual_cards/card_{str(t.get('code') or '').strip()}.png",
+            }
+            for t in targets
+        ],
     }
+
+
+def export_all_shards(
+    sectors_obj: dict = None,
+    reviews_obj: dict = None,
+    portal_obj: dict = None,
+    overlay_path: pathlib.Path = UZI_OVERLAY_JSON,
+    shards_path: pathlib.Path = UZI_SHARDS_JSON,
+    min_rr: float = 2.0,
+) -> dict:
+    """预计算 core / ext1 / ext2 / lowrr 全部分片清单并落盘 observatory/data/uzi_shards.json。
+
+    让 Gemini 定时任务直接通过公开静态 HTTPS `curl` 读取分片与预渲染 K 线卡片，
+    全程零 `git clone`、零下载脚本执行，彻底避免触发安全确认弹窗。
+    """
+    sectors_obj = sectors_obj if sectors_obj is not None else (_read_json(SECTORS_JSON, {}) or {})
+    reviews_obj = reviews_obj if reviews_obj is not None else (_read_json(REVIEWS_JSON, {}) or {})
+    portal_obj = portal_obj if portal_obj is not None else (_read_json(PORTAL_JSON, {}) or {})
+
+    shards: dict = {}
+    all_codes: list = []
+    seen_codes: set = set()
+    trade_date = ""
+    gate_obj = {}
+
+    for shard_name in ("core", "ext1", "ext2", "lowrr"):
+        raw_sh = select_shard(
+            shard_name,
+            sectors_obj,
+            reviews_obj,
+            portal_obj,
+            overlay_path=overlay_path,
+            skip_done=False,
+            min_rr=min_rr,
+        )
+        for t in raw_sh.get("targets") or []:
+            c = str(t.get("code") or "").strip()
+            if c and c not in seen_codes:
+                seen_codes.add(c)
+                all_codes.append(c)
+
+        sh = select_shard(
+            shard_name,
+            sectors_obj,
+            reviews_obj,
+            portal_obj,
+            overlay_path=overlay_path,
+            skip_done=True,
+            min_rr=min_rr,
+        )
+        shards[shard_name] = sh
+        if not trade_date and sh.get("tradeDate"):
+            trade_date = str(sh["tradeDate"])
+        if not gate_obj and sh.get("gate"):
+            gate_obj = sh["gate"]
+
+    doc = {
+        "version": "1.0",
+        "generatedAt": _now_bj_iso(),
+        "tradeDate": trade_date,
+        "pagesBaseUrl": PAGES_BASE_URL,
+        "rubricUrl": f"{PAGES_BASE_URL}/observatory/visual_cards/visual_critic_rubric.md",
+        "manifestUrl": f"{PAGES_BASE_URL}/observatory/visual_cards/manifest.json",
+        "gate": gate_obj,
+        "allCodes": all_codes,
+        "shards": shards,
+    }
+    out_text = json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
+    _assert_no_secrets(out_text, str(shards_path))
+    shards_path.parent.mkdir(parents=True, exist_ok=True)
+    shards_path.write_text(out_text, encoding="utf-8", newline="\n")
+    return doc
 
 
 def main():
     ap = argparse.ArgumentParser(description="临界 B 点 · UZI-Skill 外挂排雷与缩圈调度器")
     ap.add_argument("--select", action="store_true", help="输出当前 sectors_bundle.json 前置硬滤后的临界 B 点候选 JSON")
     ap.add_argument("--select-shard", choices=["core", "ext1", "ext2", "lowrr"], help="输出确定性全池分片候选（core|ext1|ext2|lowrr）")
+    ap.add_argument("--export-shards", action="store_true", help="预计算并写入 observatory/data/uzi_shards.json（含全部 4 分片与卡片 URL）")
     ap.add_argument("--skip-done", action="store_true", help="与 --select-shard 搭配使用：自动跳过当日 uzi_overlay.json 已扫标的")
     ap.add_argument("--prompt", action="store_true", help="生成可直接贴入 Gemini Task (Carbon) 的 UZI 排雷缩圈指令")
     ap.add_argument("--save-prompt", metavar="PATH", help="将生成的 Gemini Task 指令写入指定文件")
@@ -1061,6 +1133,14 @@ def main():
         print(json.dumps(sh, ensure_ascii=False, indent=2))
         acted = True
 
+    if args.export_shards:
+        sh_doc = export_all_shards(sectors_obj, reviews_obj, portal_obj, min_rr=args.min_rr)
+        print(
+            f"[uzi] Exported all shards for {sh_doc.get('tradeDate')} "
+            f"(allCodes={len(sh_doc.get('allCodes') or [])}) -> {UZI_SHARDS_JSON}"
+        )
+        acted = True
+
     if args.prompt or args.save_prompt:
         sel = select_candidates(sectors_obj, reviews_obj, portal_obj, args.max_candidates, args.min_rr)
         txt = generate_gemini_prompt(sel, include_publish_contract=True)
@@ -1075,9 +1155,10 @@ def main():
 
     if args.init:
         doc = sync_pending_selection(sectors_obj, reviews_obj, portal_obj)
+        sh_doc = export_all_shards(sectors_obj, reviews_obj, portal_obj, min_rr=args.min_rr)
         print(
             f"[uzi] Synced pending selection for {doc['pendingSelection'].get('tradeDate')} "
-            f"({len(doc['pendingSelection'].get('candidates') or [])} candidates) -> {UZI_OVERLAY_JSON}"
+            f"({len(doc['pendingSelection'].get('candidates') or [])} candidates, allCodes={len(sh_doc.get('allCodes') or [])}) -> {UZI_OVERLAY_JSON} & {UZI_SHARDS_JSON}"
         )
         acted = True
 
@@ -1095,6 +1176,7 @@ def main():
         if not re.match(r"^\d{4}-\d{2}-\d{2}$", tdate):
             raise ValueError(f"Invalid trade date in UZI payload: {tdate!r}")
         doc = merge_uzi_overlay(overlay, tdate, sectors_obj, reviews_obj, portal_obj)
+        export_all_shards(sectors_obj, reviews_obj, portal_obj, min_rr=args.min_rr)
         latest = doc["runs"][0]
         print(
             f"[uzi] Merged {tdate} ({latest['counts']['total']} stocks: "

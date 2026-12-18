@@ -8,6 +8,7 @@ and observatory/data/ JSON + sharded bar chunks.
 import argparse
 import pathlib
 import shutil
+import sys
 import time
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
@@ -53,8 +54,10 @@ REQUIRED_NON_EMPTY = [
     ("observatory/data/portal_snapshot.json", 1000),
     ("observatory/data/sectors_index.json", 1000),
     ("observatory/data/market_bundle.json", 1000),
+    ("observatory/data/uzi_shards.json", 300),
     ("observatory/data/weekly_audit.json", 500),
     ("observatory/data/strategy_incubator.json", 100),
+    ("observatory/visual_cards/visual_critic_rubric.md", 300),
 ]
 
 FORBIDDEN_STAGE_PATHS = {
@@ -67,7 +70,7 @@ def _assert_ascii_path(rel_posix: str) -> None:
         raise ValueError(f"Non-ASCII path found in staged site: {rel_posix}")
 
 
-def stage_site(out_dir: pathlib.Path) -> int:
+def stage_site(out_dir: pathlib.Path, require_visual_cards: bool = False) -> int:
     dist_index = DIST_DIR / "index.html"
     if not dist_index.exists():
         raise FileNotFoundError(
@@ -127,6 +130,29 @@ def stage_site(out_dir: pathlib.Path) -> int:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             copied += 1
+
+    # 3b) Stage static visual-critic rubric & pre-rendered K-line PNG cards (never committed to git)
+    vc_dir = out_dir / "observatory" / "visual_cards"
+    vc_dir.mkdir(parents=True, exist_ok=True)
+    rubric_src = REPO_ROOT / "observatory" / "prompts" / "visual_critic_rubric.md"
+    if not rubric_src.exists():
+        raise FileNotFoundError(f"Missing visual critic rubric: {rubric_src}")
+    shutil.copy2(rubric_src, vc_dir / "visual_critic_rubric.md")
+    copied += 1
+
+    try:
+        if str(SCRIPT_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPT_DIR))
+        import render_visual_cards
+
+        vc_manifest = render_visual_cards.render_all_shard_cards(vc_dir)
+        vc_count = int(vc_manifest.get("count") or 0)
+        copied += vc_count + 1  # PNGs + manifest.json
+        print(f"[stage-pages] Rendered {vc_count} visual K-line card(s) -> {vc_dir}")
+    except ImportError as exc:
+        if require_visual_cards:
+            raise RuntimeError(f"Visual card rendering required but dependency missing: {exc}") from exc
+        print(f"[stage-pages] WARN skipping visual K-line PNG cards (optional dep missing): {exc}", file=sys.stderr)
 
     # 4) Integrity gates: zero-byte check, forbidden JIT check, <1KB redirect shells, non-empty required files
     zero_files = []
@@ -190,6 +216,9 @@ def verify_live_site(base_url: str, retries: int = 3, delay_sec: float = 8.0) ->
         ("manifest.webmanifest", 300),
         ("observatory/data/portal_snapshot.json", 1000),
         ("observatory/data/sectors_index.json", 1000),
+        ("observatory/data/uzi_shards.json", 300),
+        ("observatory/visual_cards/visual_critic_rubric.md", 300),
+        ("observatory/visual_cards/manifest.json", 60),
     ]
     encodings = ["gzip, deflate, br", "identity"]
 
@@ -233,13 +262,18 @@ def verify_live_site(base_url: str, retries: int = 3, delay_sec: float = 8.0) ->
 def main():
     ap = argparse.ArgumentParser(description="Stage clean GitHub Pages artifact & verify live deployment")
     ap.add_argument("--out", metavar="DIR", help="Stage clean static site files into DIR")
+    ap.add_argument(
+        "--require-visual-cards",
+        action="store_true",
+        help="Fail staging if matplotlib/numpy are unavailable to render observatory/visual_cards/*.png",
+    )
     ap.add_argument("--verify-url", metavar="URL", help="Probe live deployed GitHub Pages URL across gzip & identity")
     ap.add_argument("--retries", type=int, default=3, help="Number of probe retries for --verify-url")
     ap.add_argument("--delay", type=float, default=8.0, help="Delay seconds between --verify-url retries")
     args = ap.parse_args()
 
     if args.out:
-        stage_site(pathlib.Path(args.out))
+        stage_site(pathlib.Path(args.out), require_visual_cards=args.require_visual_cards)
     if args.verify_url:
         verify_live_site(args.verify_url, retries=args.retries, delay_sec=args.delay)
     if not args.out and not args.verify_url:

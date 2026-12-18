@@ -1228,6 +1228,7 @@ def build_pages():
         reviews_obj_loaded = json.loads(reviews_raw)
         portal_obj_loaded = json.loads(portal_raw)
         uzi_doc = us.sync_pending_selection(sectors_obj_loaded, reviews_obj_loaded, portal_obj_loaded)
+        us.export_all_shards(sectors_obj_loaded, reviews_obj_loaded, portal_obj_loaded)
         uzi_shadow = us.load_shadow_summary()
         uzi_meta = us.build_uzi_portal_meta(uzi_doc, uzi_shadow)
     except Exception as exc:

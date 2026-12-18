@@ -62,7 +62,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install Python dependencies
-        run: python -m pip install --disable-pip-version-check requests numpy pandas
+        run: python -m pip install --disable-pip-version-check requests numpy pandas matplotlib
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -224,6 +224,7 @@ jobs:
               'observatory/data/portal_snapshot.json',
               'observatory/data/videos_digest.json',
               'observatory/data/uzi_overlay.json',
+              'observatory/data/uzi_shards.json',
               'observatory/data/uzi_shadow_log.csv',
               'observatory/data/weekly_audit.json',
               'observatory/data/strategy_incubator.json',
@@ -256,6 +257,7 @@ jobs:
             observatory/data/portal_snapshot.json \
             observatory/data/videos_digest.json \
             observatory/data/uzi_overlay.json \
+            observatory/data/uzi_shards.json \
             observatory/data/uzi_shadow_log.csv \
             observatory/data/weekly_audit.json \
             observatory/data/strategy_incubator.json \
@@ -277,7 +279,7 @@ jobs:
 
       - name: Stage clean ASCII-only Pages artifact
         if: steps.decode.outputs.should_run == 'true'
-        run: python observatory/scripts/stage_pages_site.py --out _site
+        run: python observatory/scripts/stage_pages_site.py --out _site --require-visual-cards
 
       - name: Setup Pages
         if: steps.decode.outputs.should_run == 'true'
@@ -323,6 +325,9 @@ jobs:
               ('manifest.webmanifest', 300),
               ('observatory/data/portal_snapshot.json', 1000),
               ('observatory/data/sectors_index.json', 1000),
+              ('observatory/data/uzi_shards.json', 300),
+              ('observatory/visual_cards/visual_critic_rubric.md', 300),
+              ('observatory/visual_cards/manifest.json', 60),
           ]
           encodings = ['gzip, deflate', 'identity']
           time.sleep(5)

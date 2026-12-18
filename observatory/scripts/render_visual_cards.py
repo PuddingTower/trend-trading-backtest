@@ -274,15 +274,84 @@ def render_stock_card(stock: dict, bars: List[list], out_path: pathlib.Path) -> 
     }
 
 
+def render_all_shard_cards(
+    out_dir: pathlib.Path,
+    min_rr: float = 2.0,
+    max_cards: int = 40,
+) -> dict:
+    """为当日 core / ext1 / ext2 / lowrr 全部候选预渲染 K 线卡片与 manifest.json（仅供 Pages 产物，不入 git）。"""
+    sectors_obj = _read_json(SECTORS_JSON, {}) or {}
+    reviews_obj = _read_json(REVIEWS_JSON, {}) or {}
+    portal_obj = _read_json(PORTAL_JSON, {}) or {}
+
+    pool_by_code = {str(s.get("code") or "").strip(): s for s in (sectors_obj.get("stockPool") or [])}
+    stock_bars = sectors_obj.get("stockBars") or {}
+
+    shards_json = DATA_DIR / "uzi_shards.json"
+    codes: List[str] = []
+    if shards_json.exists():
+        sh_doc = _read_json(shards_json, {}) or {}
+        codes = [str(c).strip() for c in (sh_doc.get("allCodes") or []) if str(c).strip()]
+
+    if not codes:
+        if str(SCRIPT_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPT_DIR))
+        import uzi_selector
+        seen = set()
+        for shard_name in ("core", "ext1", "ext2", "lowrr"):
+            sh = uzi_selector.select_shard(
+                shard_name,
+                sectors_obj,
+                reviews_obj,
+                portal_obj,
+                skip_done=False,
+                min_rr=min_rr,
+            )
+            for t in sh.get("targets") or []:
+                c = str(t.get("code") or "").strip()
+                if c and c not in seen:
+                    seen.add(c)
+                    codes.append(c)
+
+    targets = [pool_by_code[c] for c in codes if c in pool_by_code]
+    cards = []
+    for st in targets[:max_cards]:
+        code = str(st["code"])
+        bars = stock_bars.get(code) or []
+        if len(bars) < 25:
+            continue
+        png_path = out_dir / f"card_{code}.png"
+        card = render_stock_card(st, bars, png_path)
+        card["fileName"] = f"card_{code}.png"
+        cards.append(card)
+
+    manifest = {
+        "generatedAt": dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds"),
+        "tradeDate": sectors_obj.get("tradeDate") or "",
+        "count": len(cards),
+        "cards": cards,
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    m_path = out_dir / "manifest.json"
+    m_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return manifest
+
+
 def main():
     ap = argparse.ArgumentParser(description="生成临界 B 点多模态 K 线形态视觉二审高清卡片")
     ap.add_argument("--out-dir", default="/tmp/visual_cards", help="临时 PNG 输出目录（严禁指向仓库内目录）")
     ap.add_argument("--codes", default="", help="指定逗号分隔代码；留空时自动读取 uzi_selector --select 候选")
-    ap.add_argument("--max-candidates", type=int, default=5, help="最多渲染标的数（默认 5）")
+    ap.add_argument("--all-shards", action="store_true", help="渲染当日 core/ext1/ext2/lowrr 全部分片候选卡片")
+    ap.add_argument("--max-candidates", type=int, default=5, help="最多渲染标的数（默认 5；--all-shards 下默认 40）")
     ap.add_argument("--min-rr", type=float, default=2.0, help="与 uzi_selector 一致的最低盈亏比")
     args = ap.parse_args()
 
     out_dir = pathlib.Path(args.out_dir)
+    if args.all_shards:
+        limit = args.max_candidates if args.max_candidates != 5 else 40
+        manifest = render_all_shard_cards(out_dir, min_rr=args.min_rr, max_cards=limit)
+        print(f"[visual-cards] Rendered {manifest['count']} all-shard chart cards -> {out_dir}")
+        return
     sectors_obj = _read_json(SECTORS_JSON, {}) or {}
     reviews_obj = _read_json(REVIEWS_JSON, {}) or {}
     portal_obj = _read_json(PORTAL_JSON, {}) or {}

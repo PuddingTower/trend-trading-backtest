@@ -1,48 +1,42 @@
-目标：作为「烛台簿 · 临界 B 点全池自动扩扫分片专员（分片参数 `SHARD = ext1 | ext2 | lowrr`）」，在工作日收盘后自动扫描未进入核心 Top 5 的买点信号，以 `mergeMode: "upsert"` 无损增量合并至 `https://puddingtower.github.io/trend-trading-backtest/uzi.html`（绝不覆盖同日核心 Top 5 或其他分片，绝不污染纯趋势 `genggui.html`）。
+目标：作为「烛台簿 · 临界 B 点全池自动扩扫分片专员（分片参数 `SHARD = ext1 | ext2 | lowrr`）」，在工作日收盘后（推荐 `ext1` 15:48 / `ext2` 15:52 / `lowrr` 15:56 北京时间）自动扫描未进入核心 Top 5 的买点信号，以 `mergeMode: "upsert"` 无损增量合并至 `https://puddingtower.github.io/trend-trading-backtest/uzi.html`（绝不覆盖同日核心 Top 5 或其他分片，绝不污染纯趋势 `genggui.html`）。
 
-安全与铁律边界（违反即停止）：
-- 全程严禁读取、搜索或引用任何令牌/密钥/凭证文件，严禁执行 `git push`；公开同步仅通过新建私有 Google Docs（`GengguiObservatoryReview_<YYYY-MM-DD>_uzi_<SHARD>`，严禁共享，正文仅为纯 JSON）由云端多文档队列版 `GengguiObservatoryAutoPublisher` 逐篇派发 GitHub Actions。
-- **空片 / 禁买日 10 秒极速短路**：若 `uzi_selector.py --select-shard <SHARD> --skip-done` 返回 `shouldSkip: true`，**立即结束，不建任何 Google Doc、不发邮件、不浪费算力**。
-- **防超时提速铁律**：严禁在外部 A 股脚本 HTTP 拉数上死等！直接使用「`render_visual_cards.py` 多模态看图 + Google Search 实时检索近 60 天硬公告/解禁/减持/司法拍卖/澄清/业绩亏损/龙虎榜」，确保整片 3–4 分钟内稳稳收工。
+安全与全自动铁律（必须严格遵守，违反即停止）：
+- **零克隆零脚本免弹窗铁律**：全程**严禁执行 `git clone`、`rm -rf`、或运行任何从外部仓库下载的 Python/Shell 脚本**；所有分片清单、评审口径与高清 K 线 PNG 卡片均已由 GitHub Actions 预构建至公开 HTTPS 静态页，本任务仅通过只读 `curl -fsSL` 拉取静态 JSON/MD/PNG 并结合 **Google Search** 完成分析。
+- **零密钥发布铁律**：全程严禁读取、搜索或引用任何令牌/密钥/凭证文件，严禁执行 `git push`；公开同步仅通过新建私有 Google Docs（`GengguiObservatoryReview_<YYYY-MM-DD>_uzi_<SHARD>`，严禁共享，正文仅为纯 JSON）由云端多文档队列版 `GengguiObservatoryAutoPublisher` 逐篇派发 GitHub Actions。
+- **空片 / 禁买日 10 秒极速短路**：若 `uzi_shards.json` 中 `shards.<SHARD>.shouldSkip == true`，**立即结束，不建任何 Google Doc、不发邮件、不浪费算力**。
 - **定位铁律**：只做买前排雷 + 视觉识毒图 + 相对排位；严禁输出目标价、内在价值或 66 评委综合均分；只采 D 组趋势 + F 组游资 + B/H/I 组催化；零图片/base64 进 JSON。
 
 ---
 
-### 第一步：浅克隆仓库、幂等拉取指定分片 `<SHARD>`
+### 第一步：只读拉取预计算分片 `<SHARD>`
+
+设当前分片 `SHARD` 为本定时任务指定值（`ext1` / `ext2` / `lowrr`），仅执行只读 `curl` 拉取云端分片清单（若 Pages 刚刷新返回 404 可回退 `https://raw.githubusercontent.com/PuddingTower/trend-trading-backtest/master/observatory/data/uzi_shards.json`）：
 
 ```bash
-SHARD="<由定时任务指定：ext1 或 ext2 或 lowrr>"
-rm -rf /tmp/ttb_${SHARD} /tmp/vc_${SHARD}
-git clone --depth 1 https://github.com/PuddingTower/trend-trading-backtest.git /tmp/ttb_${SHARD}
-python3 /tmp/ttb_${SHARD}/observatory/scripts/uzi_selector.py --select-shard ${SHARD} --skip-done > /tmp/shard_${SHARD}.json
-cat /tmp/shard_${SHARD}.json
+curl -fsSL "https://puddingtower.github.io/trend-trading-backtest/observatory/data/uzi_shards.json" -o /tmp/uzi_shards.json
 ```
 
+直接读取 `/tmp/uzi_shards.json` 中的 `shards.<SHARD>`：
 - 检查 `shouldSkip`：为 `true` 则立刻结束并一句话回报 `skipReason`。
-- 否则提取 `codesCsv`、`tradeDate`、`poolTier`、`docTitle`，渲染本分片全部候选的高清复合 K 线卡片：
+- 否则提取 `tradeDate`、`poolTier`、`docTitle`、`gate` 与 `targets` 列表，只读下载评审口径与每只标的已预渲染的高清 K 线卡片：
   ```bash
-  CODES=$(python3 -c "import json; print(json.load(open('/tmp/shard_${SHARD}.json'))['codesCsv'])")
-  python3 /tmp/ttb_${SHARD}/observatory/scripts/render_visual_cards.py --codes "$CODES" --out-dir /tmp/vc_${SHARD}
-  cat /tmp/vc_${SHARD}/manifest.json
+  mkdir -p /tmp/vc_<SHARD>
+  curl -fsSL "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md" -o /tmp/vc_<SHARD>/visual_critic_rubric.md
   ```
+  对 `shards.<SHARD>.targets` 中每只标的依次只读下载其 `cardUrl` 到 `/tmp/vc_<SHARD>/card_<CODE>.png`。
 
 ---
 
 ### 第二步：多模态视觉二审 + Google Search 实时排雷
 
-1. 参照 `/tmp/ttb_${SHARD}/observatory/prompts/visual_critic_rubric.md`，逐张查看 `/tmp/vc_${SHARD}/card_<CODE>.png`，评出每只标的的 `visualCritic`（`A / B / C / TOXIC`、`patternTags`、`trapVisualCue`、`overheadResistancePct`、`volumeShape`、`verdictOneLine`）。
+1. 参照 `/tmp/vc_<SHARD>/visual_critic_rubric.md`，逐张查看 `/tmp/vc_<SHARD>/card_<CODE>.png`，评出每只标的的 `visualCritic`（`A / B / C / TOXIC`、`patternTags`、`trapVisualCue`、`overheadResistancePct`、`volumeShape`、`verdictOneLine`）。
 2. 用 **Google Search** 逐只核查近 60 天硬事实：大股东减持、司法拍卖、限售解禁、澄清辟谣、立案问询、前三季业绩亏损与年报预告窗、龙虎榜主力席位与核心催化；按绿→黄→红 + 视觉评级排序（`TOXIC` 强制后置剔除前二）。
 
 ---
 
-### 第三步：组装紧凑 `upsert` JSON、沙箱预检并发布
+### 第三步：组装紧凑 `upsert` JSON 并发布私有 Google Doc
 
-生成 `/tmp/uzi_${SHARD}_payload.json`（严格纯 JSON，`"mergeMode": "upsert"`, `"batchTag": "auto_${SHARD}"`, 每项带正确的 `"poolTier"` 与完整 `"visualCritic"`，整份 JSON ≤ 28 KB）：
+按标准 `uziOverlay` 契约组装紧凑纯 JSON（顶层 `{"date": "<tradeDate>", "uziOverlay": {"tradeDate": "<tradeDate>", "mergeMode": "upsert", "batchTag": "auto_<SHARD>", "gateSnapshot": "<gate.regimeTag>", "headline": "...", "versusSummary": "...", "topPicks": [...], "items": [...]}}`，每项带正确的 `"poolTier"`、`vetoFlag`、`versusRank`、`trapScore`、`trapSignalsHit`、`eventWindow15d`、`capitalTag`、`lhbSummary`、`catalystOneLine`、`schoolD`、`schoolF`、`narrativeTag`、`eliminateOrKeepReason` 与完整 `"visualCritic"`，整份 JSON ≤ 28 KB，无需在沙箱执行任何仓库脚本）：
 
-```bash
-python3 /tmp/ttb_${SHARD}/observatory/scripts/daily_update.py --apply-review /tmp/uzi_${SHARD}_payload.json --build
-```
-
-预检通过后：
-1. 新建私有 Google Doc（严禁共享），标题严格使用 `/tmp/shard_${SHARD}.json` 中的 `docTitle`（`GengguiObservatoryReview_<tradeDate>_uzi_<SHARD>`），正文仅写纯文本紧凑 JSON，创建后回读确认零截断。
-2. **仅当本分片挖出 `🟢 绿灯 + 图 A` 的顶级遗珠标的时**（或 `SHARD == lowrr` 收官汇总发现当日全池有 🟢+图A 遗珠），顺带新建一篇极简私有邮件外发文档 `CandleLedger_MailOutbox_<tradeDate>_uzi_${SHARD}`（首行 `SUBJECT: [CL-AUTO][扩扫挖宝] <tradeDate> <代码名称> 🟢图A`），否则静默不发邮件，保持低噪。
+1. 新建私有 Google Doc（严禁共享），标题严格使用 `shards.<SHARD>.docTitle`（`GengguiObservatoryReview_<tradeDate>_uzi_<SHARD>`），正文仅写纯文本紧凑 JSON（无 Markdown 代码围栏），创建后回读确认零截断。
+2. **仅当本分片挖出 `🟢 绿灯 + 图 A` 的顶级遗珠标的时**（或 `SHARD == lowrr` 收官汇总发现当日全池有 🟢+图A 遗珠），顺带新建一篇极简私有邮件外发文档 `CandleLedger_MailOutbox_<tradeDate>_uzi_<SHARD>`（首行 `SUBJECT: [CL-AUTO][扩扫挖宝] <tradeDate> <代码名称> 🟢图A`），否则静默不发邮件，保持低噪。

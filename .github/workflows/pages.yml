@@ -26,6 +26,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install Python dependencies for visual cards
+        run: python -m pip install --disable-pip-version-check numpy matplotlib
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -38,7 +41,7 @@ jobs:
           npm run build
 
       - name: Stage clean ASCII-only Pages artifact
-        run: python observatory/scripts/stage_pages_site.py --out _site
+        run: python observatory/scripts/stage_pages_site.py --out _site --require-visual-cards
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -81,6 +84,9 @@ jobs:
               ('manifest.webmanifest', 300),
               ('observatory/data/portal_snapshot.json', 1000),
               ('observatory/data/sectors_index.json', 1000),
+              ('observatory/data/uzi_shards.json', 300),
+              ('observatory/visual_cards/visual_critic_rubric.md', 300),
+              ('observatory/visual_cards/manifest.json', 60),
           ]
           encodings = ['gzip, deflate', 'identity']
           time.sleep(5)
