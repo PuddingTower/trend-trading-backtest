@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-18T16:06:16+08:00",
+  "generatedAt": "2026-12-18T17:40:51+08:00",
   "tradeDate": "2026-12-18",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -108,12 +108,12 @@
       "batchTag": "auto_lowrr",
       "docTitle": "GengguiObservatoryReview_2026-12-18_uzi_lowrr",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 lowrr 全部 8 只标的已完成扫描（幂等短路）",
       "rawShardCount": 8,
-      "alreadyDoneSkipped": 0,
-      "count": 8,
-      "codesCsv": "603578,603307,600539,600026,000567,002011,000063,301215",
+      "alreadyDoneSkipped": 8,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-17",
         "posCap": "总仓位 10%–30%",
@@ -121,88 +121,7 @@
         "allowNewLong": true,
         "consensus": "沪深全A微涨0.26%收1205.28，日内摸高1212.77三度刺穿对数高压线1208.34后缩量退回线下0.25%。全市场49涨41跌呈收敛待变，契合视频保守再保守定调，周五总仓锁死三成等1230.62箱顶放量。"
       },
-      "targets": [
-        {
-          "code": "603578",
-          "name": "三星新材",
-          "signal": "B1",
-          "sectorName": "白色家电",
-          "sectorCellNo": 5,
-          "spaceRR": 1.25,
-          "reason": "空间盈亏比 1.25:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603578.png"
-        },
-        {
-          "code": "603307",
-          "name": "扬州金泉",
-          "signal": "B1",
-          "sectorName": "服装家纺",
-          "sectorCellNo": 6,
-          "spaceRR": 1.66,
-          "reason": "空间盈亏比 1.66:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603307.png"
-        },
-        {
-          "code": "600539",
-          "name": "狮头股份",
-          "signal": "B2",
-          "sectorName": "互联网电商",
-          "sectorCellNo": 5,
-          "spaceRR": 1.8,
-          "reason": "空间盈亏比 1.80:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600539.png"
-        },
-        {
-          "code": "600026",
-          "name": "中远海能",
-          "signal": "B2",
-          "sectorName": "港口航运",
-          "sectorCellNo": 5,
-          "spaceRR": 1.19,
-          "reason": "空间盈亏比 1.19:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600026.png"
-        },
-        {
-          "code": "000567",
-          "name": "海德股份",
-          "signal": "PRE_B",
-          "sectorName": "多元金融",
-          "sectorCellNo": 5,
-          "spaceRR": 1.26,
-          "reason": "空间盈亏比 1.26:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000567.png"
-        },
-        {
-          "code": "002011",
-          "name": "盾安环境",
-          "signal": "PRE_B",
-          "sectorName": "白色家电",
-          "sectorCellNo": 5,
-          "spaceRR": 1.76,
-          "reason": "空间盈亏比 1.76:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002011.png"
-        },
-        {
-          "code": "000063",
-          "name": "中兴通讯",
-          "signal": "PRE_B",
-          "sectorName": "通信设备",
-          "sectorCellNo": 2,
-          "spaceRR": 1.84,
-          "reason": "空间盈亏比 1.84:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000063.png"
-        },
-        {
-          "code": "301215",
-          "name": "中汽股份",
-          "signal": "PRE_B",
-          "sectorName": "汽车服务及其他",
-          "sectorCellNo": 5,
-          "spaceRR": 1.68,
-          "reason": "空间盈亏比 1.68:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301215.png"
-        }
-      ]
+      "targets": []
     }
   }
 }
