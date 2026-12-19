@@ -1,10 +1,10 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-19T01:53:33+08:00",
+  "updatedAt": "2026-12-19T23:42:39+08:00",
   "asOfDate": "2026-12-18",
   "stats": {
     "asOfDate": "2026-12-18",
-    "computedAt": "2026-12-19T01:53:33+08:00",
+    "computedAt": "2026-12-19T23:42:39+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 3,
@@ -216,7 +216,7 @@
             "payoffRatio": null,
             "exposurePct": 12.4,
             "positionCount": 1,
-            "pendingCount": 3,
+            "pendingCount": 4,
             "falseBreakoutFills": 0,
             "t1TrappedCount": 0,
             "totalFees": 6.41
@@ -297,7 +297,7 @@
               "payoffRatio": null,
               "exposurePct": 29.7,
               "positionCount": 3,
-              "pendingCount": 0,
+              "pendingCount": 2,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
               "totalFees": 16.58
@@ -313,7 +313,7 @@
               "payoffRatio": null,
               "exposurePct": 12.4,
               "positionCount": 1,
-              "pendingCount": 3,
+              "pendingCount": 4,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
               "totalFees": 6.41
@@ -338,7 +338,7 @@
             "payoffRatio": null,
             "exposurePct": 0.0,
             "positionCount": 0,
-            "pendingCount": 2,
+            "pendingCount": 3,
             "falseBreakoutFills": 0,
             "t1TrappedCount": 0,
             "totalFees": 0.0
@@ -371,7 +371,7 @@
               "payoffRatio": null,
               "exposurePct": 0.0,
               "positionCount": 0,
-              "pendingCount": 2,
+              "pendingCount": 3,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
               "totalFees": 0.0
@@ -387,7 +387,7 @@
               "payoffRatio": null,
               "exposurePct": 23.4,
               "positionCount": 4,
-              "pendingCount": 5,
+              "pendingCount": 6,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
               "totalFees": 39.03
@@ -403,7 +403,7 @@
               "payoffRatio": null,
               "exposurePct": 25.7,
               "positionCount": 4,
-              "pendingCount": 5,
+              "pendingCount": 6,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
               "totalFees": 42.24
@@ -419,7 +419,7 @@
               "payoffRatio": null,
               "exposurePct": 10.5,
               "positionCount": 3,
-              "pendingCount": 5,
+              "pendingCount": 6,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
               "totalFees": 26.43
