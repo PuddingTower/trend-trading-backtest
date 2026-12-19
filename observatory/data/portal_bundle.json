@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "tradeDate": "2026-12-18",
-  "updatedAt": "2026-12-19T23:42:39+08:00",
+  "updatedAt": "2026-12-19T23:48:16+08:00",
   "managedBy": "Gemini Web Task (Carbon)",
   "headline": "全A冲高退回多空分叉口，周五夜盘黑色空单扩大浮盈备战下周一",
   "regimeTag": "分叉临界 · ≤30%快进快出",
@@ -55,13 +55,13 @@
   ],
   "lastSyncNote": "由 Gemini Task 22:00 晚间复盘巡检自动同步 · 零后端静态 PWA",
   "hourlyPulse": {
-    "updatedAt": "2026-12-19T23:42:38+08:00",
+    "updatedAt": "2026-12-19T23:48:15+08:00",
     "tradeDate": "2026-12-18",
     "allAClose": 1197.63,
     "allAChgPct": -0.63,
     "grid6": 2,
     "grid5": 17,
     "grid9": 0,
-    "signalTotal": 41
+    "signalTotal": 44
   }
 }

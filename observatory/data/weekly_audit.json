@@ -1,10 +1,10 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-19T23:42:39+08:00",
+  "updatedAt": "2026-12-19T23:48:16+08:00",
   "asOfDate": "2026-12-18",
   "stats": {
     "asOfDate": "2026-12-18",
-    "computedAt": "2026-12-19T23:42:39+08:00",
+    "computedAt": "2026-12-19T23:48:16+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 3,

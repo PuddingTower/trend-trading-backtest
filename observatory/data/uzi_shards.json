@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-19T23:42:39+08:00",
+  "generatedAt": "2026-12-19T23:48:16+08:00",
   "tradeDate": "2026-12-18",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -29,6 +29,7 @@
     "601939",
     "600368",
     "600984",
+    "000923",
     "603266",
     "600715",
     "301168",
@@ -39,10 +40,10 @@
     "000886",
     "603091",
     "002045",
+    "603995",
     "002357",
     "000567",
-    "002823",
-    "002011"
+    "002823"
   ],
   "shards": {
     "core": {
@@ -216,10 +217,10 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 7,
+      "rawShardCount": 8,
       "alreadyDoneSkipped": 2,
-      "count": 5,
-      "codesCsv": "600368,600984,600715,301168,600977",
+      "count": 6,
+      "codesCsv": "600368,600984,000923,600715,301168,600977",
       "gate": {
         "date": "2026-12-18",
         "posCap": "≤30% 快进快出",
@@ -247,6 +248,16 @@
           "spaceRR": 2.36,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600984.png"
+        },
+        {
+          "code": "000923",
+          "name": "河钢资源",
+          "signal": "PRE_B",
+          "sectorName": "钢铁",
+          "sectorCellNo": 4,
+          "spaceRR": 3.9,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000923.png"
         },
         {
           "code": "600715",
@@ -290,9 +301,9 @@
       "shouldSkip": false,
       "skipReason": "",
       "rawShardCount": 10,
-      "alreadyDoneSkipped": 3,
-      "count": 7,
-      "codesCsv": "600376,002139,000886,603091,002045,002357,002823",
+      "alreadyDoneSkipped": 2,
+      "count": 8,
+      "codesCsv": "600376,002139,000886,603091,002045,603995,002357,002823",
       "gate": {
         "date": "2026-12-18",
         "posCap": "≤30% 快进快出",
@@ -350,6 +361,16 @@
           "spaceRR": 1.16,
           "reason": "空间盈亏比 1.16:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002045.png"
+        },
+        {
+          "code": "603995",
+          "name": "甬金股份",
+          "signal": "B1",
+          "sectorName": "钢铁",
+          "sectorCellNo": 4,
+          "spaceRR": 1.63,
+          "reason": "空间盈亏比 1.63:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603995.png"
         },
         {
           "code": "002357",
