@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-21T16:02:52+08:00",
+  "updatedAt": "2026-12-21T16:15:58+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-21",
   "visualCriticByCode": {
@@ -201,14 +201,15 @@
     "688111": {
       "chartGrade": "C",
       "patternTags": [
-        "箱底缩量双底",
-        "均线空头反压"
+        "深处高压线下方13.4%",
+        "日周均线空头排列下反抽",
+        "前期80%与63%长上影犹存"
       ],
-      "trapVisualCue": "日线MA20/MA60与周线W-MA10同步下行压制",
-      "overheadResistancePct": 5.9,
-      "volumeShape": "极度缩量(0.46倍量)弱企稳",
-      "verdictOneLine": "20日箱宽14%箱底缩量止跌，但上方5.9%即遇下行MA60反压且周线偏弱",
-      "tradeDate": "2026-12-15"
+      "trapVisualCue": "仍受压于MA20/MA60/W-MA10三均线及高压线之下，近5日曾现80.4%/63.6%上影",
+      "overheadResistancePct": 3.1,
+      "volumeShape": "箱底放量1.44x反抽阳线，但上方220-225均线密集压顶",
+      "verdictOneLine": "仍处高压线下13.4%与均线空头格局，且科创一手满损越线不宜重仓。",
+      "tradeDate": "2026-12-21"
     },
     "600403": {
       "chartGrade": "C",
@@ -560,15 +561,15 @@
     "603307": {
       "chartGrade": "C",
       "patternTags": [
-        "20日40.8%超宽箱急拉",
-        "偏离MA20逾24%高乖离",
-        "放量2.25x突破前高"
+        "20日49.0%极端宽箱急拉",
+        "偏离MA20逾32%严重超买",
+        "2.21x放量连续加速"
       ],
-      "trapVisualCue": "6日内自19.35垂直拉升逾40%致箱宽40.8%，短线获利盘丰厚追高风险大",
-      "overheadResistancePct": 4.0,
-      "volumeShape": "连续放量2.25x急攻，短线加速段防获利回吐",
-      "verdictOneLine": "2.25x放量冲破前高但20日箱宽40.8%且乖离MA20超24%，严格拒绝追高。",
-      "tradeDate": "2026-12-18"
+      "trapVisualCue": "7日内自19.35垂直拉升至30.76(+59%)，获利盘极其丰厚随时面临剧烈回吐",
+      "overheadResistancePct": null,
+      "volumeShape": "高位连续2.21x以上堆量加速，短线筹码博弈进入尾声",
+      "verdictOneLine": "49%极端宽箱且偏离MA20超32%，低RR高止损末端严禁接盘追高。",
+      "tradeDate": "2026-12-21"
     },
     "600026": {
       "chartGrade": "C",
@@ -788,6 +789,71 @@
       "volumeShape": "缩量弱反抽",
       "verdictOneLine": "周线呈空头主跌浪中继反抽且直顶陡降W-MA10，日线远低MA60且0.69倍缩量，判TOXIC。",
       "tradeDate": "2026-12-21"
+    },
+    "301110": {
+      "chartGrade": "C",
+      "patternTags": [
+        "20日25.8%宽箱底部反弹",
+        "仍受制下行MA60压顶",
+        "周线W-MA10拐点试探"
+      ],
+      "trapVisualCue": "自41元回落至24.8元深调后宽箱反抽，上方MA60(32.65)与33-35元前套牢区紧邻",
+      "overheadResistancePct": 6.5,
+      "volumeShape": "底部温和放量1.27x上攻31.19，量能尚可但未收复长均线",
+      "verdictOneLine": "25.8%宽箱反抽仍压在下行MA60下且RR仅1.64:1，待收复长均线再看。",
+      "tradeDate": "2026-12-21"
+    },
+    "300378": {
+      "chartGrade": "C",
+      "patternTags": [
+        "20日29.0%宽箱急弹",
+        "放量2.21x直抵36.39与MA60",
+        "止损-15.3%超硬损上限"
+      ],
+      "trapVisualCue": "11月暴跌至28.2后宽幅反抽，上方38-42元密集套牢区近在5%-10%",
+      "overheadResistancePct": 5.0,
+      "volumeShape": "单日2.21x倍量冲击箱顶与MA60，短线冲高留23%上影",
+      "verdictOneLine": "2.21x放量急弹至MA60，但29%宽箱与-15.3%超限止损叠加低RR不宜追。",
+      "tradeDate": "2026-12-21"
+    },
+    "002617": {
+      "chartGrade": "C",
+      "patternTags": [
+        "5.34x天量撞击下行MA60滞涨",
+        "19.5%宽箱底部反抽",
+        "周线W-MA10仍陡峭下行"
+      ],
+      "trapVisualCue": "单日暴增5.34倍天量冲至5.97却精准受阻MA60(5.86)仅收涨2.98%，抛压巨大",
+      "overheadResistancePct": 1.5,
+      "volumeShape": "5.34x天量巨柱配小阳上影，典型阻力位放量滞涨形态",
+      "verdictOneLine": "5.34倍天量撞击下行MA60仅涨2.98%显放量滞涨，周线空头忌追高。",
+      "tradeDate": "2026-12-21"
+    },
+    "300952": {
+      "chartGrade": "C",
+      "patternTags": [
+        "20日38.3%超宽震荡箱",
+        "放量1.32x大阳突破19.52",
+        "日周均线多头排列"
+      ],
+      "trapVisualCue": "11月深V宽震致箱宽38.3%，上方21.5-22.6前高长上影套牢区仅距7%",
+      "overheadResistancePct": 7.3,
+      "volumeShape": "放量1.32x拉出实体大阳，短线动能较强但空间受限",
+      "verdictOneLine": "均线转多且放量破19.52，但38.3%超宽箱与1.39:1低赔率不符追高性价比。",
+      "tradeDate": "2026-12-21"
+    },
+    "601872": {
+      "chartGrade": "TOXIC",
+      "patternTags": [
+        "周线W-MA10陡峭空头主跌",
+        "深处对数高压线下方27.2%",
+        "0.56x无量箱底弱十字星"
+      ],
+      "trapVisualCue": "自22.8高位单边下挫以来周线处于典型空头主跌浪，今日仅0.56x缩量微弹毫无反转信号",
+      "overheadResistancePct": 3.7,
+      "volumeShape": "下跌后量能萎缩至0.56x冰点，毫无主力抄底承接迹象",
+      "verdictOneLine": "深处高压线下27.2%且周线陡峭空头主跌，0.56x无量弱弹属典型空头毒图。",
+      "tradeDate": "2026-12-21"
     }
   },
   "disciplineGuard": {
@@ -806,7 +872,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-21",
-    "generatedAt": "2026-12-21T16:02:52+08:00",
+    "generatedAt": "2026-12-21T16:15:58+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -1098,12 +1164,12 @@
   "runs": [
     {
       "tradeDate": "2026-12-21",
-      "updatedAt": "2026-12-21T16:02:51+08:00",
+      "updatedAt": "2026-12-21T16:15:58+08:00",
       "runMode": "multi_session_full_pool",
       "skillVersion": "UZI-Skill v3.9.4 + VisualCritic",
-      "gateSnapshot": "分叉临界 · ≤30%快进快出",
-      "headline": "2026-12-21 全池 14 只买点排雷+视觉二审：5 绿 / 7 黄 / 2 红",
-      "versusSummary": "空间盈亏比的箱底B2信号，但2026前三季归母净利同比降32.0%(Q3单季降124.29%)，且日线全线压在MA20/MA60与1.0对数高压线(-7.18%)下方、周线刚收破位长阴，今日仅0.68x缩量十字星弱弹，判黄灯+图C观察，不作右侧主攻。 | 本片无绿灯+图A标的：苏垦农发(601952)以9.7%窄箱、0.54x缩量蓄势与-6.0%窄损居首位(绿灯+图B)，唯受制8.26下行MA60；深信服(300454)三季报净利暴增814%并带宇树科技参股催化，但50.9%超宽V反箱与46.7%突破上影评图C列次席；平安银行与三力制药基本面稳健但均线未顺排评图C。登海种业Q3单季净利降40%挂黄灯；新疆火炬20日翻倍箱宽114.7%极端乖离禁追；华资实业叠股东减持质押与Q3净利暴跌87.8%、百傲化学12月连遭司法拍卖与强制卖出且净利腰斩，双双红灯否决。 | 沪农商行(601825)是全场唯一周线与日线共振二阶段多头标的，20日箱宽仅5.2%且缩量至0.51倍，止损3.19%配5.65:1盈亏比夺第一。中联重科(000157)底部缩量箱宽6.9%且Q3扣非净利转正增5.39%，列次选。华凯易佰虽业绩预增但箱宽24%且缩量反抽止损达13.58%降级C；新安股份Q3转亏且周线空头反抽、大众公用连续两日85.7%与52.2%放量避雷针叠加Q3净利降71.2%，双双判TOXIC强制淘汰。",
+      "gateSnapshot": "分叉临界 · <=30%快进快出",
+      "headline": "2026-12-21 全池 21 只买点排雷+视觉二审：6 绿 / 13 黄 / 2 红",
+      "versusSummary": "%超宽V反箱与46.7%突破上影评图C列次席；平安银行与三力制药基本面稳健但均线未顺排评图C。登海种业Q3单季净利降40%挂黄灯；新疆火炬20日翻倍箱宽114.7%极端乖离禁追；华资实业叠股东减持质押与Q3净利暴跌87.8%、百傲化学12月连遭司法拍卖与强制卖出且净利腰斩，双双红灯否决。 | 沪农商行(601825)是全场唯一周线与日线共振二阶段多头标的，20日箱宽仅5.2%且缩量至0.51倍，止损3.19%配5.65:1盈亏比夺第一。中联重科(000157)底部缩量箱宽6.9%且Q3扣非净利转正增5.39%，列次选。华凯易佰虽业绩预增但箱宽24%且缩量反抽止损达13.58%降级C；新安股份Q3转亏且周线空头反抽、大众公用连续两日85.7%与52.2%放量避雷针叠加Q3净利降71.2%，双双判TOXIC强制淘汰。 | lowrr池全员空间盈亏比不足2:1且普遍箱宽偏大或均线未顺：青木科技(301110)凭前三季净利+20.77%无硬雷居首位(绿灯+图C)，但25.8%宽箱仍压MA60下；金山办公(688111)前三季净利翻倍但Q3单季降逾七成且科创200股一手超4.35万列次席；恒辉安防38.3%宽箱、鼎捷数智-15.3%超限止损、露笑科技5.34x天量撞击MA60滞涨、扬州金泉49%箱宽极端乖离均挂黄灯评图C；招商轮船深处高压线下27.16%且周线陡跌空头，判TOXIC强制后置。",
       "topPicks": [
         "601825",
         "601952",
@@ -1112,13 +1178,13 @@
         "000001"
       ],
       "counts": {
-        "total": 14,
-        "green": 5,
-        "yellow": 7,
+        "total": 21,
+        "green": 6,
+        "yellow": 13,
         "red": 2,
         "coreTop5": 5,
         "overflowRrPass": 9,
-        "lowRrWatch": 0
+        "lowRrWatch": 7
       },
       "items": [
         {
@@ -1347,6 +1413,51 @@
           "reportUrl": ""
         },
         {
+          "code": "301110",
+          "name": "青木科技",
+          "sectorName": "互联网电商",
+          "sectorCellNo": 5,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "gem",
+          "boardLabel": "创业板",
+          "close": 30.65,
+          "chgPct": 5.69,
+          "triggerPrice": 31.19,
+          "stopPrice": 27.56,
+          "stopPct": 10.08,
+          "spaceRR": 1.64,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 6,
+          "trapScore": 8,
+          "trapSignalsHit": [],
+          "eventWindow15d": "近60日无新增减持解禁立案雷(前期股东减持至5%以下已于8月披露)，常规盯紧电商年报预告窗",
+          "capitalTag": "机构与温和修复",
+          "lhbSummary": "近60日无龙虎榜，38亿市值电商代运营标的，今日1.27x温和放量涨5.69%",
+          "catalystOneLine": "2026前三季营收10.44亿元(+2.32%)、归母净利0.96亿元(+20.77%)，盈利增速稳健",
+          "schoolD": "站上1.0高压线(+17.0%)逼近31.19箱顶，但20日箱体[24.79,31.19]宽达25.8%、止损-10.1%且仍压在下行MA60(32.65)之下，RR仅1.64:1",
+          "schoolF": "本片唯一基本面绿灯标的，但低盈亏比叠加宽箱与MA60反压，须待放量突破并站稳MA60再观察",
+          "narrativeTag": "电商稳健增长·宽箱修复",
+          "eliminateOrKeepReason": "本片唯一无硬伤绿灯标的，但25.8%宽箱压MA60下评图C，列lowrr观察首位",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "20日25.8%宽箱底部反弹",
+              "仍受制下行MA60压顶",
+              "周线W-MA10拐点试探"
+            ],
+            "trapVisualCue": "自41元回落至24.8元深调后宽箱反抽，上方MA60(32.65)与33-35元前套牢区紧邻",
+            "overheadResistancePct": 6.5,
+            "volumeShape": "底部温和放量1.27x上攻31.19，量能尚可但未收复长均线",
+            "verdictOneLine": "25.8%宽箱反抽仍压在下行MA60下且RR仅1.64:1，待收复长均线再看。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "000157",
           "name": "中联重科",
           "sectorName": "工程机械",
@@ -1363,7 +1474,7 @@
           "spaceRR": 4.68,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 事件留意",
-          "versusRank": 6,
+          "versusRank": 7,
           "trapScore": 8,
           "trapSignalsHit": [],
           "eventWindow15d": "12-18工程机械ETF增持居前，近60日无大股东减持解禁司法拍卖或立案雷，留意人民币汇率波动对汇兑损益影响",
@@ -1407,7 +1518,7 @@
           "spaceRR": 2.36,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 7,
+          "versusRank": 8,
           "trapScore": 7,
           "trapSignalsHit": [
             "2026Q3单季营收降23.1%、归母净利降40.1%"
@@ -1454,7 +1565,7 @@
           "spaceRR": 3.92,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 事件留意",
-          "versusRank": 8,
+          "versusRank": 9,
           "trapScore": 7,
           "trapSignalsHit": [],
           "eventWindow15d": "11-25推出回购方案至11-30累计回购202万股(0.52%)，近60日无减持解禁或立案雷，留意股权质押比例12.61%",
@@ -1499,7 +1610,7 @@
           "spaceRR": 2.97,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 9,
+          "versusRank": 10,
           "trapScore": 6,
           "trapSignalsHit": [
             "2026前三季归母净利同比降32.0%且Q3单季同比降124.29%",
@@ -1547,7 +1658,7 @@
           "spaceRR": 2.01,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 10,
+          "versusRank": 11,
           "trapScore": 5,
           "trapSignalsHit": [
             "20日箱宽114.7%翻倍暴涨且偏离MA20超46%极端追高",
@@ -1579,6 +1690,250 @@
           "reportUrl": ""
         },
         {
+          "code": "300378",
+          "name": "鼎捷数智",
+          "sectorName": "软件开发",
+          "sectorCellNo": 5,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "gem",
+          "boardLabel": "创业板",
+          "close": 36.35,
+          "chgPct": 9.85,
+          "triggerPrice": 36.39,
+          "stopPrice": 30.77,
+          "stopPct": 15.35,
+          "spaceRR": 1.69,
+          "vetoFlag": "yellow",
+          "vetoLabel": "黄灯 事件留意",
+          "versusRank": 12,
+          "trapScore": 6,
+          "trapSignalsHit": [
+            "止损幅15.3%超13%硬损上限",
+            "20日箱宽29.0%过宽且RR仅1.69:1",
+            "2026前三季归母净利同比降13.44%"
+          ],
+          "eventWindow15d": "前期5%+股东减持窗已于9月28日届满，近60日无新增减持立案雷",
+          "capitalTag": "AI主题资金拉升",
+          "lhbSummary": "近60日无龙虎榜，工业软件AI Agent概念今日2.21x放量涨9.85%",
+          "catalystOneLine": "AI商业化带动Q3营收提速，但2026前三季归母净利0.35亿元(-13.44%)仍承压",
+          "schoolD": "今日2.21x放量拉至36.35紧贴36.39箱顶，但20日箱宽29.0%、止损-15.3%严重超13%硬损红线且RR仅1.69:1",
+          "schoolF": "创业板高波叠-15.3%超限止损与38-42元重套牢区，严格遵守止损红线不抢跑",
+          "narrativeTag": "工业AI放量·宽损超限",
+          "eliminateOrKeepReason": "止损-15.3%超红线+29%宽箱+前三季净利降13.4%，挂黄灯评图C",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "20日29.0%宽箱急弹",
+              "放量2.21x直抵36.39与MA60",
+              "止损-15.3%超硬损上限"
+            ],
+            "trapVisualCue": "11月暴跌至28.2后宽幅反抽，上方38-42元密集套牢区近在5%-10%",
+            "overheadResistancePct": 5.0,
+            "volumeShape": "单日2.21x倍量冲击箱顶与MA60，短线冲高留23%上影",
+            "verdictOneLine": "2.21x放量急弹至MA60，但29%宽箱与-15.3%超限止损叠加低RR不宜追。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "002617",
+          "name": "露笑科技",
+          "sectorName": "电力",
+          "sectorCellNo": 4,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 5.87,
+          "chgPct": 2.98,
+          "triggerPrice": 5.7,
+          "stopPrice": 5.3,
+          "stopPct": 9.71,
+          "spaceRR": 1.58,
+          "vetoFlag": "yellow",
+          "vetoLabel": "黄灯 事件留意",
+          "versusRank": 13,
+          "trapScore": 6,
+          "trapSignalsHit": [
+            "2026前三季净利降26.81%且Q3单季降31.6%",
+            "5.34倍天量撞击下行MA60滞涨(+2.98%)",
+            "20日箱宽19.5%且RR仅1.58:1"
+          ],
+          "eventWindow15d": "12月11日被光伏产业ETF调出成份股，近60日无大股东新增减持或立案雷",
+          "capitalTag": "短线爆量分歧",
+          "lhbSummary": "今日暴增5.34x天量却仅收涨2.98%留26.5%上影，精准受阻下行MA60(5.86)抛压沉重",
+          "catalystOneLine": "2026前三季营收29.38亿元(+6.4%)、归母净利1.8亿元(-26.81%)，Q3单季净利6560万元(-31.6%)",
+          "schoolD": "自7.7跌至4.77后20日箱宽19.5%，今日5.34x巨量直撞下行MA60滞涨，周线W-MA10仍陡跌，RR仅1.58:1",
+          "schoolF": "典型天量撞均线滞涨的分歧K线，叠加利润加速下滑，严防一日游回落",
+          "narrativeTag": "光伏碳化硅·天量撞MA60",
+          "eliminateOrKeepReason": "利润降逾三成叠加5.34x天量撞击MA60滞涨，挂黄灯评图C靠后",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "5.34x天量撞击下行MA60滞涨",
+              "19.5%宽箱底部反抽",
+              "周线W-MA10仍陡峭下行"
+            ],
+            "trapVisualCue": "单日暴增5.34倍天量冲至5.97却精准受阻MA60(5.86)仅收涨2.98%，抛压巨大",
+            "overheadResistancePct": 1.5,
+            "volumeShape": "5.34x天量巨柱配小阳上影，典型阻力位放量滞涨形态",
+            "verdictOneLine": "5.34倍天量撞击下行MA60仅涨2.98%显放量滞涨，周线空头忌追高。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "688111",
+          "name": "金山办公",
+          "sectorName": "软件开发",
+          "sectorCellNo": 5,
+          "signal": "B2",
+          "signalLabel": "B2 破底翻 S→B",
+          "board": "star",
+          "boardLabel": "科创板",
+          "close": 217.75,
+          "chgPct": 4.39,
+          "triggerPrice": 211.2,
+          "stopPrice": 204.53,
+          "stopPct": 6.07,
+          "spaceRR": 1.46,
+          "vetoFlag": "yellow",
+          "vetoLabel": "黄灯 事件留意",
+          "versusRank": 14,
+          "trapScore": 7,
+          "trapSignalsHit": [
+            "2026Q3单季归母净利同比降逾七成",
+            "科创板200股一手约4.35万且满损约2657元超20万账户1%预算",
+            "仍处高压线下13.41%与日周均线空头下"
+          ],
+          "eventWindow15d": "11月4日披露股份回购进展，10月推出AI原生办公新版灵犀；高价科创板200股起买门槛约束显著",
+          "capitalTag": "机构主导",
+          "lhbSummary": "近60日无龙虎榜，千亿级国产办公软件龙头，今日1.44x放量反抽+4.39%",
+          "catalystOneLine": "2026前三季营收50.80亿元(+21.57%)、归母净利26.37亿元(+123.77%)，但Q3单季净利1.19亿元同比降逾七成",
+          "schoolD": "箱底B2信号止损-6.1%配1.46:1低赔率，但现价217.75仍压在MA20(220)、MA60(224.5)、周线W-MA10(222.5)及1.0高压线(251.46,-13.4%)之下",
+          "schoolF": "科创板200股一手门槛高达4.35万且满损超20万账户1%风控红线，叠加空头反抽结构仅作观察",
+          "narrativeTag": "AI办公龙头·高价箱底反抽",
+          "eliminateOrKeepReason": "Q3单季净利骤降+高价一手超风险预算+空头反抽，挂黄灯评图C观察",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "深处高压线下方13.4%",
+              "日周均线空头排列下反抽",
+              "前期80%与63%长上影犹存"
+            ],
+            "trapVisualCue": "仍受压于MA20/MA60/W-MA10三均线及高压线之下，近5日曾现80.4%/63.6%上影",
+            "overheadResistancePct": 3.1,
+            "volumeShape": "箱底放量1.44x反抽阳线，但上方220-225均线密集压顶",
+            "verdictOneLine": "仍处高压线下13.4%与均线空头格局，且科创一手满损越线不宜重仓。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "603307",
+          "name": "扬州金泉",
+          "sectorName": "服装家纺",
+          "sectorCellNo": 5,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 30.76,
+          "chgPct": 6.69,
+          "triggerPrice": 28.83,
+          "stopPrice": 26.81,
+          "stopPct": 12.84,
+          "spaceRR": 1.4,
+          "vetoFlag": "yellow",
+          "vetoLabel": "黄灯 事件留意",
+          "versusRank": 15,
+          "trapScore": 5,
+          "trapSignalsHit": [
+            "20日箱宽49.0%且偏离MA20超32%极端追高",
+            "12月15日登龙虎榜后连续加速且RR仅1.40:1",
+            "2026前三季归母净利微降8.15%"
+          ],
+          "eventWindow15d": "12月15日因连续3日涨幅偏离值达20%登龙虎榜，近60日无减持立案雷",
+          "capitalTag": "游资连板加速",
+          "lhbSummary": "12月15日登龙虎榜后继续放量2.21x拉升至30.76，7日累计暴涨近60%",
+          "catalystOneLine": "户外露营服装出口小盘情绪炒作，2026前三季归母净利7900.51万元(-8.15%)",
+          "schoolD": "20日箱体[19.35,28.83]宽达49.0%，偏离MA20(23.2)逾32%，止损扩至-12.8%而RR缩至1.40:1",
+          "schoolF": "较上周五乖离进一步恶化，情绪加速末端盈亏比严重失衡，坚决禁止追高",
+          "narrativeTag": "龙虎榜情绪加速·极端乖离",
+          "eliminateOrKeepReason": "7日涨近60%致49%宽箱与32%高乖离，且RR缩至1.40:1，严禁追高",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "20日49.0%极端宽箱急拉",
+              "偏离MA20逾32%严重超买",
+              "2.21x放量连续加速"
+            ],
+            "trapVisualCue": "7日内自19.35垂直拉升至30.76(+59%)，获利盘极其丰厚随时面临剧烈回吐",
+            "overheadResistancePct": null,
+            "volumeShape": "高位连续2.21x以上堆量加速，短线筹码博弈进入尾声",
+            "verdictOneLine": "49%极端宽箱且偏离MA20超32%，低RR高止损末端严禁接盘追高。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "300952",
+          "name": "恒辉安防",
+          "sectorName": "服装家纺",
+          "sectorCellNo": 5,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "gem",
+          "boardLabel": "创业板",
+          "close": 20.04,
+          "chgPct": 9.57,
+          "triggerPrice": 19.52,
+          "stopPrice": 18.15,
+          "stopPct": 9.43,
+          "spaceRR": 1.39,
+          "vetoFlag": "yellow",
+          "vetoLabel": "黄灯 事件留意",
+          "versusRank": 16,
+          "trapScore": 7,
+          "trapSignalsHit": [
+            "2026前三季归母净利同比降38.8%",
+            "20日箱宽38.3%过宽且空间盈亏比仅1.39:1"
+          ],
+          "eventWindow15d": "近60日无减持解禁立案雷，常规留意年报业绩修复兑现度",
+          "capitalTag": "游资与机构混战",
+          "lhbSummary": "近60日无龙虎榜，44亿市值安防手套/超高分子量聚乙烯概念，今日1.32x放量涨9.57%",
+          "catalystOneLine": "2026前三季营收10.1亿元(+14.2%)、归母净利5020万元(-38.8%)，Q3单季净利2895万元(+7.2%)边际企稳",
+          "schoolD": "今日放量1.32x大涨9.57%突破19.52且日周均线转多，但20日箱体[14.11,19.52]宽达38.3%、RR仅1.39:1且21.5-22.6前套牢压顶",
+          "schoolF": "虽均线形态较优，但单日暴涨后盈亏比压至1.39:1且箱宽近四成，严防追高吃回调",
+          "narrativeTag": "Q3边际企稳·宽箱放量破",
+          "eliminateOrKeepReason": "前三季净利降38.8%叠加38.3%宽箱与1.39:1低赔率，挂黄灯评图C",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "20日38.3%超宽震荡箱",
+              "放量1.32x大阳突破19.52",
+              "日周均线多头排列"
+            ],
+            "trapVisualCue": "11月深V宽震致箱宽38.3%，上方21.5-22.6前高长上影套牢区仅距7%",
+            "overheadResistancePct": 7.3,
+            "volumeShape": "放量1.32x拉出实体大阳，短线动能较强但空间受限",
+            "verdictOneLine": "均线转多且放量破19.52，但38.3%超宽箱与1.39:1低赔率不符追高性价比。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "600635",
           "name": "大众公用",
           "sectorName": "燃气",
@@ -1595,7 +1950,7 @@
           "spaceRR": 3.1,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 事件留意",
-          "versusRank": 11,
+          "versusRank": 17,
           "trapScore": 5,
           "trapSignalsHit": [
             "视觉毒图警示：连续两日现85.7%与52.2%放量巨长上影避雷针且周线空头排列"
@@ -1642,7 +1997,7 @@
           "spaceRR": 2.03,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 事件留意",
-          "versusRank": 12,
+          "versusRank": 18,
           "trapScore": 7,
           "trapSignalsHit": [
             "视觉毒图警示：周线仍处于空头排列下跌中继反抽，直面陡峭下行W-MA10"
@@ -1672,6 +2027,55 @@
           "reportUrl": ""
         },
         {
+          "code": "601872",
+          "name": "招商轮船",
+          "sectorName": "港口航运",
+          "sectorCellNo": 5,
+          "signal": "B2",
+          "signalLabel": "B2 破底翻 S→B",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 14.95,
+          "chgPct": 0.27,
+          "triggerPrice": 14.63,
+          "stopPrice": 13.96,
+          "stopPct": 6.62,
+          "spaceRR": 1.61,
+          "vetoFlag": "yellow",
+          "vetoLabel": "黄灯 事件留意",
+          "versusRank": 19,
+          "trapScore": 4,
+          "trapSignalsHit": [
+            "深处1.0对数高压线下27.16%",
+            "日周均线全线陡峭空头排列判TOXIC毒图",
+            "0.56x缩量箱底弱弹且RR仅1.61:1"
+          ],
+          "eventWindow15d": "近60日无减持解禁立案雷，但原油与运价高位回落拖累油运股持续杀跌",
+          "capitalTag": "机构主导阴跌",
+          "lhbSummary": "近60日无龙虎榜，央企航运龙头当前交投冰点(量比0.56x)",
+          "catalystOneLine": "2026三季报受油运与集运运价大涨带动净利高增，但股价提前计价运价回落呈单边阴跌",
+          "schoolD": "自22.8高位单边跌至14.1，深处1.0高压线(20.53)下方27.16%，远低于MA20(15.5)、MA60(17.15)与周线W-MA10(15.75)",
+          "schoolF": "虽基本面高增无硬雷，但图形属标准Stage 4空头主跌浪中的0.56x无量弱弹，判TOXIC强制后置",
+          "narrativeTag": "航运业绩高增·空头主跌毒图",
+          "eliminateOrKeepReason": "视觉TOXIC周线空头主跌毒图+深处高压线下27%，强制后置剔除",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "周线W-MA10陡峭空头主跌",
+              "深处对数高压线下方27.2%",
+              "0.56x无量箱底弱十字星"
+            ],
+            "trapVisualCue": "自22.8高位单边下挫以来周线处于典型空头主跌浪，今日仅0.56x缩量微弹毫无反转信号",
+            "overheadResistancePct": 3.7,
+            "volumeShape": "下跌后量能萎缩至0.56x冰点，毫无主力抄底承接迹象",
+            "verdictOneLine": "深处高压线下27.2%且周线陡峭空头主跌，0.56x无量弱弹属典型空头毒图。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "603360",
           "name": "百傲化学",
           "sectorName": "农化制品",
@@ -1688,7 +2092,7 @@
           "spaceRR": 4.73,
           "vetoFlag": "red",
           "vetoLabel": "红灯 否决",
-          "versusRank": 13,
+          "versusRank": 20,
           "trapScore": 2,
           "trapSignalsHit": [
             "12月11日与16日大股东光曜致新连遭司法拍卖2000万股与强制卖出126万股",
@@ -1737,7 +2141,7 @@
           "spaceRR": 3.75,
           "vetoFlag": "red",
           "vetoLabel": "红灯 否决",
-          "versusRank": 14,
+          "versusRank": 21,
           "trapScore": 3,
           "trapSignalsHit": [
             "12月1日披露股东南传私募减持0.82%",

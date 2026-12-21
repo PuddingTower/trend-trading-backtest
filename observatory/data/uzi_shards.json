@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T16:02:52+08:00",
+  "generatedAt": "2026-12-21T16:15:58+08:00",
   "tradeDate": "2026-12-21",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -109,12 +109,12 @@
       "batchTag": "auto_lowrr",
       "docTitle": "GengguiObservatoryReview_2026-12-21_uzi_lowrr",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 lowrr 全部 7 只标的已完成扫描（幂等短路）",
       "rawShardCount": 7,
-      "alreadyDoneSkipped": 0,
-      "count": 7,
-      "codesCsv": "002617,603307,300952,688111,601872,301110,300378",
+      "alreadyDoneSkipped": 7,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-18",
         "posCap": "≤30% 快进快出",
@@ -122,78 +122,7 @@
         "allowNewLong": true,
         "consensus": "沪深全A周五早盘冲高1221.31假刺高压线1204.68后缩量退回1197.63并失守五日线，正处复盘手绘多空分叉口。三套系统一致维持三成总仓红线快进快出，下周一未带早盘倍量站稳1230.62箱顶前绝不追涨扩仓。"
       },
-      "targets": [
-        {
-          "code": "002617",
-          "name": "露笑科技",
-          "signal": "B1",
-          "sectorName": "电力",
-          "sectorCellNo": 4,
-          "spaceRR": 1.58,
-          "reason": "空间盈亏比 1.58:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002617.png"
-        },
-        {
-          "code": "603307",
-          "name": "扬州金泉",
-          "signal": "B1",
-          "sectorName": "服装家纺",
-          "sectorCellNo": 5,
-          "spaceRR": 1.4,
-          "reason": "空间盈亏比 1.40:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603307.png"
-        },
-        {
-          "code": "300952",
-          "name": "恒辉安防",
-          "signal": "B1",
-          "sectorName": "服装家纺",
-          "sectorCellNo": 5,
-          "spaceRR": 1.39,
-          "reason": "空间盈亏比 1.39:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300952.png"
-        },
-        {
-          "code": "688111",
-          "name": "金山办公",
-          "signal": "B2",
-          "sectorName": "软件开发",
-          "sectorCellNo": 5,
-          "spaceRR": 1.46,
-          "reason": "空间盈亏比 1.46:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688111.png"
-        },
-        {
-          "code": "601872",
-          "name": "招商轮船",
-          "signal": "B2",
-          "sectorName": "港口航运",
-          "sectorCellNo": 5,
-          "spaceRR": 1.61,
-          "reason": "空间盈亏比 1.61:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601872.png"
-        },
-        {
-          "code": "301110",
-          "name": "青木科技",
-          "signal": "PRE_B",
-          "sectorName": "互联网电商",
-          "sectorCellNo": 5,
-          "spaceRR": 1.64,
-          "reason": "空间盈亏比 1.64:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301110.png"
-        },
-        {
-          "code": "300378",
-          "name": "鼎捷数智",
-          "signal": "PRE_B",
-          "sectorName": "软件开发",
-          "sectorCellNo": 5,
-          "spaceRR": 1.69,
-          "reason": "空间盈亏比 1.69:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300378.png"
-        }
-      ]
+      "targets": []
     }
   }
 }
