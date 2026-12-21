@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-22T05:18:33+08:00",
+  "generatedAt": "2026-12-22T06:31:47+08:00",
   "tradeDate": "2026-12-21",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -17,10 +17,10 @@
     "688009",
     "000157",
     "600635",
-    "300518",
+    "600761",
+    "600596",
     "603360",
-    "300378",
-    "300454",
+    "002402",
     "603080",
     "601825",
     "601699",
@@ -29,14 +29,14 @@
     "601319",
     "002617",
     "002045",
-    "300415",
     "002268",
     "603307",
     "002258",
+    "300952",
+    "600416",
+    "688722",
     "600515",
-    "688111",
-    "000959",
-    "601872"
+    "000959"
   ],
   "shards": {
     "core": {
@@ -51,7 +51,7 @@
       "rawShardCount": 5,
       "alreadyDoneSkipped": 2,
       "count": 3,
-      "codesCsv": "000099,688009,300518",
+      "codesCsv": "000099,688009,600761",
       "gate": {
         "date": "2026-12-18",
         "posCap": "≤30% 快进快出",
@@ -107,27 +107,27 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688009.png"
         },
         {
-          "code": "300518",
-          "symbol": "sz300518",
-          "name": "新迅达",
-          "sectorCode": "881177",
-          "sectorName": "互联网电商",
+          "code": "600761",
+          "symbol": "sh600761",
+          "name": "安徽合力",
+          "sectorCode": "881268",
+          "sectorName": "工程机械",
           "sectorCellNo": 5,
-          "cellNo": 7,
-          "signal": "B1",
-          "signalLabel": "B1 右侧突破",
-          "board": "gem",
-          "boardLabel": "创业板",
-          "close": 19.0,
-          "chgPct": 1.12,
-          "triggerPrice": 18.79,
-          "stopPrice": 17.47,
-          "stopPct": 8.05,
-          "spaceRR": 5.6,
-          "sysVerdict": "收盘 19.00 (+1.12%，量比 2.55x) 放量突破水平颈线 18.79 触发 B1 右侧买点；物理止损设于 17.47 (-8.1%)，上方目标阻力 27.57（空间盈亏比 5.60:1），受全A阀门约束（≤30% 快进快出）仅做轻仓试错。",
+          "cellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 16.03,
+          "chgPct": 1.71,
+          "triggerPrice": 16.08,
+          "stopPrice": 14.9,
+          "stopPct": 7.05,
+          "spaceRR": 2.19,
+          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 0.89），收盘 16.03 距水平突破触发位 16.08 仅 0.31%；坚持右侧原则不提前抢跑，待收盘站上 16.08 后跟进，预设止损 14.90 (-7.0%)，目标 18.50（盈亏比 2.19:1）。",
           "preRank": 5,
-          "selectReason": "B1 · 互联网电商(#5) · 盈亏比 5.60:1",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300518.png"
+          "selectReason": "PRE_B · 工程机械(#5) · 盈亏比 2.19:1",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600761.png"
         }
       ]
     },
@@ -141,9 +141,9 @@
       "shouldSkip": false,
       "skipReason": "",
       "rawShardCount": 8,
-      "alreadyDoneSkipped": 7,
-      "count": 1,
-      "codesCsv": "601699",
+      "alreadyDoneSkipped": 6,
+      "count": 2,
+      "codesCsv": "002402,601699",
       "gate": {
         "date": "2026-12-18",
         "posCap": "≤30% 快进快出",
@@ -152,6 +152,16 @@
         "consensus": "沪深全A周五早盘冲高1221.31假刺高压线1204.68后缩量退回1197.63并失守五日线，正处复盘手绘多空分叉口。三套系统一致维持三成总仓红线快进快出，下周一未带早盘倍量站稳1230.62箱顶前绝不追涨扩仓。"
       },
       "targets": [
+        {
+          "code": "002402",
+          "name": "和而泰",
+          "signal": "B1",
+          "sectorName": "白色家电",
+          "sectorCellNo": 5,
+          "spaceRR": 2.9,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002402.png"
+        },
         {
           "code": "601699",
           "name": "潞安环能",
@@ -196,9 +206,9 @@
       "shouldSkip": false,
       "skipReason": "",
       "rawShardCount": 10,
-      "alreadyDoneSkipped": 4,
-      "count": 6,
-      "codesCsv": "002045,300415,002268,002258,600515,000959",
+      "alreadyDoneSkipped": 3,
+      "count": 7,
+      "codesCsv": "002045,002268,002258,600416,688722,600515,000959",
       "gate": {
         "date": "2026-12-18",
         "posCap": "≤30% 快进快出",
@@ -216,16 +226,6 @@
           "spaceRR": 1.17,
           "reason": "空间盈亏比 1.17:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002045.png"
-        },
-        {
-          "code": "300415",
-          "name": "伊之密",
-          "signal": "B1",
-          "sectorName": "专用设备",
-          "sectorCellNo": 5,
-          "spaceRR": 1.22,
-          "reason": "空间盈亏比 1.22:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300415.png"
         },
         {
           "code": "002268",
@@ -246,6 +246,26 @@
           "spaceRR": 1.92,
           "reason": "空间盈亏比 1.92:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002258.png"
+        },
+        {
+          "code": "600416",
+          "name": "湘电股份",
+          "signal": "B1",
+          "sectorName": "电机",
+          "sectorCellNo": 5,
+          "spaceRR": 1.89,
+          "reason": "空间盈亏比 1.89:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600416.png"
+        },
+        {
+          "code": "688722",
+          "name": "同益中",
+          "signal": "B1",
+          "sectorName": "化学纤维",
+          "sectorCellNo": 5,
+          "spaceRR": 1.61,
+          "reason": "空间盈亏比 1.61:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688722.png"
         },
         {
           "code": "600515",
