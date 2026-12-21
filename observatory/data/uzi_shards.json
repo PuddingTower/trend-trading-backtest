@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T16:15:58+08:00",
+  "generatedAt": "2026-12-21T22:56:52+08:00",
   "tradeDate": "2026-12-21",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -13,27 +13,30 @@
     "consensus": "沪深全A周五早盘冲高1221.31假刺高压线1204.68后缩量退回1197.63并失守五日线，正处复盘手绘多空分叉口。三套系统一致维持三成总仓红线快进快出，下周一未带早盘倍量站稳1230.62箱顶前绝不追涨扩仓。"
   },
   "allCodes": [
-    "601825",
+    "688009",
     "000157",
-    "300592",
     "600635",
+    "600761",
     "600596",
     "603360",
+    "300378",
     "300454",
     "603080",
-    "000001",
+    "601825",
+    "601699",
     "603439",
     "600191",
-    "601952",
-    "002041",
     "601319",
     "002617",
+    "002045",
+    "300415",
+    "002268",
     "603307",
+    "002258",
     "300952",
     "688111",
-    "601872",
-    "301110",
-    "300378"
+    "000959",
+    "601872"
   ],
   "shards": {
     "core": {
@@ -43,12 +46,12 @@
       "batchTag": "auto_core",
       "docTitle": "GengguiObservatoryReview_2026-12-21_uzi_core",
       "skipRecommended": false,
-      "shouldSkip": true,
-      "skipReason": "今日分片 core 全部 5 只标的已完成扫描（幂等短路）",
+      "shouldSkip": false,
+      "skipReason": "",
       "rawShardCount": 5,
-      "alreadyDoneSkipped": 5,
-      "count": 0,
-      "codesCsv": "",
+      "alreadyDoneSkipped": 3,
+      "count": 2,
+      "codesCsv": "688009,600761",
       "gate": {
         "date": "2026-12-18",
         "posCap": "≤30% 快进快出",
@@ -56,7 +59,54 @@
         "allowNewLong": true,
         "consensus": "沪深全A周五早盘冲高1221.31假刺高压线1204.68后缩量退回1197.63并失守五日线，正处复盘手绘多空分叉口。三套系统一致维持三成总仓红线快进快出，下周一未带早盘倍量站稳1230.62箱顶前绝不追涨扩仓。"
       },
-      "targets": []
+      "targets": [
+        {
+          "code": "688009",
+          "symbol": "sh688009",
+          "name": "中国通号",
+          "sectorCode": "881269",
+          "sectorName": "轨交设备",
+          "sectorCellNo": 5,
+          "cellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "star",
+          "boardLabel": "科创板",
+          "close": 5.23,
+          "chgPct": 1.16,
+          "triggerPrice": 5.32,
+          "stopPrice": 5.04,
+          "stopPct": 3.63,
+          "spaceRR": 4.95,
+          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 1.09），收盘 5.23 距水平突破触发位 5.32 仅 1.72%；坚持右侧原则不提前抢跑，待收盘站上 5.32 后跟进，预设止损 5.04 (-3.6%)，目标 6.17（盈亏比 4.95:1）。 【科创板200股起购：单手最低约 1,046 元，1/10 单槽需 ≥10,460 元账户资金】",
+          "preRank": 1,
+          "selectReason": "PRE_B · 轨交设备(#5) · 盈亏比 4.95:1",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688009.png"
+        },
+        {
+          "code": "600761",
+          "symbol": "sh600761",
+          "name": "安徽合力",
+          "sectorCode": "881268",
+          "sectorName": "工程机械",
+          "sectorCellNo": 5,
+          "cellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 16.03,
+          "chgPct": 1.71,
+          "triggerPrice": 16.08,
+          "stopPrice": 14.9,
+          "stopPct": 7.05,
+          "spaceRR": 2.19,
+          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 0.89），收盘 16.03 距水平突破触发位 16.08 仅 0.31%；坚持右侧原则不提前抢跑，待收盘站上 16.08 后跟进，预设止损 14.90 (-7.0%)，目标 18.50（盈亏比 2.19:1）。",
+          "preRank": 4,
+          "selectReason": "PRE_B · 工程机械(#5) · 盈亏比 2.19:1",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600761.png"
+        }
+      ]
     },
     "ext1": {
       "tradeDate": "2026-12-21",
@@ -65,12 +115,12 @@
       "batchTag": "auto_ext1",
       "docTitle": "GengguiObservatoryReview_2026-12-21_uzi_ext1",
       "skipRecommended": false,
-      "shouldSkip": true,
-      "skipReason": "今日分片 ext1 全部 8 只标的已完成扫描（幂等短路）",
+      "shouldSkip": false,
+      "skipReason": "",
       "rawShardCount": 8,
-      "alreadyDoneSkipped": 8,
-      "count": 0,
-      "codesCsv": "",
+      "alreadyDoneSkipped": 7,
+      "count": 1,
+      "codesCsv": "601699",
       "gate": {
         "date": "2026-12-18",
         "posCap": "≤30% 快进快出",
@@ -78,7 +128,18 @@
         "allowNewLong": true,
         "consensus": "沪深全A周五早盘冲高1221.31假刺高压线1204.68后缩量退回1197.63并失守五日线，正处复盘手绘多空分叉口。三套系统一致维持三成总仓红线快进快出，下周一未带早盘倍量站稳1230.62箱顶前绝不追涨扩仓。"
       },
-      "targets": []
+      "targets": [
+        {
+          "code": "601699",
+          "name": "潞安环能",
+          "signal": "PRE_B",
+          "sectorName": "煤炭开采加工",
+          "sectorCellNo": 4,
+          "spaceRR": 4.83,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601699.png"
+        }
+      ]
     },
     "ext2": {
       "tradeDate": "2026-12-21",
@@ -109,12 +170,12 @@
       "batchTag": "auto_lowrr",
       "docTitle": "GengguiObservatoryReview_2026-12-21_uzi_lowrr",
       "skipRecommended": false,
-      "shouldSkip": true,
-      "skipReason": "今日分片 lowrr 全部 7 只标的已完成扫描（幂等短路）",
-      "rawShardCount": 7,
-      "alreadyDoneSkipped": 7,
-      "count": 0,
-      "codesCsv": "",
+      "shouldSkip": false,
+      "skipReason": "",
+      "rawShardCount": 10,
+      "alreadyDoneSkipped": 5,
+      "count": 5,
+      "codesCsv": "002045,300415,002268,002258,000959",
       "gate": {
         "date": "2026-12-18",
         "posCap": "≤30% 快进快出",
@@ -122,7 +183,58 @@
         "allowNewLong": true,
         "consensus": "沪深全A周五早盘冲高1221.31假刺高压线1204.68后缩量退回1197.63并失守五日线，正处复盘手绘多空分叉口。三套系统一致维持三成总仓红线快进快出，下周一未带早盘倍量站稳1230.62箱顶前绝不追涨扩仓。"
       },
-      "targets": []
+      "targets": [
+        {
+          "code": "002045",
+          "name": "国光电器",
+          "signal": "B1",
+          "sectorName": "消费电子",
+          "sectorCellNo": 5,
+          "spaceRR": 1.17,
+          "reason": "空间盈亏比 1.17:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002045.png"
+        },
+        {
+          "code": "300415",
+          "name": "伊之密",
+          "signal": "B1",
+          "sectorName": "专用设备",
+          "sectorCellNo": 5,
+          "spaceRR": 1.22,
+          "reason": "空间盈亏比 1.22:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300415.png"
+        },
+        {
+          "code": "002268",
+          "name": "电科网安",
+          "signal": "B1",
+          "sectorName": "计算机设备",
+          "sectorCellNo": 5,
+          "spaceRR": 1.75,
+          "reason": "空间盈亏比 1.75:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002268.png"
+        },
+        {
+          "code": "002258",
+          "name": "利尔化学",
+          "signal": "B1",
+          "sectorName": "农化制品",
+          "sectorCellNo": 5,
+          "spaceRR": 1.92,
+          "reason": "空间盈亏比 1.92:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002258.png"
+        },
+        {
+          "code": "000959",
+          "name": "首钢股份",
+          "signal": "B2",
+          "sectorName": "钢铁",
+          "sectorCellNo": 4,
+          "spaceRR": 1.6,
+          "reason": "空间盈亏比 1.60:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000959.png"
+        }
+      ]
     }
   }
 }
