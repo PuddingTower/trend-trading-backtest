@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T14:19:25+08:00",
+  "generatedAt": "2026-12-21T15:50:46+08:00",
   "tradeDate": "2026-12-21",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -284,12 +284,12 @@
       "batchTag": "auto_ext2",
       "docTitle": "GengguiObservatoryReview_2026-12-21_uzi_ext2",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 ext2 全部 1 只标的已完成扫描（幂等短路）",
       "rawShardCount": 1,
-      "alreadyDoneSkipped": 0,
-      "count": 1,
-      "codesCsv": "601319",
+      "alreadyDoneSkipped": 1,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-18",
         "posCap": "≤30% 快进快出",
@@ -297,18 +297,7 @@
         "allowNewLong": true,
         "consensus": "沪深全A周五早盘冲高1221.31假刺高压线1204.68后缩量退回1197.63并失守五日线，正处复盘手绘多空分叉口。三套系统一致维持三成总仓红线快进快出，下周一未带早盘倍量站稳1230.62箱顶前绝不追涨扩仓。"
       },
-      "targets": [
-        {
-          "code": "601319",
-          "name": "中国人保",
-          "signal": "B2",
-          "sectorName": "保险",
-          "sectorCellNo": 2,
-          "spaceRR": 2.97,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601319.png"
-        }
-      ]
+      "targets": []
     },
     "lowrr": {
       "tradeDate": "2026-12-21",
