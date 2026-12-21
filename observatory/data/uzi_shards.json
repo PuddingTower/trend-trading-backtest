@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T15:50:46+08:00",
+  "generatedAt": "2026-12-21T16:01:01+08:00",
   "tradeDate": "2026-12-21",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -181,12 +181,12 @@
       "batchTag": "auto_ext1",
       "docTitle": "GengguiObservatoryReview_2026-12-21_uzi_ext1",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 ext1 全部 8 只标的已完成扫描（幂等短路）",
       "rawShardCount": 8,
-      "alreadyDoneSkipped": 0,
-      "count": 8,
-      "codesCsv": "603360,300454,603080,000001,603439,600191,601952,002041",
+      "alreadyDoneSkipped": 8,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-18",
         "posCap": "≤30% 快进快出",
@@ -194,88 +194,7 @@
         "allowNewLong": true,
         "consensus": "沪深全A周五早盘冲高1221.31假刺高压线1204.68后缩量退回1197.63并失守五日线，正处复盘手绘多空分叉口。三套系统一致维持三成总仓红线快进快出，下周一未带早盘倍量站稳1230.62箱顶前绝不追涨扩仓。"
       },
-      "targets": [
-        {
-          "code": "603360",
-          "name": "百傲化学",
-          "signal": "B1",
-          "sectorName": "农化制品",
-          "sectorCellNo": 5,
-          "spaceRR": 4.73,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603360.png"
-        },
-        {
-          "code": "300454",
-          "name": "深信服",
-          "signal": "B1",
-          "sectorName": "软件开发",
-          "sectorCellNo": 5,
-          "spaceRR": 2.18,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300454.png"
-        },
-        {
-          "code": "603080",
-          "name": "新疆火炬",
-          "signal": "B1",
-          "sectorName": "燃气",
-          "sectorCellNo": 5,
-          "spaceRR": 2.01,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603080.png"
-        },
-        {
-          "code": "000001",
-          "name": "平安银行",
-          "signal": "B2",
-          "sectorName": "银行",
-          "sectorCellNo": 5,
-          "spaceRR": 2.1,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000001.png"
-        },
-        {
-          "code": "603439",
-          "name": "三力制药",
-          "signal": "PRE_B",
-          "sectorName": "中药",
-          "sectorCellNo": 4,
-          "spaceRR": 4.42,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603439.png"
-        },
-        {
-          "code": "600191",
-          "name": "华资实业",
-          "signal": "PRE_B",
-          "sectorName": "农产品加工",
-          "sectorCellNo": 2,
-          "spaceRR": 3.75,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600191.png"
-        },
-        {
-          "code": "601952",
-          "name": "苏垦农发",
-          "signal": "PRE_B",
-          "sectorName": "种植业与林业",
-          "sectorCellNo": 1,
-          "spaceRR": 3.56,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601952.png"
-        },
-        {
-          "code": "002041",
-          "name": "登海种业",
-          "signal": "PRE_B",
-          "sectorName": "种植业与林业",
-          "sectorCellNo": 1,
-          "spaceRR": 2.36,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002041.png"
-        }
-      ]
+      "targets": []
     },
     "ext2": {
       "tradeDate": "2026-12-21",
