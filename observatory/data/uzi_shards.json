@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-22T16:16:15+08:00",
+  "generatedAt": "2026-12-22T23:18:47+08:00",
   "tradeDate": "2026-12-22",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -16,7 +16,6 @@
     "600036",
     "300836",
     "002030",
-    "600096",
     "601952",
     "301023",
     "002041",
@@ -24,23 +23,23 @@
     "002918",
     "003021",
     "605118",
+    "300473",
     "600919",
     "002242",
     "600031",
     "601988",
     "601939",
     "601398",
+    "688126",
     "688556",
-    "300017",
-    "301218",
-    "002368",
+    "001203",
     "300488",
     "688139",
-    "002931",
-    "600320",
-    "688111",
+    "603596",
+    "600933",
     "000001",
     "688722",
+    "600699",
     "600313",
     "002532"
   ],
@@ -57,7 +56,7 @@
       "rawShardCount": 5,
       "alreadyDoneSkipped": 3,
       "count": 2,
-      "codesCsv": "002030,600096",
+      "codesCsv": "002030,301023",
       "gate": {
         "date": "2026-12-22",
         "posCap": "总仓位 30%–50%",
@@ -90,27 +89,27 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002030.png"
         },
         {
-          "code": "600096",
-          "symbol": "sh600096",
-          "name": "云天化",
-          "sectorCode": "881263",
-          "sectorName": "农化制品",
+          "code": "301023",
+          "symbol": "sz301023",
+          "name": "奕帆传动",
+          "sectorCode": "881277",
+          "sectorName": "电机",
           "sectorCellNo": 5,
           "cellNo": 5,
           "signal": "PRE_B",
           "signalLabel": "Pre-B #5临界",
-          "board": "main",
-          "boardLabel": "主板",
-          "close": 27.43,
-          "chgPct": 0.48,
+          "board": "gem",
+          "boardLabel": "创业板",
+          "close": 27.41,
+          "chgPct": 1.14,
           "triggerPrice": 27.78,
-          "stopPrice": 25.4,
-          "stopPct": 7.4,
-          "spaceRR": 2.63,
-          "sysVerdict": "九宫格【5号 大小级别同时临界】窄幅收敛（ATR比 0.92），收盘 27.43 距水平突破触发位 27.78 仅 1.28%；坚持右侧原则不提前抢跑，待收盘站上 27.78 后跟进，预设止损 25.40 (-7.4%)，目标 32.76（盈亏比 2.63:1）。",
-          "preRank": 4,
-          "selectReason": "PRE_B · 农化制品(#5) · 盈亏比 2.63:1",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600096.png"
+          "stopPrice": 23.91,
+          "stopPct": 12.77,
+          "spaceRR": 2.38,
+          "sysVerdict": "九宫格【5号 大小级别同时临界】窄幅收敛（ATR比 0.69），收盘 27.41 距水平突破触发位 27.78 仅 1.35%；坚持右侧原则不提前抢跑，待收盘站上 27.78 后跟进，预设止损 23.91 (-12.8%)，目标 35.75（盈亏比 2.38:1）。",
+          "preRank": 5,
+          "selectReason": "PRE_B · 电机(#5) · 盈亏比 2.38:1",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301023.png"
         }
       ]
     },
@@ -126,7 +125,7 @@
       "rawShardCount": 8,
       "alreadyDoneSkipped": 0,
       "count": 8,
-      "codesCsv": "301023,002041,603311,002918,003021,605118,600919,002242",
+      "codesCsv": "002041,603311,002918,003021,605118,300473,600919,002242",
       "gate": {
         "date": "2026-12-22",
         "posCap": "总仓位 30%–50%",
@@ -135,16 +134,6 @@
         "consensus": "同花顺全A(沪深)盘中实时报 1220.50 (-0.25%)，已站上对数高压线 1197.41 进入多头临界区，上方紧贴 20 日箱顶 1230.62（差 0.83%）与 MA60(1250.12)。操作策略：总仓封顶 30%–50%，只买 #6/#5 强板块主板或双创 ETF，单笔严格按 1% 以损定仓并预埋物理止损，带量收复 1230.62 再扩仓。"
       },
       "targets": [
-        {
-          "code": "301023",
-          "name": "奕帆传动",
-          "signal": "PRE_B",
-          "sectorName": "电机",
-          "sectorCellNo": 5,
-          "spaceRR": 2.38,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301023.png"
-        },
         {
           "code": "002041",
           "name": "登海种业",
@@ -196,6 +185,16 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_605118.png"
         },
         {
+          "code": "300473",
+          "name": "德尔股份",
+          "signal": "B1",
+          "sectorName": "汽车零部件",
+          "sectorCellNo": 5,
+          "spaceRR": 2.21,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300473.png"
+        },
+        {
           "code": "600919",
           "name": "江苏银行",
           "signal": "B2",
@@ -227,9 +226,9 @@
       "shouldSkip": false,
       "skipReason": "",
       "rawShardCount": 7,
-      "alreadyDoneSkipped": 2,
-      "count": 5,
-      "codesCsv": "600031,601988,688556,300017,301218",
+      "alreadyDoneSkipped": 3,
+      "count": 4,
+      "codesCsv": "600031,601988,688126,688556",
       "gate": {
         "date": "2026-12-22",
         "posCap": "总仓位 30%–50%",
@@ -259,6 +258,16 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601988.png"
         },
         {
+          "code": "688126",
+          "name": "沪硅产业",
+          "signal": "PRE_B",
+          "sectorName": "半导体",
+          "sectorCellNo": 2,
+          "spaceRR": 7.38,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688126.png"
+        },
+        {
           "code": "688556",
           "name": "高测股份",
           "signal": "B1",
@@ -267,26 +276,6 @@
           "spaceRR": 4.99,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688556.png"
-        },
-        {
-          "code": "300017",
-          "name": "网宿科技",
-          "signal": "B1",
-          "sectorName": "IT服务",
-          "sectorCellNo": 1,
-          "spaceRR": 2.02,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300017.png"
-        },
-        {
-          "code": "301218",
-          "name": "华是科技",
-          "signal": "B2",
-          "sectorName": "IT服务",
-          "sectorCellNo": 1,
-          "spaceRR": 6.8,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301218.png"
         }
       ]
     },
@@ -299,10 +288,10 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 10,
+      "rawShardCount": 9,
       "alreadyDoneSkipped": 0,
-      "count": 10,
-      "codesCsv": "002368,300488,688139,002931,600320,688111,000001,688722,600313,002532",
+      "count": 9,
+      "codesCsv": "300488,688139,603596,600933,000001,688722,600699,600313,002532",
       "gate": {
         "date": "2026-12-22",
         "posCap": "总仓位 30%–50%",
@@ -311,16 +300,6 @@
         "consensus": "同花顺全A(沪深)盘中实时报 1220.50 (-0.25%)，已站上对数高压线 1197.41 进入多头临界区，上方紧贴 20 日箱顶 1230.62（差 0.83%）与 MA60(1250.12)。操作策略：总仓封顶 30%–50%，只买 #6/#5 强板块主板或双创 ETF，单笔严格按 1% 以损定仓并预埋物理止损，带量收复 1230.62 再扩仓。"
       },
       "targets": [
-        {
-          "code": "002368",
-          "name": "太极股份",
-          "signal": "B1",
-          "sectorName": "IT服务",
-          "sectorCellNo": 1,
-          "spaceRR": 1.27,
-          "reason": "空间盈亏比 1.27:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002368.png"
-        },
         {
           "code": "300488",
           "name": "恒锋工具",
@@ -342,34 +321,24 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688139.png"
         },
         {
-          "code": "002931",
-          "name": "锋龙股份",
+          "code": "603596",
+          "name": "伯特利",
           "signal": "B1",
-          "sectorName": "通用设备",
+          "sectorName": "汽车零部件",
           "sectorCellNo": 5,
-          "spaceRR": 1.45,
-          "reason": "空间盈亏比 1.45:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002931.png"
+          "spaceRR": 1.56,
+          "reason": "空间盈亏比 1.56:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603596.png"
         },
         {
-          "code": "600320",
-          "name": "振华重工",
+          "code": "600933",
+          "name": "爱柯迪",
           "signal": "B1",
-          "sectorName": "专用设备",
+          "sectorName": "汽车零部件",
           "sectorCellNo": 5,
-          "spaceRR": 1.91,
-          "reason": "空间盈亏比 1.91:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600320.png"
-        },
-        {
-          "code": "688111",
-          "name": "金山办公",
-          "signal": "B2",
-          "sectorName": "软件开发",
-          "sectorCellNo": 2,
-          "spaceRR": 1.47,
-          "reason": "空间盈亏比 1.47:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688111.png"
+          "spaceRR": 1.87,
+          "reason": "空间盈亏比 1.87:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600933.png"
         },
         {
           "code": "000001",
@@ -390,6 +359,16 @@
           "spaceRR": 1.45,
           "reason": "空间盈亏比 1.45:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688722.png"
+        },
+        {
+          "code": "600699",
+          "name": "均胜电子",
+          "signal": "PRE_B",
+          "sectorName": "汽车零部件",
+          "sectorCellNo": 5,
+          "spaceRR": 1.52,
+          "reason": "空间盈亏比 1.52:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600699.png"
         },
         {
           "code": "600313",
