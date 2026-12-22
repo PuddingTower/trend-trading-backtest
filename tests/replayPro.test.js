@@ -17,8 +17,14 @@ import { test, assert } from './harness.js';
 import { TradingEngine } from '../src/app/tradingEngine.js';
 import { barsToColumnar } from '../web/engine/bridge/columnarBars.ts';
 import { ChartEngine } from '../web/engine/chart/ChartEngine.ts';
-import { computeRiskCorridorSizing, hitTestDrawing } from '../web/engine/chart/RiskCorridor.ts';
+import { computeRiskCorridorSizing, hitTestDrawing, hitTestOrderLine } from '../web/engine/chart/RiskCorridor.ts';
 import { barIndexToX, computeChartLayout, computeViewportSlice, priceToY } from '../web/engine/chart/Scales.ts';
+import { STRATEGIES } from '../src/strategy/library.js';
+import {
+  anonymizeBlindBars,
+  evaluatePendingEntryOnBar,
+  STRATEGY_OPTIMIZER_SPECS,
+} from '../web/replay/replayLogic.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -202,4 +208,99 @@ test('ReplayPro 契约 3：手动回测引擎部分减仓 (50%)、条件括号�
     marginRate: 1.0,
   });
   assert.ok(sizing.valid && sizing.sharesOrUnits % 100 === 0, 'A股 2N 仓位反算必须严格为 100 股整手倍数');
+});
+
+test('ReplayPro 契约 4：持仓SL/TP与预埋挂单线画布命中、盲测日期/价格零泄漏、focusBarRange 与全 9 策略寻优网格', () => {
+  const bars = makeSampleBars(140);
+  const col = barsToColumnar(bars, 'replay_pro_v2_140');
+  const layout = computeChartLayout(1200, 640);
+
+  const c0 = new MockCanvas2D();
+  const c1 = new MockCanvas2D();
+  const c2 = new MockCanvas2D();
+  const engine = new ChartEngine({
+    theme: 'dark',
+    upDownMode: 'cn',
+    logScale: true,
+    maskDates: true,
+    symbol: 'RB0',
+    activePosition: {
+      direction: 'long',
+      entryPrice: 3200,
+      entryIdx: 100,
+      lots: 2,
+      unitText: '2手',
+      floatingPnL: 600,
+      stopPrice: 3130,
+      targetPrice: 3340,
+    },
+    pendingEntry: {
+      direction: 'long',
+      orderType: 'stop',
+      price: 3285,
+      lots: 3,
+      unitText: '3手',
+    },
+  });
+  engine.attachHeadlessContexts(c0, c1, c2, 1200, 640);
+  engine.setData(col, { visibleEndIdx: 140, visibleBars: 80, resetScroll: true });
+  engine.flushDirtyLayers();
+  engine.renderCrosshairAt(420, 220);
+
+  // Zero real-date leak in blind mode on Canvas Layer 0 & Layer 2
+  assert.ok(!c0.texts.some((t) => /^2024-/.test(t)), '盲测模式 Layer 0 X轴严禁渲染真实日期');
+  assert.ok(c0.texts.some((t) => /^T\+\d+/.test(t)), '盲测模式 Layer 0 X轴应渲染脱敏 T+N 序号');
+  assert.ok(!c2.texts.some((t) => /^2024-/.test(t)), '盲测模式 Layer 2 十字准星严禁渲染真实日期');
+  assert.ok(c1.texts.some((t) => t.includes('预埋突破买多 3手')), 'Layer 1 必须渲染预埋条件进场挂单线');
+
+  // Hit-test SL, TP, and Pending Entry lines
+  const vp = engine.getViewport();
+  const hitSl = hitTestOrderLine(300, priceToY(3130, vp, layout), { direction: 'long', entryPrice: 3200, entryIdx: 100, lots: 2, unitText: '2手', floatingPnL: 600, stopPrice: 3130, targetPrice: 3340 }, null, vp, layout);
+  const hitTp = hitTestOrderLine(300, priceToY(3340, vp, layout), { direction: 'long', entryPrice: 3200, entryIdx: 100, lots: 2, unitText: '2手', floatingPnL: 600, stopPrice: 3130, targetPrice: 3340 }, null, vp, layout);
+  const hitPe = hitTestOrderLine(300, priceToY(3285, vp, layout), null, { direction: 'long', orderType: 'stop', price: 3285, lots: 3, unitText: '3手' }, vp, layout);
+  assert.eq(hitSl, 'pos_stop', 'hitTestOrderLine 必须命中持仓止损线 SL');
+  assert.eq(hitTp, 'pos_target', 'hitTestOrderLine 必须命中持仓止盈线 TP');
+  assert.eq(hitPe, 'pending_entry', 'hitTestOrderLine 必须命中预埋进场挂单线');
+
+  // focusBarRange centers a historical trade
+  engine.focusBarRange(20, 32);
+  const focusedVp = engine.getViewport();
+  assert.ok(focusedVp.startIdx <= 20 && focusedVp.endIdx >= 32, 'focusBarRange 必须将目标成交区间完整聚焦到视口内');
+
+  // Pending entry zero-lookahead + gap fill checks
+  const stopOrder = {
+    id: 'pe1',
+    direction: 'long',
+    orderType: 'stop',
+    triggerPrice: 3250,
+    lots: 2,
+    createdAtIdx: 10,
+    createdAtDate: '2024-01-12',
+  };
+  const sameBarCheck = evaluatePendingEntryOnBar(stopOrder, { date: '2024-01-12', open: 3240, high: 3280, low: 3230, close: 3270, volume: 1000 }, 10, 1);
+  assert.ok(!sameBarCheck.triggered, '挂单当根 K 线严禁同根触发（防未来函数）');
+  const gapUpCheck = evaluatePendingEntryOnBar(stopOrder, { date: '2024-01-15', open: 3290, high: 3310, low: 3280, close: 3300, volume: 1000 }, 11, 1);
+  assert.ok(gapUpCheck.triggered && gapUpCheck.fillPrice === 3290, '突破挂单遇到跳空高开必须按真实开盘价 3290 成交，不得作弊按 3250 成交');
+
+  const limitOrder = {
+    id: 'pe2',
+    direction: 'long',
+    orderType: 'limit',
+    triggerPrice: 3150,
+    lots: 2,
+    createdAtIdx: 10,
+    createdAtDate: '2024-01-12',
+  };
+  const limitFill = evaluatePendingEntryOnBar(limitOrder, { date: '2024-01-15', open: 3180, high: 3190, low: 3140, close: 3165, volume: 1000 }, 11, 1);
+  assert.ok(limitFill.triggered && limitFill.fillPrice === 3150, '限价回调买单盘中触及应按限价 3150 成交');
+
+  // Blind anonymizer normalizes price to 100 and strips calendar year
+  const anon = anonymizeBlindBars(bars.slice(0, 60), 34, true, 1);
+  assert.ok(Math.abs(anon.bars[34].close - 100) <= 0.05, '价格脱敏后基准根收盘价应归一化至 100.00 附近');
+  assert.ok(!anon.bars.some((b) => b.date.startsWith('2024-')), '盲测脱敏后的 bar 日期不得残留真实年份');
+
+  // All 9 built-in strategies have optimizer specs
+  for (const s of STRATEGIES) {
+    assert.ok(Boolean(STRATEGY_OPTIMIZER_SPECS[s.id]), `STRATEGY_OPTIMIZER_SPECS 缺少内置策略 ${s.id} 的寻优网格配置`);
+  }
 });

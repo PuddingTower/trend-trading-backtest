@@ -36,6 +36,7 @@ export type DrawingToolKind =
   | 'rrbox'
   | 'text';
 export type CorridorHandleKind = 'entry' | 'stop' | 'target';
+export type OrderLineDragKind = 'pos_stop' | 'pos_target' | 'pending_entry';
 
 export interface ActivePositionOverlay {
   direction: 'long' | 'short';
@@ -47,6 +48,16 @@ export interface ActivePositionOverlay {
   stopPrice?: number | null;
   targetPrice?: number | null;
   liqPrice?: number | null;
+}
+
+export interface PendingEntryOverlay {
+  direction: 'long' | 'short';
+  orderType: 'stop' | 'limit';
+  price: number;
+  lots: number;
+  unitText: string;
+  stopPrice?: number | null;
+  targetPrice?: number | null;
 }
 
 export interface RiskCorridorState {
@@ -311,6 +322,43 @@ export function hitTestCorridorHandle(
 }
 
 /**
+ * 命中测试：判断鼠标 Y 是否落在持仓止损线(SL)、持仓止盈线(TP)或预埋进场挂单线上（支持主图直接拖拽改单）。
+ */
+export function hitTestOrderLine(
+  mouseX: number,
+  mouseY: number,
+  activePosition: ActivePositionOverlay | null | undefined,
+  pendingEntry: PendingEntryOverlay | null | undefined,
+  vp: ViewportSlice,
+  layout: ChartLayoutMetrics,
+  tolerancePx = 8,
+): OrderLineDragKind | null {
+  if (mouseX < 0 || mouseX > layout.mainWidth || mouseY < layout.klineTop || mouseY > layout.klineBottom) {
+    return null;
+  }
+  const candidates: Array<{ kind: OrderLineDragKind; y: number }> = [];
+  if (activePosition?.stopPrice && activePosition.stopPrice > 0) {
+    candidates.push({ kind: 'pos_stop', y: priceToY(activePosition.stopPrice, vp, layout) });
+  }
+  if (activePosition?.targetPrice && activePosition.targetPrice > 0) {
+    candidates.push({ kind: 'pos_target', y: priceToY(activePosition.targetPrice, vp, layout) });
+  }
+  if (pendingEntry?.price && pendingEntry.price > 0) {
+    candidates.push({ kind: 'pending_entry', y: priceToY(pendingEntry.price, vp, layout) });
+  }
+  let hit: OrderLineDragKind | null = null;
+  let best = tolerancePx + 1;
+  for (const c of candidates) {
+    const dist = Math.abs(mouseY - c.y);
+    if (dist <= tolerancePx && dist < best) {
+      best = dist;
+      hit = c.kind;
+    }
+  }
+  return hit;
+}
+
+/**
  * 命中测试：判断鼠标是否落在某个已绘制图形上（用于点击选中、拖拽移动与 Delete 精准删线）。
  */
 export function hitTestDrawing(
@@ -399,8 +447,10 @@ export function renderInteractiveLayer1(
     corridor?: RiskCorridorState | null;
     corridorSizing?: RiskCorridorSizingResult | null;
     activeHandle?: CorridorHandleKind | null;
+    activeOrderDrag?: OrderLineDragKind | null;
     causalTrades?: readonly CausalTradeLink[];
     activePosition?: ActivePositionOverlay | null;
+    pendingEntry?: PendingEntryOverlay | null;
     drawings?: readonly ChartDrawingItem[];
     draftDrawing?: ChartDrawingItem | null;
     selectedDrawingId?: string | null;
@@ -497,16 +547,16 @@ export function renderInteractiveLayer1(
     }
   }
 
-  // 1b. Live Active Position & Bracket Lines (TradingView on-chart order pills)
+  // 1b. Live Active Position & Bracket Lines (TradingView on-chart draggable order pills)
   if (opts.activePosition) {
     const p = opts.activePosition;
-    const drawPosLine = (price: number, color: string, dashed: boolean, label: string) => {
+    const drawPosLine = (price: number, color: string, dashed: boolean, label: string, dragging = false) => {
       if (!(price > 0)) return;
       const y = priceToY(price, vp, layout);
       if (y < layout.klineTop || y > layout.klineBottom) return;
       ctx.save();
       ctx.strokeStyle = color;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = dragging ? 2.3 : 1.5;
       ctx.setLineDash(dashed ? [5, 4] : []);
       ctx.beginPath();
       ctx.moveTo(0, y);
@@ -533,13 +583,55 @@ export function renderInteractiveLayer1(
       `${p.direction === 'long' ? '持多' : '持空'} ${p.unitText} @ ${formatPrice(p.entryPrice, opts.symbol)} · 浮盈 ${pnlSign}¥${formatCompactNumber(p.floatingPnL, 0)}`,
     );
     if (p.stopPrice && p.stopPrice > 0) {
-      drawPosLine(p.stopPrice, palette.warn, true, `挂单止损 SL ${formatPrice(p.stopPrice, opts.symbol)}`);
+      drawPosLine(
+        p.stopPrice,
+        palette.warn,
+        true,
+        `⇅ 挂单止损 SL ${formatPrice(p.stopPrice, opts.symbol)}`,
+        opts.activeOrderDrag === 'pos_stop',
+      );
     }
     if (p.targetPrice && p.targetPrice > 0) {
-      drawPosLine(p.targetPrice, palette.accent, true, `挂单止盈 TP ${formatPrice(p.targetPrice, opts.symbol)}`);
+      drawPosLine(
+        p.targetPrice,
+        palette.accent,
+        true,
+        `⇅ 挂单止盈 TP ${formatPrice(p.targetPrice, opts.symbol)}`,
+        opts.activeOrderDrag === 'pos_target',
+      );
     }
     if (p.liqPrice && p.liqPrice > 0) {
       drawPosLine(p.liqPrice, '#EF4444', true, `强平维持线 ${formatPrice(p.liqPrice, opts.symbol)}`);
+    }
+  }
+
+  // 1c. Pre-armed Pending Entry Order (Buy/Sell Stop or Limit)
+  if (opts.pendingEntry && opts.pendingEntry.price > 0) {
+    const pe = opts.pendingEntry;
+    const y = priceToY(pe.price, vp, layout);
+    if (y >= layout.klineTop && y <= layout.klineBottom) {
+      const color = '#06B6D4';
+      const typeTxt = pe.orderType === 'stop' ? '突破' : '限价';
+      const dirTxt = pe.direction === 'long' ? '买多' : '卖空';
+      const label = `⇅ 预埋${typeTxt}${dirTxt} ${pe.unitText} @ ${formatPrice(pe.price, opts.symbol)}`;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = opts.activeOrderDrag === 'pending_entry' ? 2.3 : 1.6;
+      ctx.setLineDash([6, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(layout.mainWidth, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const pillW = Math.min(layout.mainWidth - 16, Math.max(150, label.length * 7.2 + 16));
+      ctx.fillStyle = color;
+      ctx.fillRect(10, y - 10, pillW, 20);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 16, y);
+      ctx.restore();
     }
   }
 

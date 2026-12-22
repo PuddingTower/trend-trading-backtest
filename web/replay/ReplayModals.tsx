@@ -1,5 +1,5 @@
 import type { VNode } from 'preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { DrawingToolKind } from '../engine/chart/RiskCorridor.ts';
 import type { ReplayMarket, ReplayPresetItem } from './replayHelpers.tsx';
 
@@ -53,22 +53,30 @@ export function SymbolSearchModal({
   open,
   market,
   presets,
+  pinnedCodes,
+  onTogglePin,
   onClose,
   onSelect,
 }: {
   open: boolean;
   market: ReplayMarket;
   presets: ReplayPresetItem[];
+  pinnedCodes: string[];
+  onTogglePin: (code: string) => void;
   onClose: () => void;
   onSelect: (code: string, targetMarket: ReplayMarket) => void;
 }): VNode | null {
   const [query, setQuery] = useState('');
-  const [filterMarket, setFilterMarket] = useState<'all' | ReplayMarket>('all');
+  const [filterMarket, setFilterMarket] = useState<'all' | 'pinned' | ReplayMarket>('all');
+  const [cursorIdx, setCursorIdx] = useState(0);
+
+  const pinSet = useMemo(() => new Set(pinnedCodes), [pinnedCodes]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return presets.filter((item) => {
-      if (filterMarket !== 'all' && item.market !== filterMarket) return false;
+    const list = presets.filter((item) => {
+      if (filterMarket === 'pinned' && !pinSet.has(item.code)) return false;
+      if (filterMarket !== 'all' && filterMarket !== 'pinned' && item.market !== filterMarket) return false;
       if (!q) return true;
       return (
         item.code.toLowerCase().includes(q) ||
@@ -77,19 +85,27 @@ export function SymbolSearchModal({
         item.tag.toLowerCase().includes(q)
       );
     });
-  }, [presets, query, filterMarket]);
+    return list.sort((a, b) => Number(pinSet.has(b.code)) - Number(pinSet.has(a.code)));
+  }, [presets, query, filterMarket, pinSet]);
+
+  useEffect(() => {
+    setCursorIdx(0);
+  }, [query, filterMarket, open]);
 
   if (!open) return null;
+
+  const visibleRows = filtered.slice(0, 64);
 
   const submitRaw = (e: Event) => {
     e.preventDefault();
     const raw = query.trim();
-    if (!raw) return;
-    if (filtered.length > 0 && raw.length < 4) {
-      onSelect(filtered[0].code, filtered[0].market);
+    if (visibleRows.length > 0 && cursorIdx >= 0 && cursorIdx < visibleRows.length) {
+      const picked = visibleRows[cursorIdx];
+      onSelect(picked.code, picked.market);
       onClose();
       return;
     }
+    if (!raw) return;
     const isFut = /^[A-Za-z]{1,3}\d{0,4}$/.test(raw);
     onSelect(isFut ? raw.toUpperCase() : raw, isFut ? 'futures' : 'ashare');
     onClose();
@@ -99,7 +115,7 @@ export function SymbolSearchModal({
     <div class="tv-modal-backdrop" onClick={onClose}>
       <div class="tv-modal" role="dialog" aria-modal="true" aria-label="代码搜索" onClick={(e) => e.stopPropagation()}>
         <div class="tv-modal-head">
-          <span>搜索品种代码 · A股 / ETF / 国内期货主连</span>
+          <span>搜索品种代码 · A股 / ETF / 国内期货主连（支持 ↑↓ 选择，★ 收藏自选）</span>
           <button type="button" class="tv-btn tv-btn-sm" onClick={onClose}>ESC</button>
         </div>
 
@@ -109,7 +125,30 @@ export function SymbolSearchModal({
             placeholder="输入任意代码或中文名称，如 RB0 / AU0 / 600519 / 588000 / 螺纹钢..."
             value={query}
             onInput={(e) => setQuery(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setCursorIdx((i) => Math.min(Math.max(0, visibleRows.length - 1), i + 1));
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setCursorIdx((i) => Math.max(0, i - 1));
+              }
+            }}
           />
+          {query.trim() && (
+            <button
+              type="button"
+              class="tv-btn tv-btn-sm"
+              title="将此自定义代码直接收藏至自选池"
+              onClick={() => {
+                const raw = query.trim();
+                const isFut = /^[A-Za-z]{1,3}\d{0,4}$/.test(raw);
+                onTogglePin(isFut ? raw.toUpperCase() : raw);
+              }}
+            >
+              ★ 收藏代码
+            </button>
+          )}
           <button type="submit" class="tv-btn tv-btn-sm tv-btn-primary">直接载入</button>
         </form>
 
@@ -117,6 +156,7 @@ export function SymbolSearchModal({
           <div class="tv-wrap">
             {([
               ['all', '全部市场'],
+              ['pinned', `★ 自选 (${pinnedCodes.length})`],
               ['futures', '期货 T+0'],
               ['ashare', 'A股 / ETF T+1'],
             ] as const).map(([k, label]) => (
@@ -131,42 +171,129 @@ export function SymbolSearchModal({
             ))}
           </div>
           <span class="tv-muted" style={{ fontSize: '11.5px' }}>
-            当前账户：{market === 'futures' ? '期货保证金' : 'A股现货'} · 共 {filtered.length} 个快捷标的
+            当前账户：{market === 'futures' ? '期货保证金' : 'A股现货'} · 共 {filtered.length} 个标的
           </span>
         </div>
 
         <div class="tv-modal-list">
-          {filtered.slice(0, 60).map((item) => (
-            <button
-              key={`${item.market}_${item.code}`}
-              type="button"
-              class="tv-watch-row"
-              onClick={() => {
-                onSelect(item.code, item.market);
-                onClose();
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span class="tv-mono" style={{ fontWeight: 700, minWidth: '66px', color: 'var(--tv-text-strong)' }}>
-                  {item.code}
-                </span>
-                <span style={{ fontWeight: 600 }}>{item.name}</span>
-                <span class="tv-muted" style={{ fontSize: '11.5px' }}>{item.tag}</span>
+          {visibleRows.map((item, idx) => {
+            const pinned = pinSet.has(item.code);
+            return (
+              <div
+                key={`${item.market}_${item.code}`}
+                class={`tv-watch-row ${idx === cursorIdx ? 'is-selected' : ''}`}
+              >
+                <button
+                  type="button"
+                  class={`tv-pin-star ${pinned ? 'is-pinned' : ''}`}
+                  title={pinned ? '取消收藏' : '加入自选收藏'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onTogglePin(item.code);
+                  }}
+                >
+                  {pinned ? '★' : '☆'}
+                </button>
+                <button
+                  type="button"
+                  class="tv-watch-main"
+                  onClick={() => {
+                    onSelect(item.code, item.market);
+                    onClose();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span class="tv-mono" style={{ fontWeight: 700, minWidth: '66px', color: 'var(--tv-text-strong)' }}>
+                      {item.code}
+                    </span>
+                    <span style={{ fontWeight: 600 }}>{item.name}</span>
+                    <span class="tv-muted" style={{ fontSize: '11.5px' }}>{item.tag}</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span class="tv-legend-pill">{item.exchange}</span>
+                    <span class={`tv-legend-pill ${item.market === 'futures' ? 'is-warn' : ''}`}>
+                      {item.market === 'futures' ? '期货' : 'A股'}
+                    </span>
+                  </div>
+                </button>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span class="tv-legend-pill">{item.exchange}</span>
-                <span class={`tv-legend-pill ${item.market === 'futures' ? 'is-warn' : ''}`}>
-                  {item.market === 'futures' ? '期货' : 'A股'}
-                </span>
-              </div>
-            </button>
-          ))}
+            );
+          })}
           {filtered.length === 0 && (
             <div style={{ padding: '24px', textAlign: 'center' }} class="tv-muted">
               预设池未匹配，按 Enter 可直接按代码「{query}」向实时数据源发起拉取。
             </div>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+export function TextAnnotationModal({
+  open,
+  defaultText,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  defaultText?: string;
+  onConfirm: (text: string) => void;
+  onClose: () => void;
+}): VNode | null {
+  const [val, setVal] = useState(defaultText || '关键突破位');
+  useEffect(() => {
+    if (open) setVal(defaultText || '关键突破位');
+  }, [open, defaultText]);
+
+  if (!open) return null;
+  return (
+    <div class="tv-modal-backdrop" onClick={onClose}>
+      <div
+        class="tv-modal"
+        style={{ maxWidth: '420px' }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="添加图表文字标注"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div class="tv-modal-head">
+          <span>添加图表文字标注</span>
+          <button type="button" class="tv-btn tv-btn-sm" onClick={onClose}>ESC</button>
+        </div>
+        <form
+          style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (val.trim()) onConfirm(val.trim().slice(0, 32));
+            onClose();
+          }}
+        >
+          <input
+            autoFocus
+            class="tv-input"
+            maxLength={32}
+            placeholder="输入复盘标注，如：假突破诱多 / 缩量回踩买点..."
+            value={val}
+            onInput={(e) => setVal(e.currentTarget.value)}
+          />
+          <div class="tv-wrap">
+            {['关键突破位', '缩量回踩买点', '假突破诱多', '背离止盈点', '严格2N止损'].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                class="tv-btn tv-btn-sm"
+                onClick={() => setVal(preset)}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+          <div class="tv-row" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" class="tv-btn tv-btn-sm" onClick={onClose}>取消</button>
+            <button type="submit" class="tv-btn tv-btn-sm tv-btn-primary">印上主图</button>
+          </div>
+        </form>
       </div>
     </div>
   );
@@ -232,35 +359,35 @@ export function IndicatorsModal({
 export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void }): VNode | null {
   if (!open) return null;
   const rows: Array<[string, string]> = [
-    ['Space / →', '单步推进下一根 K 线（逐根回放核心）'],
-    ['Shift + →', '连续推进 5 根 K 线'],
-    ['←', '回退上一根 K 线（仅查看/调整视角）'],
+    ['Space / →', '单步推进下一根 K 线（Shift+→ 快进 5 根）'],
+    ['←', '时光机原子回退上一根 K 线（同步回滚账户持仓/资金/挂单，Shift+← 回退 5 根）'],
+    ['N', '⚡ 快进至下一关键事件（挂单成交 / 止损止盈触发 / T+1开盘 / 满35根自动刹停）'],
     ['P', '播放 / 暂停自动回放'],
-    ['B', '快捷买入做多（按当前 2N 建议手数 + 自动挂括号止损止盈）'],
-    ['S', '快捷卖出做空（仅期货 T+0 模式）'],
-    ['X', '一键平仓（A股严格校验 T+1 与跌停板）'],
+    ['B / S', '快捷市价买多 (B) / 期货卖空 (S)，自动按 2N 手数挂括号止损止盈'],
+    ['X / H', '一键全平 (X) / 一键平半仓 50% (H)'],
+    ['G / U', '一键移至保本损 (G) / 期货 T+0 一键反手 (U)'],
     ['Z', '撤销上一步委托'],
-    ['/', '打开全局代码搜索框 (Symbol Search)'],
+    ['图上上下拖拽 SL / TP / 挂单线', '直接在 K 线画布拖拽修改持仓止损、止盈或预埋进场挂单价位'],
+    ['/ 或 Ctrl+K', '打开全局代码搜索框（支持 ↑↓ 键选股与 ★ 收藏自选）'],
+    ['O', '沉浸看盘全屏开关（一键收起侧栏与底栏）'],
     ['V / W / E / Q', '切换 指针 / 水平线 / 趋势线段 / 射线'],
-    ['C / F / D / R', '切换 平行通道 / 斐波那契 / 测量尺 / 2N止损走廊'],
-    ['M', '开关 OHLC 强磁吸'],
-    ['Delete / Backspace', '删除当前选中的画线'],
-    ['双击右价格轴', '重置纵轴自动缩放 (Auto Scale)'],
-    ['双击主图', '回到最新一根 K 线位置'],
+    ['C / F / D / R / M', '切换 平行通道 / 斐波那契 / 测量尺 / 2N止损走廊 / OHLC强磁吸'],
+    ['Delete / Backspace', '删除当前选中的画线（画线按品种自动持久化保存）'],
+    ['拖入 .csv 文件到主图', '直接载入通达信/文华/自定义历史 CSV 行情进行逐根回放'],
   ];
 
   return (
     <div class="tv-modal-backdrop" onClick={onClose}>
       <div class="tv-modal" role="dialog" aria-modal="true" aria-label="快捷键一览" onClick={(e) => e.stopPropagation()}>
         <div class="tv-modal-head">
-          <span>键盘快捷键（肌肉记忆复盘操作）</span>
+          <span>键盘快捷键与高阶操作（肌肉记忆复盘）</span>
           <button type="button" class="tv-btn tv-btn-sm" onClick={onClose}>关闭</button>
         </div>
         <div class="tv-modal-list">
           {rows.map(([k, desc]) => (
             <div key={k} class="tv-row" style={{ padding: '7px 10px', borderBottom: '1px solid var(--tv-border)' }}>
               <span class="tv-kbd">{k}</span>
-              <span style={{ color: 'var(--tv-text)', fontSize: '12.5px' }}>{desc}</span>
+              <span style={{ color: 'var(--tv-text)', fontSize: '12.5px', textAlign: 'right' }}>{desc}</span>
             </div>
           ))}
         </div>

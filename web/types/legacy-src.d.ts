@@ -123,6 +123,18 @@ declare module '*/src/core/backtestEngine.js' {
   }
 }
 
+declare module '*/src/data/csvIO.js' {
+  export function parseCSV(text: string): {
+    bars: any[];
+    detectedSymbol: string | null;
+    columnMap: Record<string, number>;
+  };
+  export function barsToCSV(bars: any[], meta?: Record<string, any>): string;
+  export function tradesToCSV(trades: any[], market?: string): string;
+  export function downloadText(filename: string, content: string, mime?: string): void;
+  export const SAMPLE_CSV: string;
+}
+
 declare module '*/src/data/periods.js' {
   export function resolveBars(opts: {
     market: string;

@@ -23,6 +23,7 @@ import {
   computeRiskCorridorSizing,
   hitTestCorridorHandle,
   hitTestDrawing,
+  hitTestOrderLine,
   renderInteractiveLayer1,
   snapPriceToBarOhlc,
   type ActivePositionOverlay,
@@ -30,6 +31,8 @@ import {
   type ChartDrawingItem,
   type CorridorHandleKind,
   type DrawingToolKind,
+  type OrderLineDragKind,
+  type PendingEntryOverlay,
   type RiskCorridorSizingResult,
   type RiskCorridorState,
 } from './RiskCorridor.ts';
@@ -69,13 +72,17 @@ export interface ChartEngineConfig {
   drawLineWidth?: number;
   rightMarginSlots?: number;
   replayCutMode?: boolean;
+  maskDates?: boolean;
   symbol?: string;
   layer0Options?: Layer0RenderOptions;
   corridor?: RiskCorridorState | null;
   activePosition?: ActivePositionOverlay | null;
+  pendingEntry?: PendingEntryOverlay | null;
   causalTrades?: readonly CausalTradeLink[];
   drawings?: readonly ChartDrawingItem[];
   onCorridorChange?: (next: RiskCorridorState, sizing: RiskCorridorSizingResult) => void;
+  onOrderLineChange?: (kind: OrderLineDragKind, price: number, committed: boolean) => void;
+  onTextPromptRequest?: (barIdx: number, price: number) => void;
   onCrosshairChange?: (snap: CrosshairSnapshot | null) => void;
   onDrawingsChange?: (drawings: ChartDrawingItem[]) => void;
   onSelectedDrawingChange?: (id: string | null) => void;
@@ -94,6 +101,7 @@ export function renderCrosshairLayer2(
   palette: ChartThemePalette,
   mousePos: { x: number; y: number } | null,
   symbol = '',
+  maskDates = false,
 ): CrosshairSnapshot | null {
   ctx.clearRect(0, 0, layout.width, layout.height);
   if (!mousePos || col.length === 0) return null;
@@ -129,7 +137,7 @@ export function renderCrosshairLayer2(
   }
 
   // Date axis pill
-  const dateStr = col.dates[barIdx]?.slice(0, 10) || '';
+  const dateStr = maskDates ? `T+${barIdx + 1}` : (col.dates[barIdx]?.slice(0, 10) || '');
   const pillW = 78;
   const pillX = Math.max(2, Math.min(layout.mainWidth - pillW - 2, snapX - pillW * 0.5));
   ctx.fillStyle = palette.textPrimary;
@@ -191,12 +199,14 @@ export class ChartEngine {
   public drawColor = '#2962FF';
   public drawLineWidth = 1.6;
   public replayCutMode = false;
+  public maskDates = false;
   public symbol = '';
 
   private layer0Options: Layer0RenderOptions = {};
   private corridor: RiskCorridorState | null = null;
   private corridorSizing: RiskCorridorSizingResult | null = null;
   private activePosition: ActivePositionOverlay | null = null;
+  private pendingEntry: PendingEntryOverlay | null = null;
   private causalTrades: readonly CausalTradeLink[] = [];
   private drawings: ChartDrawingItem[] = [];
   private draftDrawing: ChartDrawingItem | null = null;
@@ -205,6 +215,7 @@ export class ChartEngine {
 
   private mousePos: { x: number; y: number } | null = null;
   private draggingHandle: CorridorHandleKind | null = null;
+  private draggingOrderLine: OrderLineDragKind | null = null;
   private draggingDrawing: {
     id: string;
     part: 'body' | 'p1' | 'p2' | 'p3';
@@ -220,6 +231,8 @@ export class ChartEngine {
   private dirty2 = true;
 
   private onCorridorChange?: (next: RiskCorridorState, sizing: RiskCorridorSizingResult) => void;
+  private onOrderLineChange?: (kind: OrderLineDragKind, price: number, committed: boolean) => void;
+  private onTextPromptRequest?: (barIdx: number, price: number) => void;
   private onCrosshairChange?: (snap: CrosshairSnapshot | null) => void;
   private onDrawingsChange?: (drawings: ChartDrawingItem[]) => void;
   private onSelectedDrawingChange?: (id: string | null) => void;
@@ -361,6 +374,11 @@ export class ChartEngine {
       if (!cfg.replayCutMode) this.replayCutPreviewIdx = null;
       this.dirty1 = true;
     }
+    if (typeof cfg.maskDates === 'boolean' && cfg.maskDates !== this.maskDates) {
+      this.maskDates = cfg.maskDates;
+      this.dirty0 = true;
+      this.dirty2 = true;
+    }
     if (cfg.symbol !== undefined) {
       this.symbol = cfg.symbol;
       this.dirty0 = true;
@@ -377,7 +395,11 @@ export class ChartEngine {
       this.dirty1 = true;
     }
     if (cfg.activePosition !== undefined) {
-      this.activePosition = cfg.activePosition;
+      this.activePosition = cfg.activePosition ? { ...cfg.activePosition } : null;
+      this.dirty1 = true;
+    }
+    if (cfg.pendingEntry !== undefined) {
+      this.pendingEntry = cfg.pendingEntry ? { ...cfg.pendingEntry } : null;
       this.dirty1 = true;
     }
     if (cfg.causalTrades !== undefined) {
@@ -389,6 +411,8 @@ export class ChartEngine {
       this.dirty1 = true;
     }
     if (cfg.onCorridorChange) this.onCorridorChange = cfg.onCorridorChange;
+    if (cfg.onOrderLineChange) this.onOrderLineChange = cfg.onOrderLineChange;
+    if (cfg.onTextPromptRequest) this.onTextPromptRequest = cfg.onTextPromptRequest;
     if (cfg.onCrosshairChange) this.onCrosshairChange = cfg.onCrosshairChange;
     if (cfg.onDrawingsChange) this.onDrawingsChange = cfg.onDrawingsChange;
     if (cfg.onSelectedDrawingChange) this.onSelectedDrawingChange = cfg.onSelectedDrawingChange;
@@ -463,6 +487,64 @@ export class ChartEngine {
     this.invalidate(true, true, true);
   }
 
+  focusBarRange(startIdx: number, endIdx: number): void {
+    const total = Math.max(1, this.visibleEndIdx || this.col.length);
+    const lo = Math.max(0, Math.min(total - 1, Math.min(startIdx, endIdx)));
+    const hi = Math.max(lo, Math.min(total - 1, Math.max(startIdx, endIdx)));
+    const tradeSpan = Math.max(1, hi - lo + 1);
+    const targetVisible = Math.max(32, Math.min(Math.max(32, total), Math.max(tradeSpan + 24, Math.round(tradeSpan * 2.6))));
+    const mid = Math.round((lo + hi) * 0.5);
+    const desiredEnd = Math.min(total - 1, Math.round(mid + targetVisible * 0.45));
+    this.visibleBars = targetVisible;
+    this.scrollOffset = Math.max(0, Math.min(Math.max(0, total - 10), total - 1 - desiredEnd));
+    this.priceScaleZoom = 1;
+    this.priceScalePan = 0;
+    this.recomputeViewport();
+    this.invalidate(true, true, true);
+  }
+
+  addDrawing(item: ChartDrawingItem): void {
+    this.drawings = [...this.drawings, item];
+    this.selectedDrawingId = item.id;
+    this.onSelectedDrawingChange?.(item.id);
+    this.onDrawingsChange?.(this.drawings);
+    this.invalidate(false, true, false);
+  }
+
+  exportSnapshotDataUrl(watermark?: string): string | null {
+    if (!this.canvases || typeof document === 'undefined') return null;
+    const [c0, c1] = this.canvases;
+    if (!c0.width || !c0.height) return null;
+    this.flushDirtyLayers();
+    const out = document.createElement('canvas');
+    out.width = c0.width;
+    out.height = c0.height;
+    const ctx = out.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = this.palette.bgSurface;
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(c0, 0, 0);
+    ctx.drawImage(c1, 0, 0);
+    if (watermark) {
+      const dpr = out.width / Math.max(1, this.layout.width);
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = 'rgba(19, 23, 34, 0.82)';
+      const boxW = Math.min(this.layout.mainWidth - 20, Math.max(220, watermark.length * 8.5 + 24));
+      ctx.fillRect(10, 10, boxW, 26);
+      ctx.strokeStyle = this.palette.accent;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(10, 10, boxW, 26);
+      ctx.fillStyle = '#F0F3FA';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(watermark, 18, 23);
+      ctx.restore();
+    }
+    return out.toDataURL('image/png');
+  }
+
   getSelectedDrawingId(): string | null {
     return this.selectedDrawingId;
   }
@@ -532,6 +614,7 @@ export class ChartEngine {
     if (this.dirty0 && this.ctx0) {
       renderBaseLayer0(this.ctx0, this.col, this.viewport, this.layout, this.palette, {
         ...this.layer0Options,
+        maskDates: this.maskDates || this.layer0Options.maskDates,
         symbol: this.symbol || this.layer0Options.symbol,
       });
       this.dirty0 = false;
@@ -542,7 +625,9 @@ export class ChartEngine {
         corridor: this.corridor,
         corridorSizing: this.corridorSizing,
         activeHandle: this.draggingHandle,
+        activeOrderDrag: this.draggingOrderLine,
         activePosition: this.activePosition,
+        pendingEntry: this.pendingEntry,
         causalTrades: this.causalTrades,
         drawings: this.drawings,
         draftDrawing: this.draftDrawing,
@@ -560,6 +645,7 @@ export class ChartEngine {
         this.palette,
         this.mousePos,
         this.symbol,
+        this.maskDates,
       );
       this.dirty2 = false;
       this.onCrosshairChange?.(snap);
@@ -580,6 +666,7 @@ export class ChartEngine {
       this.palette,
       this.mousePos,
       this.symbol,
+      this.maskDates,
     );
     this.dirty2 = false;
     return snap;
@@ -594,17 +681,20 @@ export class ChartEngine {
     if (this.ctx0) {
       renderBaseLayer0(this.ctx0, this.col, this.viewport, this.layout, this.palette, {
         ...this.layer0Options,
+        maskDates: this.maskDates || this.layer0Options.maskDates,
         symbol: this.symbol || this.layer0Options.symbol,
       });
       this.dirty0 = false;
     }
-    if (this.ctx1 && (this.corridor?.enabled || this.causalTrades.length || this.drawings.length || this.activePosition)) {
+    if (this.ctx1 && (this.corridor?.enabled || this.causalTrades.length || this.drawings.length || this.activePosition || this.pendingEntry)) {
       renderInteractiveLayer1(this.ctx1, this.viewport, this.layout, this.palette, {
         symbol: this.symbol,
         corridor: this.corridor,
         corridorSizing: this.corridorSizing,
         activeHandle: this.draggingHandle,
+        activeOrderDrag: this.draggingOrderLine,
         activePosition: this.activePosition,
+        pendingEntry: this.pendingEntry,
         causalTrades: this.causalTrades,
         drawings: this.drawings,
         draftDrawing: this.draftDrawing,
@@ -667,6 +757,14 @@ export class ChartEngine {
       return;
     }
 
+    // 1b. Live Position SL/TP or Pending Entry Line Drag check
+    const orderHit = hitTestOrderLine(pos.x, pos.y, this.activePosition, this.pendingEntry, this.viewport, this.layout);
+    if (orderHit && this.onOrderLineChange) {
+      this.draggingOrderLine = orderHit;
+      this.invalidate(false, true, true);
+      return;
+    }
+
     // 2. Drawing Tool Creation
     if (this.activeTool !== 'cursor' && this.activeTool !== 'corridor' && pos.x <= this.layout.mainWidth) {
       const pt = this.magnetSnap
@@ -694,6 +792,12 @@ export class ChartEngine {
       }
 
       if (this.activeTool === 'text') {
+        if (this.onTextPromptRequest) {
+          this.onTextPromptRequest(pt.barIdx, pt.price);
+          this.onToolAutoReset?.();
+          this.invalidate(false, true, true);
+          return;
+        }
         const label = typeof window !== 'undefined' ? window.prompt('输入图表标注文字：', '关键突破位') : '标注';
         if (label && label.trim()) {
           const next: ChartDrawingItem = {
@@ -816,6 +920,24 @@ export class ChartEngine {
       return;
     }
 
+    // 1a-2. Dragging live position SL / TP or Pending Entry order line
+    if (this.draggingOrderLine) {
+      const snapped = this.magnetSnap
+        ? snapPriceToBarOhlc(pos.x, pos.y, this.col, this.viewport, this.layout, 7)
+        : { price: yToPrice(pos.y, this.viewport, this.layout) };
+      const px = Math.max(0.001, snapped.price);
+      if (this.draggingOrderLine === 'pos_stop' && this.activePosition) {
+        this.activePosition = { ...this.activePosition, stopPrice: px };
+      } else if (this.draggingOrderLine === 'pos_target' && this.activePosition) {
+        this.activePosition = { ...this.activePosition, targetPrice: px };
+      } else if (this.draggingOrderLine === 'pending_entry' && this.pendingEntry) {
+        this.pendingEntry = { ...this.pendingEntry, price: px };
+      }
+      this.onOrderLineChange?.(this.draggingOrderLine, px, false);
+      this.invalidate(false, true, true);
+      return;
+    }
+
     // 1b. Dragging selected drawing anchor or body
     if (this.draggingDrawing) {
       const pt = this.magnetSnap
@@ -881,10 +1003,13 @@ export class ChartEngine {
         this.canvases[2].style.cursor = 'ns-resize';
       } else {
         const hoverHandle = hitTestCorridorHandle(pos.x, pos.y, this.corridor, this.viewport, this.layout);
-        const hoverDraw = !hoverHandle && this.activeTool === 'cursor'
+        const hoverOrder = !hoverHandle && this.onOrderLineChange
+          ? hitTestOrderLine(pos.x, pos.y, this.activePosition, this.pendingEntry, this.viewport, this.layout)
+          : null;
+        const hoverDraw = !hoverHandle && !hoverOrder && this.activeTool === 'cursor'
           ? hitTestDrawing(pos.x, pos.y, this.drawings, this.viewport, this.layout)
           : null;
-        this.canvases[2].style.cursor = hoverHandle
+        this.canvases[2].style.cursor = hoverHandle || hoverOrder
           ? 'ns-resize'
           : hoverDraw
             ? 'move'
@@ -910,6 +1035,20 @@ export class ChartEngine {
       this.draggingHandle = null;
       this.invalidate(false, true, false);
     }
+    if (this.draggingOrderLine) {
+      const kind = this.draggingOrderLine;
+      const committedPx =
+        kind === 'pos_stop'
+          ? this.activePosition?.stopPrice
+          : kind === 'pos_target'
+            ? this.activePosition?.targetPrice
+            : this.pendingEntry?.price;
+      this.draggingOrderLine = null;
+      if (typeof committedPx === 'number' && committedPx > 0) {
+        this.onOrderLineChange?.(kind, committedPx, true);
+      }
+      this.invalidate(false, true, false);
+    }
     if (this.draggingDrawing) {
       this.draggingDrawing = null;
       this.onDrawingsChange?.(this.drawings);
@@ -929,7 +1068,7 @@ export class ChartEngine {
   };
 
   private handlePointerLeave = (): void => {
-    if (!this.draggingHandle && !this.panning && !this.draftDrawing && !this.draggingDrawing && !this.yAxisScaling) {
+    if (!this.draggingHandle && !this.draggingOrderLine && !this.panning && !this.draftDrawing && !this.draggingDrawing && !this.yAxisScaling) {
       this.mousePos = null;
       if (this.replayCutPreviewIdx !== null) {
         this.replayCutPreviewIdx = null;

@@ -148,6 +148,7 @@ export interface Layer0RenderOptions {
   symbol?: string;
   showMA?: boolean;
   showMA60?: boolean;
+  maskDates?: boolean;
   volumeProfile?: VolumeProfileOverlay | null;
   supertrend?: ReadonlyArray<SupertrendPointOverlay | null> | null;
   pivots?: ReadonlyArray<PivotLevelOverlay> | null;
@@ -799,7 +800,7 @@ export function renderBaseLayer0(
   for (let i = firstTick; i <= endIdx; i += timeStep) {
     const x = barIndexToX(i, vp);
     if (x > 36 && x < layout.mainWidth - 36) {
-      ctx.fillText(col.dates[i]?.slice(0, 10) || '', x, dateY);
+      ctx.fillText(opts.maskDates ? `T+${i + 1}` : (col.dates[i]?.slice(0, 10) || ''), x, dateY);
     }
   }
 
