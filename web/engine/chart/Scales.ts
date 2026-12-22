@@ -29,6 +29,8 @@ export interface ViewportSlice {
   startIdx: number;
   endIdx: number;
   count: number;
+  /** Number of logical bar slots across mainWidth (including optional right-edge whitespace padding). */
+  slotCount: number;
   barPitch: number;
   barWidth: number;
   minPrice: number;
@@ -78,13 +80,20 @@ export function computeViewportSlice(
   layout: ChartLayoutMetrics,
   preferLogScale = true,
   extraPrices?: readonly number[],
+  opts?: { rightMarginSlots?: number; priceScaleZoom?: number; priceScalePan?: number },
 ): ViewportSlice {
   const totalVisible = Math.max(1, Math.min(col.length, visibleEndIdx));
   const endIdx = Math.min(totalVisible - 1, Math.max(0, totalVisible - 1 - Math.round(scrollOffset)));
   const spanBars = Math.max(5, Math.min(totalVisible, Math.round(visibleCount)));
   const startIdx = Math.max(0, endIdx - spanBars + 1);
   const count = Math.max(1, endIdx - startIdx + 1);
-  const barPitch = layout.mainWidth / count;
+  // Reserve TradingView-style right breathing room ONLY when viewing the latest edge (scrollOffset <= 0)
+  // or proportionally when explicitly requested, so candles don't slam against the price axis during replay.
+  const rawRightMargin = opts?.rightMarginSlots ?? 0;
+  const effectiveRightMargin =
+    rawRightMargin > 0 ? Math.max(0, rawRightMargin - Math.max(0, Math.round(scrollOffset))) : 0;
+  const slotCount = Math.max(count, count + effectiveRightMargin);
+  const barPitch = layout.mainWidth / slotCount;
   const barWidth = Math.max(1, Math.min(28, barPitch * 0.72));
 
   let minPrice = Infinity;
@@ -162,6 +171,8 @@ export function computeViewportSlice(
   }
 
   const useLog = Boolean(preferLogScale && minPrice > 0 && maxPrice > minPrice);
+  const yZoom = Math.max(0.25, Math.min(6, opts?.priceScaleZoom ?? 1));
+  const yPan = Math.max(-2.5, Math.min(2.5, opts?.priceScalePan ?? 0));
 
   if (useLog) {
     // Only call Math.log if MA or extraPrices expanded minPrice/maxPrice beyond visible candle bounds
@@ -170,8 +181,13 @@ export function computeViewportSlice(
     const loLog = Math.min(rawMinLog, Number.isFinite(minLog) ? minLog : rawMinLog);
     const hiLog = Math.max(rawMaxLog, Number.isFinite(maxLog) ? maxLog : rawMaxLog);
     const padLog = Math.max(1e-6, (hiLog - loLog) * 0.06);
-    minLog = loLog - padLog;
-    maxLog = hiLog + padLog;
+    const baseMinLog = loLog - padLog;
+    const baseMaxLog = hiLog + padLog;
+    const baseSpan = Math.max(1e-6, baseMaxLog - baseMinLog);
+    const midLog = (baseMinLog + baseMaxLog) * 0.5 + yPan * baseSpan;
+    const halfSpan = (baseSpan * 0.5) / yZoom;
+    minLog = midLog - halfSpan;
+    maxLog = midLog + halfSpan;
     minPrice = Math.exp(minLog);
     maxPrice = Math.exp(maxLog);
     const invSpan = 1 / Math.max(1e-9, maxLog - minLog);
@@ -179,6 +195,7 @@ export function computeViewportSlice(
       startIdx,
       endIdx,
       count,
+      slotCount,
       barPitch,
       barWidth,
       minPrice,
@@ -192,14 +209,20 @@ export function computeViewportSlice(
   }
 
   const pad = Math.max(1e-6, (maxPrice - minPrice) * 0.06);
-  minPrice -= pad;
-  maxPrice += pad;
+  const baseMin = minPrice - pad;
+  const baseMax = maxPrice + pad;
+  const baseSpan = Math.max(1e-6, baseMax - baseMin);
+  const midPrice = (baseMin + baseMax) * 0.5 + yPan * baseSpan;
+  const halfSpan = (baseSpan * 0.5) / yZoom;
+  minPrice = midPrice - halfSpan;
+  maxPrice = midPrice + halfSpan;
   const invSpan = 1 / Math.max(1e-9, maxPrice - minPrice);
 
   return {
     startIdx,
     endIdx,
     count,
+    slotCount,
     barPitch,
     barWidth,
     minPrice,

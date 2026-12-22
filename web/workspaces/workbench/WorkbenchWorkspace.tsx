@@ -2071,35 +2071,44 @@ export function WorkbenchWorkspace({
           : 'A股现货独立模式 · T+1 仅做多 · 100股整手 × 涨跌停与印花税'
       }
       topActions={
-        <div class="market-lock-bar" role="group" aria-label="市场账户物理隔离切换">
-          <button
-            type="button"
-            class={`market-lock-btn ${!isFutures ? 'is-active' : ''}`}
-            title="A股账户 (T+1 · 仅做多 · 100股整手 · 印花税)"
-            onClick={() =>
-              navigateTo('workbench', {
-                market: 'ashare',
-                query: { symbol: isFuturesCode(symbol) ? '588000' : symbol },
-              })
-            }
+        <div class="ws-wrap">
+          <a
+            href={`./replay.html?market=${isFutures ? 'futures' : 'ashare'}&symbol=${encodeURIComponent(symbol)}&period=${period}`}
+            class="ws-sm-btn is-primary"
+            title="进入全新重构的独立全屏 TradingView 级手动回测与 K 线回放终端"
           >
-            <span>A股 T+1</span>
-            <span class="lock-detail"> · 仅做多 · 100股整手 · 印花税</span>
-          </button>
-          <button
-            type="button"
-            class={`market-lock-btn ${isFutures ? 'is-active' : ''}`}
-            title="期货账户 (T+0 · 保证金 · 多空双向 · 强平)"
-            onClick={() =>
-              navigateTo('workbench', {
-                market: 'futures',
-                query: { symbol: isFuturesCode(symbol) ? symbol : 'RB0' },
-              })
-            }
-          >
-            <span>期货 T+0</span>
-            <span class="lock-detail"> · 保证金 · 多空双向 · 强平</span>
-          </button>
+            ▶ 独立专业回测终端 ↗
+          </a>
+          <div class="market-lock-bar" role="group" aria-label="市场账户物理隔离切换">
+            <button
+              type="button"
+              class={`market-lock-btn ${!isFutures ? 'is-active' : ''}`}
+              title="A股账户 (T+1 · 仅做多 · 100股整手 · 印花税)"
+              onClick={() =>
+                navigateTo('workbench', {
+                  market: 'ashare',
+                  query: { symbol: isFuturesCode(symbol) ? '588000' : symbol },
+                })
+              }
+            >
+              <span>A股 T+1</span>
+              <span class="lock-detail"> · 仅做多 · 100股整手 · 印花税</span>
+            </button>
+            <button
+              type="button"
+              class={`market-lock-btn ${isFutures ? 'is-active' : ''}`}
+              title="期货账户 (T+0 · 保证金 · 多空双向 · 强平)"
+              onClick={() =>
+                navigateTo('workbench', {
+                  market: 'futures',
+                  query: { symbol: isFuturesCode(symbol) ? symbol : 'RB0' },
+                })
+              }
+            >
+              <span>期货 T+0</span>
+              <span class="lock-detail"> · 保证金 · 多空双向 · 强平</span>
+            </button>
+          </div>
         </div>
       }
       leftTitle={isFutures ? '期货合约与策略' : 'A股标的与策略'}

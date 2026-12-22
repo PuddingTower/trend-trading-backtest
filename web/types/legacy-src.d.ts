@@ -73,7 +73,7 @@ declare module '*/src/app/tradingEngine.js' {
     openLong(symbol: string, price: number, lots: number, date?: string, barIdx?: number, tag?: string): any;
     openShort(symbol: string, price: number, lots: number, date?: string, barIdx?: number, tag?: string): any;
     addToPosition(a?: any, b?: any, c?: any, d?: any, e?: any, f?: any): any;
-    requestExit(price: number, date?: string, barIdx?: number, source?: string, reason?: string): any;
+    requestExit(price: number, date?: string, barIdx?: number, source?: string, reason?: string, lots?: number | null): any;
     resolvePendingExit(bar: any, barIdx?: number): any;
     liquidateAtOpen(bar: any, barIdx?: number, reason?: string): any;
     attachConditional(opts: Record<string, any>): any;
@@ -121,6 +121,28 @@ declare module '*/src/core/backtestEngine.js' {
       [key: string]: any;
     };
   }
+}
+
+declare module '*/src/data/periods.js' {
+  export function resolveBars(opts: {
+    market: string;
+    symbol: string;
+    secid?: string | null;
+    sinaSymbol?: string | null;
+    period?: string;
+    adjust?: string;
+    forceOnline?: boolean;
+    withSettlement?: boolean;
+  }): Promise<{
+    ok?: boolean;
+    bars?: any[];
+    source?: string;
+    count?: number;
+    name?: string;
+    caveat?: string | null;
+    error?: string;
+    [key: string]: any;
+  }>;
 }
 
 declare module '*/src/data/sources.js' {

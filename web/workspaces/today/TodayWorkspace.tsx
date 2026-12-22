@@ -814,6 +814,15 @@ export function TodayWorkspace({
       route={route}
       title="① 今日中枢"
       subtitle="全A三系统总阀门 × 七大指数与十大期货观察池 × 今日发车结论单"
+      topActions={
+        <a
+          href="./replay.html"
+          class="ws-sm-btn is-primary"
+          title="打开独立全屏 TradingView 级手动回测与 K 线回放训练终端"
+        >
+          ▶ 独立手动回测终端 ↗
+        </a>
+      }
       leftTitle="全市场核心观察池"
       leftMeta={`${indicesList.length + futuresList.length} 标的`}
       rightTitle="预警 · 阀门 · 复盘"

@@ -22,8 +22,10 @@ import {
 import {
   computeRiskCorridorSizing,
   hitTestCorridorHandle,
+  hitTestDrawing,
   renderInteractiveLayer1,
   snapPriceToBarOhlc,
+  type ActivePositionOverlay,
   type CausalTradeLink,
   type ChartDrawingItem,
   type CorridorHandleKind,
@@ -63,14 +65,22 @@ export interface ChartEngineConfig {
   logScale?: boolean;
   magnetSnap?: boolean;
   activeTool?: DrawingToolKind;
+  drawColor?: string;
+  drawLineWidth?: number;
+  rightMarginSlots?: number;
+  replayCutMode?: boolean;
   symbol?: string;
   layer0Options?: Layer0RenderOptions;
   corridor?: RiskCorridorState | null;
+  activePosition?: ActivePositionOverlay | null;
   causalTrades?: readonly CausalTradeLink[];
   drawings?: readonly ChartDrawingItem[];
   onCorridorChange?: (next: RiskCorridorState, sizing: RiskCorridorSizingResult) => void;
   onCrosshairChange?: (snap: CrosshairSnapshot | null) => void;
   onDrawingsChange?: (drawings: ChartDrawingItem[]) => void;
+  onSelectedDrawingChange?: (id: string | null) => void;
+  onReplayCutPick?: (barIdx: number) => void;
+  onToolAutoReset?: () => void;
 }
 
 /**
@@ -172,21 +182,38 @@ export class ChartEngine {
   public visibleEndIdx = 0;
   public visibleBars = 140;
   public scrollOffset = 0;
+  public rightMarginSlots = 0;
+  public priceScaleZoom = 1;
+  public priceScalePan = 0;
   public logScale = true;
   public magnetSnap = true;
   public activeTool: DrawingToolKind = 'cursor';
+  public drawColor = '#2962FF';
+  public drawLineWidth = 1.6;
+  public replayCutMode = false;
   public symbol = '';
 
   private layer0Options: Layer0RenderOptions = {};
   private corridor: RiskCorridorState | null = null;
   private corridorSizing: RiskCorridorSizingResult | null = null;
+  private activePosition: ActivePositionOverlay | null = null;
   private causalTrades: readonly CausalTradeLink[] = [];
   private drawings: ChartDrawingItem[] = [];
   private draftDrawing: ChartDrawingItem | null = null;
+  private selectedDrawingId: string | null = null;
+  private replayCutPreviewIdx: number | null = null;
 
   private mousePos: { x: number; y: number } | null = null;
   private draggingHandle: CorridorHandleKind | null = null;
+  private draggingDrawing: {
+    id: string;
+    part: 'body' | 'p1' | 'p2' | 'p3';
+    startBarIdx: number;
+    startPrice: number;
+    orig: ChartDrawingItem;
+  } | null = null;
   private panning: { startX: number; startOffset: number } | null = null;
+  private yAxisScaling: { startY: number; startZoom: number } | null = null;
 
   private dirty0 = true;
   private dirty1 = true;
@@ -195,6 +222,9 @@ export class ChartEngine {
   private onCorridorChange?: (next: RiskCorridorState, sizing: RiskCorridorSizingResult) => void;
   private onCrosshairChange?: (snap: CrosshairSnapshot | null) => void;
   private onDrawingsChange?: (drawings: ChartDrawingItem[]) => void;
+  private onSelectedDrawingChange?: (id: string | null) => void;
+  private onReplayCutPick?: (barIdx: number) => void;
+  private onToolAutoReset?: () => void;
 
   constructor(config: ChartEngineConfig = {}) {
     this.applyConfig(config);
@@ -257,6 +287,7 @@ export class ChartEngine {
     c2.addEventListener('pointermove', this.handlePointerMove);
     c2.addEventListener('pointerup', this.handlePointerUp);
     c2.addEventListener('pointerleave', this.handlePointerLeave);
+    c2.addEventListener('dblclick', this.handleDblClick);
     c2.addEventListener('wheel', this.handleWheel, { passive: false });
   }
 
@@ -275,6 +306,7 @@ export class ChartEngine {
       c2.removeEventListener('pointermove', this.handlePointerMove);
       c2.removeEventListener('pointerup', this.handlePointerUp);
       c2.removeEventListener('pointerleave', this.handlePointerLeave);
+      c2.removeEventListener('dblclick', this.handleDblClick);
       c2.removeEventListener('wheel', this.handleWheel);
       for (const c of this.canvases) {
         c.parentNode?.removeChild(c);
@@ -317,6 +349,18 @@ export class ChartEngine {
     }
     if (typeof cfg.magnetSnap === 'boolean') this.magnetSnap = cfg.magnetSnap;
     if (cfg.activeTool) this.activeTool = cfg.activeTool;
+    if (cfg.drawColor) this.drawColor = cfg.drawColor;
+    if (typeof cfg.drawLineWidth === 'number') this.drawLineWidth = cfg.drawLineWidth;
+    if (typeof cfg.rightMarginSlots === 'number' && cfg.rightMarginSlots !== this.rightMarginSlots) {
+      this.rightMarginSlots = Math.max(0, Math.min(80, Math.round(cfg.rightMarginSlots)));
+      this.dirty0 = true;
+      this.dirty1 = true;
+    }
+    if (typeof cfg.replayCutMode === 'boolean' && cfg.replayCutMode !== this.replayCutMode) {
+      this.replayCutMode = cfg.replayCutMode;
+      if (!cfg.replayCutMode) this.replayCutPreviewIdx = null;
+      this.dirty1 = true;
+    }
     if (cfg.symbol !== undefined) {
       this.symbol = cfg.symbol;
       this.dirty0 = true;
@@ -332,6 +376,10 @@ export class ChartEngine {
       this.dirty0 = true;
       this.dirty1 = true;
     }
+    if (cfg.activePosition !== undefined) {
+      this.activePosition = cfg.activePosition;
+      this.dirty1 = true;
+    }
     if (cfg.causalTrades !== undefined) {
       this.causalTrades = cfg.causalTrades;
       this.dirty1 = true;
@@ -343,6 +391,9 @@ export class ChartEngine {
     if (cfg.onCorridorChange) this.onCorridorChange = cfg.onCorridorChange;
     if (cfg.onCrosshairChange) this.onCrosshairChange = cfg.onCrosshairChange;
     if (cfg.onDrawingsChange) this.onDrawingsChange = cfg.onDrawingsChange;
+    if (cfg.onSelectedDrawingChange) this.onSelectedDrawingChange = cfg.onSelectedDrawingChange;
+    if (cfg.onReplayCutPick) this.onReplayCutPick = cfg.onReplayCutPick;
+    if (cfg.onToolAutoReset) this.onToolAutoReset = cfg.onToolAutoReset;
 
     this.recomputeViewport();
     this.scheduleFrame();
@@ -376,8 +427,44 @@ export class ChartEngine {
   clearDrawings(): void {
     this.drawings = [];
     this.draftDrawing = null;
+    this.selectedDrawingId = null;
+    this.onSelectedDrawingChange?.(null);
     this.onDrawingsChange?.([]);
     this.invalidate(false, true, false);
+  }
+
+  deleteSelectedDrawing(): boolean {
+    if (!this.selectedDrawingId) return false;
+    const next = this.drawings.filter((d) => d.id !== this.selectedDrawingId);
+    if (next.length === this.drawings.length) return false;
+    this.drawings = next;
+    this.selectedDrawingId = null;
+    this.onSelectedDrawingChange?.(null);
+    this.onDrawingsChange?.(this.drawings);
+    this.invalidate(false, true, false);
+    return true;
+  }
+
+  resetPriceScale(): void {
+    this.priceScaleZoom = 1;
+    this.priceScalePan = 0;
+    this.recomputeViewport();
+    this.invalidate(true, true, true);
+  }
+
+  zoomToLatest(visibleBars?: number): void {
+    this.scrollOffset = 0;
+    this.priceScaleZoom = 1;
+    this.priceScalePan = 0;
+    if (typeof visibleBars === 'number') {
+      this.visibleBars = Math.max(16, Math.min(Math.max(20, this.visibleEndIdx || this.col.length), Math.round(visibleBars)));
+    }
+    this.recomputeViewport();
+    this.invalidate(true, true, true);
+  }
+
+  getSelectedDrawingId(): string | null {
+    return this.selectedDrawingId;
   }
 
   getColumnarData(): ColumnarBars {
@@ -414,6 +501,11 @@ export class ChartEngine {
       this.layout,
       this.logScale,
       extra,
+      {
+        rightMarginSlots: this.rightMarginSlots,
+        priceScaleZoom: this.priceScaleZoom,
+        priceScalePan: this.priceScalePan,
+      },
     );
   }
 
@@ -450,9 +542,12 @@ export class ChartEngine {
         corridor: this.corridor,
         corridorSizing: this.corridorSizing,
         activeHandle: this.draggingHandle,
+        activePosition: this.activePosition,
         causalTrades: this.causalTrades,
         drawings: this.drawings,
         draftDrawing: this.draftDrawing,
+        selectedDrawingId: this.selectedDrawingId,
+        replayCutPreviewIdx: this.replayCutMode ? this.replayCutPreviewIdx : null,
       });
       this.dirty1 = false;
     }
@@ -503,15 +598,18 @@ export class ChartEngine {
       });
       this.dirty0 = false;
     }
-    if (this.ctx1 && (this.corridor?.enabled || this.causalTrades.length || this.drawings.length)) {
+    if (this.ctx1 && (this.corridor?.enabled || this.causalTrades.length || this.drawings.length || this.activePosition)) {
       renderInteractiveLayer1(this.ctx1, this.viewport, this.layout, this.palette, {
         symbol: this.symbol,
         corridor: this.corridor,
         corridorSizing: this.corridorSizing,
         activeHandle: this.draggingHandle,
+        activePosition: this.activePosition,
         causalTrades: this.causalTrades,
         drawings: this.drawings,
         draftDrawing: this.draftDrawing,
+        selectedDrawingId: this.selectedDrawingId,
+        replayCutPreviewIdx: this.replayCutMode ? this.replayCutPreviewIdx : null,
       });
       this.dirty1 = false;
     }
@@ -528,6 +626,15 @@ export class ChartEngine {
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
+  private handleDblClick = (e: MouseEvent): void => {
+    const pos = this.localCoords(e as unknown as PointerEvent);
+    if (pos.x >= this.layout.mainWidth) {
+      this.resetPriceScale();
+    } else {
+      this.zoomToLatest();
+    }
+  };
+
   private handlePointerDown = (e: PointerEvent): void => {
     const pos = this.localCoords(e);
     this.mousePos = pos;
@@ -535,6 +642,21 @@ export class ChartEngine {
       this.canvases?.[2].setPointerCapture(e.pointerId);
     } catch {
       // ignore synthetic pointer errors
+    }
+
+    // 0a. TradingView Bar Replay Cut-Point Selection Mode
+    if (this.replayCutMode && pos.x <= this.layout.mainWidth && this.col.length > 0) {
+      const pickedIdx = xToBarIndex(pos.x, this.viewport);
+      this.replayCutPreviewIdx = null;
+      this.onReplayCutPick?.(pickedIdx);
+      this.invalidate(false, true, true);
+      return;
+    }
+
+    // 0b. Right Price-Axis vertical drag zoom (TradingView style)
+    if (pos.x > this.layout.mainWidth && pos.y <= this.layout.klineBottom) {
+      this.yAxisScaling = { startY: pos.y, startZoom: this.priceScaleZoom };
+      return;
     }
 
     // 1. Corridor Handle Drag check (0ms live risk sizing!)
@@ -559,9 +681,38 @@ export class ChartEngine {
           price1: pt.price,
           barIdx2: pt.barIdx,
           price2: pt.price,
+          color: this.drawColor,
+          lineWidth: this.drawLineWidth,
         };
         this.drawings = [...this.drawings, next];
+        this.selectedDrawingId = next.id;
+        this.onSelectedDrawingChange?.(next.id);
         this.onDrawingsChange?.(this.drawings);
+        this.onToolAutoReset?.();
+        this.invalidate(false, true, true);
+        return;
+      }
+
+      if (this.activeTool === 'text') {
+        const label = typeof window !== 'undefined' ? window.prompt('输入图表标注文字：', '关键突破位') : '标注';
+        if (label && label.trim()) {
+          const next: ChartDrawingItem = {
+            id: `dr_${Date.now()}`,
+            kind: 'text',
+            barIdx1: pt.barIdx,
+            price1: pt.price,
+            barIdx2: pt.barIdx,
+            price2: pt.price,
+            text: label.trim().slice(0, 32),
+            color: this.drawColor,
+            lineWidth: this.drawLineWidth,
+          };
+          this.drawings = [...this.drawings, next];
+          this.selectedDrawingId = next.id;
+          this.onSelectedDrawingChange?.(next.id);
+          this.onDrawingsChange?.(this.drawings);
+        }
+        this.onToolAutoReset?.();
         this.invalidate(false, true, true);
         return;
       }
@@ -573,9 +724,37 @@ export class ChartEngine {
         price1: pt.price,
         barIdx2: pt.barIdx,
         price2: pt.price,
+        color: this.drawColor,
+        lineWidth: this.drawLineWidth,
       };
       this.invalidate(false, true, true);
       return;
+    }
+
+    // 2b. Hit-test existing drawings for selection & anchor/body dragging in cursor mode
+    if (pos.x <= this.layout.mainWidth) {
+      const drHit = hitTestDrawing(pos.x, pos.y, this.drawings, this.viewport, this.layout);
+      if (drHit) {
+        const found = this.drawings.find((d) => d.id === drHit.id);
+        this.selectedDrawingId = drHit.id;
+        this.onSelectedDrawingChange?.(drHit.id);
+        if (found && !found.locked) {
+          this.draggingDrawing = {
+            id: found.id,
+            part: drHit.part,
+            startBarIdx: xToBarIndex(pos.x, this.viewport),
+            startPrice: yToPrice(pos.y, this.viewport, this.layout),
+            orig: { ...found },
+          };
+        }
+        this.invalidate(false, true, true);
+        return;
+      }
+      if (this.selectedDrawingId !== null) {
+        this.selectedDrawingId = null;
+        this.onSelectedDrawingChange?.(null);
+        this.invalidate(false, true, false);
+      }
     }
 
     // 3. Pan viewport
@@ -586,6 +765,29 @@ export class ChartEngine {
   private handlePointerMove = (e: PointerEvent): void => {
     const pos = this.localCoords(e);
     this.mousePos = pos;
+
+    // 0a. Replay Cut-Point Hover Preview
+    if (this.replayCutMode && pos.x <= this.layout.mainWidth && this.col.length > 0) {
+      const hoverIdx = xToBarIndex(pos.x, this.viewport);
+      if (hoverIdx !== this.replayCutPreviewIdx) {
+        this.replayCutPreviewIdx = hoverIdx;
+        this.invalidate(false, true, true);
+      } else {
+        this.invalidate(false, false, true);
+      }
+      if (this.canvases?.[2]) this.canvases[2].style.cursor = 'col-resize';
+      return;
+    }
+
+    // 0b. Right Price-Axis vertical zoom drag
+    if (this.yAxisScaling) {
+      const dy = pos.y - this.yAxisScaling.startY;
+      const factor = Math.exp(-dy * 0.006);
+      this.priceScaleZoom = Math.max(0.25, Math.min(6, this.yAxisScaling.startZoom * factor));
+      this.recomputeViewport();
+      this.invalidate(true, true, true);
+      return;
+    }
 
     // 1. Dragging 2N Stop-Loss Corridor Handle -> 0ms recalculate lots & R-multiple on Layer 1 ONLY!
     if (this.draggingHandle && this.corridor) {
@@ -614,12 +816,48 @@ export class ChartEngine {
       return;
     }
 
+    // 1b. Dragging selected drawing anchor or body
+    if (this.draggingDrawing) {
+      const pt = this.magnetSnap
+        ? snapPriceToBarOhlc(pos.x, pos.y, this.col, this.viewport, this.layout, 9)
+        : { barIdx: xToBarIndex(pos.x, this.viewport), price: yToPrice(pos.y, this.viewport, this.layout), snapped: false };
+      const { id, part, orig, startBarIdx, startPrice } = this.draggingDrawing;
+      this.drawings = this.drawings.map((d) => {
+        if (d.id !== id) return d;
+        if (part === 'p1') return { ...d, barIdx1: pt.barIdx, price1: pt.price };
+        if (part === 'p2') return { ...d, barIdx2: pt.barIdx, price2: pt.price };
+        if (part === 'p3') return { ...d, price3: pt.price };
+        const dBar = pt.barIdx - startBarIdx;
+        if (d.kind === 'hline') {
+          return { ...d, price1: pt.price, price2: pt.price };
+        }
+        const priceRatio = startPrice > 0 && this.logScale ? pt.price / startPrice : null;
+        const dPrice = pt.price - startPrice;
+        const moveP = (p: number) => Math.max(0.0001, priceRatio !== null ? p * priceRatio : p + dPrice);
+        return {
+          ...d,
+          barIdx1: Math.max(0, orig.barIdx1 + dBar),
+          barIdx2: Math.max(0, orig.barIdx2 + dBar),
+          price1: moveP(orig.price1),
+          price2: moveP(orig.price2),
+          price3: orig.price3 !== undefined ? moveP(orig.price3) : undefined,
+        };
+      });
+      this.invalidate(false, true, true);
+      return;
+    }
+
     // 2. Active drawing draft
     if (this.draftDrawing) {
       const pt = this.magnetSnap
         ? snapPriceToBarOhlc(pos.x, pos.y, this.col, this.viewport, this.layout)
         : { barIdx: xToBarIndex(pos.x, this.viewport), price: yToPrice(pos.y, this.viewport, this.layout), snapped: false };
-      this.draftDrawing = { ...this.draftDrawing, barIdx2: pt.barIdx, price2: pt.price };
+      this.draftDrawing = {
+        ...this.draftDrawing,
+        barIdx2: pt.barIdx,
+        price2: pt.price,
+        price3: this.draftDrawing.kind === 'channel' ? this.draftDrawing.price1 * 0.96 : undefined,
+      };
       this.invalidate(false, true, true);
       return;
     }
@@ -639,12 +877,19 @@ export class ChartEngine {
 
     // 4. Pure hover: update cursor hint + redraw ONLY Layer 2 Crosshair!
     if (this.canvases?.[2]) {
-      const hoverHandle = hitTestCorridorHandle(pos.x, pos.y, this.corridor, this.viewport, this.layout);
-      this.canvases[2].style.cursor = hoverHandle
-        ? 'ns-resize'
-        : this.activeTool !== 'cursor' && this.activeTool !== 'corridor'
-          ? 'crosshair'
-          : 'crosshair';
+      if (pos.x > this.layout.mainWidth && pos.y <= this.layout.klineBottom) {
+        this.canvases[2].style.cursor = 'ns-resize';
+      } else {
+        const hoverHandle = hitTestCorridorHandle(pos.x, pos.y, this.corridor, this.viewport, this.layout);
+        const hoverDraw = !hoverHandle && this.activeTool === 'cursor'
+          ? hitTestDrawing(pos.x, pos.y, this.drawings, this.viewport, this.layout)
+          : null;
+        this.canvases[2].style.cursor = hoverHandle
+          ? 'ns-resize'
+          : hoverDraw
+            ? 'move'
+            : 'crosshair';
+      }
     }
     this.invalidate(false, false, true);
   };
@@ -658,34 +903,63 @@ export class ChartEngine {
       // ignore
     }
 
+    if (this.yAxisScaling) {
+      this.yAxisScaling = null;
+    }
     if (this.draggingHandle) {
       this.draggingHandle = null;
       this.invalidate(false, true, false);
     }
-    if (this.draftDrawing) {
-      this.drawings = [...this.drawings, this.draftDrawing];
-      this.draftDrawing = null;
+    if (this.draggingDrawing) {
+      this.draggingDrawing = null;
       this.onDrawingsChange?.(this.drawings);
+      this.invalidate(false, true, false);
+    }
+    if (this.draftDrawing) {
+      const created = this.draftDrawing;
+      this.drawings = [...this.drawings, created];
+      this.selectedDrawingId = created.id;
+      this.draftDrawing = null;
+      this.onSelectedDrawingChange?.(created.id);
+      this.onDrawingsChange?.(this.drawings);
+      this.onToolAutoReset?.();
       this.invalidate(false, true, false);
     }
     this.panning = null;
   };
 
   private handlePointerLeave = (): void => {
-    if (!this.draggingHandle && !this.panning && !this.draftDrawing) {
+    if (!this.draggingHandle && !this.panning && !this.draftDrawing && !this.draggingDrawing && !this.yAxisScaling) {
       this.mousePos = null;
-      this.invalidate(false, false, true);
+      if (this.replayCutPreviewIdx !== null) {
+        this.replayCutPreviewIdx = null;
+        this.invalidate(false, true, true);
+      } else {
+        this.invalidate(false, false, true);
+      }
     }
   };
 
   private handleWheel = (e: WheelEvent): void => {
     e.preventDefault();
     if (this.col.length === 0) return;
+    // Cursor-anchored zoom (TradingView style): keep the bar under cursor stable while zooming
+    const pos = this.localCoords(e);
+    const totalVisible = Math.max(1, this.visibleEndIdx || this.col.length);
+    const anchorIdx = xToBarIndex(Math.min(this.layout.mainWidth, Math.max(0, pos.x)), this.viewport);
+    const relSlot = this.viewport.slotCount > 0 ? Math.max(0, Math.min(1, pos.x / Math.max(1, this.layout.mainWidth))) : 0.85;
+
     const factor = e.deltaY > 0 ? 1.14 : 0.88;
-    const maxVisible = Math.max(20, this.visibleEndIdx || this.col.length);
-    const nextBars = Math.max(16, Math.min(maxVisible, Math.round(this.visibleBars * factor)));
+    const maxVisible = Math.max(20, totalVisible);
+    const nextBars = Math.max(14, Math.min(maxVisible, Math.round(this.visibleBars * factor)));
     if (nextBars !== this.visibleBars) {
       this.visibleBars = nextBars;
+      // Preserve anchor bar horizontal position if user is scrolled back or hovering left of latest edge
+      if (this.scrollOffset > 0 || relSlot < 0.78) {
+        const targetEndIdx = Math.round(anchorIdx + nextBars * (1 - relSlot));
+        const maxScroll = Math.max(0, totalVisible - 10);
+        this.scrollOffset = Math.max(0, Math.min(maxScroll, totalVisible - 1 - targetEndIdx));
+      }
       this.recomputeViewport();
       this.invalidate(true, true, true);
     }

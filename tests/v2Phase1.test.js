@@ -57,7 +57,10 @@ test('Phase 1 契约 1：DESIGN.md 与 LAYOUT.md 完整锁定 Stripe Light × �
 test('Phase 1 契约 2：tokens.css & cockpit.css 语义变量完整且 TSX 静态类名零悬空', () => {
   const tokensCss = readUtf8('web', 'styles', 'tokens.css');
   const cockpitCss = readUtf8('web', 'styles', 'cockpit.css');
-  const allCss = `${tokensCss}\n${cockpitCss}`;
+  const replayCss = fs.existsSync(path.join(root, 'web', 'styles', 'replayPro.css'))
+    ? readUtf8('web', 'styles', 'replayPro.css')
+    : '';
+  const allCss = `${tokensCss}\n${cockpitCss}\n${replayCss}`;
 
   for (const token of ['--bg-canvas', '--bg-surface', '--bg-panel', '--border-hair', '--accent', '--up', '--down', '--warn']) {
     assert.ok(tokensCss.includes(token), `tokens.css 缺少核心变量 ${token}`);

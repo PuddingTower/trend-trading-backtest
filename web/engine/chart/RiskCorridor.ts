@@ -23,8 +23,31 @@ import {
   type ViewportSlice,
 } from './Scales.ts';
 
-export type DrawingToolKind = 'cursor' | 'corridor' | 'hline' | 'segment' | 'ray' | 'ruler' | 'rrbox';
+export type DrawingToolKind =
+  | 'cursor'
+  | 'corridor'
+  | 'hline'
+  | 'segment'
+  | 'ray'
+  | 'channel'
+  | 'fib'
+  | 'rect'
+  | 'ruler'
+  | 'rrbox'
+  | 'text';
 export type CorridorHandleKind = 'entry' | 'stop' | 'target';
+
+export interface ActivePositionOverlay {
+  direction: 'long' | 'short';
+  entryPrice: number;
+  entryIdx: number;
+  lots: number;
+  unitText: string;
+  floatingPnL: number;
+  stopPrice?: number | null;
+  targetPrice?: number | null;
+  liqPrice?: number | null;
+}
 
 export interface RiskCorridorState {
   enabled: boolean;
@@ -76,7 +99,12 @@ export interface ChartDrawingItem {
   price1: number;
   barIdx2: number;
   price2: number;
+  /** Optional 3rd anchor for parallel channel offset or R/R stop price. */
+  price3?: number;
+  text?: string;
   color?: string;
+  lineWidth?: number;
+  locked?: boolean;
 }
 
 export interface CausalTradeLink {
@@ -283,7 +311,83 @@ export function hitTestCorridorHandle(
 }
 
 /**
- * 渲染 Layer 1 交互层：因果开平仓对照连线 + 用户画线 + 交互式 2N 止损走廊手柄与实时手数胶囊。
+ * 命中测试：判断鼠标是否落在某个已绘制图形上（用于点击选中、拖拽移动与 Delete 精准删线）。
+ */
+export function hitTestDrawing(
+  mouseX: number,
+  mouseY: number,
+  drawings: readonly ChartDrawingItem[],
+  vp: ViewportSlice,
+  layout: ChartLayoutMetrics,
+  tolerancePx = 8,
+): { id: string; part: 'body' | 'p1' | 'p2' | 'p3' } | null {
+  if (!drawings.length || mouseX < 0 || mouseX > layout.mainWidth) return null;
+
+  const distPoint = (x: number, y: number) => Math.hypot(mouseX - x, mouseY - y);
+  const distToSeg = (x1: number, y1: number, x2: number, y2: number): number => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1e-6) return distPoint(x1, y1);
+    const t = Math.max(0, Math.min(1, ((mouseX - x1) * dx + (mouseY - y1) * dy) / lenSq));
+    return Math.hypot(mouseX - (x1 + t * dx), mouseY - (y1 + t * dy));
+  };
+
+  for (let i = drawings.length - 1; i >= 0; i--) {
+    const d = drawings[i];
+    const x1 = barIndexToX(d.barIdx1, vp);
+    const y1 = priceToY(d.price1, vp, layout);
+    const x2 = barIndexToX(d.barIdx2, vp);
+    const y2 = priceToY(d.price2, vp, layout);
+
+    if (d.kind === 'hline') {
+      if (Math.abs(mouseY - y1) <= tolerancePx) return { id: d.id, part: 'body' };
+      continue;
+    }
+    if (d.kind === 'text') {
+      if (mouseX >= x1 - 6 && mouseX <= x1 + 140 && mouseY >= y1 - 24 && mouseY <= y1 + 8) {
+        return { id: d.id, part: 'p1' };
+      }
+      continue;
+    }
+
+    if (distPoint(x1, y1) <= tolerancePx + 2) return { id: d.id, part: 'p1' };
+    if (distPoint(x2, y2) <= tolerancePx + 2) return { id: d.id, part: 'p2' };
+
+    if (d.kind === 'segment') {
+      if (distToSeg(x1, y1, x2, y2) <= tolerancePx) return { id: d.id, part: 'body' };
+    } else if (d.kind === 'ray') {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const edgeX = dx >= 0 ? layout.mainWidth : 0;
+      const edgeY = Math.abs(dx) > 1e-3 ? y1 + ((edgeX - x1) / dx) * dy : y2;
+      if (distToSeg(x1, y1, edgeX, edgeY) <= tolerancePx) return { id: d.id, part: 'body' };
+    } else if (d.kind === 'channel') {
+      if (distToSeg(x1, y1, x2, y2) <= tolerancePx) return { id: d.id, part: 'body' };
+      const dyOff = d.price3 !== undefined ? priceToY(d.price3, vp, layout) - y1 : 40;
+      if (distToSeg(x1, y1 + dyOff, x2, y2 + dyOff) <= tolerancePx) return { id: d.id, part: 'p3' };
+    } else if (d.kind === 'rect' || d.kind === 'fib' || d.kind === 'ruler' || d.kind === 'rrbox') {
+      const left = Math.min(x1, x2);
+      const right = Math.max(x1, x2);
+      const top = Math.min(y1, y2);
+      const bot = Math.max(y1, y2);
+      const onEdge =
+        (mouseX >= left - tolerancePx &&
+          mouseX <= right + tolerancePx &&
+          (Math.abs(mouseY - top) <= tolerancePx || Math.abs(mouseY - bot) <= tolerancePx)) ||
+        (mouseY >= top - tolerancePx &&
+          mouseY <= bot + tolerancePx &&
+          (Math.abs(mouseX - left) <= tolerancePx || Math.abs(mouseX - right) <= tolerancePx));
+      if (onEdge || (mouseX >= left && mouseX <= right && mouseY >= top && mouseY <= bot)) {
+        return { id: d.id, part: 'body' };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * 渲染 Layer 1 交互层：因果开平仓对照连线 + 实时持仓/止损止盈线 + 用户画线（选中高亮+锚点）+ 交互式 2N 止损走廊。
  */
 export function renderInteractiveLayer1(
   ctx: Canvas2DLike,
@@ -296,11 +400,38 @@ export function renderInteractiveLayer1(
     corridorSizing?: RiskCorridorSizingResult | null;
     activeHandle?: CorridorHandleKind | null;
     causalTrades?: readonly CausalTradeLink[];
+    activePosition?: ActivePositionOverlay | null;
     drawings?: readonly ChartDrawingItem[];
     draftDrawing?: ChartDrawingItem | null;
+    selectedDrawingId?: string | null;
+    replayCutPreviewIdx?: number | null;
   },
 ): void {
   ctx.clearRect(0, 0, layout.width, layout.height);
+
+  // 0. TradingView Bar Replay Cut-Point Scissors Curtain Preview
+  if (typeof opts.replayCutPreviewIdx === 'number' && opts.replayCutPreviewIdx >= vp.startIdx && opts.replayCutPreviewIdx <= vp.endIdx) {
+    const cutX = barIndexToX(opts.replayCutPreviewIdx, vp);
+    ctx.save();
+    ctx.fillStyle = 'rgba(41, 98, 255, 0.14)';
+    ctx.fillRect(cutX, 0, Math.max(0, layout.mainWidth - cutX), layout.volumeBottom);
+    ctx.strokeStyle = '#2962FF';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(cutX, 0);
+    ctx.lineTo(cutX, layout.volumeBottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#2962FF';
+    ctx.fillRect(Math.max(4, cutX - 66), 6, 132, 22);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✂ 点击从此处开始回放', Math.max(70, cutX), 17);
+    ctx.restore();
+  }
 
   // 1. Manual vs Strategy Causal Trade Connectors
   if (opts.causalTrades && opts.causalTrades.length > 0) {
@@ -320,7 +451,7 @@ export function renderInteractiveLayer1(
 
       ctx.save();
       ctx.strokeStyle = color;
-      ctx.lineWidth = isManual ? 1.8 : 1.4;
+      ctx.lineWidth = isManual ? 2.0 : 1.4;
       ctx.setLineDash(isManual ? [] : [5, 4]);
       ctx.beginPath();
       ctx.moveTo(x1, y1);
@@ -328,58 +459,143 @@ export function renderInteractiveLayer1(
       ctx.stroke();
       ctx.setLineDash([]);
 
+      // TradingView-style entry/exit markers (triangles for manual trades)
       ctx.fillStyle = color;
+      if (isManual) {
+        const upTri = tr.direction === 'long';
+        ctx.beginPath();
+        ctx.moveTo(x1, upTri ? y1 + 4 : y1 - 4);
+        ctx.lineTo(x1 - 5, upTri ? y1 + 12 : y1 - 12);
+        ctx.lineTo(x1 + 5, upTri ? y1 + 12 : y1 - 12);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(x1, y1, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.beginPath();
-      ctx.arc(x1, y1, isManual ? 3.5 : 2.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x2, y2, isManual ? 3.5 : 2.8, 0, Math.PI * 2);
+      ctx.arc(x2, y2, isManual ? 3.8 : 2.8, 0, Math.PI * 2);
       ctx.fill();
 
-      if (vp.barPitch >= 3) {
-        ctx.font = '10.5px sans-serif';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'bottom';
-        const badge = isManual ? '手动' : '规则';
+      if (vp.barPitch >= 2.5) {
+        const badge = isManual ? (tr.direction === 'long' ? '多' : '空') : '规则';
         const sign = tr.netPnL >= 0 ? '+' : '';
-        ctx.fillText(`${badge} ${sign}${Math.round(tr.netPnL)}`, x2 + 4, y2 - 3);
+        const text = `${badge} ${sign}${Math.round(tr.netPnL)}`;
+        ctx.font = 'bold 10.5px monospace';
+        const pillW = Math.max(52, text.length * 6.8 + 10);
+        const px = Math.min(layout.mainWidth - pillW - 4, x2 + 5);
+        const py = Math.max(12, Math.min(layout.klineBottom - 10, y2 - 14));
+        ctx.fillStyle = isManual ? color : 'rgba(99, 91, 255, 0.85)';
+        ctx.fillRect(px, py, pillW, 16);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, px + 5, py + 8);
       }
       ctx.restore();
     }
   }
 
-  // 2. User Drawings (Horizontal, Segment, Ray, Ruler, R/R Box)
+  // 1b. Live Active Position & Bracket Lines (TradingView on-chart order pills)
+  if (opts.activePosition) {
+    const p = opts.activePosition;
+    const drawPosLine = (price: number, color: string, dashed: boolean, label: string) => {
+      if (!(price > 0)) return;
+      const y = priceToY(price, vp, layout);
+      if (y < layout.klineTop || y > layout.klineBottom) return;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash(dashed ? [5, 4] : []);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(layout.mainWidth, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const pillW = Math.min(layout.mainWidth - 16, Math.max(130, label.length * 7 + 16));
+      ctx.fillStyle = color;
+      ctx.fillRect(10, y - 10, pillW, 20);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 16, y);
+      ctx.restore();
+    };
+
+    const pnlSign = p.floatingPnL >= 0 ? '+' : '';
+    const posColor = p.direction === 'long' ? palette.up : palette.down;
+    drawPosLine(
+      p.entryPrice,
+      posColor,
+      false,
+      `${p.direction === 'long' ? '持多' : '持空'} ${p.unitText} @ ${formatPrice(p.entryPrice, opts.symbol)} · 浮盈 ${pnlSign}¥${formatCompactNumber(p.floatingPnL, 0)}`,
+    );
+    if (p.stopPrice && p.stopPrice > 0) {
+      drawPosLine(p.stopPrice, palette.warn, true, `挂单止损 SL ${formatPrice(p.stopPrice, opts.symbol)}`);
+    }
+    if (p.targetPrice && p.targetPrice > 0) {
+      drawPosLine(p.targetPrice, palette.accent, true, `挂单止盈 TP ${formatPrice(p.targetPrice, opts.symbol)}`);
+    }
+    if (p.liqPrice && p.liqPrice > 0) {
+      drawPosLine(p.liqPrice, '#EF4444', true, `强平维持线 ${formatPrice(p.liqPrice, opts.symbol)}`);
+    }
+  }
+
+  // 2. User Drawings (Horizontal, Segment, Ray, Channel, Fib, Rect, Ruler, R/R Box, Text)
   const allDrawings = opts.draftDrawing
     ? [...(opts.drawings || []), opts.draftDrawing]
     : opts.drawings || [];
 
   for (const d of allDrawings) {
+    const isSel = d.id === opts.selectedDrawingId;
     const x1 = barIndexToX(d.barIdx1, vp);
     const y1 = priceToY(d.price1, vp, layout);
     const x2 = barIndexToX(d.barIdx2, vp);
     const y2 = priceToY(d.price2, vp, layout);
 
     ctx.save();
-    ctx.strokeStyle = d.color || palette.accent;
-    ctx.lineWidth = 1.5;
+    const baseColor = d.color || '#2962FF';
+    ctx.strokeStyle = baseColor;
+    ctx.lineWidth = (d.lineWidth || 1.6) + (isSel ? 0.9 : 0);
+
+    const drawAnchor = (ax: number, ay: number) => {
+      if (!isSel) return;
+      ctx.save();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = baseColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ax, ay, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
 
     if (d.kind === 'hline') {
-      ctx.setLineDash([4, 3]);
+      ctx.setLineDash(isSel ? [] : [5, 3]);
       ctx.beginPath();
       ctx.moveTo(0, y1);
       ctx.lineTo(layout.mainWidth, y1);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = d.color || palette.accent;
+      const lbl = formatPrice(d.price1, opts.symbol);
+      ctx.fillStyle = baseColor;
+      ctx.fillRect(layout.mainWidth + 1, y1 - 9, layout.priceAxisWidth - 2, 18);
+      ctx.fillStyle = '#FFFFFF';
       ctx.font = '11px monospace';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(formatPrice(d.price1, opts.symbol), layout.mainWidth - 8, y1 - 3);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, layout.mainWidth + 5, y1);
+      if (isSel) drawAnchor(layout.mainWidth * 0.5, y1);
     } else if (d.kind === 'segment') {
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.stroke();
+      drawAnchor(x1, y1);
+      drawAnchor(x2, y2);
     } else if (d.kind === 'ray') {
       const dx = x2 - x1;
       const dy = y2 - y1;
@@ -389,28 +605,122 @@ export function renderInteractiveLayer1(
       ctx.moveTo(x1, y1);
       ctx.lineTo(edgeX, edgeY);
       ctx.stroke();
+      drawAnchor(x1, y1);
+      drawAnchor(x2, y2);
+    } else if (d.kind === 'channel') {
+      const dyOff = d.price3 !== undefined ? priceToY(d.price3, vp, layout) - y1 : 42;
+      ctx.fillStyle = 'rgba(41, 98, 255, 0.08)';
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x2, y2 + dyOff);
+      ctx.lineTo(x1, y1 + dyOff);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.moveTo(x1, y1 + dyOff);
+      ctx.lineTo(x2, y2 + dyOff);
+      ctx.stroke();
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1 + dyOff * 0.5);
+      ctx.lineTo(x2, y2 + dyOff * 0.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawAnchor(x1, y1);
+      drawAnchor(x2, y2);
+      drawAnchor(x1, y1 + dyOff);
+    } else if (d.kind === 'fib') {
+      const left = Math.min(x1, x2);
+      const right = Math.max(x1, x2, left + 80);
+      const fibLevels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+      const fibColors = ['#787B86', '#F23645', '#FF9800', '#089981', '#2962FF', '#9C27B0', '#787B86'];
+      ctx.font = '10.5px monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      for (let fIdx = 0; fIdx < fibLevels.length; fIdx++) {
+        const r = fibLevels[fIdx];
+        const px = d.price2 + (d.price1 - d.price2) * r;
+        const fy = priceToY(px, vp, layout);
+        ctx.strokeStyle = fibColors[fIdx];
+        ctx.lineWidth = r === 0.5 || r === 0.618 ? 1.6 : 1;
+        ctx.setLineDash(r === 0 || r === 1 ? [] : [4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(left, fy);
+        ctx.lineTo(right, fy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = fibColors[fIdx];
+        ctx.fillText(`${(r * 100).toFixed(1)}% (${formatPrice(px, opts.symbol)})`, left + 4, fy - 2);
+      }
+      drawAnchor(x1, y1);
+      drawAnchor(x2, y2);
+    } else if (d.kind === 'rect') {
+      const left = Math.min(x1, x2);
+      const top = Math.min(y1, y2);
+      const w = Math.max(4, Math.abs(x2 - x1));
+      const h = Math.max(4, Math.abs(y2 - y1));
+      ctx.fillStyle = 'rgba(41, 98, 255, 0.10)';
+      ctx.fillRect(left, top, w, h);
+      ctx.beginPath();
+      ctx.moveTo(left, top);
+      ctx.lineTo(left + w, top);
+      ctx.lineTo(left + w, top + h);
+      ctx.lineTo(left, top + h);
+      ctx.closePath();
+      ctx.stroke();
+      drawAnchor(x1, y1);
+      drawAnchor(x2, y2);
+    } else if (d.kind === 'text') {
+      const txt = d.text || '标注';
+      ctx.font = 'bold 12px sans-serif';
+      const boxW = Math.max(48, txt.length * 11 + 14);
+      ctx.fillStyle = 'rgba(30, 34, 45, 0.88)';
+      ctx.fillRect(x1 - 4, y1 - 20, boxW, 22);
+      ctx.strokeStyle = baseColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x1 - 4, y1 - 20);
+      ctx.lineTo(x1 - 4 + boxW, y1 - 20);
+      ctx.lineTo(x1 - 4 + boxW, y1 + 2);
+      ctx.lineTo(x1 - 4, y1 + 2);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, x1 + 3, y1 - 9);
+      drawAnchor(x1, y1);
     } else if (d.kind === 'ruler' || d.kind === 'rrbox') {
       const left = Math.min(x1, x2);
       const top = Math.min(y1, y2);
       const w = Math.max(4, Math.abs(x2 - x1));
       const h = Math.max(4, Math.abs(y2 - y1));
-      ctx.fillStyle = 'rgba(99, 91, 255, 0.08)';
+      const isUp = d.price2 >= d.price1;
+      ctx.fillStyle = isUp ? 'rgba(8, 153, 129, 0.14)' : 'rgba(242, 54, 69, 0.14)';
       ctx.fillRect(left, top, w, h);
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.stroke();
-      const pct = d.price1 > 0 ? ((d.price2 - d.price1) / d.price1) * 100 : 0;
+      const diff = d.price2 - d.price1;
+      const pct = d.price1 > 0 ? (diff / d.price1) * 100 : 0;
       const barsSpan = Math.abs(d.barIdx2 - d.barIdx1);
-      ctx.fillStyle = palette.textPrimary;
-      ctx.font = '11px monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(
-        `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% · ${barsSpan}根`,
-        left + 6,
-        Math.max(16, top - 4),
-      );
+      const badgeText = `${diff >= 0 ? '+' : ''}${formatPrice(Math.abs(diff), opts.symbol)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%) · ${barsSpan}根`;
+      const bw = Math.max(150, badgeText.length * 6.8 + 14);
+      const bx = Math.max(4, Math.min(layout.mainWidth - bw - 4, left + w * 0.5 - bw * 0.5));
+      const by = Math.max(4, top - 24);
+      ctx.fillStyle = isUp ? '#089981' : '#F23645';
+      ctx.fillRect(bx, by, bw, 20);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeText, bx + bw * 0.5, by + 10);
+      drawAnchor(x1, y1);
+      drawAnchor(x2, y2);
     }
     ctx.restore();
   }

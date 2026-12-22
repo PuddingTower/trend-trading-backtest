@@ -250,6 +250,17 @@ export function AppRail({ route }: AppRailProps): VNode {
 
         <div class="rail-nav">
           <WorkspaceButtons activeWorkspace={route.workspace} onSelect={handleWorkspaceClick} />
+          <a
+            href="./replay.html"
+            class="rail-btn"
+            title="打开独立专业回放终端 (Candle Replay Pro · TradingView级手动回测)"
+            style={{ color: 'var(--accent)', fontWeight: 600 }}
+          >
+            <svg {...SVG_ATTRS}>
+              <polygon points="6 4 20 12 6 20 6 4" />
+            </svg>
+            <span>回放Pro</span>
+          </a>
         </div>
 
         <div class="rail-footer">

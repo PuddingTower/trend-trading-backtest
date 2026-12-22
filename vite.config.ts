@@ -161,6 +161,12 @@ export default defineConfig({
     outDir: path.resolve(repoRoot, 'dist'),
     emptyOutDir: true,
     target: 'es2022',
+    rollupOptions: {
+      input: {
+        index: path.resolve(repoRoot, 'web', 'index.html'),
+        replay: path.resolve(repoRoot, 'web', 'replay.html'),
+      },
+    },
   },
   worker: {
     format: 'es',

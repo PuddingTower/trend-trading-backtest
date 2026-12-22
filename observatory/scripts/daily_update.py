@@ -1346,6 +1346,18 @@ def _write_v2_redirect_shells():
     assert len(root_launcher.encode("utf-8")) < 1024
     OUT_INDEX_HTML.write_text(root_launcher, encoding="utf-8", newline="\n")
 
+    replay_launcher = (
+        '<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">'
+        '<meta name="apple-mobile-web-app-capable" content="yes">'
+        '<title>烛台回放终端 · Candle Replay Pro</title>'
+        '<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">'
+        '<script>location.replace("./dist/replay.html"+(location.search||"")+(location.hash||""));</script>'
+        '</head><body><a href="./dist/replay.html">进入烛台回放终端 (Candle Replay Pro)</a></body></html>'
+    )
+    assert len(replay_launcher.encode("utf-8")) < 1024
+    (REPO_ROOT / "replay.html").write_text(replay_launcher, encoding="utf-8", newline="\n")
+
 
 def _load_skill_autobrain():
     if str(SCRIPT_DIR) not in sys.path:

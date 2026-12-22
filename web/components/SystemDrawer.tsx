@@ -227,8 +227,15 @@ export function SystemDrawer(): VNode | null {
         </section>
 
         <section class="sys-section">
-          <div class="sys-section-title">外部仓库与兼容路由收纳</div>
+          <div class="sys-section-title">外部仓库与独立终端入口</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
+            <a
+              class="ext-link-btn"
+              href="./replay.html"
+              style={{ borderColor: 'var(--accent)', color: 'var(--accent)', fontWeight: 600 }}
+            >
+              ▶ 独立专业回测终端 (Candle Replay Pro) ↗
+            </a>
             <a
               class="ext-link-btn"
               href="https://github.com/PuddingTower/trend-trading-backtest"

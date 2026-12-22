@@ -39,6 +39,7 @@ LEGACY_REDIRECT_SHELLS = [
 
 REQUIRED_NON_EMPTY = [
     ("index.html", 300),
+    ("replay.html", 300),
     ("genggui.html", 200),
     ("observatory/index.html", 200),
     ("uzi.html", 200),
@@ -271,6 +272,7 @@ def verify_live_site(base_url: str, retries: int = 3, delay_sec: float = 8.0) ->
     probes = [
         ("", 300),
         ("index.html", 300),
+        ("replay.html", 300),
         ("genggui.html", 200),
         ("observatory/", 200),
         ("uzi.html", 200),

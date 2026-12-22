@@ -743,7 +743,34 @@ export function renderBaseLayer0(
     ctx.restore();
   }
 
-  // 8. Axes Border & Labels
+  // 8. Latest-Bar Price Tag on Right Axis (TradingView-style live close pill, 0 Math.log via cached logClose!)
+  if (col.length > 0 && endIdx >= 0 && endIdx < col.length) {
+    const lastC = close[endIdx];
+    const lastO = open[endIdx];
+    const lastY = fastBarY(lastC, logClose[endIdx], useFastLog, vp, layout);
+    if (lastY >= layout.klineTop && lastY <= layout.klineBottom) {
+      ctx.save();
+      const pillColor = lastC >= lastO ? palette.up : palette.down;
+      ctx.strokeStyle = pillColor;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, lastY);
+      ctx.lineTo(layout.mainWidth, lastY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = pillColor;
+      ctx.fillRect(layout.mainWidth + 1, lastY - 9, layout.priceAxisWidth - 2, 18);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(formatPrice(lastC, opts.symbol), layout.mainWidth + 5, lastY);
+      ctx.restore();
+    }
+  }
+
+  // 9. Axes Border & Labels
   ctx.strokeStyle = palette.axisBorder;
   ctx.lineWidth = 1;
   ctx.beginPath();
