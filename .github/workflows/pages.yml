@@ -26,8 +26,8 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Python dependencies for visual cards
-        run: python -m pip install --disable-pip-version-check numpy matplotlib
+      - name: Install Python dependencies for visual cards & Bilibili keyframes
+        run: python -m pip install --disable-pip-version-check numpy matplotlib requests pillow
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

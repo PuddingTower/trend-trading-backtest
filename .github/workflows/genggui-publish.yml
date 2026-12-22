@@ -2,7 +2,7 @@ name: Genggui Observatory Auto Publish
 
 on:
   repository_dispatch:
-    types: [genggui-daily-review]
+    types: [genggui-daily-review, genggui-cloud-sync]
   schedule:
     # 工作日每 1 小时自动更新行情与 90 行业/个股/虚拟盘分析（UTC 周一至周五每小时第 08 分 = CST 周一 08:08 至周六 07:08；decode 步骤会跳过周六 04:00 后非交易时段）
     - cron: '8 * * * 1-5'
@@ -74,9 +74,12 @@ jobs:
         id: decode
         env:
           EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
           SCHEDULE_CRON: ${{ github.event.schedule }}
           INPUT_ARENA_MODE: ${{ github.event.inputs.arena_mode }}
           INPUT_SYNC_MARKET: ${{ github.event.inputs.sync_market_only }}
+          PAYLOAD_SLOT: ${{ github.event.client_payload.slot }}
+          PAYLOAD_ARENA_MODE: ${{ github.event.client_payload.arenaMode }}
           PAYLOAD_B64: ${{ github.event.client_payload.review_gz_b64 }}
           PAYLOAD_RAW: ${{ github.event.client_payload.review_json }}
           PAYLOAD_DATE: ${{ github.event.client_payload.date }}
@@ -117,6 +120,31 @@ jobs:
                   f.write(f'trade_date={tag}\n')
                   f.write(f'arena_mode={amode}\n')
                   f.write(f'sync_market={sync_mkt}\n')
+              raise SystemExit(0)
+
+          if event == 'repository_dispatch' and os.environ.get('EVENT_ACTION') == 'genggui-cloud-sync':
+              wd = now_bj_dt.weekday()
+              is_fri_night_tail = (wd == 5 and now_bj_dt.hour < 4 and tc.has_futures_night_session((now_bj_dt - dt.timedelta(days=1)).date()))
+              if (not tc.is_cn_trading_day(now_bj_dt.date())) and (not is_fri_night_tail):
+                  print(f'[decode] Cloud heartbeat on non-trading day/holiday (BJ {now_bj_dt.isoformat()}); skipping.')
+                  with gh_out.open('a', encoding='utf-8') as f:
+                      f.write('should_run=false\n')
+                      f.write('has_review=false\n')
+                      f.write(f'trade_date={now_bj}_holiday_skip\n')
+                      f.write('arena_mode=auto\n')
+                      f.write('sync_market=false\n')
+                  raise SystemExit(0)
+              slot = (os.environ.get('PAYLOAD_SLOT') or now_hm).strip()
+              amode = (os.environ.get('PAYLOAD_ARENA_MODE') or 'auto').strip()
+              if amode not in ('auto', 'cn', 'futures', 'futures_day_pre', 'futures_night_pre'):
+                  amode = 'auto'
+              print(f'[decode] Cloud heartbeat slot={slot!r} (BJ {now_bj_dt.strftime("%Y-%m-%d %H:%M")}) -> arena_mode={amode}')
+              with gh_out.open('a', encoding='utf-8') as f:
+                  f.write('should_run=true\n')
+                  f.write('has_review=false\n')
+                  f.write(f'trade_date={now_bj}_cloud_{slot}\n')
+                  f.write(f'arena_mode={amode}\n')
+                  f.write('sync_market=true\n')
               raise SystemExit(0)
 
           if event != 'repository_dispatch':
@@ -226,6 +254,7 @@ jobs:
               'observatory/data/uzi_shadow_log.csv',
               'observatory/data/weekly_audit.json',
               'observatory/data/strategy_incubator.json',
+              'observatory/data/gemini_task_brief.json',
               'observatory/data/health_status.json',
               'genggui.html',
               'observatory/index.html',
@@ -261,6 +290,7 @@ jobs:
             observatory/data/uzi_shadow_log.csv \
             observatory/data/weekly_audit.json \
             observatory/data/strategy_incubator.json \
+            observatory/data/gemini_task_brief.json \
             observatory/data/health_status.json \
             genggui.html \
             observatory/index.html \
@@ -326,9 +356,11 @@ jobs:
               ('manifest.webmanifest', 300),
               ('observatory/data/portal_snapshot.json', 1000),
               ('observatory/data/sectors_index.json', 1000),
+              ('observatory/data/gemini_task_brief.json', 500),
               ('observatory/data/uzi_shards.json', 300),
               ('observatory/visual_cards/visual_critic_rubric.md', 300),
               ('observatory/visual_cards/manifest.json', 60),
+              ('observatory/bili_latest/manifest.json', 60),
           ]
           encodings = ['gzip, deflate', 'identity']
           time.sleep(5)

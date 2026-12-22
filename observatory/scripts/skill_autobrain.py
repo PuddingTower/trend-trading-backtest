@@ -33,8 +33,11 @@ REVIEWS_JSON = DATA_DIR / "reviews_bundle.json"
 SECTORS_JSON = DATA_DIR / "sectors_bundle.json"
 ARENA_JSON = DATA_DIR / "arena_bundle.json"
 ARENA_STATE_JSON = DATA_DIR / "arena_state.json"
+ARENA_ETF_JSON = DATA_DIR / "arena_etf_bars.json"
 PORTAL_JSON = DATA_DIR / "portal_bundle.json"
 VIDEOS_DIGEST_JSON = DATA_DIR / "videos_digest.json"
+GEMINI_BRIEF_JSON = DATA_DIR / "gemini_task_brief.json"
+PAGES_BASE_URL = "https://puddingtower.github.io/trend-trading-backtest"
 
 sys.path.insert(0, str(SCRIPT_DIR))
 import sectors_scanner as ss
@@ -588,6 +591,399 @@ def refresh_arena_notes_if_stale(
     return updated
 
 
+def _compact_arena_player(p: Dict[str, Any], last_settled: str, next_target: str) -> Dict[str, Any]:
+    return {
+        "id": p.get("id"),
+        "name": p.get("name"),
+        "rank": p.get("rank"),
+        "equity": p.get("equity"),
+        "liveEquity": p.get("liveEquity"),
+        "totalReturnPct": p.get("totalReturnPct"),
+        "liveTotalReturnPct": p.get("liveTotalReturnPct"),
+        "cash": p.get("cash"),
+        "exposurePct": p.get("exposurePct"),
+        "lastSettledSession": last_settled,
+        "nextTargetSession": next_target,
+        "intradayStopHitCount": int(p.get("intradayStopHitCount") or 0),
+        "intradayTriggeredCount": int(p.get("intradayTriggeredCount") or 0),
+        "holdings": [
+            {
+                "code": h.get("code"),
+                "name": h.get("name"),
+                "direction": h.get("direction", "long"),
+                "shares": h.get("shares"),
+                "cost": h.get("cost"),
+                "price": h.get("price"),
+                "livePrice": h.get("livePrice"),
+                "stopPrice": h.get("stopPrice"),
+                "pnlPct": h.get("livePnlPct", h.get("pnlPct")),
+                "intradayStopHit": bool(h.get("intradayStopHit")),
+                "intradayStatus": h.get("intradayStatus", ""),
+            }
+            for h in (p.get("holdings") or [])[:10]
+        ],
+        "pendingOrders": [
+            {
+                "code": o.get("code"),
+                "name": o.get("name"),
+                "side": o.get("side"),
+                "direction": o.get("direction", "long"),
+                "orderType": o.get("orderType"),
+                "triggerPrice": o.get("triggerPrice"),
+                "stopPrice": o.get("stopPrice"),
+                "intradayTriggered": bool(o.get("intradayTriggered")),
+                "intradayStatus": o.get("intradayStatus", ""),
+            }
+            for o in (p.get("pendingOrders") or [])[:5]
+        ],
+    }
+
+
+def _calc_wilder_atr20_from_bars(bars: List[List[Any]]) -> float:
+    if len(bars) < 3:
+        return 0.0
+    trs = []
+    for i in range(1, len(bars)):
+        h, l, pc = float(bars[i][2]), float(bars[i][3]), float(bars[i - 1][4])
+        trs.append(max(h - l, abs(h - pc), abs(l - pc)))
+    if not trs:
+        return 0.0
+    atr = sum(trs[: min(20, len(trs))]) / float(min(20, len(trs)))
+    for tr in trs[20:]:
+        atr = atr + (tr - atr) / 20.0
+    return round(atr, 4)
+
+
+def _calc_ema_last(values: List[float], span: int) -> float:
+    if not values:
+        return 0.0
+    alpha = 2.0 / (span + 1.0)
+    v = float(values[0])
+    for x in values[1:]:
+        v = alpha * float(x) + (1.0 - alpha) * v
+    return round(v, 4)
+
+
+def build_gemini_task_brief(
+    market_obj: Optional[Dict[str, Any]] = None,
+    sectors_obj: Optional[Dict[str, Any]] = None,
+    arena_obj: Optional[Dict[str, Any]] = None,
+    reviews_obj: Optional[Dict[str, Any]] = None,
+    videos_obj: Optional[Dict[str, Any]] = None,
+    allow_network: bool = True,
+) -> Dict[str, Any]:
+    """
+    预构建 < 40KB 零克隆静态简报包 observatory/data/gemini_task_brief.json：
+    让云端 Gemini Task 仅用只读 curl 即可获取全部确定性几何数字、合规主板+双创ETF候选池、
+    13 大主力期货指标与保证金红线、赛场精确账本、B 站预抽取板书入口与周度审计硬账。
+    """
+    import arena_engine as ae
+    import weekly_audit as wa
+
+    market_obj = market_obj if market_obj is not None else (_read_json(MARKET_JSON, {}) or {})
+    sectors_obj = sectors_obj if sectors_obj is not None else (_read_json(SECTORS_JSON, {}) or {})
+    arena_obj = arena_obj if arena_obj is not None else (_read_json(ARENA_JSON, {}) or {})
+    reviews_obj = reviews_obj if reviews_obj is not None else (_read_json(REVIEWS_JSON, {}) or {})
+    videos_obj = videos_obj if videos_obj is not None else (_read_json(VIDEOS_DIGEST_JSON, {}) or {})
+    etf_doc = _read_json(ARENA_ETF_JSON, {}) or {}
+    etf_bars_map = etf_doc.get("etfBars") or {}
+
+    now = tc.now_bj()
+    today_iso = now.date().isoformat()
+    indices_map = market_obj.get("indices") or {}
+    bars_a = ((indices_map.get("883421") or {}).get("bars") or [])
+    trade_date = str(bars_a[-1][0]) if bars_a else str(sectors_obj.get("tradeDate") or today_iso)
+
+    # 1. Calendar
+    calendar_obj = {
+        "todayBj": today_iso,
+        "nowBj": tc.now_bj_iso(),
+        "isTradingDayToday": tc.is_cn_trading_day(today_iso),
+        "latestClosedCn": tc.latest_closed_cn_trading_day(now),
+        "nextCnTradingDay": tc.next_cn_trading_day(today_iso),
+        "expectedClosedFut": tc.latest_expected_closed_futures_session(now),
+        "hasTonightFuturesSession": tc.has_futures_night_session(today_iso),
+        "nextFutSession": ((arena_obj.get("markets") or {}).get("futures") or {}).get("nextTargetSession") or tc.next_futures_session(tc.latest_expected_closed_futures_session(now)),
+    }
+
+    # 2. 7 Core Indices deterministic geometry
+    indices7: List[Dict[str, Any]] = []
+    for code, fallback_name in INDEX_META:
+        info = indices_map.get(code) or {}
+        bars = [b for b in (info.get("bars") or []) if str(b[0]) <= trade_date]
+        if len(bars) < 25:
+            continue
+        g = _eval_index_geometry(bars)
+        indices7.append({
+            "code": code,
+            "name": info.get("shortName") or info.get("name") or fallback_name,
+            "date": g["date"],
+            "close": round(g["c"], 2),
+            "chgPct": round(g["chgPct"], 2),
+            "ma5": round(g["ma5"], 2),
+            "ma20": round(g["ma20"], 2),
+            "ma60": round(g["ma60"], 2),
+            "hi20": round(g["hi20"], 2),
+            "lo20": round(g["lo20"], 2),
+            "hi120": round(g["hi120"], 2),
+            "pLineProj": round(g["pProj"], 2) if g["pProj"] is not None else None,
+            "distPLinePct": round(g["distPLine"], 2) if g["distPLine"] is not None else None,
+            "exitedDiag": bool(g["exitedDiag"]),
+            "cellNo": g["cellNo"],
+            "boxWPct": round(g["boxWPct"], 1),
+            "midBox": round(g["midBox"], 2),
+            "posInBoxPct": round(g["posInBox"], 1),
+            "volRatio": round(g["volRatio"], 2),
+            "atrRatio": round(g["atrRatio"], 2),
+        })
+
+    # 3. Top 12 priority sectors (#6 / #5 / #9)
+    prio_secs = [s for s in (sectors_obj.get("sectors") or []) if s.get("cellNo") in (6, 5, 9)]
+    prio_secs.sort(key=lambda s: ({6: 0, 5: 1, 9: 2}.get(s.get("cellNo"), 9), -float(s.get("chgPct") or 0)))
+    priority_sectors = [
+        {
+            "code": s.get("code"),
+            "name": s.get("name"),
+            "cellNo": s.get("cellNo"),
+            "close": s.get("close"),
+            "chgPct": s.get("chgPct"),
+            "volRatio": s.get("volRatio"),
+            "distPct": (s.get("pLine") or {}).get("distPct"),
+            "hi20": s.get("hi20"),
+            "lo20": s.get("lo20"),
+            "spaceRR": s.get("spaceRR"),
+        }
+        for s in prio_secs[:12]
+    ]
+
+    # 4. Strictly compliant CN pool (Main-Board B1/PRE_B/B2 + 8 ChiNext/STAR ETFs)
+    compliant_cn_pool: List[Dict[str, Any]] = []
+    stock_bars_map = sectors_obj.get("stockBars") or {}
+    for stk in (sectors_obj.get("stockPool") or []):
+        sig = str(stk.get("signal") or "").upper()
+        if sig not in ("B1", "B2", "PRE_B"):
+            continue
+        code = str(stk.get("code") or "").strip()
+        nm = re.sub(r"\s+", "", str(stk.get("name") or ""))
+        ok, atype, _ = ae.validate_cn_symbol(code, nm)
+        if not ok or atype != "main_stock":
+            continue
+        bars_c = stock_bars_map.get(code) or []
+        hi15 = round(max(float(b[2]) for b in bars_c[-15:]), 2) if len(bars_c) >= 15 else stk.get("triggerPrice")
+        lo10 = round(min(float(b[3]) for b in bars_c[-10:]), 2) if len(bars_c) >= 10 else stk.get("stopPrice")
+        atr20 = _calc_wilder_atr20_from_bars(bars_c)
+        compliant_cn_pool.append({
+            "code": code,
+            "name": nm,
+            "assetType": "main_stock",
+            "sectorName": stk.get("sectorName"),
+            "sectorCellNo": stk.get("sectorCellNo"),
+            "signal": sig,
+            "close": stk.get("close"),
+            "chgPct": stk.get("chgPct"),
+            "hi20": stk.get("hi20"),
+            "lo20": stk.get("lo20"),
+            "hi15": hi15,
+            "lo10": lo10,
+            "wilderAtr20": atr20,
+            "stopPrice": stk.get("stopPrice"),
+            "spaceRR": stk.get("spaceRR"),
+        })
+    compliant_cn_pool.sort(key=lambda x: (-float(x.get("spaceRR") or 0), -float(x.get("chgPct") or 0)))
+    compliant_cn_pool = compliant_cn_pool[:16]
+
+    for ecode, einfo in ae.CN_GEM_STAR_ETFS.items():
+        ebars = etf_bars_map.get(ecode) or []
+        if not ebars:
+            continue
+        last_e = ebars[-1]
+        prev_e = ebars[-2] if len(ebars) >= 2 else last_e
+        ec = float(last_e[4])
+        epc = float(prev_e[4])
+        compliant_cn_pool.append({
+            "code": ecode,
+            "name": einfo["name"],
+            "assetType": "gem_star_etf",
+            "sectorName": einfo["sector"],
+            "sectorCellNo": None,
+            "signal": "ETF_POOL",
+            "close": round(ec, 3),
+            "chgPct": round(((ec / epc) - 1.0) * 100.0, 2) if epc > 0 else 0.0,
+            "hi20": round(max(float(b[2]) for b in ebars[-20:]), 3),
+            "lo20": round(min(float(b[3]) for b in ebars[-20:]), 3),
+            "hi15": round(max(float(b[2]) for b in ebars[-15:]), 3),
+            "lo10": round(min(float(b[3]) for b in ebars[-10:]), 3),
+            "wilderAtr20": _calc_wilder_atr20_from_bars(ebars),
+            "stopPrice": round(max(ec * 0.92, min(float(b[3]) for b in ebars[-10:])), 3),
+            "spaceRR": None,
+        })
+
+    # 5. 13 benchmark futures pool (with 20W 1-lot margin affordability)
+    futures_pool: List[Dict[str, Any]] = []
+    fut_daily = ae.fetch_sina_futures_daily(50) if allow_network else {}
+    snap_by_sym = {str(x.get("sym")): x for x in (market_obj.get("futuresSnap") or []) if x.get("sym")}
+    live_fut_by_sym: Dict[str, Dict[str, Any]] = {}
+    for p in ((arena_obj.get("markets") or {}).get("futures") or {}).get("players") or []:
+        for h in p.get("holdings") or []:
+            if h.get("code") and h.get("livePrice"):
+                live_fut_by_sym[str(h["code"])] = h
+        for o in p.get("pendingOrders") or []:
+            if o.get("code") and o.get("livePrice"):
+                live_fut_by_sym[str(o["code"])] = o
+    for sym, spec in ae.FUTURES_SPECS.items():
+        bars_f = fut_daily.get(sym) or []
+        mult = float(spec["mult"])
+        if len(bars_f) >= 20:
+            closes_f = [float(b[4]) for b in bars_f]
+            c_f = float(closes_f[-1])
+            hi20_f = round(max(float(b[2]) for b in bars_f[-20:]), 2)
+            lo20_f = round(min(float(b[3]) for b in bars_f[-20:]), 2)
+            ma20_f = round(sum(closes_f[-20:]) / 20.0, 2)
+            ema10_f = round(_calc_ema_last(closes_f, 10), 2)
+            ema20_f = round(_calc_ema_last(closes_f, 20), 2)
+            atr20_f = round(_calc_wilder_atr20_from_bars(bars_f), 2)
+        else:
+            sn = snap_by_sym.get(sym) or {}
+            lh = live_fut_by_sym.get(sym) or {}
+            c_f = float(lh.get("livePrice") or lh.get("price") or sn.get("close") or 0.0)
+            hi20_f = sn.get("hi20")
+            lo20_f = sn.get("lo20")
+            ma20_f = ema10_f = ema20_f = atr20_f = None
+        one_lot_margin = round(c_f * mult * ae.FUTURES_MARGIN_RATE, 0) if c_f > 0 else 0
+        affordable = bool(c_f > 0 and one_lot_margin <= ae.INITIAL_CAPITAL * ae.FUTURES_MAX_MARGIN_PCT)
+        futures_pool.append({
+            "sym": sym,
+            "name": spec["name"],
+            "sector": spec["sector"],
+            "mult": int(mult),
+            "close": round(c_f, 2),
+            "hi20": hi20_f,
+            "lo20": lo20_f,
+            "ma20": ma20_f,
+            "ema10": ema10_f,
+            "ema20": ema20_f,
+            "wilderAtr20": atr20_f,
+            "oneLotMargin": int(one_lot_margin),
+            "affordable20w": affordable,
+        })
+
+    # 6. Arena summary
+    cn_mkt = (arena_obj.get("markets") or {}).get("cn") or {}
+    fut_mkt = (arena_obj.get("markets") or {}).get("futures") or {}
+    arena_summary = {
+        "seasonId": arena_obj.get("seasonId"),
+        "initialCapital": arena_obj.get("initialCapital", 200000),
+        "intradayLive": arena_obj.get("intradayLive"),
+        "cn": {
+            "lastSettledSession": cn_mkt.get("tradeDate"),
+            "nextTargetSession": cn_mkt.get("nextTargetSession"),
+            "players": [
+                _compact_arena_player(p, str(cn_mkt.get("tradeDate") or ""), str(cn_mkt.get("nextTargetSession") or ""))
+                for p in (cn_mkt.get("players") or [])
+            ],
+        },
+        "futures": {
+            "lastSettledSession": fut_mkt.get("tradeDate"),
+            "nextTargetSession": fut_mkt.get("nextTargetSession"),
+            "players": [
+                _compact_arena_player(p, str(fut_mkt.get("tradeDate") or ""), str(fut_mkt.get("nextTargetSession") or ""))
+                for p in (fut_mkt.get("players") or [])
+            ],
+        },
+    }
+
+    # 7. Bilibili latest videos & pre-rendered storyboard URL
+    er_map = reviews_obj.get("eveningReviews") or {}
+    bili_items: List[Dict[str, Any]] = []
+    seen_bvid = set()
+    for ep in (videos_obj.get("episodes") or []):
+        if ep.get("series") not in ("daily", "train"):
+            continue
+        bvid = str(ep.get("bvid") or "").strip()
+        if not bvid or bvid in seen_bvid:
+            continue
+        seen_bvid.add(bvid)
+        ed = str(ep.get("date") or "")
+        er_item = er_map.get(ed) or {}
+        bili_items.append({
+            "bvid": bvid,
+            "title": ep.get("title"),
+            "date": ed,
+            "duration": ep.get("duration"),
+            "kind": ep.get("series"),
+            "isAligned": bool(er_item.get("bvid") == bvid and er_item.get("status") == "aligned"),
+            "reviewStatus": str(er_item.get("status") or "unreviewed"),
+        })
+        if len(bili_items) >= 5:
+            break
+    latest_daily = next((x for x in bili_items if x["kind"] == "daily"), None)
+    bili_latest = {
+        "latestDailyBvid": latest_daily["bvid"] if latest_daily else "",
+        "latestDailyTitle": latest_daily["title"] if latest_daily else "",
+        "latestDailyDate": latest_daily["date"] if latest_daily else "",
+        "latestDailyManifestUrl": f"{PAGES_BASE_URL}/observatory/bili_latest/manifest.json",
+        "recent": bili_items,
+    }
+
+    # 8. Weekly audit deterministic stats (compact)
+    weekly_compact: Dict[str, Any] = {}
+    try:
+        raw_st = wa.compute_deterministic_stats()
+        aa = raw_st.get("arenaAudit") or {}
+        uzi_cf = raw_st.get("uziCounterfactual") or {}
+        weekly_compact = {
+            "asOfDate": raw_st.get("asOfDate"),
+            "accounting": {
+                "allPassed": (aa.get("accounting") or {}).get("allPassed"),
+                "checkedAccounts": (aa.get("accounting") or {}).get("checkedAccounts"),
+                "anomalyCount": (aa.get("accounting") or {}).get("anomalyCount"),
+            },
+            "rejectedAiOrderCount": aa.get("rejectedAiOrderCount", 0),
+            "uziCounterfactual": {
+                "loggedDays": uzi_cf.get("loggedDays"),
+                "targetDays": uzi_cf.get("targetDays"),
+                "totalEntries": uzi_cf.get("totalEntries"),
+                "sampleStatus": uzi_cf.get("sampleStatus"),
+                "sampleStatusLabel": uzi_cf.get("sampleStatusLabel"),
+                "maturedCounts": uzi_cf.get("maturedCounts"),
+                "counterfactual": uzi_cf.get("counterfactual"),
+            },
+            "cnLeader": ((aa.get("markets") or {}).get("cn") or {}).get("leader"),
+            "cnLaggard": ((aa.get("markets") or {}).get("cn") or {}).get("laggard"),
+            "futLeader": ((aa.get("markets") or {}).get("futures") or {}).get("leader"),
+            "futLaggard": ((aa.get("markets") or {}).get("futures") or {}).get("laggard"),
+        }
+    except Exception as exc:
+        weekly_compact = {"error": str(exc)}
+
+    brief = {
+        "version": "4.0-zero-clone",
+        "tradeDate": trade_date,
+        "updatedAt": tc.now_bj_iso(),
+        "calendar": calendar_obj,
+        "broadGate": sectors_obj.get("broadGate") or {},
+        "indices7": indices7,
+        "prioritySectors": priority_sectors,
+        "compliantCnPool": compliant_cn_pool,
+        "futuresPool": futures_pool,
+        "arenaStateSummary": arena_summary,
+        "biliLatest": bili_latest,
+        "weeklyAuditStats": weekly_compact,
+    }
+
+    txt = json.dumps(brief, ensure_ascii=False, separators=(",", ":"))
+    # Strict < 40KB budget safety trim
+    if len(txt.encode("utf-8")) > 40_000:
+        brief["prioritySectors"] = brief["prioritySectors"][:8]
+        brief["compliantCnPool"] = [x for x in brief["compliantCnPool"] if x["assetType"] == "gem_star_etf"] + [
+            x for x in brief["compliantCnPool"] if x["assetType"] == "main_stock"
+        ][:10]
+        txt = json.dumps(brief, ensure_ascii=False, separators=(",", ":"))
+    GEMINI_BRIEF_JSON.write_text(txt, encoding="utf-8", newline="\n")
+    print(f"[autobrain] Built gemini_task_brief.json ({len(txt.encode('utf-8')):,} bytes, tradeDate={trade_date})")
+    return brief
+
+
 def ensure_fresh_brain(allow_network: bool = True, force: bool = False) -> Dict[str, Any]:
     """总入口：确保 reviews_bundle / videos_digest / portal_bundle / arena notes 与最新行情 tradeDate 100% 同步。"""
     market_obj = _read_json(MARKET_JSON, {}) or {}
@@ -629,11 +1025,21 @@ def ensure_fresh_brain(allow_network: bool = True, force: bool = False) -> Dict[
         new_portal = synthesize_portal_brief(market_obj, sectors_obj, arena_obj, reviews_obj, target_date)
         _write_json(PORTAL_JSON, new_portal, compact=False)
 
+    brief_info = build_gemini_task_brief(
+        market_obj=market_obj,
+        sectors_obj=sectors_obj,
+        arena_obj=arena_obj,
+        reviews_obj=reviews_obj,
+        videos_obj=videos_obj,
+        allow_network=allow_network,
+    )
+
     summary = {
         "targetDate": target_date,
         "opinionsRefreshed": need_ops,
         "portalRefreshed": need_portal,
         "arenaNotesUpdated": notes_updated,
+        "geminiBriefBytes": len(json.dumps(brief_info, ensure_ascii=False, separators=(",", ":")).encode("utf-8")),
         "bili": bili_res,
     }
     print(f"[autobrain] {json.dumps(summary, ensure_ascii=False)}")

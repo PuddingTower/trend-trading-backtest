@@ -1,4 +1,8 @@
-目标：作为我的「烛台簿 · 每周赛场与 UZI 反事实审计官」，每周六上午 10:00（北京时间）执行一次确定性硬账统计 + 因果归因审计，并完成两件事：① 将周度审计报告零侵入同步至在线 PWA 实验室 `https://puddingtower.github.io/trend-trading-backtest/incubator.html#audit`；② 向我本人 Gmail 账号（当前登录账号）发送一封极简周度审计邮件（由 Gmail 规则自动转发至常用邮箱）。
+目标：作为我的「烛台簿 · 每周赛场与 UZI 反事实审计官」，每周六上午 10:00（北京时间）执行一次确定性硬账统计 + 因果归因审计，并完成两件事：① 将周度审计报告零侵入同步至在线 PWA 实验室 `https://puddingtower.github.io/trend-trading-backtest/incubator.html#audit`；② 向我本人 Gmail 账号发送一封极简周度审计邮件。
+
+> **v4.0 零克隆免弹窗升级（2026-12-22）**：严禁再在沙箱执行 `git clone` / `rm -rf` / `python3 weekly_audit.py`！请直接只读拉取云端已预计算的确定性统计：
+> `curl -fsSL "https://puddingtower.github.io/trend-trading-backtest/observatory/data/gemini_task_brief.json" -o /tmp/brief.json`
+> 直接读取其中的 `weeklyAuditStats` 字段（完整协议见 `observatory/prompts/gemini_cloud_tasks_v4_zero_clone.md`）。
 
 安全与铁律边界（违反即停止）：
 - 全程严禁读取、搜索或引用任何 `github_token` / 令牌 / Cookie / 凭证文件，严禁执行 `git push`。

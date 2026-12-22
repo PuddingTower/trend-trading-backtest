@@ -1,29 +1,41 @@
 /**
- * GengguiObservatoryAutoPublisher.gs (v2.0 · 多文档队列无损收割版)
- * ==================================================================
- * 升级要点（解决全池多定时任务/并发分片覆盖丢单问题）：
- *   1. 不再只拉取“最新 1 篇”文档，而是扫描近 6 小时内全部匹配的
- *      `GengguiObservatoryReview_YYYY-MM-DD*` 私有 Google Docs；
- *   2. 使用 ScriptProperties 中的 `DISPATCHED_HASH_QUEUE`（保留最近 60 个 SHA-256）
- *      做精准集合去重，按文档最后修改时间正序逐篇派发；
- *   3. 每轮最多派发 4 篇（篇间间隔 15 秒，配合 GitHub Actions concurrency 排队串行合并），
- *      配合每 5 分钟定时触发器，确保 15:20 大盘 + 15:30 core + 15:35 ext1 + 15:40 ext2
- *      + 15:45 lowrr + 22:00 复盘 + 周六审计 + 策略孵化 100% 零漏单！
- *   4. 放行全部顶层载荷键：eveningReview / subagentOpinions / arenaDecisions /
- *      portalBrief / portalPatch / videoDigest / uziOverlay / visualCritic /
- *      weeklyAudit / strategyIncubator；
- *   5. 拦截任何密钥与私有持仓表标识（CandleLedger_PrivateWatch / private_watch_positions）。
+ * GengguiObservatoryAutoPublisher.gs (v3.0 · 多文档队列无损收割 + 纯云端交易时段准点心跳版)
+ * ====================================================================================
+ * 升级要点：
+ *   1. 保留多文档队列无损收割：扫描近 6 小时内全部匹配的 `GengguiObservatoryReview_YYYY-MM-DD*`
+ *      私有 Google Docs，SHA-256 集合去重，逐篇派发 `genggui-daily-review`；
+ *   2. 新增纯云端准点心跳 `maybeDispatchCloudHeartbeat_`（零本机依赖，绕开 GitHub Actions
+ *      原生 schedule cron 6~10 小时排队延迟，利用 repository_dispatch 2 秒级立即启动）：
+ *      工作日（北京时间 Mon-Fri）：
+ *        - 08:30 futures_day_pre   （09:00 日盘开盘前结算昨夜夜盘 + 刷新 gemini_task_brief.json）
+ *        - 10:00 / 11:32 / 14:00 intraday （盘中实时刷新全A、90行业与赛场盘中触发快照）
+ *        - 15:18 cn_close          （A股收盘准点结算 + 90行业 + uzi_shards + gemini_task_brief.json）
+ *        - 20:30 futures_night_pre （21:00 夜盘开盘前结算日盘 + 刷新夜盘预挂单简报）
+ *        - 21:50 bili_pre          （预抓取今晚 B 站复盘板书关键帧至 Pages，供 22:05 Gemini Task 免克隆精读）
+ *   3. 拦截任何密钥与私有持仓表标识（CandleLedger_PrivateWatch / private_watch_positions）。
  */
 
 const REPO_OWNER = 'PuddingTower';
 const REPO_NAME = 'trend-trading-backtest';
 const DISPATCH_EVENT = 'genggui-daily-review';
+const HEARTBEAT_EVENT = 'genggui-cloud-sync';
 const DOC_PREFIX = 'GengguiObservatoryReview_';
 const DOC_TITLE_RE = /^GengguiObservatoryReview_\d{4}-\d{2}-\d{2}(?:[_-].*)?$/;
 const SECRET_RE = /(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,}|CandleLedger_PrivateWatch|private_watch_positions)/i;
 const LOOKBACK_HOURS = 6;
 const MAX_DISPATCH_PER_RUN = 4;
 const MAX_REMEMBERED_HASHES = 60;
+
+// 北京时间工作日准点心跳节点（[hour, minute, slot, arenaMode]）
+const CLOUD_HEARTBEAT_SLOTS = [
+  [8, 30, 'futures_day_pre', 'futures_day_pre'],
+  [10, 0, 'intraday_1000', 'auto'],
+  [11, 32, 'intraday_1132', 'auto'],
+  [14, 0, 'intraday_1400', 'auto'],
+  [15, 18, 'cn_close', 'auto'],
+  [20, 30, 'futures_night_pre', 'futures_night_pre'],
+  [21, 50, 'bili_pre', 'auto'],
+];
 
 function setupAll() {
   bootstrapTokenFromDrive();
@@ -158,6 +170,62 @@ function isSupportedPayload(data) {
  * 定时主任务（每 5 分钟）：扫描近 6 小时内全部匹配的私有 GengguiObservatoryReview_* 文档，
  * 按修改时间正序逐篇去重派发给 GitHub Actions，确保多分片/错峰任务零漏单。
  */
+function maybeDispatchCloudHeartbeat_(props, token, dispatchedCount) {
+  if (dispatchedCount > 0) {
+    Logger.log('[heartbeat] Skipped redundant heartbeat because ' + dispatchedCount + ' review doc(s) were just dispatched.');
+    return;
+  }
+  const now = new Date();
+  const ymd = Utilities.formatDate(now, 'Asia/Shanghai', 'yyyy-MM-dd');
+  const dow = Number(Utilities.formatDate(now, 'Asia/Shanghai', 'u')); // 1=Mon .. 7=Sun
+  if (dow > 5) return; // 周末静默
+
+  const hh = Number(Utilities.formatDate(now, 'Asia/Shanghai', 'HH'));
+  const mm = Number(Utilities.formatDate(now, 'Asia/Shanghai', 'mm'));
+  const curMin = hh * 60 + mm;
+
+  let matched = null;
+  for (const s of CLOUD_HEARTBEAT_SLOTS) {
+    const targetMin = s[0] * 60 + s[1];
+    // 命中窗口：[target, target + 12 分钟]，兼容 GAS 每 5 分钟触发器抖动
+    if (curMin >= targetMin && curMin <= targetMin + 12) {
+      matched = s;
+      break;
+    }
+  }
+  if (!matched) return;
+
+  const slotKey = ymd + '_' + matched[2];
+  if (props.getProperty('LAST_HEARTBEAT_SLOT') === slotKey) return;
+
+  const url = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/dispatches`;
+  const resp = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'GengguiObservatoryAutoPublisher/3.0',
+    },
+    payload: JSON.stringify({
+      event_type: HEARTBEAT_EVENT,
+      client_payload: {
+        slot: matched[2],
+        arenaMode: matched[3],
+        triggeredAtBj: ymd + ' ' + Utilities.formatDate(now, 'Asia/Shanghai', 'HH:mm:ss'),
+      },
+    }),
+    muteHttpExceptions: true,
+  });
+  const status = resp.getResponseCode();
+  if (status !== 204) {
+    throw new Error('Cloud heartbeat dispatch failed for ' + slotKey + ': HTTP ' + status + ' ' + resp.getContentText().slice(0, 300));
+  }
+  props.setProperty('LAST_HEARTBEAT_SLOT', slotKey);
+  Logger.log('[heartbeat] Dispatched ' + HEARTBEAT_EVENT + ' slot=' + slotKey + ' arenaMode=' + matched[3] + ' -> HTTP 204');
+}
+
 function syncLatestReviewToGitHub() {
   const props = PropertiesService.getScriptProperties();
   const token = props.getProperty('GITHUB_TOKEN');
@@ -181,6 +249,7 @@ function syncLatestReviewToGitHub() {
 
   if (!candidates.length) {
     Logger.log('[sync] No recent GengguiObservatoryReview_* docs within ' + LOOKBACK_HOURS + 'h.');
+    maybeDispatchCloudHeartbeat_(props, token, 0);
     return;
   }
 
@@ -281,4 +350,5 @@ function syncLatestReviewToGitHub() {
   }
 
   Logger.log('[sync] Queue cycle done. scanned=' + candidates.length + ', dispatched=' + dispatched);
+  maybeDispatchCloudHeartbeat_(props, token, dispatched);
 }

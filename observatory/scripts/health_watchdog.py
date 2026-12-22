@@ -36,6 +36,7 @@ ARENA_STATE_JSON = DATA_DIR / "arena_state.json"
 ARENA_BUNDLE_JSON = DATA_DIR / "arena_bundle.json"
 ARENA_ETF_JSON = DATA_DIR / "arena_etf_bars.json"
 ARENA_ACTIVE_CN_JSON = DATA_DIR / "arena_cn_active_bars.json"
+GEMINI_BRIEF_JSON = DATA_DIR / "gemini_task_brief.json"
 HEALTH_JSON = DATA_DIR / "health_status.json"
 
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -222,7 +223,7 @@ def run_health_audit(ci_mode: bool = False) -> Dict[str, Any]:
     snap_ok = PORTAL_SNAPSHOT_JSON.exists() and PORTAL_SNAPSHOT_JSON.stat().st_size > 1000
     idx_ok = SECTORS_INDEX_JSON.exists() and SECTORS_INDEX_JSON.stat().st_size > 1000
     secret_hits = []
-    for p in (MARKET_JSON, SECTORS_JSON, SECTORS_INDEX_JSON, REVIEWS_JSON, PORTAL_JSON, PORTAL_SNAPSHOT_JSON, ARENA_STATE_JSON, ARENA_BUNDLE_JSON):
+    for p in (MARKET_JSON, SECTORS_JSON, SECTORS_INDEX_JSON, REVIEWS_JSON, PORTAL_JSON, PORTAL_SNAPSHOT_JSON, ARENA_STATE_JSON, ARENA_BUNDLE_JSON, GEMINI_BRIEF_JSON):
         if p.exists():
             txt = p.read_text(encoding="utf-8", errors="ignore")
             if SECRET_PAT.search(txt):

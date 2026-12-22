@@ -1,4 +1,6 @@
-目标：将我的「耿鬼趋势观测台 · 多 Skill 虚拟盘对决」云端 Gemini 定时任务全面升级至【规则 V3 · 20万本金纯前瞻实盘纸面赛季（Season S2-2026-12-13-20W）】，完成 3 个定时任务配置（1 个更新 + 2 个新建）并完成闭环自检。
+目标：将我的「耿鬼趋势观测台 · 多 Skill 虚拟盘对决」云端 Gemini 定时任务全面升级至【规则 V3 + v4.0 零克隆免弹窗架构（20万本金纯前瞻实盘纸面赛季 Season S2-2026-12-13-20W）】。
+
+> **重要升级（2026-12-22）**：为彻底根除 Gemini Web 无人值守沙箱对 `git clone` / `rm -rf` / 运行外部脚本弹出的安全确认卡导致任务停摆，请**优先直接复制执行 `observatory/prompts/gemini_cloud_tasks_v4_zero_clone.md`**（全部改用只读 `curl -fsSL https://puddingtower.github.io/trend-trading-backtest/observatory/data/gemini_task_brief.json`，零克隆零脚本免弹窗）。以下旧版 `git clone` 步骤仅作历史规则参数归档参考。
 
 安全与零污染铁律（必须严格遵守）：
 - 全程严禁读取、搜索或引用任何 `github_token` / 令牌 / Cookie / 凭证文件。

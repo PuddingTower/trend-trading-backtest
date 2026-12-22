@@ -54,10 +54,12 @@ REQUIRED_NON_EMPTY = [
     ("observatory/data/portal_snapshot.json", 1000),
     ("observatory/data/sectors_index.json", 1000),
     ("observatory/data/market_bundle.json", 1000),
+    ("observatory/data/gemini_task_brief.json", 500),
     ("observatory/data/uzi_shards.json", 300),
     ("observatory/data/weekly_audit.json", 500),
     ("observatory/data/strategy_incubator.json", 100),
     ("observatory/visual_cards/visual_critic_rubric.md", 300),
+    ("observatory/bili_latest/manifest.json", 60),
 ]
 
 FORBIDDEN_STAGE_PATHS = {
@@ -153,6 +155,69 @@ def stage_site(out_dir: pathlib.Path, require_visual_cards: bool = False) -> int
         if require_visual_cards:
             raise RuntimeError(f"Visual card rendering required but dependency missing: {exc}") from exc
         print(f"[stage-pages] WARN skipping visual K-line PNG cards (optional dep missing): {exc}", file=sys.stderr)
+
+    # 3c) Stage latest Bilibili daily review storyboard keyframes for zero-clone Gemini Task 22:05
+    bili_dir = out_dir / "observatory" / "bili_latest"
+    bili_dir.mkdir(parents=True, exist_ok=True)
+    bili_manifest: dict = {
+        "bvid": "",
+        "title": "",
+        "date": "",
+        "status": "empty",
+        "keyframeUrls": [],
+        "topComments": [],
+        "danmakuSample": [],
+    }
+    brief_path = REPO_ROOT / "observatory" / "data" / "gemini_task_brief.json"
+    if brief_path.exists():
+        try:
+            import json as _json
+            brief_doc = _json.loads(brief_path.read_text(encoding="utf-8"))
+            bl = brief_doc.get("biliLatest") or {}
+            latest_bvid = str(bl.get("latestDailyBvid") or "").strip()
+            latest_title = str(bl.get("latestDailyTitle") or "").strip()
+            latest_date = str(bl.get("latestDailyDate") or "").strip()
+            if latest_bvid:
+                bili_manifest.update({
+                    "bvid": latest_bvid,
+                    "title": latest_title,
+                    "date": latest_date,
+                    "status": "metadata_only",
+                })
+                try:
+                    import tempfile
+                    if str(SCRIPT_DIR) not in sys.path:
+                        sys.path.insert(0, str(SCRIPT_DIR))
+                    import bili_agent_toolkit as bat
+                    with tempfile.TemporaryDirectory() as td_b:
+                        m = bat.watch_video_headless(latest_bvid, td_b, max_keyframes=8)
+                        kf_urls = []
+                        base_bili = "https://puddingtower.github.io/trend-trading-backtest/observatory/bili_latest/"
+                        for idx_k, kf_src in enumerate(m.get("saved_keyframes") or [], start=1):
+                            src_p = pathlib.Path(kf_src)
+                            if src_p.exists() and src_p.stat().st_size > 100:
+                                dst_name = f"kf_{idx_k:02d}.png"
+                                shutil.copy2(src_p, bili_dir / dst_name)
+                                kf_urls.append(base_bili + dst_name)
+                                copied += 1
+                        bili_manifest.update({
+                            "title": str(m.get("title") or latest_title),
+                            "durationSec": m.get("duration_sec"),
+                            "status": "ready" if kf_urls else "metadata_only",
+                            "keyframeCount": len(kf_urls),
+                            "keyframeUrls": kf_urls,
+                            "topComments": (m.get("top_comments") or [])[:8],
+                            "danmakuSample": (m.get("danmaku_sample") or [])[:50],
+                        })
+                        print(f"[stage-pages] Pre-rendered {len(kf_urls)} Bilibili keyframe(s) for {latest_bvid} -> {bili_dir}")
+                except Exception as exc:
+                    bili_manifest["fallbackError"] = f"{type(exc).__name__}: {str(exc)[:180]}"
+                    print(f"[stage-pages] WARN Bilibili storyboard fetch skipped (non-fatal): {exc}", file=sys.stderr)
+        except Exception as exc:
+            print(f"[stage-pages] WARN reading gemini_task_brief.json for bili_latest failed: {exc}", file=sys.stderr)
+    import json as _json_out
+    (bili_dir / "manifest.json").write_text(_json_out.dumps(bili_manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    copied += 1
 
     # 4) Integrity gates: zero-byte check, forbidden JIT check, <1KB redirect shells, non-empty required files
     zero_files = []
