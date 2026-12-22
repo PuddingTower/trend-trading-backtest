@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-23T03:10:48+08:00",
+  "updatedAt": "2026-12-23T03:39:05+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-22",
   "visualCriticByCode": {
@@ -949,7 +949,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-22",
-    "generatedAt": "2026-12-23T03:10:48+08:00",
+    "generatedAt": "2026-12-23T03:39:05+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -1122,6 +1122,15 @@
         "reason": "空间盈亏比 1.87:1 < 2.0:1 门槛"
       },
       {
+        "code": "002931",
+        "name": "锋龙股份",
+        "signal": "B1",
+        "sectorName": "通用设备",
+        "sectorCellNo": 5,
+        "spaceRR": 1.45,
+        "reason": "空间盈亏比 1.45:1 < 2.0:1 门槛"
+      },
+      {
         "code": "000001",
         "name": "平安银行",
         "signal": "B2",
@@ -1173,15 +1182,6 @@
         "sectorName": "种植业与林业",
         "sectorCellNo": 5,
         "spaceRR": 2.12,
-        "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
-      },
-      {
-        "code": "603311",
-        "name": "金海高科",
-        "signal": "B1",
-        "sectorName": "白色家电",
-        "sectorCellNo": 5,
-        "spaceRR": 5.06,
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {

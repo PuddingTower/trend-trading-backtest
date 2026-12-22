@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-23T03:10:48+08:00",
+  "generatedAt": "2026-12-23T03:39:05+08:00",
   "tradeDate": "2026-12-22",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -19,7 +19,6 @@
     "601952",
     "301023",
     "002041",
-    "603311",
     "002918",
     "003021",
     "605118",
@@ -37,6 +36,7 @@
     "688139",
     "603596",
     "600933",
+    "002931",
     "000001",
     "688722",
     "600699",
@@ -125,7 +125,7 @@
       "rawShardCount": 8,
       "alreadyDoneSkipped": 0,
       "count": 8,
-      "codesCsv": "002041,603311,002918,003021,605118,300473,600919,002242",
+      "codesCsv": "002041,002918,003021,605118,300473,600919,002242,600031",
       "gate": {
         "date": "2026-12-22",
         "posCap": "总仓位 30%–50%",
@@ -143,16 +143,6 @@
           "spaceRR": 2.12,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002041.png"
-        },
-        {
-          "code": "603311",
-          "name": "金海高科",
-          "signal": "B1",
-          "sectorName": "白色家电",
-          "sectorCellNo": 5,
-          "spaceRR": 5.06,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603311.png"
         },
         {
           "code": "002918",
@@ -213,6 +203,16 @@
           "spaceRR": 3.26,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002242.png"
+        },
+        {
+          "code": "600031",
+          "name": "三一重工",
+          "signal": "B2",
+          "sectorName": "工程机械",
+          "sectorCellNo": 5,
+          "spaceRR": 3.0,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600031.png"
         }
       ]
     },
@@ -225,10 +225,10 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 7,
+      "rawShardCount": 6,
       "alreadyDoneSkipped": 3,
-      "count": 4,
-      "codesCsv": "600031,601988,688126,688556",
+      "count": 3,
+      "codesCsv": "601988,688126,688556",
       "gate": {
         "date": "2026-12-22",
         "posCap": "总仓位 30%–50%",
@@ -237,16 +237,6 @@
         "consensus": "同花顺全A(沪深)盘中实时报 1220.50 (-0.25%)，已站上对数高压线 1197.41 进入多头临界区，上方紧贴 20 日箱顶 1230.62（差 0.83%）与 MA60(1250.12)。操作策略：总仓封顶 30%–50%，只买 #6/#5 强板块主板或双创 ETF，单笔严格按 1% 以损定仓并预埋物理止损，带量收复 1230.62 再扩仓。"
       },
       "targets": [
-        {
-          "code": "600031",
-          "name": "三一重工",
-          "signal": "B2",
-          "sectorName": "工程机械",
-          "sectorCellNo": 5,
-          "spaceRR": 3.0,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600031.png"
-        },
         {
           "code": "601988",
           "name": "中国银行",
@@ -288,10 +278,10 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 9,
+      "rawShardCount": 10,
       "alreadyDoneSkipped": 0,
-      "count": 9,
-      "codesCsv": "300488,688139,603596,600933,000001,688722,600699,600313,002532",
+      "count": 10,
+      "codesCsv": "300488,688139,603596,600933,002931,000001,688722,600699,600313,002532",
       "gate": {
         "date": "2026-12-22",
         "posCap": "总仓位 30%–50%",
@@ -339,6 +329,16 @@
           "spaceRR": 1.87,
           "reason": "空间盈亏比 1.87:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600933.png"
+        },
+        {
+          "code": "002931",
+          "name": "锋龙股份",
+          "signal": "B1",
+          "sectorName": "通用设备",
+          "sectorCellNo": 5,
+          "spaceRR": 1.45,
+          "reason": "空间盈亏比 1.45:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002931.png"
         },
         {
           "code": "000001",
