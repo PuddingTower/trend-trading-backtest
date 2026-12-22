@@ -1,0 +1,68 @@
+{
+  "updatedAt": "2026-12-22T10:12:19+08:00",
+  "tradeDate": "2026-12-22",
+  "latestClosedCn": "2026-12-21",
+  "expectedClosedFut": "2026-12-21_night",
+  "allPassed": true,
+  "passedCount": 8,
+  "totalChecks": 8,
+  "failedChecks": [],
+  "checks": [
+    {
+      "id": "indices_fresh",
+      "label": "7大核心指数行情完整性",
+      "ok": true,
+      "critical": true,
+      "detail": "全部 7 大指数最新 K 线真实有效"
+    },
+    {
+      "id": "sectors_aligned",
+      "label": "90个二级行业对齐度",
+      "ok": true,
+      "critical": true,
+      "detail": "总数 90, 已对齐 2026-12-22 行业数 90"
+    },
+    {
+      "id": "arena_no_orphans",
+      "label": "A股赛场零孤儿持仓/挂单与中文名完整",
+      "ok": true,
+      "critical": true,
+      "detail": "全部在持仓与挂单均覆盖最新 K 线且名称完整"
+    },
+    {
+      "id": "arena_watermarks",
+      "label": "双赛场已结算时段水印对齐",
+      "ok": true,
+      "critical": true,
+      "detail": "CN=2026-12-21 (期望 2026-12-21), FUT=2026-12-21_night (期望 ≥2026-12-21_night 容差1场)"
+    },
+    {
+      "id": "arena_accounting",
+      "label": "11账户财务恒等式与标的合规",
+      "ok": true,
+      "critical": true,
+      "detail": "核验 11/11 账户恒等式零误差、零双创个股违规"
+    },
+    {
+      "id": "zero_split_brain",
+      "label": "四大模块日期零脑裂门禁",
+      "ok": true,
+      "critical": true,
+      "detail": "market=2026-12-22, sectors=2026-12-22, portal=2026-12-22, reviews=2026-12-22"
+    },
+    {
+      "id": "snapshots_and_security",
+      "label": "快照有效性及零密钥安全扫描",
+      "ok": true,
+      "critical": true,
+      "detail": "snapshot=39408B, sectors_index=16052B, secretHits=[]"
+    },
+    {
+      "id": "causality_gate",
+      "label": "零前视因果引擎自检",
+      "ok": true,
+      "critical": true,
+      "detail": "9 项前瞻因果与合规门禁全过"
+    }
+  ]
+}

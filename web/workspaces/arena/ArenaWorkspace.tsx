@@ -17,6 +17,11 @@ import {
   formatSignedPct,
 } from '../../utils/format';
 import {
+  fetchTencentLiveQuotes,
+  isCnTradingHoursNow,
+  type LiveQuote,
+} from '../../utils/liveQuotes';
+import {
   InstrumentRow,
   PctBadge,
   pillClass,
@@ -39,24 +44,50 @@ interface ArenaHolding {
   direction?: string;
   shares?: number;
   lots?: number;
+  mult?: number;
   cost: number;
   price: number;
   stopPrice: number;
+  entryDate?: string;
   todayPct?: number;
   pnlPct: number;
   pnlCash?: number;
   weightPct?: number;
   verdict?: string;
   stopOrderInstruction?: string;
+  livePrice?: number;
+  liveTodayPct?: number;
+  livePnlPct?: number;
+  livePnlCash?: number;
+  intradayOpen?: number;
+  intradayHigh?: number;
+  intradayLow?: number;
+  intradayStopHit?: boolean;
+  intradayStatus?: string;
 }
 
 interface ArenaPendingOrder {
   code: string;
   name: string;
+  side?: string;
+  direction?: string;
   action?: string;
+  actionLabel?: string;
+  orderType?: string;
   triggerPrice?: number;
+  maxChasePrice?: number | null;
   stopPrice?: number;
   reason?: string;
+  verdict?: string;
+  orderInstruction?: string;
+  livePrice?: number;
+  intradayOpen?: number;
+  intradayHigh?: number;
+  intradayLow?: number;
+  intradayTriggered?: boolean;
+  estFillPrice?: number | null;
+  distToTriggerPct?: number | null;
+  intradayStatus?: string;
 }
 
 interface ArenaTradeItem {
@@ -88,6 +119,11 @@ interface ArenaPlayerFull {
   maxDrawdownPct: number;
   positionCount: number;
   exposurePct: number;
+  liveEquity?: number;
+  liveTotalReturnPct?: number;
+  liveDayChangePct?: number;
+  intradayTriggeredCount?: number;
+  intradayStopHitCount?: number;
   equityCurve?: ArenaCurvePoint[];
   holdings?: ArenaHolding[];
   pendingOrders?: ArenaPendingOrder[];
@@ -96,6 +132,8 @@ interface ArenaPlayerFull {
 
 interface ArenaMarketSection {
   label?: string;
+  tradeDate?: string;
+  nextTargetSession?: string;
   benchmarkCode?: string;
   benchmarkCurve?: ArenaCurvePoint[];
   players?: ArenaPlayerFull[];
@@ -120,6 +158,13 @@ interface ArenaBundleData {
   initialCapital?: number;
   ruleSummary?: string;
   auditNotes?: string | ArenaAuditNotes;
+  intradayLive?: {
+    updatedAt?: string;
+    cnSessionDate?: string;
+    isTradingHours?: boolean;
+    cnQuotesCount?: number;
+    futQuotesCount?: number;
+  };
   markets?: {
     cn?: ArenaMarketSection;
     futures?: ArenaMarketSection;
@@ -527,6 +572,49 @@ export function ArenaWorkspace({
     route.query.market === 'futures' ? 'futures' : 'cn',
   );
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>('');
+  const [liveQuotes, setLiveQuotes] = useState<Map<string, LiveQuote>>(() => new Map());
+  const [liveSyncAt, setLiveSyncAt] = useState<string>('');
+  const [liveLoading, setLiveLoading] = useState<boolean>(false);
+
+  const cnQuoteCodesKey = useMemo(() => {
+    const codes = new Set<string>();
+    for (const p of arenaBundle?.markets?.cn?.players || []) {
+      for (const h of p.holdings || []) {
+        if (h.code) codes.add(h.code);
+      }
+      for (const o of p.pendingOrders || []) {
+        if (o.code) codes.add(o.code);
+      }
+    }
+    return Array.from(codes).sort().join(',');
+  }, [arenaBundle]);
+
+  const refreshLiveQuotes = async () => {
+    const codes = cnQuoteCodesKey ? cnQuoteCodesKey.split(',') : [];
+    if (codes.length === 0) return;
+    setLiveLoading(true);
+    try {
+      const map = await fetchTencentLiveQuotes(codes);
+      if (map.size > 0) {
+        setLiveQuotes(map);
+        setLiveSyncAt(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
+      }
+    } finally {
+      setLiveLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!cnQuoteCodesKey) return;
+    void refreshLiveQuotes();
+    if (typeof window === 'undefined') return;
+    const id = window.setInterval(() => {
+      if (isCnTradingHoursNow()) {
+        void refreshLiveQuotes();
+      }
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [cnQuoteCodesKey]);
 
   // Live Incubator Falsification Workshop State
   const [incStrategyId, setIncStrategyId] = useState<'maCross' | 'donchianBreak'>('maCross');
@@ -576,10 +664,115 @@ export function ArenaWorkspace({
   }, [route.query.tab, route.query.market]);
 
   const marketSection = arenaBundle?.markets?.[arenaMarket];
+  const cnLastSettled = arenaBundle?.markets?.cn?.tradeDate || '';
+  const initCap = arenaBundle?.initialCapital || 200000;
+
   const players = useMemo(() => {
     const list = marketSection?.players || [];
-    return [...list].sort((a, b) => b.totalReturnPct - a.totalReturnPct);
-  }, [marketSection]);
+    const enriched = list.map((p) => {
+      if (arenaMarket !== 'cn' || liveQuotes.size === 0) return p;
+      let liveMv = 0;
+      let stopHits = 0;
+      let trigHits = 0;
+      const nextHoldings = (p.holdings || []).map((h) => {
+        const q = liveQuotes.get(h.code);
+        if (!q) {
+          liveMv += (h.shares || 0) * (h.livePrice ?? h.price);
+          return h;
+        }
+        const px = q.suspended ? (h.price || h.cost) : q.price;
+        liveMv += (h.shares || 0) * px;
+        const pnlPct = h.cost > 0 ? ((px / h.cost) - 1) * 100 : h.pnlPct;
+        const pnlCash = (px - h.cost) * (h.shares || 0);
+        const isFreshSession = !cnLastSettled || q.date > cnLastSettled;
+        const stopHit = !q.suspended && isFreshSession && h.stopPrice > 0 && q.low <= h.stopPrice;
+        const t1Locked = Boolean(h.entryDate && h.entryDate === q.date);
+        if (stopHit) stopHits += 1;
+        const statusTxt = stopHit
+          ? t1Locked
+            ? `⚠ 盘中破损 ${formatPrice(q.low, h.code)} (T+1锁仓待次开)`
+            : `🚨 盘中最低 ${formatPrice(q.low, h.code)} 已破止损 ${formatPrice(h.stopPrice, h.code)}`
+          : q.suspended
+            ? '⏸ 停牌未开盘'
+            : `持有中 · 距止损 ${(((h.stopPrice / px) - 1) * 100).toFixed(1)}%`;
+        return {
+          ...h,
+          name: (!h.name || /^\d+$/.test(h.name)) && q.name ? q.name : h.name,
+          livePrice: px,
+          liveTodayPct: q.suspended ? 0 : q.chgPct,
+          livePnlPct: pnlPct,
+          livePnlCash: pnlCash,
+          intradayOpen: q.open,
+          intradayHigh: q.high,
+          intradayLow: q.low,
+          intradayStopHit: stopHit,
+          intradayStatus: statusTxt,
+        };
+      });
+
+      const nextOrders = (p.pendingOrders || []).map((od) => {
+        const q = liveQuotes.get(od.code);
+        if (!q) return od;
+        const isFreshSession = !cnLastSettled || q.date > cnLastSettled;
+        const trig = od.triggerPrice || 0;
+        const otype = (od.orderType || 'STOP_BREAKOUT').toUpperCase();
+        let triggered = false;
+        let estFill: number | null = null;
+        let statusTxt = '';
+        if (q.suspended) {
+          statusTxt = '⏸ 停牌未开盘';
+        } else if (!isFreshSession) {
+          const dist = trig > 0 ? ((trig / q.price) - 1) * 100 : 0;
+          statusTxt = `待开盘挂单（距触发差 ${dist >= 0 ? '+' : ''}${dist.toFixed(2)}%）`;
+        } else if (otype === 'NEXT_OPEN' || otype === 'CLOSE_EXIT') {
+          triggered = q.open > 0;
+          estFill = q.open;
+          statusTxt = `⚡ 开盘已触发 @ ${formatPrice(q.open, od.code)} → 现价 ${formatPrice(q.price, od.code)}`;
+        } else if (trig > 0 && (q.high > trig || q.open > trig)) {
+          const rawFill = Math.max(q.open, trig);
+          if (od.maxChasePrice && rawFill > od.maxChasePrice) {
+            statusTxt = `⚠ 跳空超上限 ${formatPrice(od.maxChasePrice, od.code)} 作废`;
+          } else {
+            triggered = true;
+            estFill = rawFill;
+            statusTxt = `⚡ 盘中已触发 @ ${formatPrice(rawFill, od.code)} → 现价 ${formatPrice(q.price, od.code)}`;
+          }
+        } else {
+          const dist = trig > 0 ? ((trig / q.price) - 1) * 100 : 0;
+          statusTxt = `距触发差 ${dist >= 0 ? '+' : ''}${dist.toFixed(2)}%`;
+        }
+        if (triggered) trigHits += 1;
+        return {
+          ...od,
+          name: (!od.name || /^\d+$/.test(od.name)) && q.name ? q.name : od.name,
+          livePrice: q.price,
+          intradayOpen: q.open,
+          intradayHigh: q.high,
+          intradayLow: q.low,
+          intradayTriggered: triggered,
+          estFillPrice: estFill,
+          intradayStatus: statusTxt,
+        };
+      });
+
+      const liveEq = p.cash + liveMv;
+      const liveRet = initCap > 0 ? ((liveEq / initCap) - 1) * 100 : p.totalReturnPct;
+      const liveDay = p.equity > 0 ? ((liveEq / p.equity) - 1) * 100 : 0;
+      return {
+        ...p,
+        liveEquity: liveEq,
+        liveTotalReturnPct: liveRet,
+        liveDayChangePct: liveDay,
+        intradayTriggeredCount: trigHits,
+        intradayStopHitCount: stopHits,
+        holdings: nextHoldings,
+        pendingOrders: nextOrders,
+      };
+    });
+    return enriched.sort(
+      (a, b) => (b.liveTotalReturnPct ?? b.totalReturnPct) - (a.liveTotalReturnPct ?? a.totalReturnPct),
+    );
+  }, [marketSection, arenaMarket, liveQuotes, cnLastSettled, initCap]);
 
   useEffect(() => {
     if (players.length > 0 && !players.some((p) => p.id === selectedPlayerId)) {
@@ -790,25 +983,32 @@ export function ArenaWorkspace({
         </div>
       </div>
 
-      {players.map((p) => (
-        <InstrumentRow
-          key={p.id}
-          selected={p.id === selectedPlayer?.id}
-          name={p.name}
-          code={p.skillRef || p.id}
-          price={p.equity}
-          symbolOrKind="ashare"
-          chgPct={p.totalReturnPct}
-          metaLeft={`回撤 ${p.maxDrawdownPct.toFixed(2)}% · 持仓 ${p.positionCount}`}
-          metaRight={`仓位 ${p.exposurePct.toFixed(0)}%`}
-          bufferPct={Math.max(5, Math.min(100, Math.round(p.exposurePct)))}
-          bufferTone={p.totalReturnPct > 0 ? 'up' : p.totalReturnPct < 0 ? 'down' : 'flat'}
-          onClick={() => {
-            setSelectedPlayerId(p.id);
-            if (activeTab !== 'leaderboard') setActiveTab('leaderboard');
-          }}
-        />
-      ))}
+      {players.map((p) => {
+        const dispEq = p.liveEquity ?? p.equity;
+        const dispRet = p.liveTotalReturnPct ?? p.totalReturnPct;
+        const alerts = [];
+        if ((p.intradayStopHitCount || 0) > 0) alerts.push(`🚨损${p.intradayStopHitCount}`);
+        if ((p.intradayTriggeredCount || 0) > 0) alerts.push(`⚡触${p.intradayTriggeredCount}`);
+        return (
+          <InstrumentRow
+            key={p.id}
+            selected={p.id === selectedPlayer?.id}
+            name={p.name}
+            code={p.skillRef || p.id}
+            price={dispEq}
+            symbolOrKind="ashare"
+            chgPct={dispRet}
+            metaLeft={`回撤 ${p.maxDrawdownPct.toFixed(2)}% · 持仓 ${p.positionCount}`}
+            metaRight={alerts.length ? alerts.join(' ') : `仓位 ${p.exposurePct.toFixed(0)}%`}
+            bufferPct={Math.max(5, Math.min(100, Math.round(p.exposurePct)))}
+            bufferTone={(p.intradayStopHitCount || 0) > 0 ? 'down' : dispRet > 0 ? 'up' : dispRet < 0 ? 'down' : 'flat'}
+            onClick={() => {
+              setSelectedPlayerId(p.id);
+              if (activeTab !== 'leaderboard') setActiveTab('leaderboard');
+            }}
+          />
+        );
+      })}
     </div>
   );
 
@@ -845,13 +1045,35 @@ export function ArenaWorkspace({
                     同步净值与水下回撤对比
                   </h3>
                   <div class="ws-muted">
-                    赛季 {arenaBundle?.seasonId || 'S1'} · 初始资金{' '}
-                    {formatCompactNumber(arenaBundle?.initialCapital || 1000000)} · 点击图例或左栏高亮联动
+                    赛季 {arenaBundle?.seasonId || 'S2'} · 初始资金{' '}
+                    {formatCompactNumber(arenaBundle?.initialCapital || 200000)} · 已结算{' '}
+                    {marketSection?.tradeDate || '—'} → 下时段 {marketSection?.nextTargetSession || '—'}
                   </div>
                 </div>
-                <span class="badge-pill">
-                  {arenaMarket === 'cn' ? 'T+1 · 100股整手 · 印花税' : 'T+0 · 保证金逐日盯市'}
-                </span>
+                <div class="ws-wrap">
+                  {arenaMarket === 'cn' && (
+                    <>
+                      <span class={`badge-pill ${liveQuotes.size > 0 ? 'status-pass' : 'status-warn'}`}>
+                        {liveQuotes.size > 0
+                          ? `⚡ 实时盘口已直连 · ${liveSyncAt || '--'} (${liveQuotes.size}标的)`
+                          : arenaBundle?.intradayLive?.updatedAt
+                            ? `快照 ${arenaBundle.intradayLive.updatedAt.slice(11, 16)}`
+                            : '盘口待连'}
+                      </span>
+                      <button
+                        type="button"
+                        class="ws-sm-btn"
+                        disabled={liveLoading}
+                        onClick={() => void refreshLiveQuotes()}
+                      >
+                        {liveLoading ? '刷新中...' : '刷新盘口'}
+                      </button>
+                    </>
+                  )}
+                  <span class="badge-pill">
+                    {arenaMarket === 'cn' ? 'T+1 · 100股整手 · 印花税' : 'T+0 · 保证金逐日盯市'}
+                  </span>
+                </div>
               </div>
 
               <MultiStrategyEquityCanvas
@@ -869,8 +1091,16 @@ export function ArenaWorkspace({
               <div>
                 <div class="ws-head">
                   <h3 class="ws-h3">
-                    【{selectedPlayer.name}】实时账本明细（净值 {formatPrice(selectedPlayer.equity, '600519')} · 现金{' '}
-                    {formatPrice(selectedPlayer.cash, '600519')}）
+                    【{selectedPlayer.name}】实时账本明细（
+                    {selectedPlayer.liveEquity !== undefined ? '实时净值 ' : '净值 '}
+                    {formatPrice(selectedPlayer.liveEquity ?? selectedPlayer.equity, '600519')}
+                    {selectedPlayer.liveDayChangePct !== undefined && (
+                      <span class="mono" style={{ fontSize: '12px', marginLeft: '6px' }}>
+                        (今日 {selectedPlayer.liveDayChangePct >= 0 ? '+' : ''}
+                        {selectedPlayer.liveDayChangePct.toFixed(2)}%)
+                      </span>
+                    )}
+                    {' · '}现金 {formatPrice(selectedPlayer.cash, '600519')}）
                   </h3>
                   <span class="badge-pill tabular-nums">
                     总仓位 {selectedPlayer.exposurePct.toFixed(1)}%
@@ -886,45 +1116,69 @@ export function ArenaWorkspace({
                           <th>成本 / 现价</th>
                           <th>物理止损位</th>
                           <th>浮动盈亏</th>
-                          <th class="l2-only">仓位权重</th>
+                          <th>盘中状态 / 预警</th>
                           <th>查验</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {selectedPlayer.holdings.map((h) => (
-                          <tr key={h.code}>
-                            <td>
-                              <strong>{h.name}</strong>
-                              <span class="ws-code">{h.code}</span>
-                            </td>
-                            <td class="mono tabular-nums">
-                              {formatPrice(h.cost, h.code)} → {formatPrice(h.price, h.code)}
-                            </td>
-                            <td class="mono tabular-nums tone-down">
-                              {formatPrice(h.stopPrice, h.code)}
-                            </td>
-                            <td>
-                              <PctBadge value={h.pnlPct} />
-                            </td>
-                            <td class="tabular-nums l2-only">
-                              {h.weightPct !== undefined ? `${h.weightPct.toFixed(1)}%` : '—'}
-                            </td>
-                            <td>
-                              <button
-                                type="button"
-                                class="ws-sm-btn"
-                                onClick={() =>
-                                  navigateTo('workbench', {
-                                    market: arenaMarket === 'futures' ? 'futures' : 'ashare',
-                                    query: { symbol: h.code, stop: String(h.stopPrice) },
-                                  })
-                                }
-                              >
-                                复盘 →
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                        {selectedPlayer.holdings.map((h) => {
+                          const dispPx = h.livePrice ?? h.price;
+                          const dispPnl = h.livePnlPct ?? h.pnlPct;
+                          return (
+                            <tr
+                              key={h.code}
+                              style={h.intradayStopHit ? { background: 'var(--veto-bg)' } : undefined}
+                            >
+                              <td>
+                                <strong>{h.name}</strong>
+                                <span class="ws-code">{h.code}</span>
+                              </td>
+                              <td class="mono tabular-nums">
+                                {formatPrice(h.cost, h.code)} → {formatPrice(dispPx, h.code)}
+                                {h.liveTodayPct !== undefined && (
+                                  <span
+                                    class={`ws-muted ${h.liveTodayPct > 0 ? 'tone-up' : h.liveTodayPct < 0 ? 'tone-down' : ''}`}
+                                    style={{ marginLeft: '4px', fontSize: '11px' }}
+                                  >
+                                    ({h.liveTodayPct >= 0 ? '+' : ''}
+                                    {h.liveTodayPct.toFixed(2)}%)
+                                  </span>
+                                )}
+                              </td>
+                              <td class="mono tabular-nums tone-down">
+                                {formatPrice(h.stopPrice, h.code)}
+                              </td>
+                              <td>
+                                <PctBadge value={dispPnl} />
+                              </td>
+                              <td>
+                                {h.intradayStopHit ? (
+                                  <span class="badge-pill status-veto" style={{ fontWeight: 700 }}>
+                                    {h.intradayStatus || '🚨 盘中已破止损'}
+                                  </span>
+                                ) : (
+                                  <span class="ws-muted" style={{ fontSize: '11.5px' }}>
+                                    {h.intradayStatus || `权重 ${(h.weightPct ?? 0).toFixed(1)}%`}
+                                  </span>
+                                )}
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  class="ws-sm-btn"
+                                  onClick={() =>
+                                    navigateTo('workbench', {
+                                      market: arenaMarket === 'futures' ? 'futures' : 'ashare',
+                                      query: { symbol: h.code, stop: String(h.stopPrice) },
+                                    })
+                                  }
+                                >
+                                  复盘 →
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -940,13 +1194,44 @@ export function ArenaWorkspace({
                       预埋条件触发单 ({selectedPlayer.pendingOrders.length})
                     </div>
                     {selectedPlayer.pendingOrders.map((ord, i) => (
-                      <div key={`${ord.code}_${i}`} class="ws-row" style={{ padding: '4px 0' }}>
+                      <div
+                        key={`${ord.code}_${i}`}
+                        class="ws-row"
+                        style={{
+                          padding: '5px 6px',
+                          borderRadius: '4px',
+                          flexWrap: 'wrap',
+                          gap: '6px',
+                          background: ord.intradayTriggered ? 'var(--live-bg)' : undefined,
+                        }}
+                      >
                         <span>
                           <strong>{ord.name}</strong>
                           <span class="ws-code">{ord.code}</span>
-                          {ord.action && <span class="badge-pill" style={{ marginLeft: '6px' }}>{ord.action}</span>}
+                          {(ord.actionLabel || ord.action) && (
+                            <span class="badge-pill" style={{ marginLeft: '6px' }}>
+                              {ord.actionLabel || ord.action}
+                            </span>
+                          )}
+                          {ord.intradayStatus && (
+                            <span
+                              class={`badge-pill ${
+                                ord.intradayTriggered
+                                  ? 'status-pass'
+                                  : ord.intradayStatus.includes('⚠')
+                                    ? 'status-veto'
+                                    : ord.intradayStatus.includes('⏸')
+                                      ? 'tone-flat'
+                                      : 'status-warn'
+                              }`}
+                              style={{ marginLeft: '6px', fontSize: '11px' }}
+                            >
+                              {ord.intradayStatus}
+                            </span>
+                          )}
                         </span>
                         <span class="mono ws-muted tabular-nums">
+                          {ord.livePrice ? `现价 ${formatPrice(ord.livePrice, ord.code)} · ` : ''}
                           触发 {ord.triggerPrice ? formatPrice(ord.triggerPrice, ord.code) : '—'} / 止损{' '}
                           {ord.stopPrice ? formatPrice(ord.stopPrice, ord.code) : '—'}
                         </span>

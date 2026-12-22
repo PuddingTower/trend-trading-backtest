@@ -340,6 +340,35 @@ export function TodayWorkspace({
   // ② Center Pane: BLUF Dispatch Conclusion + 120fps 3-Layer ChartEngine + Priority Nine-Grid & Signal Pool
   const centerPane = (
     <div class="wb-center-shell" style={{ overflowY: 'auto' }}>
+      {store.freshness.status === 'STALE' && (
+        <div
+          class="wb-toast"
+          role="alert"
+          style={{
+            margin: '8px var(--pane-pad) 0',
+            borderColor: 'var(--veto)',
+            background: 'var(--veto-bg)',
+            color: 'var(--veto)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <span>
+            <strong>⚠ 数据滞后警告（禁止据此盲目开仓）：</strong>
+            {store.freshness.staleReason || '检测到快照未及时更新，请核实后再决策。'}
+          </span>
+          <button
+            type="button"
+            class="ws-sm-btn"
+            onClick={() => navigateTo('arena')}
+          >
+            切到 ④ 赛场看直连实时盘口 →
+          </button>
+        </div>
+      )}
       <div class="bluf-strip">
         <div class="ws-row" style={{ flexWrap: 'wrap' }}>
           <div class="ws-wrap">

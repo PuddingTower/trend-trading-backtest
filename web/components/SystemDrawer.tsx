@@ -199,6 +199,20 @@ export function SystemDrawer(): VNode | null {
           >
             更新时间: {state.freshness.updatedAt || '--'}
           </div>
+          {state.freshness.staleReason && (
+            <div
+              style={{
+                fontSize: '12px',
+                lineHeight: 1.45,
+                marginBottom: '8px',
+                color: state.freshness.status === 'STALE' ? 'var(--veto)' : 'var(--warn)',
+                fontWeight: 600,
+              }}
+            >
+              {state.freshness.status === 'STALE' ? '⚠ ' : '◐ '}
+              {state.freshness.staleReason}
+            </div>
+          )}
           <div style={{ fontSize: '12px', lineHeight: 1.5, opacity: 0.88, marginBottom: '8px' }}>
             {transportText}
           </div>

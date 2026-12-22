@@ -57,6 +57,8 @@ export interface PortalSnapshotData {
   updatedAt: string;
   syncSchedule?: string;
   portal?: {
+    tradeDate?: string;
+    updatedAt?: string;
     headline?: string;
     regimeTag?: string;
     regimeTone?: string;
@@ -232,6 +234,8 @@ export interface CockpitState {
     updatedAt: string;
     tradeDate: string;
     hasLocalBackend: boolean;
+    staleReason?: string;
+    ageMinutes?: number;
   };
   portalSnapshot: PortalSnapshotData | null;
   sectorsIndex: SectorsIndexData | null;
@@ -352,6 +356,76 @@ applyDomAttributes(state);
 let bootstrapPromise: Promise<void> | null = null;
 let videosPromise: Promise<VideosDigestData | null> | null = null;
 
+function isCnTradingHoursNowClient(): boolean {
+  const now = new Date();
+  const utcMs = now.getTime() + now.getTimezoneOffset() * 60_000;
+  const bj = new Date(utcMs + 8 * 3600_000);
+  const wd = bj.getDay();
+  if (wd === 0 || wd === 6) return false;
+  const hm = bj.getHours() * 60 + bj.getMinutes();
+  return hm >= 9 * 60 + 25 && hm <= 15 * 60 + 5;
+}
+
+function computeRealFreshness(
+  snap: PortalSnapshotData | null,
+  idx: SectorsIndexData | null,
+): { status: FreshnessStatus; staleReason: string; ageMinutes: number } {
+  if (!snap && !idx) {
+    return { status: 'STALE', staleReason: '未读取到任何核心快照数据', ageMinutes: -1 };
+  }
+  const topDate = snap?.tradeDate || idx?.tradeDate || '';
+  const portalDate = snap?.portal?.tradeDate || '';
+  const gateDate = snap?.gate?.date || '';
+  const mismatches: string[] = [];
+  if (topDate && portalDate && portalDate !== topDate) {
+    mismatches.push(`首页简报停留在 ${portalDate} (落后行情 ${topDate})`);
+  }
+  if (topDate && gateDate && gateDate !== topDate) {
+    mismatches.push(`三系统判词停留在 ${gateDate} (落后行情 ${topDate})`);
+  }
+  if (mismatches.length > 0) {
+    return { status: 'STALE', staleReason: `数据脑裂：${mismatches.join('；')}`, ageMinutes: -1 };
+  }
+
+  const updatedAt = snap?.updatedAt || idx?.updatedAt || '';
+  const parsedMs = updatedAt ? Date.parse(updatedAt) : NaN;
+  if (!Number.isFinite(parsedMs)) {
+    return { status: 'DELAYED', staleReason: '快照缺少有效更新时间戳', ageMinutes: -1 };
+  }
+  const ageMin = Math.max(0, Math.round((Date.now() - parsedMs) / 60_000));
+  const inTrading = isCnTradingHoursNowClient();
+  if (inTrading) {
+    if (ageMin > 240) {
+      return {
+        status: 'STALE',
+        staleReason: `交易时段内快照已超过 ${Math.round(ageMin / 60)} 小时未更新（最后更新 ${updatedAt.slice(5, 16).replace('T', ' ')}）`,
+        ageMinutes: ageMin,
+      };
+    }
+    if (ageMin > 75) {
+      return {
+        status: 'DELAYED',
+        staleReason: `交易时段快照距今 ${ageMin} 分钟`,
+        ageMinutes: ageMin,
+      };
+    }
+    return { status: 'LIVE', staleReason: '', ageMinutes: ageMin };
+  }
+
+  // Off-hours / weekend: <= 16h is LIVE; <= 64h (covers normal weekend) is DELAYED; older is STALE
+  if (ageMin <= 960) {
+    return { status: 'LIVE', staleReason: '', ageMinutes: ageMin };
+  }
+  if (ageMin <= 3840) {
+    return { status: 'DELAYED', staleReason: `休市缓存（距今 ${Math.round(ageMin / 60)} 小时）`, ageMinutes: ageMin };
+  }
+  return {
+    status: 'STALE',
+    staleReason: `快照严重滞后（距今 ${Math.round(ageMin / 60)} 小时，最后更新 ${updatedAt.slice(0, 10)}）`,
+    ageMinutes: ageMin,
+  };
+}
+
 async function fetchJsonSafely<T>(url: string): Promise<T | null> {
   if (typeof fetch !== 'function') return null;
   const resp = await fetch(url, { cache: 'no-cache' });
@@ -417,19 +491,20 @@ export const cockpitActions = {
       const latencyMs = Math.max(1, Math.round(t1 - t0));
       const updatedAt = snap?.updatedAt || idx?.updatedAt || '';
       const tradeDate = snap?.tradeDate || idx?.tradeDate || '';
-      const status: FreshnessStatus =
-        snap || idx ? (latencyMs < 800 ? 'LIVE' : 'DELAYED') : 'STALE';
+      const realFresh = computeRealFreshness(snap ?? state.portalSnapshot, idx ?? state.sectorsIndex);
 
       setState({
         portalSnapshot: snap ?? state.portalSnapshot,
         sectorsIndex: idx ?? state.sectorsIndex,
         loadingData: false,
         freshness: {
-          status,
+          status: realFresh.status,
           latencyMs,
           updatedAt,
           tradeDate,
           hasLocalBackend: detectLocalBackend(),
+          staleReason: realFresh.staleReason,
+          ageMinutes: realFresh.ageMinutes,
         },
       });
     } catch {

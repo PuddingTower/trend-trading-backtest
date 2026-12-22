@@ -551,7 +551,7 @@ def compute_broad_gate(market_json_path: pathlib.Path = MARKET_JSON) -> dict:
     under_ma60 = c_now < ma60
     under_pressure = bool(under_pline or under_ma60)
 
-    if under_pressure:
+    if under_pline:
         if c_now < ma20 * 0.97:
             pos_cap = "0%–10% 极弱防守"
             posture = (
@@ -565,6 +565,13 @@ def compute_broad_gate(market_json_path: pathlib.Path = MARKET_JSON) -> dict:
                 f"同花顺全A(883421)收 {c_now:.2f} ({chg_pct:+.2f}%)，虽守住 MA20({ma20:.2f})，"
                 f"上方仍受 {p_txt}MA60({ma60:.2f}) 压制；2.0 铁律总仓位封顶 ≤30% 快进快出（小偷小摸），突破高压线前禁重仓格局。"
             )
+    elif under_ma60:
+        pos_cap = "30%–50% 多头临界"
+        p_txt = f"({proj:.2f}，{dist_pct:+.2f}%)" if proj else ""
+        posture = (
+            f"同花顺全A(883421)报 {c_now:.2f} ({chg_pct:+.2f}%)，已站上对数高压线{p_txt}进入多头临界区，"
+            f"上方临近 MA60({ma60:.2f}) 与 20 日箱顶；总仓放宽至 30%–50% 仅做 #6/#5 右侧试多，放量站稳箱顶再开放 60%–100%。"
+        )
     else:
         pos_cap = "60%–80% 顺势波段"
         posture = (
@@ -606,15 +613,44 @@ def discover_ths_industries() -> dict:
     return dict(sorted(industries.items()))
 
 
+def _load_trading_calendar():
+    if str(SCRIPT_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPT_DIR))
+    import trading_calendar as tc
+    return tc
+
+
+def _is_flat_stub_bar(o: float, h: float, l: float, c: float) -> bool:
+    return c > 0 and abs(o - c) < 1e-6 and abs(h - c) < 1e-6 and abs(l - c) < 1e-6
+
+
+def _http_get_ths_line(rel_path: str, retries: int = 2, pace_sec: float = 0.05) -> str:
+    """优先请求同花顺 /v6/line/，失败自动回退 /v4/line/。"""
+    for ver in ("v6", "v4"):
+        txt = _http_get_text(
+            f"https://d.10jqka.com.cn/{ver}/{rel_path}",
+            retries=retries if ver == "v6" else 1,
+            pace_sec=pace_sec,
+        )
+        if txt and "(" in txt and ")" in txt:
+            return txt
+    return ""
+
+
 def fetch_ths_industry_bars(code: str) -> list:
     """
-    拉取单个同花顺二级行业 881xxx 真实日 K 线：
+    拉取单个同花顺二级行业 881xxx 真实日 K 线（v6 主源 + v4 回退）：
     - 优先拉取 last.js（含近 ~140 根日 K）；若不足 125 根则补拉 2026.js；
-    - 叠加 today.js 确保 15:15 收盘后第一时间捕获当日最终 K 线；
+    - 叠加 today.js 确保 15:15 收盘后第一时间捕获当日最终 K 线，并清洗盘中集合竞价残缺桩；
     - 第 6 列统一为成交额（亿元，若无成交额字段则统一回退至成交量亿股）。
     """
+    tc = _load_trading_calendar()
+    now = tc.now_bj()
+    today_iso = now.date().isoformat()
+    is_intraday = tc.is_cn_intraday_open(now)
+
     raw_rows = {}
-    txt_last = _http_get_text(f"https://d.10jqka.com.cn/v4/line/48_{code}/01/last.js")
+    txt_last = _http_get_ths_line(f"line/48_{code}/01/last.js")
     if txt_last and "(" in txt_last:
         try:
             jd = json.loads(txt_last[txt_last.find("(") + 1 : txt_last.rfind(")")])
@@ -629,7 +665,7 @@ def fetch_ths_industry_bars(code: str) -> list:
 
     if len(raw_rows) < 125:
         for yr in ("2026", "2025"):
-            txt_yr = _http_get_text(f"https://d.10jqka.com.cn/v4/line/48_{code}/01/{yr}.js")
+            txt_yr = _http_get_ths_line(f"line/48_{code}/01/{yr}.js", retries=1)
             if txt_yr and "(" in txt_yr:
                 try:
                     jd = json.loads(txt_yr[txt_yr.find("(") + 1 : txt_yr.rfind(")")])
@@ -645,7 +681,7 @@ def fetch_ths_industry_bars(code: str) -> list:
                 break
 
     today_obj = None
-    txt_today = _http_get_text(f"https://d.10jqka.com.cn/v4/line/48_{code}/01/today.js")
+    txt_today = _http_get_ths_line(f"line/48_{code}/01/today.js", retries=2, pace_sec=0.04)
     if txt_today and "(" in txt_today:
         try:
             tjd = json.loads(txt_today[txt_today.find("(") + 1 : txt_today.rfind(")")]).get(f"48_{code}", {})
@@ -679,6 +715,7 @@ def fetch_ths_industry_bars(code: str) -> list:
         except Exception:
             continue
 
+    today_updated = False
     if today_obj:
         raw_dt, tjd = today_obj
         try:
@@ -688,10 +725,16 @@ def fetch_ths_industry_bars(code: str) -> list:
             l = float(tjd.get("9") or tjd["11"])
             c = float(tjd["11"])
             val_yi = (float(tjd.get("19") or 0) / 1e8) if use_amount else (float(tjd.get("13") or 0) / 1e8)
-            if c > 0:
+            if c > 0 and not (is_intraday and _is_flat_stub_bar(o, h, l, c) and val_yi <= 0):
                 bmap[d] = [d, round(o, 2), round(h, 2), round(l, 2), round(c, 2), round(val_yi, 2)]
+                today_updated = (d == today_iso)
         except Exception:
             pass
+
+    if not today_updated and today_iso in bmap:
+        tb = bmap[today_iso]
+        if _is_flat_stub_bar(tb[1], tb[2], tb[3], tb[4]):
+            bmap.pop(today_iso, None)
 
     return [bmap[k] for k in sorted(bmap.keys())]
 
@@ -765,7 +808,8 @@ def evaluate_sector(code: str, name: str, bars: list, broad_gate: dict, keep_bar
 
     _, _, atr_ratio = _compute_atr_ratio(bars)
     prior_vols = vols[-21:-1] if n >= 21 else vols[:-1]
-    vol_ratio = round(vols[-1] / max(_mean(prior_vols), 1e-6), 2)
+    eff_vol = _load_trading_calendar().project_intraday_full_day_volume(vols[-1], str(cur[0]))
+    vol_ratio = round(eff_vol / max(_mean(prior_vols), 1e-6), 2)
 
     prior20 = bars[-21:-1] if n >= 21 else bars[:-1]
     hi20 = max(float(b[2]) for b in prior20)
@@ -1407,11 +1451,16 @@ def _parse_tencent_fqkline_json(txt: str, tx_sym: str, code: str) -> tuple:
 
 def _fetch_ths_stock_qfq_fallback(code: str) -> list:
     """
-    同花顺个股前复权 (/01/) 热备源（与腾讯 qfqday 价格与成交量万手口径逐分一致）：
-    https://d.10jqka.com.cn/v4/line/hs_{code}/01/last.js + today.js
+    同花顺个股前复权 (/01/) 热备源（v6 主源 + v4 回退，与腾讯 qfqday 价格与成交量万手口径逐分一致）：
+    https://d.10jqka.com.cn/v6/line/hs_{code}/01/last.js + today.js
     """
+    tc = _load_trading_calendar()
+    now = tc.now_bj()
+    today_iso = now.date().isoformat()
+    is_intraday = tc.is_cn_intraday_open(now)
+
     bmap = {}
-    txt_last = _http_get_text(f"https://d.10jqka.com.cn/v4/line/hs_{code}/01/last.js", retries=2, pace_sec=0.06)
+    txt_last = _http_get_ths_line(f"line/hs_{code}/01/last.js", retries=2, pace_sec=0.06)
     if txt_last and "(" in txt_last:
         try:
             jd = json.loads(txt_last[txt_last.find("(") + 1 : txt_last.rfind(")")])
@@ -1428,7 +1477,8 @@ def _fetch_ths_stock_qfq_fallback(code: str) -> list:
         except Exception:
             pass
 
-    txt_today = _http_get_text(f"https://d.10jqka.com.cn/v4/line/hs_{code}/01/today.js", retries=1, pace_sec=0.04)
+    today_updated = False
+    txt_today = _http_get_ths_line(f"line/hs_{code}/01/today.js", retries=1, pace_sec=0.04)
     if txt_today and "(" in txt_today:
         try:
             tjd = json.loads(txt_today[txt_today.find("(") + 1 : txt_today.rfind(")")]).get(f"hs_{code}", {})
@@ -1440,10 +1490,16 @@ def _fetch_ths_stock_qfq_fallback(code: str) -> list:
                 l = float(tjd.get("9") or tjd["11"])
                 c = float(tjd["11"])
                 v_wan = float(tjd.get("13") or 0) / 1e6
-                if c > 0:
+                if c > 0 and not (is_intraday and _is_flat_stub_bar(o, h, l, c) and v_wan <= 0):
                     bmap[d] = [d, round(o, 2), round(h, 2), round(l, 2), round(c, 2), round(v_wan, 2)]
+                    today_updated = (d == today_iso)
         except Exception:
             pass
+
+    if not today_updated and today_iso in bmap:
+        tb = bmap[today_iso]
+        if _is_flat_stub_bar(tb[1], tb[2], tb[3], tb[4]):
+            bmap.pop(today_iso, None)
 
     return [bmap[k] for k in sorted(bmap.keys())]
 
@@ -1522,7 +1578,8 @@ def evaluate_stock_signal(
     ma20 = _sma(closes, 20) or c_now
     ma60 = _sma(closes, 60) or c_now
     _, _, atr_ratio = _compute_atr_ratio(bars)
-    vol_ratio = round(vols[-1] / max(_mean(vols[-21:-1]), 1e-6), 2)
+    eff_vol = _load_trading_calendar().project_intraday_full_day_volume(vols[-1], str(cur[0]))
+    vol_ratio = round(eff_vol / max(_mean(vols[-21:-1]), 1e-6), 2)
 
     prior20 = bars[-21:-1]
     hi20 = max(float(b[2]) for b in prior20)

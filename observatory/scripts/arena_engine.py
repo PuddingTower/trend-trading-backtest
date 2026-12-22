@@ -47,12 +47,17 @@ DEFAULT_SECTORS_JSON = DATA_DIR / "sectors_bundle.json"
 DEFAULT_ARENA_JSON = DATA_DIR / "arena_bundle.json"
 DEFAULT_STATE_JSON = DATA_DIR / "arena_state.json"
 DEFAULT_ETF_JSON = DATA_DIR / "arena_etf_bars.json"
+DEFAULT_ACTIVE_CN_JSON = DATA_DIR / "arena_cn_active_bars.json"
 
 sys.path.insert(0, str(SCRIPT_DIR))
 try:
     import genggui_engine as ge
 except Exception:
     ge = None
+try:
+    import trading_calendar as tc
+except Exception:
+    tc = None
 
 SEASON_ID = "S2-2026-12-13-20W"
 INITIAL_CAPITAL = 200_000.0
@@ -404,7 +409,7 @@ def _compute_all_a_regime_at(market_data: Dict[str, Any], as_of_date: str) -> Di
     """Compute System 2.0 broad-market exposure cap using 883421 strictly up to `as_of_date`."""
     bars = [b for b in ((market_data.get("indices") or {}).get("883421", {}).get("bars") or []) if str(b[0]) <= as_of_date]
     if not bars:
-        return {"cap": 0.30, "label": "三档高压线下 ≤30%", "close": 0.0, "pline": None}
+        return {"cap": 0.30, "label": "三档高压线下 ≤30%", "close": 0.0, "pline": None, "hi20": None, "ma5": 0.0, "ma20": 0.0, "ma60": 0.0}
     dates = [str(b[0]) for b in bars]
     highs = np.array([float(b[2]) for b in bars], dtype=float)
     lows = np.array([float(b[3]) for b in bars], dtype=float)
@@ -414,6 +419,7 @@ def _compute_all_a_regime_at(market_data: Dict[str, Any], as_of_date: str) -> Di
     ma5 = float(np.mean(closes[max(0, i - 4) : i + 1]))
     ma20 = float(np.mean(closes[max(0, i - 19) : i + 1]))
     ma60 = float(np.mean(closes[max(0, i - 59) : i + 1]))
+    prior_hi20 = float(np.max(highs[max(0, i - 20) : i])) if i >= 1 else float(highs[i])
     pline_val = None
     if ge is not None and i >= 25:
         try:
@@ -423,11 +429,13 @@ def _compute_all_a_regime_at(market_data: Dict[str, Any], as_of_date: str) -> Di
         except Exception:
             pline_val = None
     below_pline = pline_val is not None and c < pline_val * 0.998
-    if c < ma20 and c < ma60 and c < ma5:
-        return {"cap": 0.10, "label": "二档试错 ≤10%", "close": c, "pline": pline_val}
-    if below_pline or c < ma60:
-        return {"cap": 0.30, "label": "三档高压线下 ≤30%", "close": c, "pline": pline_val}
-    return {"cap": 1.00, "label": "四档顺势多头 ≤100%", "close": c, "pline": pline_val}
+    if below_pline and c < ma20 and c < ma60 and c < ma5:
+        return {"cap": 0.10, "label": "二档试错 ≤10%", "close": c, "pline": pline_val, "hi20": prior_hi20, "ma5": ma5, "ma20": ma20, "ma60": ma60}
+    if below_pline:
+        return {"cap": 0.30, "label": "三档高压线下 ≤30%", "close": c, "pline": pline_val, "hi20": prior_hi20, "ma5": ma5, "ma20": ma20, "ma60": ma60}
+    if c > prior_hi20 or c >= ma60:
+        return {"cap": 1.00, "label": "四档主次共振全面多头 ≤100%", "close": c, "pline": pline_val, "hi20": prior_hi20, "ma5": ma5, "ma20": ma20, "ma60": ma60}
+    return {"cap": 0.50, "label": "三档+出斜线多头临界 ≤50%", "close": c, "pline": pline_val, "hi20": prior_hi20, "ma5": ma5, "ma20": ma20, "ma60": ma60}
 
 
 def fetch_cn_gem_star_etf_bars(
@@ -435,7 +443,7 @@ def fetch_cn_gem_star_etf_bars(
     allow_network: bool = True,
     count: int = 100,
 ) -> Dict[str, List[List[Any]]]:
-    """Fetch real daily OHLCV bars for ChiNext / STAR ETFs via Tencent fqkline, with local JSON fallback."""
+    """Fetch real daily OHLCV bars for ChiNext / STAR ETFs via Tencent fqkline, fixing 3-decimal qt precision."""
     cached: Dict[str, List[List[Any]]] = {}
     if etf_cache_path.exists():
         try:
@@ -470,6 +478,22 @@ def fetch_cn_gem_star_etf_bars(
                     v = round(float(row[5]), 2)
                     if c > 0:
                         bmap[d] = [d, o, h, l, c, v]
+            # 修正腾讯 qfqday 当日被四舍五入为 2 位小数的 ETF 实时价格
+            qt_row = (data.get("qt") or {}).get(tx_sym) or []
+            if len(qt_row) > 36 and len(str(qt_row[30] or "")) >= 8:
+                raw_ts = str(qt_row[30])
+                qt_d = f"{raw_ts[:4]}-{raw_ts[4:6]}-{raw_ts[6:8]}"
+                try:
+                    qo = round(float(qt_row[5] or 0), 3)
+                    qc = round(float(qt_row[3] or 0), 3)
+                    qh = round(float(qt_row[33] or 0), 3)
+                    ql = round(float(qt_row[34] or 0), 3)
+                    qv = round(float(qt_row[36] or 0), 2)
+                    if qo > 0 and qc > 0 and qh > 0 and ql > 0:
+                        keep_v = bmap[qt_d][5] if (qt_d in bmap and bmap[qt_d][5] > 0) else qv
+                        bmap[qt_d] = [qt_d, qo, qh, ql, qc, keep_v]
+                except Exception:
+                    pass
             if len(bmap) >= 30:
                 out[code] = [bmap[k] for k in sorted(bmap.keys())][-120:]
                 updated += 1
@@ -482,6 +506,130 @@ def fetch_cn_gem_star_etf_bars(
             encoding="utf-8",
         )
     return out
+
+
+def fetch_active_cn_stock_bars(
+    required_codes: List[str],
+    sectors_stock_bars: Dict[str, List[List[Any]]],
+    cutoff_date: str,
+    cache_path: pathlib.Path = DEFAULT_ACTIVE_CN_JSON,
+    allow_network: bool = True,
+) -> Tuple[Dict[str, List[List[Any]]], Dict[str, str]]:
+    """
+    彻底消灭孤儿持仓/挂单（in_stockBars == False）：
+    对所有当前持仓、预埋条件单与 AI 台账中的合规主板个股，凡缺失或最新日期落后于 cutoff_date 的，
+    均主动通过腾讯 qfq（含 proxy / 同花顺 v6 热备）补齐完整日 K 线与真实中文简称。
+    """
+    cached_bars: Dict[str, List[List[Any]]] = {}
+    cached_names: Dict[str, str] = {}
+    if cache_path.exists():
+        try:
+            doc = json.loads(cache_path.read_text(encoding="utf-8"))
+            cached_bars = doc.get("stockBars") or {}
+            cached_names = doc.get("stockNames") or {}
+        except Exception:
+            cached_bars = {}
+            cached_names = {}
+
+    if not allow_network:
+        return cached_bars, cached_names
+
+    try:
+        import sectors_scanner as ss
+    except Exception:
+        ss = None
+
+    unique_codes = []
+    seen = set()
+    for c in required_codes:
+        cs = str(c or "").strip()
+        if cs in seen or cs in CN_GEM_STAR_ETFS:
+            continue
+        ok, atype, _ = validate_cn_symbol(cs)
+        if not ok or atype != "main_stock":
+            continue
+        seen.add(cs)
+        unique_codes.append(cs)
+
+    fetched_any = 0
+    for code in unique_codes:
+        sb = sectors_stock_bars.get(code) or []
+        cb = cached_bars.get(code) or []
+        sb_last = str(sb[-1][0]) if sb else ""
+        cb_last = str(cb[-1][0]) if cb else ""
+        best_last = max(sb_last, cb_last)
+        has_name = bool(cached_names.get(code) and not str(cached_names.get(code)).isdigit())
+        if best_last >= cutoff_date and len(sb or cb) >= 35 and has_name:
+            continue
+        if ss is not None:
+            try:
+                qt_name, bars = ss.fetch_tencent_stock_qfq(code, count=140)
+                if bars and len(bars) >= 30:
+                    # Merge onto cached bars to preserve history length
+                    bmap = {str(b[0]): b for b in cb}
+                    for b in sb:
+                        bmap[str(b[0])] = b
+                    for b in bars:
+                        bmap[str(b[0])] = b
+                    cached_bars[code] = [bmap[k] for k in sorted(bmap.keys())][-140:]
+                    fetched_any += 1
+                if qt_name and not qt_name.isdigit():
+                    cached_names[code] = qt_name.replace(" ", "").strip()
+            except Exception as exc:
+                print(f"[arena-v3] WARN active stock {code} fetch failed: {exc}", file=sys.stderr)
+
+    # Batch resolve any still-missing Chinese stock names via qt.gtimg.cn
+    missing_names = [c for c in unique_codes if not cached_names.get(c) or str(cached_names.get(c)).isdigit()]
+    if missing_names and requests is not None:
+        try:
+            q_syms = ",".join(("sh" + c if c.startswith(("5", "6")) else "sz" + c) for c in missing_names)
+            r = requests.get(f"https://qt.gtimg.cn/q={q_syms}", timeout=8)
+            for line in r.text.splitlines():
+                parts = line.split("~")
+                if len(parts) > 3 and parts[2] in missing_names and parts[1]:
+                    cached_names[parts[2]] = str(parts[1]).replace(" ", "").strip()
+                    fetched_any += 1
+        except Exception:
+            pass
+
+    if fetched_any > 0 or (unique_codes and not cache_path.exists()):
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(
+            json.dumps(
+                {
+                    "updatedAt": _now_bj_iso(),
+                    "stockNames": cached_names,
+                    "stockBars": cached_bars,
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ),
+            encoding="utf-8",
+        )
+        print(f"[arena-v3] Active CN stock bars synced ({fetched_any} updates, tracked={len(cached_bars)}) -> {cache_path}")
+    return cached_bars, cached_names
+
+
+def _repair_missing_cn_names(state: Dict[str, Any], name_map: Dict[str, str]) -> int:
+    """将历史持仓/挂单/流水中缺失的纯数字股票名称自动修复为真实中文简称。"""
+    fixed = 0
+    cn_st = (state.get("markets") or {}).get("cn") or {}
+    for acct in (cn_st.get("accounts") or {}).values():
+        for code, h in (acct.get("holdings") or {}).items():
+            nm = str(h.get("name") or "").strip()
+            real = name_map.get(code)
+            if real and (not nm or nm == code or nm.isdigit()):
+                h["name"] = real
+                fixed += 1
+        for lst_key in ("pendingOrders", "trades"):
+            for item in (acct.get(lst_key) or []):
+                code = str(item.get("code") or "").strip()
+                nm = str(item.get("name") or "").strip()
+                real = name_map.get(code)
+                if real and (not nm or nm == code or nm.isdigit()):
+                    item["name"] = real
+                    fixed += 1
+    return fixed
 
 
 def fetch_sina_futures_daily(min_bars: int = 120) -> Dict[str, List[List[Any]]]:
@@ -553,6 +701,8 @@ def _session_sort_key(session_id: str) -> Tuple[str, int]:
 
 
 def _next_weekday_iso(ymd: str) -> str:
+    if tc is not None:
+        return tc.next_cn_trading_day(ymd)
     d = dt.date.fromisoformat(ymd) + dt.timedelta(days=1)
     while d.weekday() >= 5:
         d += dt.timedelta(days=1)
@@ -560,6 +710,8 @@ def _next_weekday_iso(ymd: str) -> str:
 
 
 def _next_futures_session(last_session: str) -> str:
+    if tc is not None:
+        return tc.next_futures_session(last_session)
     if last_session.endswith("_day"):
         return last_session[:-4] + "_night"
     if last_session.endswith("_night"):
@@ -1130,21 +1282,38 @@ class AccountState:
 def _build_cn_universe(
     sectors_data: Dict[str, Any],
     etf_bars: Dict[str, List[List[Any]]],
+    extra_stock_bars: Optional[Dict[str, List[List[Any]]]] = None,
+    extra_stock_names: Optional[Dict[str, str]] = None,
 ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]]]:
-    """Build strictly compliant A-share universe (Main Board stocks + ChiNext/STAR ETFs ONLY)."""
+    """Build strictly compliant A-share universe (Main Board stocks + ChiNext/STAR ETFs ONLY), merging active holdings/orders."""
     stock_pool = sectors_data.get("stockPool") or []
-    stock_bars = sectors_data.get("stockBars") or {}
+    stock_bars = dict(sectors_data.get("stockBars") or {})
     meta_by_code = {str(s["code"]): s for s in stock_pool if s.get("code")}
+    names_ext = extra_stock_names or {}
+
+    if extra_stock_bars:
+        for code, ebars in extra_stock_bars.items():
+            if not ebars:
+                continue
+            bmap = {str(b[0]): b for b in (stock_bars.get(code) or [])}
+            for b in ebars:
+                bmap[str(b[0])] = b
+            stock_bars[code] = [bmap[k] for k in sorted(bmap.keys())][-140:]
 
     feats: Dict[str, Dict[str, Any]] = {}
     info_map: Dict[str, Dict[str, Any]] = {}
 
-    # 1. Main Board stocks from sectors_bundle.json (reject 300/301/688/689 stocks!)
+    # 1. Main Board stocks from sectors_bundle.json + active cache (reject 300/301/688/689 stocks!)
     for code, bars in stock_bars.items():
         c = str(code).strip()
         st = meta_by_code.get(c, {})
         fb_name, fb_sec = CN_FALLBACK_META.get(c, ("", ""))
-        clean_name = (str(st.get("name") or "").replace(" ", "").strip()) or fb_name or c
+        clean_name = (
+            (str(st.get("name") or "").replace(" ", "").strip())
+            or (str(names_ext.get(c) or "").replace(" ", "").strip())
+            or fb_name
+            or c
+        )
         ok, atype, _ = validate_cn_symbol(c, clean_name)
         if not ok or atype != "main_stock" or not bars or len(bars) < 35:
             continue
@@ -1177,8 +1346,11 @@ def _build_cn_universe(
 
 
 def _eod_snapshot_cn(code: str, f: Dict[str, Any], idx: int, info: Dict[str, Any]) -> Dict[str, Any]:
+    o = float(f["opens"][idx])
+    h = float(f["highs"][idx])
     c = float(f["closes"][idx])
     v = float(f["vols"][idx])
+    suspended = (o <= 0 or h <= 0 or v <= 0)
     hi20 = float(np.max(f["highs"][max(0, idx - 19) : idx + 1]))
     lo20 = float(np.min(f["lows"][max(0, idx - 19) : idx + 1]))
     hi15 = float(np.max(f["highs"][max(0, idx - 14) : idx + 1]))
@@ -1201,6 +1373,7 @@ def _eod_snapshot_cn(code: str, f: Dict[str, Any], idx: int, info: Dict[str, Any
         "lotUnit": info["lotUnit"],
         "digits": digits,
         "c": c,
+        "suspended": suspended,
         "hi20": round(hi20, digits),
         "lo20": round(lo20, digits),
         "hi15": round(hi15, digits),
@@ -1232,7 +1405,10 @@ def _generate_cn_pending_orders(
     ai_orders: List[Dict[str, Any]],
 ) -> None:
     """Generate next-session pre-open conditional orders for all 6 A-share Skill accounts."""
-    ranked_codes = sorted(eod_snaps.keys(), key=lambda k: eod_snaps[k]["ret20"], reverse=True)
+    ranked_codes = [
+        k for k in sorted(eod_snaps.keys(), key=lambda k: eod_snaps[k]["ret20"], reverse=True)
+        if not eod_snaps[k].get("suspended", False)
+    ]
     orders_map: Dict[str, List[Dict[str, Any]]] = {pid: [] for pid in accounts}
 
     # 1. Close-confirmed exit orders (execute at target_date open)
@@ -1469,13 +1645,18 @@ def _execute_cn_session(
         if idx is None or idx < 25:
             continue
         o, h, l, c = float(f["opens"][idx]), float(f["highs"][idx]), float(f["lows"][idx]), float(f["closes"][idx])
+        v = float(f["vols"][idx])
         pc = float(f["closes"][idx - 1])
+        suspended = (o <= 0 or h <= 0 or v <= 0)
+        if suspended:
+            o = h = l = c = pc
         lim_up, lim_dn = _cn_limit_prices(code, pc)
         bars_today[code] = {
             "o": o, "h": h, "l": l, "c": c, "pc": pc,
             "lim_up": lim_up, "lim_dn": lim_dn,
-            "locked_up": _is_limit_up_locked(o, l, lim_up),
-            "locked_dn": _is_limit_down_locked(o, h, lim_dn),
+            "suspended": suspended,
+            "locked_up": suspended or _is_limit_up_locked(o, l, lim_up),
+            "locked_dn": suspended or _is_limit_down_locked(o, h, lim_dn),
         }
         prices_today[code] = (c, pc, h, l)
         eod_snaps[code] = _eod_snapshot_cn(code, f, idx, info_map[code])
@@ -2283,6 +2464,289 @@ def reset_season(
     return bundle
 
 
+def attach_intraday_live_snapshot(
+    bundle: Dict[str, Any],
+    allow_network: bool = True,
+) -> Dict[str, Any]:
+    """
+    在不污染 arena_state.json 严格收盘幂等状态的前提下，
+    为 arena_bundle.json 叠加实时盘口估值与盘中条件单触发 / 止损预警快照。
+    """
+    if not allow_network or requests is None:
+        return bundle
+
+    now = _now_bj()
+    cn_mkt = (bundle.get("markets") or {}).get("cn") or {}
+    fut_mkt = (bundle.get("markets") or {}).get("futures") or {}
+
+    # 1. Batch fetch Tencent live quotes for all CN holdings + pendingOrders
+    cn_codes = set()
+    for p in (cn_mkt.get("players") or []):
+        for h in (p.get("holdings") or []):
+            cn_codes.add(str(h.get("code") or "").strip())
+        for od in (p.get("pendingOrders") or []):
+            cn_codes.add(str(od.get("code") or "").strip())
+    cn_codes = {c for c in cn_codes if len(c) == 6 and c.isdigit()}
+
+    cn_quotes: Dict[str, Dict[str, Any]] = {}
+    if cn_codes:
+        sorted_codes = sorted(cn_codes)
+        for i in range(0, len(sorted_codes), 40):
+            chunk = sorted_codes[i : i + 40]
+            q_str = ",".join(("sh" + c if c.startswith(("5", "6")) else "sz" + c) for c in chunk)
+            try:
+                r = requests.get(f"https://qt.gtimg.cn/q={q_str}", timeout=8)
+                for line in r.text.splitlines():
+                    parts = line.split("~")
+                    if len(parts) <= 35:
+                        continue
+                    code = str(parts[2]).strip()
+                    if code not in cn_codes:
+                        continue
+                    try:
+                        now_p = float(parts[3] or 0)
+                        prev_c = float(parts[4] or 0)
+                        open_p = float(parts[5] or 0)
+                        chg_pct = float(parts[32] or 0)
+                        hi_p = float(parts[33] or 0)
+                        lo_p = float(parts[34] or 0)
+                        raw_ts = str(parts[30] or "")
+                        ts_date = f"{raw_ts[:4]}-{raw_ts[4:6]}-{raw_ts[6:8]}" if len(raw_ts) >= 8 else ""
+                        cn_quotes[code] = {
+                            "name": str(parts[1] or "").replace(" ", "").strip(),
+                            "price": now_p,
+                            "prevClose": prev_c,
+                            "open": open_p,
+                            "high": hi_p,
+                            "low": lo_p,
+                            "chgPct": chg_pct,
+                            "date": ts_date,
+                            "time": raw_ts[8:14] if len(raw_ts) >= 14 else "",
+                            "suspended": (open_p <= 0 or hi_p <= 0),
+                        }
+                    except Exception:
+                        continue
+            except Exception as exc:
+                print(f"[arena-v3] WARN intraday CN quotes fetch failed: {exc}", file=sys.stderr)
+
+    # 2. Batch fetch Sina live quotes for all 13 Futures contracts
+    fut_quotes: Dict[str, Dict[str, Any]] = {}
+    try:
+        nf_str = ",".join(f"nf_{sym}" for sym in FUTURES_SPECS)
+        rf = requests.get(
+            f"https://hq.sinajs.cn/list={nf_str}",
+            headers={"User-Agent": "Mozilla/5.0", "Referer": "https://finance.sina.com.cn/"},
+            timeout=8,
+        )
+        for line in rf.text.splitlines():
+            if '="' not in line:
+                continue
+            lhs, rhs = line.split('="', 1)
+            sym = lhs.split("nf_")[-1].strip()
+            if sym not in FUTURES_SPECS:
+                continue
+            parts = rhs.rstrip('";').split(",")
+            if len(parts) <= 17:
+                continue
+            try:
+                open_p = float(parts[2] or 0)
+                hi_p = float(parts[3] or 0)
+                lo_p = float(parts[4] or 0)
+                prev_c = float(parts[10] or parts[5] or 0)
+                now_p = float(parts[8] or 0)
+                if now_p <= 0:
+                    continue
+                chg_pct = ((now_p / prev_c) - 1.0) * 100.0 if prev_c > 0 else 0.0
+                fut_quotes[sym] = {
+                    "price": now_p,
+                    "prevClose": prev_c,
+                    "open": open_p if open_p > 0 else now_p,
+                    "high": hi_p if hi_p > 0 else now_p,
+                    "low": lo_p if lo_p > 0 else now_p,
+                    "chgPct": round(chg_pct, 2),
+                    "date": str(parts[17] or "").strip(),
+                    "time": str(parts[1] or "").strip(),
+                    "suspended": False,
+                }
+            except Exception:
+                continue
+    except Exception as exc:
+        print(f"[arena-v3] WARN intraday futures quotes fetch failed: {exc}", file=sys.stderr)
+
+    cn_session_date = ""
+    if cn_quotes:
+        dates = [q["date"] for q in cn_quotes.values() if q.get("date")]
+        if dates:
+            cn_session_date = max(dates)
+    is_trading = bool(tc.is_cn_intraday_open(now)) if tc is not None else False
+    cn_last_settled = str(cn_mkt.get("tradeDate") or "")
+
+    def _enrich_market(mkt_obj: Dict[str, Any], quotes: Dict[str, Dict[str, Any]], mkey: str) -> None:
+        init_cap = float(mkt_obj.get("initialCapital") or INITIAL_CAPITAL)
+        for p in (mkt_obj.get("players") or []):
+            cash = float(p.get("cash") or 0.0)
+            live_mv = 0.0
+            stop_hits = 0
+            trig_hits = 0
+
+            for h in (p.get("holdings") or []):
+                code = str(h.get("code") or "").strip()
+                cost = float(h.get("cost") or 0.0)
+                shares = int(h.get("shares") or 0)
+                mult = float(h.get("mult") or 1.0)
+                stop_p = float(h.get("stopPrice") or 0.0)
+                is_long = str(h.get("direction") or "long") == "long"
+                sign = 1.0 if is_long else -1.0
+                q = quotes.get(code)
+                if q and q.get("price", 0) > 0:
+                    if q.get("name") and (not h.get("name") or str(h.get("name")).isdigit()):
+                        h["name"] = q["name"]
+                    susp = bool(q.get("suspended"))
+                    live_px = float(h.get("price") or cost) if susp else float(q["price"])
+                    hi_p = live_px if susp else float(q["high"])
+                    lo_p = live_px if susp else float(q["low"])
+                    op_p = live_px if susp else float(q["open"])
+                    chg_p = 0.0 if susp else float(q["chgPct"])
+                    pnl_pct = sign * ((live_px / cost) - 1.0) * 100.0 if cost > 0 else 0.0
+                    pnl_cash = sign * (live_px - cost) * shares * mult
+                    t1_locked = (mkey == "cn" and str(h.get("entryDate") or "") == (q.get("date") or ""))
+                    stop_hit = (not susp) and stop_p > 0 and (
+                        (lo_p <= stop_p) if is_long else (hi_p >= stop_p)
+                    )
+                    if mkey == "cn" and str(q.get("date") or "") <= cn_last_settled:
+                        stop_hit = False
+                    if stop_hit:
+                        stop_hits += 1
+                        if t1_locked:
+                            status_txt = f"⚠ 盘中破损 {_fmt_px(lo_p if is_long else hi_p, code)} (T+1锁仓次开止损)"
+                        else:
+                            status_txt = f"🚨 盘中{'最低' if is_long else '最高'} {_fmt_px(lo_p if is_long else hi_p, code)} 已破止损 {_fmt_px(stop_p, code)}"
+                    elif susp:
+                        status_txt = "⏸ 停牌未开盘"
+                    else:
+                        gap_s = ((stop_p / live_px) - 1.0) * 100.0 if live_px > 0 else 0.0
+                        status_txt = f"持有中 · 距止损 {gap_s:+.1f}%"
+
+                    h["livePrice"] = round(live_px, 3)
+                    h["liveTodayPct"] = round(chg_p, 2)
+                    h["livePnlPct"] = round(pnl_pct, 2)
+                    h["livePnlCash"] = round(pnl_cash, 2)
+                    h["intradayOpen"] = round(op_p, 3)
+                    h["intradayHigh"] = round(hi_p, 3)
+                    h["intradayLow"] = round(lo_p, 3)
+                    h["intradayStopHit"] = bool(stop_hit)
+                    h["intradayStatus"] = status_txt
+                else:
+                    live_px = float(h.get("price") or cost)
+
+                if mkey == "cn":
+                    live_mv += shares * live_px
+                else:
+                    margin_locked = float(shares) * cost * mult * FUTURES_MARGIN_RATE
+                    live_mv += margin_locked + sign * (live_px - cost) * shares * mult
+
+            for od in (p.get("pendingOrders") or []):
+                code = str(od.get("code") or "").strip()
+                is_long = str(od.get("direction") or "long") == "long"
+                otype = str(od.get("orderType") or "STOP_BREAKOUT").upper()
+                trig = float(od.get("triggerPrice") or 0.0)
+                max_chase = float(od["maxChasePrice"]) if od.get("maxChasePrice") else None
+                q = quotes.get(code)
+                if not q or q.get("price", 0) <= 0:
+                    continue
+                if q.get("name") and (not od.get("name") or str(od.get("name")).isdigit()):
+                    od["name"] = q["name"]
+                susp = bool(q.get("suspended"))
+                live_px = float(q["price"])
+                op_p = float(q["open"])
+                hi_p = float(q["high"])
+                lo_p = float(q["low"])
+                stale_cn_quote = (mkey == "cn" and cn_last_settled and str(q.get("date") or "") <= cn_last_settled)
+                triggered = False
+                est_fill = None
+                if susp:
+                    status_txt = "⏸ 停牌未开盘"
+                elif stale_cn_quote:
+                    dist = ((trig / live_px) - 1.0) * 100.0 if (is_long and live_px > 0) else (((live_px / trig) - 1.0) * 100.0 if trig > 0 else 0.0)
+                    status_txt = f"待开盘挂单（距触发差 {dist:+.2f}%）"
+                elif otype in ("NEXT_OPEN", "CLOSE_EXIT"):
+                    triggered = op_p > 0
+                    est_fill = op_p
+                    status_txt = f"⚡ 开盘已成交 @ {_fmt_px(op_p, code)} → 现价 {_fmt_px(live_px, code)}"
+                elif otype == "STOP_BREAKOUT" and trig > 0:
+                    hit = (hi_p > trig or op_p > trig) if is_long else (lo_p < trig or op_p < trig)
+                    if hit:
+                        raw_fill = max(op_p, trig) if is_long else min(op_p, trig)
+                        if max_chase is not None and is_long and raw_fill > max_chase:
+                            status_txt = f"⚠ 跳空高开超上限 {_fmt_px(max_chase, code)} 作废"
+                        else:
+                            triggered = True
+                            est_fill = raw_fill
+                            status_txt = f"⚡ 盘中已触发 @ {_fmt_px(raw_fill, code)} → 现价 {_fmt_px(live_px, code)}"
+                    else:
+                        dist = ((trig / live_px) - 1.0) * 100.0 if (is_long and live_px > 0) else (((live_px / trig) - 1.0) * 100.0 if trig > 0 else 0.0)
+                        status_txt = f"距触发差 {dist:+.2f}%"
+                else:
+                    status_txt = "监控中"
+
+                if triggered:
+                    trig_hits += 1
+                od["livePrice"] = round(live_px, 3)
+                od["intradayOpen"] = round(op_p, 3)
+                od["intradayHigh"] = round(hi_p, 3)
+                od["intradayLow"] = round(lo_p, 3)
+                od["intradayTriggered"] = bool(triggered)
+                od["estFillPrice"] = round(est_fill, 3) if est_fill is not None else None
+                od["distToTriggerPct"] = round((((trig / live_px) - 1.0) * 100.0 if is_long else ((live_px / trig) - 1.0) * 100.0), 2) if (trig > 0 and live_px > 0 and not susp) else None
+                od["intradayStatus"] = status_txt
+
+            live_eq = cash + live_mv
+            live_ret = ((live_eq / init_cap) - 1.0) * 100.0 if init_cap > 0 else 0.0
+            settled_eq = float(p.get("equity") or init_cap)
+            live_day_chg = ((live_eq / settled_eq) - 1.0) * 100.0 if settled_eq > 0 else 0.0
+            p["liveEquity"] = round(live_eq, 2)
+            p["liveTotalReturnPct"] = round(live_ret, 2)
+            p["liveDayChangePct"] = round(live_day_chg, 2)
+            p["intradayTriggeredCount"] = trig_hits
+            p["intradayStopHitCount"] = stop_hits
+
+    _enrich_market(cn_mkt, cn_quotes, "cn")
+    _enrich_market(fut_mkt, fut_quotes, "futures")
+
+    bundle["intradayLive"] = {
+        "updatedAt": _now_bj_iso(),
+        "cnSessionDate": cn_session_date or cn_last_settled,
+        "isTradingHours": is_trading,
+        "cnQuotesCount": len(cn_quotes),
+        "futQuotesCount": len(fut_quotes),
+    }
+    return bundle
+
+
+def repair_state_from_commit(
+    commit_ref: str,
+    state_json_path: pathlib.Path = DEFAULT_STATE_JSON,
+) -> Dict[str, Any]:
+    """从指定干净历史 commit 恢复 arena_state.json（用于修正此前孤儿持仓造成的空结算）。"""
+    import subprocess
+    repo_root = SCRIPT_DIR.parent.parent
+    raw = subprocess.check_output(
+        ["git", "-C", str(repo_root), "show", f"{commit_ref}:observatory/data/arena_state.json"],
+        text=True,
+        encoding="utf-8",
+    )
+    restored = json.loads(raw)
+    if "markets" not in restored or "cn" not in restored["markets"]:
+        raise ValueError(f"Invalid arena_state.json in commit {commit_ref}")
+    state_json_path.write_text(json.dumps(restored, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(
+        f"[arena-v3] Restored clean arena_state from {commit_ref}: "
+        f"CN={restored['markets']['cn'].get('lastSettledSession')}, "
+        f"FUT={restored['markets']['futures'].get('lastSettledSession')}"
+    )
+    return restored
+
+
 def step_arena_forward(
     market_json_path: pathlib.Path = DEFAULT_MARKET_JSON,
     sectors_json_path: pathlib.Path = DEFAULT_SECTORS_JSON,
@@ -2295,6 +2759,7 @@ def step_arena_forward(
     custom_etf_bars: Optional[Dict[str, List[List[Any]]]] = None,
     custom_fut_daily: Optional[Dict[str, List[List[Any]]]] = None,
     custom_fut_60m: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    active_cn_cache_path: Optional[pathlib.Path] = None,
 ) -> Dict[str, Any]:
     """
     Idempotently advance the persistent forward-only Arena state by any newly closed sessions.
@@ -2333,13 +2798,45 @@ def step_arena_forward(
     # --- 1. Advance A-share market (1x per closed trading day) ---
     cn_settled_count = 0
     if do_cn:
+        if tc is not None:
+            cn_closed_cutoff = tc.latest_closed_cn_trading_day(now)
+        else:
+            today_str = now.date().isoformat()
+            cn_closed_cutoff = today_str if (now.hour > 15 or (now.hour == 15 and now.minute >= 5)) else (now.date() - dt.timedelta(days=1)).isoformat()
+
+        # 收集所有在持仓/挂单/AI台账中的合规主板股票，主动补齐缺失 K 线与真实中文名
+        required_cn_codes: List[str] = []
+        for acct_d in (cn_st.get("accounts") or {}).values():
+            required_cn_codes.extend((acct_d.get("holdings") or {}).keys())
+            for od in (acct_d.get("pendingOrders") or []):
+                if od.get("code"):
+                    required_cn_codes.append(str(od["code"]))
+        for od in ai_ledger:
+            if od.get("market") == "cn" and od.get("code"):
+                required_cn_codes.append(str(od["code"]))
+
+        eff_active_cache = active_cn_cache_path if active_cn_cache_path is not None else (
+            DEFAULT_ACTIVE_CN_JSON if state_json_path == DEFAULT_STATE_JSON else (state_json_path.parent / "active_cn.json")
+        )
+        extra_cn_bars, extra_cn_names = fetch_active_cn_stock_bars(
+            required_codes=required_cn_codes,
+            sectors_stock_bars=sectors_data.get("stockBars") or {},
+            cutoff_date=cn_closed_cutoff,
+            cache_path=eff_active_cache,
+            allow_network=allow_network,
+        )
         etf_bars = custom_etf_bars if custom_etf_bars is not None else fetch_cn_gem_star_etf_bars(etf_cache_path, allow_network=allow_network)
-        cn_feats, cn_info = _build_cn_universe(sectors_data, etf_bars)
+        cn_feats, cn_info = _build_cn_universe(sectors_data, etf_bars, extra_stock_bars=extra_cn_bars, extra_stock_names=extra_cn_names)
+
+        # 修复历史持仓/挂单/流水中缺失的纯数字中文简称
+        full_name_map = {code: info["name"] for code, info in cn_info.items() if info.get("name") and not str(info["name"]).isdigit()}
+        fixed_names = _repair_missing_cn_names(state, full_name_map)
+        if fixed_names > 0:
+            print(f"[arena-v3] Repaired {fixed_names} missing numeric stock name(s) in arena_state.")
+
         if cn_feats:
             cn_pool_size = len(cn_feats)
             cn_st["poolSize"] = cn_pool_size
-            today_str = now.date().isoformat()
-            cn_closed_cutoff = today_str if (now.hour > 15 or (now.hour == 15 and now.minute >= 5)) else (now.date() - dt.timedelta(days=1)).isoformat()
             last_cn = str(cn_st["lastSettledSession"])
             all_cn_dates = sorted({d for f in cn_feats.values() for d in f["dates"] if d > last_cn and d <= cn_closed_cutoff})
 
@@ -2454,6 +2951,8 @@ def step_arena_forward(
     state["updatedAt"] = _now_bj_iso()
     state_json_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     bundle = _compile_bundle_from_state(state, cn_pool_size, fut_pool_size)
+    if allow_network:
+        bundle = attach_intraday_live_snapshot(bundle, allow_network=True)
     out_arena_path.write_text(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(
         f"[arena-v3] Forward step (mode={mode}) settled CN={cn_settled_count} (last={cn_st['lastSettledSession']}, next={cn_st['nextTargetSession']}), "
@@ -2771,7 +3270,7 @@ def verify_causality(
         s_obj["stockBars"] = {"000001": b_main[:43], "300750": b_gem_ban[:43]}
         m_p.write_text(json.dumps(m_obj), encoding="utf-8")
         s_p.write_text(json.dumps(s_obj), encoding="utf-8")
-        now_t3 = dt.datetime(2026, 2, 16, 16, 0, tzinfo=BJ_TZ)
+        now_t3 = dt.datetime(2026, 2, 24, 16, 0, tzinfo=BJ_TZ)
         b_step1 = step_arena_forward(m_p, s_p, st_p, ar_p, ef_p, mode="cn", allow_network=False, now_bj=now_t3, custom_etf_bars={"588000": b_etf[:43]})
         # Step D: Idempotency check - running step_arena_forward 2 more times must produce identical state!
         st_snap1 = json.loads(st_p.read_text(encoding="utf-8"))
@@ -2797,6 +3296,51 @@ def verify_causality(
         assert _futures_contract_affordable(200_000.0, 2963.0, 10.0) is True
         assert _futures_contract_affordable(200_000.0, 796.0, 1000.0) is False
 
+        # Step F: Orphan holding (NOT in sectors_bundle.stockBars) + Suspended bar (open=0) safety test
+        orphan_code = "600999"
+        b_orphan = [[d, 10.0, 10.2, 9.8, 10.0, 1000.0] for d in base_dates[:40]]
+        b_orphan.append([base_dates[40], 10.0, 10.1, 8.8, 8.9, 5000.0])  # crashes through 9.2 stop
+        b_orphan.append([base_dates[41], 0.0, 0.0, 0.0, 0.0, 0.0])        # suspended day -> MUST NOT fill or crash!
+        b_orphan.append([base_dates[42], 8.9, 9.0, 8.8, 8.95, 2000.0])
+        orphan_cache_p = tp / "active_cn.json"
+        orphan_cache_p.write_text(json.dumps({"stockNames": {orphan_code: "孤儿测试"}, "stockBars": {orphan_code: b_orphan[:42]}}, ensure_ascii=False), encoding="utf-8")
+        # Inject an existing orphan holding held by genggui_1_0 at base_dates[40] cost 10.0 stop 9.2
+        st_orph = json.loads(st_p.read_text(encoding="utf-8"))
+        st_orph["markets"]["cn"]["lastSettledSession"] = base_dates[39]
+        st_orph["markets"]["cn"]["accounts"]["genggui_1_0"]["holdings"][orphan_code] = {
+            "code": orphan_code, "name": orphan_code, "sectorName": "主板", "direction": "long",
+            "shares": 1000, "mult": 1.0, "cost": 10.0, "price": 10.0, "initialStopPrice": 9.2,
+            "stopPrice": 9.2, "stopUpdatedDate": base_dates[39], "peakPrice": 10.0,
+            "entryDate": base_dates[39], "signalDate": base_dates[38], "orderType": "NEXT_OPEN",
+            "entryOrderInstruction": "", "marginLocked": 10000.0, "source": "规则", "verdict": "", "verdictDate": base_dates[39], "todayPct": 0.0, "t1Trapped": False,
+        }
+        st_orph["markets"]["cn"]["accounts"]["genggui_1_0"]["pendingOrders"] = []
+        st_p.write_text(json.dumps(st_orph), encoding="utf-8")
+        # sectors_bundle STILL omits 600999 completely!
+        s_obj_no_orphan = {"stockPool": [], "stockBars": {"000001": b_main[:42]}}
+        s_p.write_text(json.dumps(s_obj_no_orphan), encoding="utf-8")
+        # Step 1: advance bar 40 (2026-02-13) -> orphan stop hits cleanly at 9.20 AND numeric name repaired
+        b_orph1 = step_arena_forward(m_p, s_p, st_p, ar_p, ef_p, mode="cn", allow_network=False, now_bj=dt.datetime(2026, 2, 13, 16, 0, tzinfo=BJ_TZ), custom_etf_bars={"588000": b_etf[:42]}, active_cn_cache_path=orphan_cache_p)
+        p1_orph = next(p for p in b_orph1["markets"]["cn"]["players"] if p["id"] == "genggui_1_0")
+        orph_sells = [t for t in p1_orph["trades"] if t["code"] == orphan_code and t["action"] == "SELL"]
+        assert len(orph_sells) == 1 and abs(orph_sells[0]["price"] - 9.2) < 1e-4, f"Orphan holding stop failed: {orph_sells}"
+        assert orph_sells[0]["name"] == "孤儿测试", f"Missing name repair failed: {orph_sells[0]}"
+        # Step 2: suspended bar 41 (2026-02-14) MUST NOT trigger 0.0 stop on a fresh holding
+        st_susp = json.loads(st_p.read_text(encoding="utf-8"))
+        st_susp["markets"]["cn"]["lastSettledSession"] = base_dates[40]
+        st_susp["markets"]["cn"]["accounts"]["genggui_2_0"]["holdings"][orphan_code] = {
+            "code": orphan_code, "name": "孤儿测试", "sectorName": "主板", "direction": "long",
+            "shares": 1000, "mult": 1.0, "cost": 10.0, "price": 8.9, "initialStopPrice": 8.0,
+            "stopPrice": 8.0, "stopUpdatedDate": base_dates[40], "peakPrice": 10.0,
+            "entryDate": base_dates[40], "signalDate": base_dates[39], "orderType": "NEXT_OPEN",
+            "entryOrderInstruction": "", "marginLocked": 10000.0, "source": "规则", "verdict": "", "verdictDate": base_dates[40], "todayPct": 0.0, "t1Trapped": False,
+        }
+        st_susp["markets"]["cn"]["accounts"]["genggui_2_0"]["pendingOrders"] = []
+        st_p.write_text(json.dumps(st_susp), encoding="utf-8")
+        b_orph2 = step_arena_forward(m_p, s_p, st_p, ar_p, ef_p, mode="cn", allow_network=False, now_bj=dt.datetime(2026, 2, 24, 16, 0, tzinfo=BJ_TZ), custom_etf_bars={"588000": b_etf[:42]}, active_cn_cache_path=orphan_cache_p)
+        p2_orph = next(p for p in b_orph2["markets"]["cn"]["players"] if p["id"] == "genggui_2_0")
+        assert any(h["code"] == orphan_code and h["price"] == 8.9 for h in p2_orph["holdings"]), "Suspended bar MUST preserve prior close 8.9 and never stop at 0.0!"
+
     report = {
         "version": "3.0",
         "initialCapital": INITIAL_CAPITAL,
@@ -2808,6 +3352,8 @@ def verify_causality(
             "falseBreakoutT1AndLimitDownDelay": "PASS",
             "aiForbiddenStockBlockedAndEtfQueuedNextDay": "PASS",
             "futures20wMarginGuardrail": "PASS",
+            "orphanHoldingTrackedAndNameRepaired": "PASS",
+            "suspendedZeroOpenProtected": "PASS",
         },
         "allPassed": True,
     }
@@ -2824,19 +3370,22 @@ def main():
     ap.add_argument("--no-futures-fetch", action="store_true", help="离线模式：不联网拉取行情")
     ap.add_argument("--apply-decisions", metavar="JSON_PATH", help="合并 Gemini Task 产出的 arenaDecisions JSON")
     ap.add_argument("--verify-causality", action="store_true", help="运行 V3 全套零前视 + 准入 + 幂等 + 新浪60m清洗门禁自检")
+    ap.add_argument("--repair-from-commit", metavar="SHA", help="从指定干净 commit 恢复 arena_state.json 后重放推进")
     args = ap.parse_args()
 
     if args.verify_causality:
         verify_causality()
         return
+    if args.repair_from_commit:
+        repair_state_from_commit(args.repair_from_commit)
     if args.reset_season:
         reset_season(season_start_date=args.season_start or None, allow_network=not args.no_futures_fetch)
-    if args.step:
+    if args.step or args.repair_from_commit:
         step_arena_forward(mode=args.mode, allow_network=not args.no_futures_fetch)
     if args.apply_decisions:
         dec = json.loads(pathlib.Path(args.apply_decisions).read_text(encoding="utf-8"))
         apply_arena_decisions(dec)
-    if not (args.reset_season or args.step or args.apply_decisions or args.verify_causality):
+    if not (args.reset_season or args.step or args.repair_from_commit or args.apply_decisions or args.verify_causality):
         step_arena_forward(mode=args.mode, allow_network=not args.no_futures_fetch)
 
 

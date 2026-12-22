@@ -15,6 +15,7 @@ Desktop.ini
 
 # Local only
 *.log
+observatory/logs/
 
 # 行情夹具：可由 tools/fetch_fixtures.py 重新抓取，不入库
 # （公开仓库不再生成时再分发上游抓取数据）

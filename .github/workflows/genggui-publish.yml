@@ -82,38 +82,35 @@ jobs:
           PAYLOAD_DATE: ${{ github.event.client_payload.date }}
         run: |
           python - <<'PY'
-          import base64, datetime as dt, gzip, json, os, pathlib, re
+          import base64, datetime as dt, gzip, json, os, pathlib, re, sys
+
+          sys.path.insert(0, 'observatory/scripts')
+          import trading_calendar as tc
 
           out_path = pathlib.Path('/tmp/incoming_review.json')
           gh_out = pathlib.Path(os.environ['GITHUB_OUTPUT'])
           event = os.environ.get('EVENT_NAME', '')
-          now_bj_dt = dt.datetime.now(dt.timezone(dt.timedelta(hours=8)))
+          now_bj_dt = tc.now_bj()
           now_bj = now_bj_dt.strftime('%Y-%m-%d')
           now_hm = now_bj_dt.strftime('%H%M')
 
           if event == 'schedule':
-              cron = (os.environ.get('SCHEDULE_CRON') or '').strip()
-              # 工作日（周一~周五全天 + 周六 00:00~03:30 覆盖周五夜盘收盘）放行；周六 04:00 后与周日跳过空跑
-              wd = now_bj_dt.weekday()  # 0=Mon .. 5=Sat, 6=Sun
-              if wd == 6 or (wd == 5 and now_bj_dt.hour >= 4):
-                  print(f'[decode] Weekend quiet window (BJ {now_bj_dt.isoformat()}); skipping scheduled run.')
+              # 权威中国交易日历跳过周末与法定节假日（周六 00:00~03:30 仅放行周五夜盘尾盘）
+              wd = now_bj_dt.weekday()
+              is_fri_night_tail = (wd == 5 and now_bj_dt.hour < 4 and tc.has_futures_night_session((now_bj_dt - dt.timedelta(days=1)).date()))
+              if (not tc.is_cn_trading_day(now_bj_dt.date())) and (not is_fri_night_tail):
+                  print(f'[decode] Non-trading day / holiday quiet window (BJ {now_bj_dt.isoformat()}); skipping scheduled run.')
                   with gh_out.open('a', encoding='utf-8') as f:
                       f.write('should_run=false\n')
                       f.write('has_review=false\n')
-                      f.write(f'trade_date={now_bj}_skip\n')
+                      f.write(f'trade_date={now_bj}_holiday_skip\n')
                       f.write('arena_mode=auto\n')
                       f.write('sync_market=false\n')
                   raise SystemExit(0)
 
-              if cron.startswith('40 0 '):
-                  amode, sync_mkt, tag = 'futures_day_pre', 'true', f'{now_bj}_futures_day_pre'
-              elif cron.startswith('40 12 '):
-                  amode, sync_mkt, tag = 'futures_night_pre', 'true', f'{now_bj}_futures_night_pre'
-              elif cron.startswith('35 7 '):
-                  amode, sync_mkt, tag = 'cn', 'true', f'{now_bj}_cn'
-              else:
-                  amode, sync_mkt, tag = 'auto', 'true', f'{now_bj}_h{now_hm}'
-              print(f'[decode] Scheduled cron={cron!r} (BJ {now_bj_dt.strftime("%Y-%m-%d %H:%M")}) -> arena_mode={amode}, sync_market={sync_mkt}')
+              # 不再盲信被 GitHub 延迟 6-10h 的 SCHEDULE_CRON 字符串，统一按实际北京时间与 auto 幂等补齐
+              amode, sync_mkt, tag = 'auto', 'true', f'{now_bj}_gh_{now_hm}'
+              print(f'[decode] Scheduled (BJ {now_bj_dt.strftime("%Y-%m-%d %H:%M")}) -> arena_mode={amode}, sync_market={sync_mkt}, tag={tag}')
               with gh_out.open('a', encoding='utf-8') as f:
                   f.write('should_run=true\n')
                   f.write('has_review=false\n')
@@ -182,17 +179,17 @@ jobs:
         run: |
           AMODE="${{ steps.decode.outputs.arena_mode }}"
           if [ "${{ steps.decode.outputs.has_review }}" = "true" ]; then
-            python observatory/scripts/daily_update.py --apply-review /tmp/incoming_review.json --build
+            python observatory/scripts/daily_update.py --apply-review /tmp/incoming_review.json --sync-autobrain --build
           else
-            python observatory/scripts/daily_update.py --sync-arena --arena-mode "$AMODE" --build
+            python observatory/scripts/daily_update.py --sync-arena --arena-mode "$AMODE" --sync-autobrain --build
           fi
 
-      - name: Build v2.0 SPA & run zero-lookahead causality + full JS regression suite
+      - name: Build v2.0 SPA & run zero-lookahead causality + health watchdog + JS regression suite
         if: steps.decode.outputs.should_run == 'true'
         run: |
           npm ci
           npm run build
-          python observatory/scripts/arena_engine.py --verify-causality
+          python observatory/scripts/health_watchdog.py --ci
           set +e
           out=$(node tests/run.js 2>&1)
           rc=$?
@@ -220,6 +217,7 @@ jobs:
               'observatory/data/arena_bundle.json',
               'observatory/data/arena_state.json',
               'observatory/data/arena_etf_bars.json',
+              'observatory/data/arena_cn_active_bars.json',
               'observatory/data/portal_bundle.json',
               'observatory/data/portal_snapshot.json',
               'observatory/data/videos_digest.json',
@@ -228,6 +226,7 @@ jobs:
               'observatory/data/uzi_shadow_log.csv',
               'observatory/data/weekly_audit.json',
               'observatory/data/strategy_incubator.json',
+              'observatory/data/health_status.json',
               'genggui.html',
               'observatory/index.html',
               'index.html',
@@ -253,6 +252,7 @@ jobs:
             observatory/data/arena_bundle.json \
             observatory/data/arena_state.json \
             observatory/data/arena_etf_bars.json \
+            observatory/data/arena_cn_active_bars.json \
             observatory/data/portal_bundle.json \
             observatory/data/portal_snapshot.json \
             observatory/data/videos_digest.json \
@@ -261,6 +261,7 @@ jobs:
             observatory/data/uzi_shadow_log.csv \
             observatory/data/weekly_audit.json \
             observatory/data/strategy_incubator.json \
+            observatory/data/health_status.json \
             genggui.html \
             observatory/index.html \
             index.html \

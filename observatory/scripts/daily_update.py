@@ -64,14 +64,46 @@ SINA_SNAP_SIX = [
 ]
 
 
+def _load_trading_calendar():
+    if str(SCRIPT_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPT_DIR))
+    import trading_calendar as tc
+    return tc
+
+
+def _is_flat_stub_bar(o: float, h: float, l: float, c: float) -> bool:
+    return c > 0 and abs(o - c) < 1e-6 and abs(h - c) < 1e-6 and abs(l - c) < 1e-6
+
+
+def _fetch_ths_url_with_fallback(session: requests.Session, rel_path: str, timeout: int = 12):
+    """优先请求同花顺新版 /v6/line/，仅在非 200 或无 JSONP 括号时回退 /v4/line/。"""
+    for ver in ("v6", "v4"):
+        url = f"https://d.10jqka.com.cn/{ver}/{rel_path}"
+        for attempt in range(2):
+            try:
+                r = session.get(url, timeout=timeout)
+                if r.status_code == 200 and "(" in r.text and ")" in r.text:
+                    return r
+            except Exception:
+                pass
+            if attempt == 0:
+                time.sleep(0.25)
+    return None
+
+
 def fetch_ths_daily(code: str, start_ymd: str = "20260415") -> list:
-    """拉取同花顺指数日K并合并 today.js，确保 15:00 收盘后拿到当日最终 K 线。"""
+    """拉取同花顺指数日K（v6 主源 + v4 回退）并合并 today.js，清洗集合竞价残缺桩。"""
+    tc = _load_trading_calendar()
+    now = tc.now_bj()
+    today_iso = now.date().isoformat()
+    is_intraday = tc.is_cn_intraday_open(now)
+
     s = requests.Session()
     s.headers.update({"User-Agent": GOOGLE_AGENT_UA, "Referer": "https://q.10jqka.com.cn/"})
     bmap = {}
     for seg in ("2026", "last"):
-        r = s.get(f"https://d.10jqka.com.cn/v4/line/48_{code}/01/{seg}.js", timeout=12)
-        if r.status_code == 200 and "(" in r.text:
+        r = _fetch_ths_url_with_fallback(s, f"line/48_{code}/01/{seg}.js", timeout=12)
+        if r is not None:
             jd = json.loads(r.text[r.text.find("(") + 1 : r.text.rfind(")")])
             for row in (jd.get("data") or "").split(";"):
                 if not row:
@@ -87,20 +119,29 @@ def fetch_ths_daily(code: str, start_ymd: str = "20260415") -> list:
                         round(float(p[4]), 2),
                         round(float(p[5]) / 1e8, 2),
                     ]
-    rt = s.get(f"https://d.10jqka.com.cn/v4/line/48_{code}/01/today.js", timeout=12)
-    if rt.status_code == 200 and "(" in rt.text:
+    today_updated = False
+    rt = _fetch_ths_url_with_fallback(s, f"line/48_{code}/01/today.js", timeout=12)
+    if rt is not None:
         tjd = json.loads(rt.text[rt.text.find("(") + 1 : rt.text.rfind(")")]).get(f"48_{code}", {})
         raw_dt = str(tjd.get("1") or "")
         if len(raw_dt) == 8 and raw_dt >= start_ymd and tjd.get("11"):
             d = f"{raw_dt[:4]}-{raw_dt[4:6]}-{raw_dt[6:8]}"
-            bmap[d] = [
-                d,
-                round(float(tjd["7"]), 2),
-                round(float(tjd["8"]), 2),
-                round(float(tjd["9"]), 2),
-                round(float(tjd["11"]), 2),
-                round(float(tjd.get("13") or 0) / 1e8, 2),
-            ]
+            o_v = round(float(tjd.get("7") or tjd["11"]), 2)
+            h_v = round(float(tjd.get("8") or tjd["11"]), 2)
+            l_v = round(float(tjd.get("9") or tjd["11"]), 2)
+            c_v = round(float(tjd["11"]), 2)
+            v_v = round(float(tjd.get("13") or 0) / 1e8, 2)
+            if c_v > 0 and not (is_intraday and _is_flat_stub_bar(o_v, h_v, l_v, c_v) and v_v <= 0):
+                bmap[d] = [d, o_v, h_v, l_v, c_v, v_v]
+                today_updated = (d == today_iso)
+
+    # 清洗 last.js 09:25 集合竞价塞入的 O=H=L=C 残缺桩（若 today.js 未覆盖到今日真实盘口）
+    if not today_updated and today_iso in bmap:
+        tb = bmap[today_iso]
+        if _is_flat_stub_bar(tb[1], tb[2], tb[3], tb[4]):
+            print(f"[sync-market] Dropped flat auction stub bar for THS {code} on {today_iso}: {tb}", file=sys.stderr)
+            bmap.pop(today_iso, None)
+
     return [bmap[k] for k in sorted(bmap.keys())]
 
 
@@ -241,10 +282,12 @@ def _assert_no_secrets(text: str, label: str = "payload"):
 def sync_market_data():
     bundle = json.loads(MARKET_JSON.read_text(encoding="utf-8"))
     ok_sources = 0
+    ths_fetched = {}
     for ths_code in ("883421", "883957"):
         try:
             bars = fetch_ths_daily(ths_code)
             if bars:
+                ths_fetched[ths_code] = bars
                 existing = {b[0]: b for b in bundle["indices"][ths_code]["bars"]}
                 for b in bars:
                     existing[b[0]] = b
@@ -252,6 +295,32 @@ def sync_market_data():
                 ok_sources += 1
         except Exception as exc:
             print(f"[sync-market] WARN ths {ths_code} failed: {exc}", file=sys.stderr)
+
+    # 若 883421 极端抖动缺失最新 bar 而 883957 已取得最新日 K，按比例锚定补齐防止指数脑裂
+    bars_3421 = bundle["indices"]["883421"]["bars"]
+    bars_3957 = bundle["indices"]["883957"]["bars"]
+    if bars_3421 and bars_3957 and bars_3421[-1][0] < bars_3957[-1][0]:
+        map_3957 = {b[0]: b for b in bars_3957}
+        map_3421 = {b[0]: b for b in bars_3421}
+        anchor_d = bars_3421[-1][0]
+        if anchor_d in map_3957 and map_3957[anchor_d][4] > 0:
+            ratio = map_3421[anchor_d][4] / map_3957[anchor_d][4]
+            for b9 in bars_3957:
+                if b9[0] > anchor_d:
+                    est = [
+                        b9[0],
+                        round(b9[1] * ratio, 2),
+                        round(b9[2] * ratio, 2),
+                        round(b9[3] * ratio, 2),
+                        round(b9[4] * ratio, 2),
+                        round(b9[5] * 0.995, 2),
+                    ]
+                    map_3421[b9[0]] = est
+                    print(
+                        f"[sync-market] FALLBACK ALERT: 883421 missing {b9[0]}; ratio-anchored from 883957 -> {est}",
+                        file=sys.stderr,
+                    )
+            bundle["indices"]["883421"]["bars"] = [map_3421[k] for k in sorted(map_3421.keys())]
 
     for tx_code in ("sh000001", "sz399635", "sh000681", "sh000979"):
         try:
@@ -487,7 +556,11 @@ def check_bilibili_latest(out_dir: str, watch_latest: bool = True) -> dict:
         major = ((item.get("modules") or {}).get("module_dynamic") or {}).get("major") or {}
         arc = major.get("archive")
         if arc and arc.get("bvid"):
-            pub_ts = ((item.get("modules") or {}).get("module_author") or {}).get("pub_ts") or 0
+            pub_ts_raw = ((item.get("modules") or {}).get("module_author") or {}).get("pub_ts") or 0
+            try:
+                pub_ts = int(pub_ts_raw)
+            except (TypeError, ValueError):
+                pub_ts = 0
             pub_bj = (
                 dt.datetime.fromtimestamp(pub_ts, tz=dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
                 if pub_ts
@@ -518,8 +591,11 @@ def check_bilibili_latest(out_dir: str, watch_latest: bool = True) -> dict:
         except Exception:
             arc_res = {}
         for v in (arc_res.get("data", {}).get("list", {}).get("vlist") or []):
-            pub_ts = v.get("created", 0)
-            pub_bj = dt.datetime.fromtimestamp(pub_ts, tz=dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+            try:
+                pub_ts = int(v.get("created") or 0)
+            except (TypeError, ValueError):
+                pub_ts = 0
+            pub_bj = dt.datetime.fromtimestamp(pub_ts, tz=dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S") if pub_ts else ""
             videos.append({
                 "bvid": v["bvid"],
                 "title": v.get("title", ""),
@@ -535,8 +611,11 @@ def check_bilibili_latest(out_dir: str, watch_latest: bool = True) -> dict:
                 kw_res = r_kw.json() if (r_kw.status_code == 200 and r_kw.text.strip().startswith("{")) else {}
                 for v in (kw_res.get("data", {}).get("result") or []):
                     if str(v.get("mid")) == GENGGUI_UID and v.get("bvid"):
-                        pub_ts = v.get("pubdate", 0)
-                        pub_bj = dt.datetime.fromtimestamp(pub_ts, tz=dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+                        try:
+                            pub_ts = int(v.get("pubdate") or 0)
+                        except (TypeError, ValueError):
+                            pub_ts = 0
+                        pub_bj = dt.datetime.fromtimestamp(pub_ts, tz=dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S") if pub_ts else ""
                         clean_title = re.sub(r"<[^>]+>", "", v.get("title", ""))
                         videos.append({
                             "bvid": v["bvid"],
@@ -1184,8 +1263,24 @@ def _write_v2_redirect_shells():
     OUT_INDEX_HTML.write_text(root_launcher, encoding="utf-8", newline="\n")
 
 
+def _load_skill_autobrain():
+    if str(SCRIPT_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPT_DIR))
+    import skill_autobrain
+    return skill_autobrain
+
+
+def sync_autobrain(allow_network: bool = True, force: bool = False):
+    try:
+        sb = _load_skill_autobrain()
+        sb.ensure_fresh_brain(allow_network=allow_network, force=force)
+    except Exception as exc:
+        print(f"[autobrain] WARN ensure_fresh_brain failed: {exc}", file=sys.stderr)
+
+
 def build_pages():
-    """v2.0 数据流构建器：同步轻量分片索引、UZI/审计/孵化元数据与 portal_snapshot.json，并保持 < 1 KB 兼容跳转壳。"""
+    """v2.0 数据流构建器：先确保 Skill AutoBrain 数据对齐，再同步轻量分片索引、UZI/审计/孵化元数据与 portal_snapshot.json。"""
+    sync_autobrain(allow_network=False, force=False)
     market_raw = MARKET_JSON.read_text(encoding="utf-8").strip()
     reviews_raw = REVIEWS_JSON.read_text(encoding="utf-8").strip()
     if SECTORS_JSON.exists():
@@ -1296,6 +1391,8 @@ def main():
     ap.add_argument("--apply-review", metavar="JSON_PATH", help="合并当日视频观点与三系统评估 JSON")
     ap.add_argument("--apply-uzi", metavar="JSON_PATH", help="单独合并临界 B 点 UZI 排雷缩圈 JSON")
     ap.add_argument("--extract-market-patch", metavar="OUT_JSON", help="导出最新 3 根日K与期货快照的轻量兜底补丁 JSON")
+    ap.add_argument("--sync-autobrain", action="store_true", help="运行确定性三系统自动大脑补齐最新判词、简报、B站索引与赛场批注")
+    ap.add_argument("--force-autobrain", action="store_true", help="强制刷新当日 AutoBrain 全部文案与判词")
     ap.add_argument("--build", action="store_true", help="编译生成 genggui.html、observatory/index.html、uzi.html 与 index.html")
     args = ap.parse_args()
 
@@ -1324,9 +1421,11 @@ def main():
         apply_daily_review(args.apply_review)
     if args.apply_uzi:
         apply_uzi_overlay_file(args.apply_uzi)
+    if args.sync_autobrain or args.force_autobrain:
+        sync_autobrain(allow_network=True, force=bool(args.force_autobrain))
     if args.build:
         build_pages()
-    if not (args.sync_market or args.sync_sectors or args.sync_arena or args.align_sectors or args.extract_market_patch or args.extract_sectors_patch or args.check_bili or args.watch_bvid or args.apply_review or args.apply_uzi or args.build):
+    if not (args.sync_market or args.sync_sectors or args.sync_arena or args.align_sectors or args.extract_market_patch or args.extract_sectors_patch or args.check_bili or args.watch_bvid or args.apply_review or args.apply_uzi or args.sync_autobrain or args.force_autobrain or args.build):
         ap.print_help()
 
 
