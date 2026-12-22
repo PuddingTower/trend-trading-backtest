@@ -1,8 +1,8 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-22T15:04:03+08:00",
+  "updatedAt": "2026-12-22T16:08:36+08:00",
   "status": "ready",
-  "latestRunDate": "2026-12-21",
+  "latestRunDate": "2026-12-22",
   "visualCriticByCode": {
     "600018": {
       "chartGrade": "B",
@@ -637,17 +637,16 @@
       "tradeDate": "2026-12-21"
     },
     "601952": {
-      "chartGrade": "B",
+      "chartGrade": "C",
       "patternTags": [
-        "20日9.7%窄箱缩量蓄势",
-        "站稳对数高压线上方13.8%",
-        "临近MA60与W-MA10拐点"
+        "均线压制反抽",
+        "上方套牢密集"
       ],
-      "trapVisualCue": "箱顶8.25正处下行MA60(8.26)压制，周线W-MA10尚未拐头向上",
-      "overheadResistancePct": 3.2,
-      "volumeShape": "横盘缩量至0.54x，下方筹码锁定较稳",
-      "verdictOneLine": "9.7%窄箱缩量0.54x蓄势干净，唯8.26下行MA60压顶尚待放量收复。",
-      "tradeDate": "2026-12-21"
+      "trapVisualCue": "今日1.34倍放量留40.9%上影，触发位8.25紧贴下行MA60压力",
+      "overheadResistancePct": 1.2,
+      "volumeShape": "温和放量遇阻",
+      "verdictOneLine": "箱宽9.7%但9月套牢区重，今日留40.9%上影，8.25紧贴下行MA60。",
+      "tradeDate": "2026-12-22"
     },
     "603439": {
       "chartGrade": "C",
@@ -854,6 +853,56 @@
       "volumeShape": "下跌后量能萎缩至0.56x冰点，毫无主力抄底承接迹象",
       "verdictOneLine": "深处高压线下27.2%且周线陡峭空头主跌，0.56x无量弱弹属典型空头毒图。",
       "tradeDate": "2026-12-21"
+    },
+    "601816": {
+      "chartGrade": "A",
+      "patternTags": [
+        "窄箱缩量蓄势",
+        "均线多头顺排",
+        "周线右侧共振"
+      ],
+      "trapVisualCue": "无明显毒图瑕疵",
+      "overheadResistancePct": 1.5,
+      "volumeShape": "回调温和缩量蓄势",
+      "verdictOneLine": "箱宽6.7%均线多头顺排，今日无上影阳线逼近5.45，周线稳居W-MA10上方。",
+      "tradeDate": "2026-12-22"
+    },
+    "600036": {
+      "chartGrade": "B",
+      "patternTags": [
+        "窄箱缩量蓄势",
+        "周线右侧共振"
+      ],
+      "trapVisualCue": "前一日出现1根缩量62.3%试盘上影，今日实体阳线已修复",
+      "overheadResistancePct": 1.7,
+      "volumeShape": "回调缩量蓄势",
+      "verdictOneLine": "箱宽5.3%今日仅4.2%上影，均线微粘合向上，周线回踩W-MA10企稳。",
+      "tradeDate": "2026-12-22"
+    },
+    "688271": {
+      "chartGrade": "B",
+      "patternTags": [
+        "均线多头顺排",
+        "周线右侧共振"
+      ],
+      "trapVisualCue": "4至5日前两根长上影试盘120.80未伴巨量，近3日实体收窄修复",
+      "overheadResistancePct": 1.6,
+      "volumeShape": "量能温和持平",
+      "verdictOneLine": "箱宽9.5%均线多头顺排，近3日上影收敛至13.2%，周线稳居W-MA10上方。",
+      "tradeDate": "2026-12-22"
+    },
+    "300836": {
+      "chartGrade": "TOXIC",
+      "patternTags": [
+        "放量避雷针",
+        "周线空头反抽",
+        "超宽剧烈震荡"
+      ],
+      "trapVisualCue": "近5日现75.9%与42.2%长上影，今日3.33倍巨量撞下行MA60滞涨且箱宽43.6%",
+      "overheadResistancePct": 3.2,
+      "volumeShape": "巨量滞涨派发",
+      "verdictOneLine": "箱宽43.6%配3.33倍巨量留42.2%上影撞下行MA60，周线自64深跌反抽。",
+      "tradeDate": "2026-12-22"
     }
   },
   "disciplineGuard": {
@@ -872,7 +921,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-22",
-    "generatedAt": "2026-12-22T15:04:03+08:00",
+    "generatedAt": "2026-12-22T16:08:36+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -919,28 +968,6 @@
         "selectReason": "PRE_B · 银行(#5) · 盈亏比 5.15:1"
       },
       {
-        "code": "601816",
-        "symbol": "sh601816",
-        "name": "京沪高铁",
-        "sectorCode": "881149",
-        "sectorName": "公路铁路运输",
-        "sectorCellNo": 5,
-        "cellNo": 6,
-        "signal": "PRE_B",
-        "signalLabel": "Pre-B #5临界",
-        "board": "main",
-        "boardLabel": "主板",
-        "close": 5.37,
-        "chgPct": 1.32,
-        "triggerPrice": 5.45,
-        "stopPrice": 5.11,
-        "stopPct": 4.84,
-        "spaceRR": 3.73,
-        "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 1.06），收盘 5.37 距水平突破触发位 5.45 仅 1.49%；坚持右侧原则不提前抢跑，待收盘站上 5.45 后跟进，预设止损 5.11 (-4.8%)，目标 6.34（盈亏比 3.73:1）。",
-        "preRank": 2,
-        "selectReason": "PRE_B · 公路铁路运输(#5) · 盈亏比 3.73:1"
-      },
-      {
         "code": "300836",
         "symbol": "sz300836",
         "name": "佰奥智能",
@@ -959,30 +986,52 @@
         "stopPct": 16.84,
         "spaceRR": 3.64,
         "sysVerdict": "九宫格【5号 大小级别同时临界】窄幅收敛（ATR比 0.72），收盘 39.55 距水平突破触发位 40.40 仅 2.15%；坚持右侧原则不提前抢跑，待收盘站上 40.40 后跟进，预设止损 32.89 (-16.8%)，目标 63.80（盈亏比 3.64:1）。",
-        "preRank": 3,
+        "preRank": 2,
         "selectReason": "PRE_B · 专用设备(#5) · 盈亏比 3.64:1"
       },
       {
-        "code": "688271",
-        "symbol": "sh688271",
-        "name": "联影医疗",
+        "code": "002030",
+        "symbol": "sz002030",
+        "name": "达安基因",
         "sectorCode": "881144",
         "sectorName": "医疗器械",
         "sectorCellNo": 5,
-        "cellNo": 6,
+        "cellNo": 5,
         "signal": "PRE_B",
         "signalLabel": "Pre-B #5临界",
-        "board": "star",
-        "boardLabel": "科创板",
-        "close": 118.92,
-        "chgPct": 1.05,
-        "triggerPrice": 120.8,
-        "stopPrice": 110.37,
-        "stopPct": 7.19,
-        "spaceRR": 2.5,
-        "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 0.91），收盘 118.92 距水平突破触发位 120.80 仅 1.58%；坚持右侧原则不提前抢跑，待收盘站上 120.80 后跟进，预设止损 110.37 (-7.2%)，目标 140.33（盈亏比 2.50:1）。 【科创板200股起购：单手最低约 23,784 元，1/10 单槽需 ≥237,840 元账户资金】",
+        "board": "main",
+        "boardLabel": "主板",
+        "close": 4.9,
+        "chgPct": -1.8,
+        "triggerPrice": 5.0,
+        "stopPrice": 4.48,
+        "stopPct": 8.57,
+        "spaceRR": 3.4,
+        "sysVerdict": "九宫格【5号 大小级别同时临界】窄幅收敛（ATR比 0.81），收盘 4.90 距水平突破触发位 5.00 仅 2.04%；坚持右侧原则不提前抢跑，待收盘站上 5.00 后跟进，预设止损 4.48 (-8.6%)，目标 6.33（盈亏比 3.40:1）。",
+        "preRank": 3,
+        "selectReason": "PRE_B · 医疗器械(#5) · 盈亏比 3.40:1"
+      },
+      {
+        "code": "600096",
+        "symbol": "sh600096",
+        "name": "云天化",
+        "sectorCode": "881263",
+        "sectorName": "农化制品",
+        "sectorCellNo": 5,
+        "cellNo": 5,
+        "signal": "PRE_B",
+        "signalLabel": "Pre-B #5临界",
+        "board": "main",
+        "boardLabel": "主板",
+        "close": 27.43,
+        "chgPct": 0.48,
+        "triggerPrice": 27.78,
+        "stopPrice": 25.4,
+        "stopPct": 7.4,
+        "spaceRR": 2.63,
+        "sysVerdict": "九宫格【5号 大小级别同时临界】窄幅收敛（ATR比 0.92），收盘 27.43 距水平突破触发位 27.78 仅 1.28%；坚持右侧原则不提前抢跑，待收盘站上 27.78 后跟进，预设止损 25.40 (-7.4%)，目标 32.76（盈亏比 2.63:1）。",
         "preRank": 4,
-        "selectReason": "PRE_B · 医疗器械(#5) · 盈亏比 2.50:1"
+        "selectReason": "PRE_B · 农化制品(#5) · 盈亏比 2.63:1"
       },
       {
         "code": "601952",
@@ -1009,6 +1058,24 @@
     ],
     "excluded": [
       {
+        "code": "002368",
+        "name": "太极股份",
+        "signal": "B1",
+        "sectorName": "IT服务",
+        "sectorCellNo": 1,
+        "spaceRR": 1.27,
+        "reason": "空间盈亏比 1.27:1 < 2.0:1 门槛"
+      },
+      {
+        "code": "300488",
+        "name": "恒锋工具",
+        "signal": "B1",
+        "sectorName": "通用设备",
+        "sectorCellNo": 5,
+        "spaceRR": 1.29,
+        "reason": "空间盈亏比 1.29:1 < 2.0:1 门槛"
+      },
+      {
         "code": "688139",
         "name": "海尔生物",
         "signal": "B1",
@@ -1016,6 +1083,15 @@
         "sectorCellNo": 5,
         "spaceRR": 1.85,
         "reason": "空间盈亏比 1.85:1 < 2.0:1 门槛"
+      },
+      {
+        "code": "002931",
+        "name": "锋龙股份",
+        "signal": "B1",
+        "sectorName": "通用设备",
+        "sectorCellNo": 5,
+        "spaceRR": 1.45,
+        "reason": "空间盈亏比 1.45:1 < 2.0:1 门槛"
       },
       {
         "code": "600320",
@@ -1027,13 +1103,13 @@
         "reason": "空间盈亏比 1.91:1 < 2.0:1 门槛"
       },
       {
-        "code": "603080",
-        "name": "新疆火炬",
-        "signal": "B1",
-        "sectorName": "燃气",
-        "sectorCellNo": 5,
-        "spaceRR": 1.17,
-        "reason": "空间盈亏比 1.17:1 < 2.0:1 门槛"
+        "code": "688111",
+        "name": "金山办公",
+        "signal": "B2",
+        "sectorName": "软件开发",
+        "sectorCellNo": 2,
+        "spaceRR": 1.47,
+        "reason": "空间盈亏比 1.47:1 < 2.0:1 门槛"
       },
       {
         "code": "000001",
@@ -1045,6 +1121,15 @@
         "reason": "空间盈亏比 1.65:1 < 2.0:1 门槛"
       },
       {
+        "code": "688722",
+        "name": "同益中",
+        "signal": "PRE_B",
+        "sectorName": "化学纤维",
+        "sectorCellNo": 5,
+        "spaceRR": 1.45,
+        "reason": "空间盈亏比 1.45:1 < 2.0:1 门槛"
+      },
+      {
         "code": "600313",
         "name": "农发种业",
         "signal": "PRE_B",
@@ -1052,6 +1137,15 @@
         "sectorCellNo": 5,
         "spaceRR": 1.31,
         "reason": "空间盈亏比 1.31:1 < 2.0:1 门槛"
+      },
+      {
+        "code": "002532",
+        "name": "天山铝业",
+        "signal": "PRE_B",
+        "sectorName": "工业金属",
+        "sectorCellNo": 5,
+        "spaceRR": 1.23,
+        "reason": "空间盈亏比 1.23:1 < 2.0:1 门槛"
       },
       {
         "code": "300449",
@@ -1063,30 +1157,12 @@
         "reason": "空间盈亏比 1.64:1 < 2.0:1 门槛"
       },
       {
-        "code": "600989",
-        "name": "宝丰能源",
+        "code": "301023",
+        "name": "奕帆传动",
         "signal": "PRE_B",
-        "sectorName": "化学原料",
-        "sectorCellNo": 1,
-        "spaceRR": 1.97,
-        "reason": "空间盈亏比 1.97:1 < 2.0:1 门槛"
-      },
-      {
-        "code": "301215",
-        "name": "中汽股份",
-        "signal": "PRE_B",
-        "sectorName": "汽车服务及其他",
+        "sectorName": "电机",
         "sectorCellNo": 5,
-        "spaceRR": 1.3,
-        "reason": "空间盈亏比 1.30:1 < 2.0:1 门槛"
-      },
-      {
-        "code": "601139",
-        "name": "深圳燃气",
-        "signal": "PRE_B",
-        "sectorName": "燃气",
-        "sectorCellNo": 5,
-        "spaceRR": 2.36,
+        "spaceRR": 2.38,
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {
@@ -1099,6 +1175,15 @@
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {
+        "code": "603311",
+        "name": "金海高科",
+        "signal": "B1",
+        "sectorName": "白色家电",
+        "sectorCellNo": 5,
+        "spaceRR": 5.06,
+        "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
+      },
+      {
         "code": "002918",
         "name": "蒙娜丽莎",
         "signal": "B1",
@@ -1108,12 +1193,12 @@
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {
-        "code": "301234",
-        "name": "五洲医疗",
+        "code": "003021",
+        "name": "兆威机电",
         "signal": "B1",
-        "sectorName": "医疗器械",
+        "sectorName": "电机",
         "sectorCellNo": 5,
-        "spaceRR": 2.97,
+        "spaceRR": 2.32,
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {
@@ -1144,6 +1229,15 @@
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {
+        "code": "600031",
+        "name": "三一重工",
+        "signal": "B2",
+        "sectorName": "工程机械",
+        "sectorCellNo": 5,
+        "spaceRR": 3.0,
+        "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
+      },
+      {
         "code": "601988",
         "name": "中国银行",
         "signal": "B2",
@@ -1171,24 +1265,297 @@
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {
-        "code": "001203",
-        "name": "大中矿业",
+        "code": "688556",
+        "name": "高测股份",
         "signal": "B1",
-        "sectorName": "钢铁",
-        "sectorCellNo": 4,
-        "spaceRR": 4.94,
+        "sectorName": "光伏设备",
+        "sectorCellNo": 1,
+        "spaceRR": 4.99,
+        "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
+      },
+      {
+        "code": "300017",
+        "name": "网宿科技",
+        "signal": "B1",
+        "sectorName": "IT服务",
+        "sectorCellNo": 1,
+        "spaceRR": 2.02,
+        "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
+      },
+      {
+        "code": "301218",
+        "name": "华是科技",
+        "signal": "B2",
+        "sectorName": "IT服务",
+        "sectorCellNo": 1,
+        "spaceRR": 6.8,
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       }
     ],
     "counts": {
-      "rawPoolTotal": 35,
-      "rawBuySignals": 24,
+      "rawPoolTotal": 42,
+      "rawBuySignals": 31,
       "selected": 5,
-      "excluded": 19
+      "excluded": 26
     }
   },
-  "readyPrompt": "目标：对 **2026-12-22** 由趋势系统前置硬滤出的 **5 只临界 B 点候选股** 执行「高清 K 线视觉二审 + UZI 口径买前排雷 + 多选一缩圈」单批分析（全程只读公开静态资源与 Google Search，严禁 `git clone` 或执行任何下载脚本）。\n\n### 铁律边界（违反即判定任务失败）\n1. **定位铁律**：本次分析仅为趋势系统的**买前排雷与相对排序外挂**，绝不用于买后扛单。**严禁输出或引用 DCF 内在价值、目标价、买入评级、66 位评委综合平均分**。\n2. **禁止覆写趋势参数**：每只票的 `close / triggerPrice / stopPrice / spaceRR` 由趋势系统锁死，严禁建议放宽止损或越过大盘仓位阀门（当日大盘状态：`多头临界 · 总仓 30%–50%` / `总仓位 30%–50%`）。\n3. **只读免授权铁律**：严禁 `git clone`、严禁 `rm -rf`、严禁执行任何外部仓库 Python 脚本；仅通过只读 `curl -fsSL` 下载云端预渲染好的 K 线 PNG 卡片与评审口径，结合 **Google Search** 实时检索近 60 天公告、减持、解禁、司法拍卖、立案问询、业绩雷窗与龙虎榜席位。\n4. **流派约束**：只采用 **D 组（技术趋势：利弗莫尔/米内尔维尼/达瓦斯）**、**F 组（A 股游资/龙虎榜）** 与 **B/H/I 组（成长/产业链催化卡位）** 视角；**严禁因 A/E 价值派嫌估值贵而扣分或否决趋势突破票**。\n5. **去 AI 腔**：结论只写事实、数据、日期、席位与逻辑，禁用“基本面良好 / 前景广阔 / 值得关注 / 综上所述”等空话。\n\n### 今日待审临界候选清单（2026-12-22，共 5 只）\n- 600036 (600036.SH) 招商银行 | Pre-B #5临界 | 板块:银行(#5) | 收盘:42.93 触发:43.64 止损:41.43(-3.49%) | 盈亏比:5.15:1 | K线图: https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600036.png\n- 601816 (601816.SH) 京沪高铁 | Pre-B #5临界 | 板块:公路铁路运输(#5) | 收盘:5.37 触发:5.45 止损:5.11(-4.84%) | 盈亏比:3.73:1 | K线图: https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601816.png\n- 300836 (300836.SZ) 佰奥智能 | Pre-B #5临界 | 板块:专用设备(#5) | 收盘:39.55 触发:40.4 止损:32.89(-16.84%) | 盈亏比:3.64:1 | K线图: https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300836.png\n- 688271 (688271.SH) 联影医疗 | Pre-B #5临界 | 板块:医疗器械(#5) | 收盘:118.92 触发:120.8 止损:110.37(-7.19%) | 盈亏比:2.5:1 | K线图: https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688271.png\n- 601952 (601952.SH) 苏垦农发 | Pre-B #5临界 | 板块:种植业与林业(#5) | 收盘:8.15 触发:8.25 止损:7.52(-7.73%) | 盈亏比:2.48:1 | K线图: https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601952.png\n\n### 第一步：拉取云端预渲染 K 线卡片并执行 4 切片排雷 + 视觉二审\n1. 仅使用只读 `curl -fsSL` 下载上述每只标的对应的预渲染 PNG 卡片（以及口径文档 `https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md`）到 `/tmp/vc_manual/`，逐张原生多模态读图评定 `visualCritic`（`A / B / C / TOXIC`）。\n2. 对上述 5 只候选逐一使用 **Google Search** 核查近 60 天硬事实：\n   - 切片① 硬雷一票否决（大股东减持/司法拍卖/限售解禁/立案问询/ST退市风险/近15-30日财报雷窗与杀猪盘特征）；\n   - 切片② 资金与辨识度（近30日龙虎榜席位、机构/游资属性、同板块辨识度排名）；\n   - 切片③ 趋势/催化共振（D 组趋势形态与量价 + B/H/I 组产业链催化或业绩拐点）；\n   - 切片④ 同批横向对决排序 `versusRank`（视觉 `TOXIC` 毒图强制踢出前二顺位）。\n\n### 第二步：严格按以下 JSON 契约输出最终结果（不要包 Markdown 之外的多余闲聊）\n```json\n{\n  \"date\": \"2026-12-22\",\n  \"uziOverlay\": {\n    \"tradeDate\": \"2026-12-22\",\n    \"runMode\": \"lite_batch_4slice\",\n    \"skillVersion\": \"UZI-Skill v3.9.4\",\n    \"gateSnapshot\": \"多头临界 · 总仓 30%–50%\",\n    \"headline\": \"一句话概括今日排雷与缩圈结论（例：5只筛出2绿2黄1红，优先看XX与XX，剔除XX解禁雷）\",\n    \"versusSummary\": \"2-3句讲清横向PK第一名胜出理由、后排淘汰理由，不写目标价和66人总分\",\n    \"topPicks\": [\"代码1\", \"代码2\"],\n    \"items\": [\n      {\n        \"code\": \"600221\",\n        \"name\": \"海航控股\",\n        \"vetoFlag\": \"green | yellow | red\",\n        \"vetoLabel\": \"🟢 通过 | 🟡 事件留意 | 🔴 硬雷剔除\",\n        \"versusRank\": 1,\n        \"trapScore\": 9,\n        \"trapSignalsHit\": [\"如无则空数组 []，命中则写具体信号与来源\"],\n        \"eventWindow15d\": \"未来15-30天财报/解禁/减持/立案核查结果，无则写‘近30日无重大解禁/减持/财报雷’\",\n        \"capitalTag\": \"机构主导 | 格局游资 | 机构+游资合力 | 一日游警告 | 无近期龙虎榜\",\n        \"lhbSummary\": \"近30日上榜次数、买卖主力席位、同板块辨识度排名；无上榜则如实写无近期龙虎榜\",\n        \"catalystOneLine\": \"一句话说明本轮B点背后的真实催化/业绩拐点/产业链卡位，无明显催化如实写‘纯技术资金博弈，暂缺基本面催化’\",\n        \"schoolD\": \"D组趋势派（米内尔维尼/利弗莫尔）一句话形态与量价校验\",\n        \"schoolF\": \"F组游资派一句话筹码与板块辨识度校验\",\n        \"narrativeTag\": \"产业链卡位 | 业绩拐点 | 涨价周期 | 政策催化 | 消费复苏 | 纯技术博弈\",\n        \"eliminateOrKeepReason\": \"相对同日其他候选保留或淘汰的核心一句理由\",\n        \"visualCritic\": {\n          \"chartGrade\": \"A | B | C | TOXIC\",\n          \"patternTags\": [\"窄箱缩量蓄势\", \"周线右侧共振\"],\n          \"trapVisualCue\": \"无明显毒图瑕疵 | 近5日多次长上影滞涨\",\n          \"overheadResistancePct\": 12.5,\n          \"volumeShape\": \"回调缩量+温和放量 | 放量滞涨 | 缩量虚涨\",\n          \"verdictOneLine\": \"引用K线卡片真实结构的一句评语(<=45字)\"\n        },\n        \"dataGaps\": [\"如某数据源降级/缺失，如实列出，否则 []\"]\n      }\n    ]\n  }\n}\n```\n\n### 第三步：零密钥自动回写烛台簿（与现有云端发布链完全复用）\n\n1. 将第二步校验通过的完整 JSON 写入新建私有 Google Docs，文档名固定为：\n   `GengguiObservatoryReview_2026-12-22_uzi`\n2. 严禁共享该文档、严禁在内容中出现任何 Token/Cookie/密钥、严禁执行 `git push`。\n3. 既有 `GengguiObservatoryAutoPublisher` 将在 5 分钟内自动收割并触发 GitHub Actions，只更新 `observatory/data/uzi_overlay.json`、`observatory/data/uzi_shards.json`、`observatory/data/uzi_shadow_log.csv`、`uzi.html` 与 `index.html`（**绝不修改纯趋势 `genggui.html` 观测台**）。\n",
+  "readyPrompt": "目标：对 **2026-12-22** 由趋势系统前置硬滤出的 **5 只临界 B 点候选股** 执行「高清 K 线视觉二审 + UZI 口径买前排雷 + 多选一缩圈」单批分析（全程只读公开静态资源与 Google Search，严禁 `git clone` 或执行任何下载脚本）。\n\n### 铁律边界（违反即判定任务失败）\n1. **定位铁律**：本次分析仅为趋势系统的**买前排雷与相对排序外挂**，绝不用于买后扛单。**严禁输出或引用 DCF 内在价值、目标价、买入评级、66 位评委综合平均分**。\n2. **禁止覆写趋势参数**：每只票的 `close / triggerPrice / stopPrice / spaceRR` 由趋势系统锁死，严禁建议放宽止损或越过大盘仓位阀门（当日大盘状态：`多头临界 · 总仓 30%–50%` / `总仓位 30%–50%`）。\n3. **只读免授权铁律**：严禁 `git clone`、严禁 `rm -rf`、严禁执行任何外部仓库 Python 脚本；仅通过只读 `curl -fsSL` 下载云端预渲染好的 K 线 PNG 卡片与评审口径，结合 **Google Search** 实时检索近 60 天公告、减持、解禁、司法拍卖、立案问询、业绩雷窗与龙虎榜席位。\n4. **流派约束**：只采用 **D 组（技术趋势：利弗莫尔/米内尔维尼/达瓦斯）**、**F 组（A 股游资/龙虎榜）** 与 **B/H/I 组（成长/产业链催化卡位）** 视角；**严禁因 A/E 价值派嫌估值贵而扣分或否决趋势突破票**。\n5. **去 AI 腔**：结论只写事实、数据、日期、席位与逻辑，禁用“基本面良好 / 前景广阔 / 值得关注 / 综上所述”等空话。\n\n### 今日待审临界候选清单（2026-12-22，共 5 只）\n- 600036 (600036.SH) 招商银行 | Pre-B #5临界 | 板块:银行(#5) | 收盘:42.93 触发:43.64 止损:41.43(-3.49%) | 盈亏比:5.15:1 | K线图: https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600036.png\n- 300836 (300836.SZ) 佰奥智能 | Pre-B #5临界 | 板块:专用设备(#5) | 收盘:39.55 触发:40.4 止损:32.89(-16.84%) | 盈亏比:3.64:1 | K线图: https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300836.png\n- 002030 (002030.SZ) 达安基因 | Pre-B #5临界 | 板块:医疗器械(#5) | 收盘:4.9 触发:5.0 止损:4.48(-8.57%) | 盈亏比:3.4:1 | K线图: https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002030.png\n- 600096 (600096.SH) 云天化 | Pre-B #5临界 | 板块:农化制品(#5) | 收盘:27.43 触发:27.78 止损:25.4(-7.4%) | 盈亏比:2.63:1 | K线图: https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600096.png\n- 601952 (601952.SH) 苏垦农发 | Pre-B #5临界 | 板块:种植业与林业(#5) | 收盘:8.15 触发:8.25 止损:7.52(-7.73%) | 盈亏比:2.48:1 | K线图: https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601952.png\n\n### 第一步：拉取云端预渲染 K 线卡片并执行 4 切片排雷 + 视觉二审\n1. 仅使用只读 `curl -fsSL` 下载上述每只标的对应的预渲染 PNG 卡片（以及口径文档 `https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md`）到 `/tmp/vc_manual/`，逐张原生多模态读图评定 `visualCritic`（`A / B / C / TOXIC`）。\n2. 对上述 5 只候选逐一使用 **Google Search** 核查近 60 天硬事实：\n   - 切片① 硬雷一票否决（大股东减持/司法拍卖/限售解禁/立案问询/ST退市风险/近15-30日财报雷窗与杀猪盘特征）；\n   - 切片② 资金与辨识度（近30日龙虎榜席位、机构/游资属性、同板块辨识度排名）；\n   - 切片③ 趋势/催化共振（D 组趋势形态与量价 + B/H/I 组产业链催化或业绩拐点）；\n   - 切片④ 同批横向对决排序 `versusRank`（视觉 `TOXIC` 毒图强制踢出前二顺位）。\n\n### 第二步：严格按以下 JSON 契约输出最终结果（不要包 Markdown 之外的多余闲聊）\n```json\n{\n  \"date\": \"2026-12-22\",\n  \"uziOverlay\": {\n    \"tradeDate\": \"2026-12-22\",\n    \"runMode\": \"lite_batch_4slice\",\n    \"skillVersion\": \"UZI-Skill v3.9.4\",\n    \"gateSnapshot\": \"多头临界 · 总仓 30%–50%\",\n    \"headline\": \"一句话概括今日排雷与缩圈结论（例：5只筛出2绿2黄1红，优先看XX与XX，剔除XX解禁雷）\",\n    \"versusSummary\": \"2-3句讲清横向PK第一名胜出理由、后排淘汰理由，不写目标价和66人总分\",\n    \"topPicks\": [\"代码1\", \"代码2\"],\n    \"items\": [\n      {\n        \"code\": \"600221\",\n        \"name\": \"海航控股\",\n        \"vetoFlag\": \"green | yellow | red\",\n        \"vetoLabel\": \"🟢 通过 | 🟡 事件留意 | 🔴 硬雷剔除\",\n        \"versusRank\": 1,\n        \"trapScore\": 9,\n        \"trapSignalsHit\": [\"如无则空数组 []，命中则写具体信号与来源\"],\n        \"eventWindow15d\": \"未来15-30天财报/解禁/减持/立案核查结果，无则写‘近30日无重大解禁/减持/财报雷’\",\n        \"capitalTag\": \"机构主导 | 格局游资 | 机构+游资合力 | 一日游警告 | 无近期龙虎榜\",\n        \"lhbSummary\": \"近30日上榜次数、买卖主力席位、同板块辨识度排名；无上榜则如实写无近期龙虎榜\",\n        \"catalystOneLine\": \"一句话说明本轮B点背后的真实催化/业绩拐点/产业链卡位，无明显催化如实写‘纯技术资金博弈，暂缺基本面催化’\",\n        \"schoolD\": \"D组趋势派（米内尔维尼/利弗莫尔）一句话形态与量价校验\",\n        \"schoolF\": \"F组游资派一句话筹码与板块辨识度校验\",\n        \"narrativeTag\": \"产业链卡位 | 业绩拐点 | 涨价周期 | 政策催化 | 消费复苏 | 纯技术博弈\",\n        \"eliminateOrKeepReason\": \"相对同日其他候选保留或淘汰的核心一句理由\",\n        \"visualCritic\": {\n          \"chartGrade\": \"A | B | C | TOXIC\",\n          \"patternTags\": [\"窄箱缩量蓄势\", \"周线右侧共振\"],\n          \"trapVisualCue\": \"无明显毒图瑕疵 | 近5日多次长上影滞涨\",\n          \"overheadResistancePct\": 12.5,\n          \"volumeShape\": \"回调缩量+温和放量 | 放量滞涨 | 缩量虚涨\",\n          \"verdictOneLine\": \"引用K线卡片真实结构的一句评语(<=45字)\"\n        },\n        \"dataGaps\": [\"如某数据源降级/缺失，如实列出，否则 []\"]\n      }\n    ]\n  }\n}\n```\n\n### 第三步：零密钥自动回写烛台簿（与现有云端发布链完全复用）\n\n1. 将第二步校验通过的完整 JSON 写入新建私有 Google Docs，文档名固定为：\n   `GengguiObservatoryReview_2026-12-22_uzi`\n2. 严禁共享该文档、严禁在内容中出现任何 Token/Cookie/密钥、严禁执行 `git push`。\n3. 既有 `GengguiObservatoryAutoPublisher` 将在 5 分钟内自动收割并触发 GitHub Actions，只更新 `observatory/data/uzi_overlay.json`、`observatory/data/uzi_shards.json`、`observatory/data/uzi_shadow_log.csv`、`uzi.html` 与 `index.html`（**绝不修改纯趋势 `genggui.html` 观测台**）。\n",
   "runs": [
+    {
+      "tradeDate": "2026-12-22",
+      "updatedAt": "2026-12-22T16:07:24+08:00",
+      "runMode": "lite_batch_4slice",
+      "skillVersion": "UZI-Skill v3.9.4 + VisualCritic",
+      "gateSnapshot": "多头临界 · 总仓 30%–50%",
+      "headline": "核心5只筛出2绿3黄0红，视觉A级京沪高铁(601816)与高盈亏比招商银行(600036)居前二，佰奥智能(300836)放量滞涨宽箱判TOXIC踢出",
+      "versusSummary": "京沪高铁(601816)为全场唯一视觉A级，20日箱宽6.7%且今日0.0%上影实体阳线贴近5.45触发位，叠加10月底提价与跨线增量排第一。招商银行(600036)箱宽5.3%、止损3.49%配5.15:1全场最高盈亏比，叠加每股1.043元中期分红排第二。联影医疗(688271)视觉B级但前三季增收不增利且科创板门槛2.38万元列第三；苏垦农发(601952)前三季净利降22.25%且触发位紧贴下行MA60降级C；佰奥智能(300836)箱宽43.6%叠加3.33倍巨量冲MA60留42.2%上影且止损16.84%，判TOXIC强制淘汰。",
+      "topPicks": [
+        "601816",
+        "600036",
+        "688271",
+        "601952"
+      ],
+      "counts": {
+        "total": 5,
+        "green": 2,
+        "yellow": 3,
+        "red": 0,
+        "coreTop5": 5,
+        "overflowRrPass": 0,
+        "lowRrWatch": 0
+      },
+      "items": [
+        {
+          "code": "601816",
+          "name": "京沪高铁",
+          "sectorName": "",
+          "sectorCellNo": 0,
+          "signal": "",
+          "signalLabel": "",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 0.0,
+          "chgPct": 0.0,
+          "triggerPrice": 0.0,
+          "stopPrice": 0.0,
+          "stopPct": 0.0,
+          "spaceRR": 0.0,
+          "vetoFlag": "green",
+          "vetoLabel": "🟢 通过",
+          "versusRank": 1,
+          "trapScore": 9,
+          "trapSignalsHit": [],
+          "eventWindow15d": "2026-10-30起11趟标杆车提价及跨线车调价4.5%至4.7%已落地，近60日无大股东减持解禁司法拍卖或立案问询雷",
+          "capitalTag": "机构主导",
+          "lhbSummary": "近30日无龙虎榜，机构红利与基本面配置资金主导，无游资一日游砸盘风险",
+          "catalystOneLine": "2026前三季营收336.49亿元(+2.57%)、归母净利107.16亿元(+4.02%)，10月底提价与京雄商高铁开通增厚Q4跨线弹性",
+          "schoolD": "日线MA5/20/60多头顺排向上，20日箱宽6.7%缩量0.73倍蓄势，今日实体阳线无上影报5.37，距5.45仅1.49%待右侧确认",
+          "schoolF": "大盘交运权重筹码沉淀稳固，4.84%止损配3.73:1盈亏比，契合全A多头临界30%至50%仓位阀门",
+          "narrativeTag": "提价兑现",
+          "eliminateOrKeepReason": "全场唯一视觉A级且日周线共振二阶段多头，业绩稳健叠加提价催化，保留为首选",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "A",
+            "patternTags": [
+              "窄箱缩量蓄势",
+              "均线多头顺排",
+              "周线右侧共振"
+            ],
+            "trapVisualCue": "无明显毒图瑕疵",
+            "overheadResistancePct": 1.5,
+            "volumeShape": "回调温和缩量蓄势",
+            "verdictOneLine": "箱宽6.7%均线多头顺排，今日无上影阳线逼近5.45，周线稳居W-MA10上方。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "600036",
+          "name": "招商银行",
+          "sectorName": "银行",
+          "sectorCellNo": 5,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 42.93,
+          "chgPct": 0.96,
+          "triggerPrice": 43.64,
+          "stopPrice": 41.43,
+          "stopPct": 3.49,
+          "spaceRR": 5.15,
+          "vetoFlag": "green",
+          "vetoLabel": "🟢 通过",
+          "versusRank": 2,
+          "trapScore": 9,
+          "trapSignalsHit": [],
+          "eventWindow15d": "2026-12-04董事会通过中期分红预案(每股派现1.043元，预计2027-01-05前后派发)，除权日前留意复权校准触发与止损位；近60日无减持解禁立案雷",
+          "capitalTag": "机构主导",
+          "lhbSummary": "近30日无龙虎榜，机构高股息与险资长线配置主导，筹码锁定度高",
+          "catalystOneLine": "2026前三季营收2648.52亿元、归母净利1165亿元(+2.38%)，中期分红率35.01%合计派现263.04亿元",
+          "schoolD": "已站上对数高压线41.27上方4.02%，20日箱宽5.3%为全场最窄，今日缩量0.77倍收42.93，距43.64触发位1.65%",
+          "schoolF": "银行板块核心权重，3.49%全场最窄止损配5.15:1最高盈亏比，跨板块配置互补交运首选",
+          "narrativeTag": "高息防御",
+          "eliminateOrKeepReason": "全场最窄止损与最高盈亏比，叠加中期分红兑现预期，跨板块保留为次选",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "B",
+            "patternTags": [
+              "窄箱缩量蓄势",
+              "周线右侧共振"
+            ],
+            "trapVisualCue": "前一日出现1根缩量62.3%试盘上影，今日实体阳线已修复",
+            "overheadResistancePct": 1.7,
+            "volumeShape": "回调缩量蓄势",
+            "verdictOneLine": "箱宽5.3%今日仅4.2%上影，均线微粘合向上，周线回踩W-MA10企稳。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "688271",
+          "name": "联影医疗",
+          "sectorName": "",
+          "sectorCellNo": 0,
+          "signal": "",
+          "signalLabel": "",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 0.0,
+          "chgPct": 0.0,
+          "triggerPrice": 0.0,
+          "stopPrice": 0.0,
+          "stopPct": 0.0,
+          "spaceRR": 0.0,
+          "vetoFlag": "yellow",
+          "vetoLabel": "🟡 事件留意",
+          "versusRank": 3,
+          "trapScore": 7,
+          "trapSignalsHit": [
+            "增收不增利"
+          ],
+          "eventWindow15d": "2026-12-01公告截至11月底累计回购277.42万股(0.34%)；科创板200股起购单手约2.38万元；近60日无减持立案雷",
+          "capitalTag": "机构主导",
+          "lhbSummary": "近30日无龙虎榜，公募与医疗器械行业资金博弈为主，量能0.98倍平稳",
+          "catalystOneLine": "2026前三季营收105.80亿元(+19.43%)但归母净利10.35亿元(-7.60%)，存货约82亿元，回购提供底部托底",
+          "schoolD": "日线MA5/20/60多头顺排，箱宽9.5%贴近120.80触发位，但止损7.19%且盈亏比2.50:1显著弱于前二",
+          "schoolF": "医疗器械二阶段结构尚可，但增收不增利且科创板高单价门槛拉低同日资金效率",
+          "narrativeTag": "回购稳盘",
+          "eliminateOrKeepReason": "形态B级但净利同比下滑且盈亏比仅2.50:1、止损7.19%偏宽，列第三备选",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "B",
+            "patternTags": [
+              "均线多头顺排",
+              "周线右侧共振"
+            ],
+            "trapVisualCue": "4至5日前两根长上影试盘120.80未伴巨量，近3日实体收窄修复",
+            "overheadResistancePct": 1.6,
+            "volumeShape": "量能温和持平",
+            "verdictOneLine": "箱宽9.5%均线多头顺排，近3日上影收敛至13.2%，周线稳居W-MA10上方。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "601952",
+          "name": "苏垦农发",
+          "sectorName": "种植业与林业",
+          "sectorCellNo": 5,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 8.15,
+          "chgPct": 1.88,
+          "triggerPrice": 8.25,
+          "stopPrice": 7.52,
+          "stopPct": 7.73,
+          "spaceRR": 2.48,
+          "vetoFlag": "yellow",
+          "vetoLabel": "🟡 事件留意",
+          "versusRank": 4,
+          "trapScore": 6,
+          "trapSignalsHit": [
+            "业绩下滑"
+          ],
+          "eventWindow15d": "近60日无大股东减持解禁司法拍卖或立案问询雷，关注农产品价格波动对毛利影响",
+          "capitalTag": "机构博弈",
+          "lhbSummary": "近30日无龙虎榜，今日量比1.34倍温和放量但留40.9%上影线显上方抛压",
+          "catalystOneLine": "2026前三季营收65.05亿元(-4.46%)、归母净利2.36亿元(-22.25%)，Q3单季净利9241.32万元(+1.78%)弱修复",
+          "schoolD": "9月自10.90深跌至7.52后反弹，8.25触发位正撞下行MA60且盈亏比2.48:1全场垫底",
+          "schoolF": "农业板块防守属性弱于银行交运，上方8.5至9.5套牢密集成交区压制突破顺畅度",
+          "narrativeTag": "弱势修复",
+          "eliminateOrKeepReason": "前三季净利降22.25%且日线触发位紧贴下行MA60、盈亏比全场最低，视觉C级淘汰",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "均线压制反抽",
+              "上方套牢密集"
+            ],
+            "trapVisualCue": "今日1.34倍放量留40.9%上影，触发位8.25紧贴下行MA60压力",
+            "overheadResistancePct": 1.2,
+            "volumeShape": "温和放量遇阻",
+            "verdictOneLine": "箱宽9.7%但9月套牢区重，今日留40.9%上影，8.25紧贴下行MA60。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "300836",
+          "name": "佰奥智能",
+          "sectorName": "专用设备",
+          "sectorCellNo": 5,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "gem",
+          "boardLabel": "创业板",
+          "close": 39.55,
+          "chgPct": 8.18,
+          "triggerPrice": 40.4,
+          "stopPrice": 32.89,
+          "stopPct": 16.84,
+          "spaceRR": 3.64,
+          "vetoFlag": "yellow",
+          "vetoLabel": "🟡 事件留意",
+          "versusRank": 5,
+          "trapScore": 4,
+          "trapSignalsHit": [
+            "宽箱巨量避雷针",
+            "止损过宽"
+          ],
+          "eventWindow15d": "2026-11-19董事兼财务总监拟增持100万至200万元，截至11月底累计回购20.84万股(0.22%)；近60日无减持解禁立案雷",
+          "capitalTag": "游资博弈",
+          "lhbSummary": "近30日无龙虎榜，今日量比飙至3.33倍涨8.18%但留42.2%长上影，获利盘与解套盘集中兑现",
+          "catalystOneLine": "2026前三季归母净利4653.37万元(-8.30%)，高管小额增持与回购难改周线空头格局",
+          "schoolD": "20日箱宽高达43.6%且止损16.84%过宽，3.33倍巨量冲至下行MA60(40.8)即遇阻回落",
+          "schoolF": "创业板高弹性筹码剧烈换手，近5日现75.9%与42.2%两根长上影，追高极易吃日内大面",
+          "narrativeTag": "反弹遇阻",
+          "eliminateOrKeepReason": "43.6%超宽箱体叠加3.33倍巨量撞下行MA60留避雷针、周线瀑布下跌且止损16.84%，判TOXIC强制踢出",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "放量避雷针",
+              "周线空头反抽",
+              "超宽剧烈震荡"
+            ],
+            "trapVisualCue": "近5日现75.9%与42.2%长上影，今日3.33倍巨量撞下行MA60滞涨且箱宽43.6%",
+            "overheadResistancePct": 3.2,
+            "volumeShape": "巨量滞涨派发",
+            "verdictOneLine": "箱宽43.6%配3.33倍巨量留42.2%上影撞下行MA60，周线自64深跌反抽。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        }
+      ]
+    },
     {
       "tradeDate": "2026-12-21",
       "updatedAt": "2026-12-21T16:15:58+08:00",
