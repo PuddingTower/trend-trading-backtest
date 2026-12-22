@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-22T16:08:36+08:00",
+  "generatedAt": "2026-12-22T16:16:15+08:00",
   "tradeDate": "2026-12-22",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -227,9 +227,9 @@
       "shouldSkip": false,
       "skipReason": "",
       "rawShardCount": 7,
-      "alreadyDoneSkipped": 0,
-      "count": 7,
-      "codesCsv": "600031,601988,601939,601398,688556,300017,301218",
+      "alreadyDoneSkipped": 2,
+      "count": 5,
+      "codesCsv": "600031,601988,688556,300017,301218",
       "gate": {
         "date": "2026-12-22",
         "posCap": "总仓位 30%–50%",
@@ -257,26 +257,6 @@
           "spaceRR": 2.77,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601988.png"
-        },
-        {
-          "code": "601939",
-          "name": "建设银行",
-          "signal": "B2",
-          "sectorName": "银行",
-          "sectorCellNo": 5,
-          "spaceRR": 2.22,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601939.png"
-        },
-        {
-          "code": "601398",
-          "name": "工商银行",
-          "signal": "B2",
-          "sectorName": "银行",
-          "sectorCellNo": 5,
-          "spaceRR": 2.18,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601398.png"
         },
         {
           "code": "688556",

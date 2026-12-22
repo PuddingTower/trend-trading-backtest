@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-22T16:08:36+08:00",
+  "updatedAt": "2026-12-22T16:16:15+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-22",
   "visualCriticByCode": {
@@ -457,15 +457,15 @@
     "601939": {
       "chartGrade": "C",
       "patternTags": [
-        "周线四连阴跌破W-MA10",
-        "日线失守MA20与MA60",
-        "0.58x缩量弱反抽"
+        "小幅跌破MA60",
+        "周线破MA10",
+        "缩量弱反抽0.79x"
       ],
-      "trapVisualCue": "高位12.58回落以来近5日出现两次60%-86%长上影，上方均线反压密集",
-      "overheadResistancePct": 3.8,
-      "volumeShape": "下跌放量后反抽缩量至0.58x，承接动能偏弱",
-      "verdictOneLine": "12.58见顶后周线四连阴破W-MA10，当前仅0.58x缩量弱反抽且受MA60与MA20压顶。",
-      "tradeDate": "2026-12-18"
+      "trapVisualCue": "股价位于MA60(11.62)与下行MA20(11.86)下方，上方2.5%处均线密集压制。",
+      "overheadResistancePct": 2.5,
+      "volumeShape": "缩量弱反抽(0.79x)",
+      "verdictOneLine": "跌破MA60与周线MA10后仅0.79x缩量反抽，右侧结构转弱评C。",
+      "tradeDate": "2026-12-22"
     },
     "688009": {
       "chartGrade": "A",
@@ -903,6 +903,34 @@
       "volumeShape": "巨量滞涨派发",
       "verdictOneLine": "箱宽43.6%配3.33倍巨量留42.2%上影撞下行MA60，周线自64深跌反抽。",
       "tradeDate": "2026-12-22"
+    },
+    "601398": {
+      "chartGrade": "B",
+      "patternTags": [
+        "8.6%紧凑箱体",
+        "回踩上行MA60企稳",
+        "无上影反包",
+        "止损-3.0%极窄"
+      ],
+      "trapVisualCue": "MA5暂位于MA20下方，上方1.0%-2.3%处即遇1.0高压线(8.82)与下行MA20(8.93)压制。",
+      "overheadResistancePct": 2.3,
+      "volumeShape": "回踩缩量企稳(0.82x)",
+      "verdictOneLine": "8.6%窄箱体守住MA60无上影反包，待放量收复MA20，评B。",
+      "tradeDate": "2026-12-22"
+    },
+    "001203": {
+      "chartGrade": "TOXIC",
+      "patternTags": [
+        "近5日3根>50%长上影",
+        "2.02x放量滞涨",
+        "周线空头下跌中继",
+        "箱宽19.7%偏宽"
+      ],
+      "trapVisualCue": "近5日上影50.0%/61.8%/58.2%，今日2.02x放量冲高回落，上方6.3%即遇下行MA60压制。",
+      "overheadResistancePct": 6.3,
+      "volumeShape": "放量长上影滞涨(2.02x)",
+      "verdictOneLine": "周线空头下跌中继叠加近5日3根>50%上影与2.02x放量滞涨，判TOXIC。",
+      "tradeDate": "2026-12-22"
     }
   },
   "disciplineGuard": {
@@ -921,7 +949,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-22",
-    "generatedAt": "2026-12-22T16:08:36+08:00",
+    "generatedAt": "2026-12-22T16:16:15+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -1303,25 +1331,26 @@
   "runs": [
     {
       "tradeDate": "2026-12-22",
-      "updatedAt": "2026-12-22T16:07:24+08:00",
-      "runMode": "lite_batch_4slice",
+      "updatedAt": "2026-12-22T16:15:52+08:00",
+      "runMode": "multi_session_full_pool",
       "skillVersion": "UZI-Skill v3.9.4 + VisualCritic",
-      "gateSnapshot": "多头临界 · 总仓 30%–50%",
-      "headline": "核心5只筛出2绿3黄0红，视觉A级京沪高铁(601816)与高盈亏比招商银行(600036)居前二，佰奥智能(300836)放量滞涨宽箱判TOXIC踢出",
-      "versusSummary": "京沪高铁(601816)为全场唯一视觉A级，20日箱宽6.7%且今日0.0%上影实体阳线贴近5.45触发位，叠加10月底提价与跨线增量排第一。招商银行(600036)箱宽5.3%、止损3.49%配5.15:1全场最高盈亏比，叠加每股1.043元中期分红排第二。联影医疗(688271)视觉B级但前三季增收不增利且科创板门槛2.38万元列第三；苏垦农发(601952)前三季净利降22.25%且触发位紧贴下行MA60降级C；佰奥智能(300836)箱宽43.6%叠加3.33倍巨量冲MA60留42.2%上影且止损16.84%，判TOXIC强制淘汰。",
+      "gateSnapshot": "多头临界 · 总仓 30%-50%",
+      "headline": "2026-12-22 全池 8 只买点排雷+视觉二审：4 绿 / 4 黄 / 0 红",
+      "versusSummary": "京沪高铁(601816)为全场唯一视觉A级，20日箱宽6.7%且今日0.0%上影实体阳线贴近5.45触发位，叠加10月底提价与跨线增量排第一。招商银行(600036)箱宽5.3%、止损3.49%配5.15:1全场最高盈亏比，叠加每股1.043元中期分红排第二。联影医疗(688271)视觉B级但前三季增收不增利且科创板门槛2.38万元列第三；苏垦农发(601952)前三季净利降22.25%且触发位紧贴下行MA60降级C；佰奥智能(300836)箱宽43.6%叠加3.33倍巨量冲MA60留42.2%上影且止损16.84%，判TOXIC强制淘汰。 | 工商银行守住上行MA60且箱宽仅8.6%优于跌破MA60的建设银行；大中矿业处周线空头下跌中继且近5日3根>50%上影叠加2.02x放量滞涨，强制后置。",
       "topPicks": [
         "601816",
         "600036",
-        "688271",
-        "601952"
+        "601398",
+        "601939",
+        "688271"
       ],
       "counts": {
-        "total": 5,
-        "green": 2,
-        "yellow": 3,
+        "total": 8,
+        "green": 4,
+        "yellow": 4,
         "red": 0,
         "coreTop5": 5,
-        "overflowRrPass": 0,
+        "overflowRrPass": 3,
         "lowRrWatch": 0
       },
       "items": [
@@ -1415,6 +1444,97 @@
           "reportUrl": ""
         },
         {
+          "code": "601398",
+          "name": "工商银行",
+          "sectorName": "银行",
+          "sectorCellNo": 5,
+          "signal": "B2",
+          "signalLabel": "B2 破底翻 S→B",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 8.73,
+          "chgPct": 1.28,
+          "triggerPrice": 8.71,
+          "stopPrice": 8.47,
+          "stopPct": 2.98,
+          "spaceRR": 2.18,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 3,
+          "trapScore": 16,
+          "trapSignalsHit": [],
+          "eventWindow15d": "近15日无减持解禁立案或重大负面对冲，年报预告窗对国有大行扰动低。",
+          "capitalTag": "机构高股息防御资金主导",
+          "lhbSummary": "近60日无龙虎榜异动，机构稳态筹码结构。",
+          "catalystOneLine": "2026前三季度营收6959亿(+8.74%)、归母净利2856.40亿(+5.83%)居六大行首位，不良率1.29%稳健。",
+          "schoolD": "8.6%紧凑箱体精准回踩上行MA60后无上影反包8.71触发位，止损-3.0%盈亏结构干净，待放量越过MA20。",
+          "schoolF": "国有大行无游资连板属性，胜在低波高股息承接与回踩缩量不破位。",
+          "narrativeTag": "高股息大行防御",
+          "eliminateOrKeepReason": "保留首位：基本面零硬伤、回踩MA60结构优于同组建行，严格按8.47止损跟踪。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext2",
+          "visualCritic": {
+            "chartGrade": "B",
+            "patternTags": [
+              "8.6%紧凑箱体",
+              "回踩上行MA60企稳",
+              "无上影反包",
+              "止损-3.0%极窄"
+            ],
+            "trapVisualCue": "MA5暂位于MA20下方，上方1.0%-2.3%处即遇1.0高压线(8.82)与下行MA20(8.93)压制。",
+            "overheadResistancePct": 2.3,
+            "volumeShape": "回踩缩量企稳(0.82x)",
+            "verdictOneLine": "8.6%窄箱体守住MA60无上影反包，待放量收复MA20，评B。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "601939",
+          "name": "建设银行",
+          "sectorName": "银行",
+          "sectorCellNo": 5,
+          "signal": "B2",
+          "signalLabel": "B2 破底翻 S→B",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 11.57,
+          "chgPct": 1.4,
+          "triggerPrice": 11.45,
+          "stopPrice": 11.12,
+          "stopPct": 3.89,
+          "spaceRR": 2.22,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 4,
+          "trapScore": 20,
+          "trapSignalsHit": [],
+          "eventWindow15d": "近15日无减持解禁或负面澄清，2026中期分红525.82亿元方案已落地披露。",
+          "capitalTag": "机构高股息配置资金主导",
+          "lhbSummary": "近60日无龙虎榜异动，交投平稳。",
+          "catalystOneLine": "2026前三季度营收6389.39亿(+11.4%)、归母净利2742.26亿(+6.55%)，中期现金分红525.82亿元。",
+          "schoolD": "11.9%箱体止损-3.9%可控，但股价已小幅跌破日线MA60(11.62)与周线MA10，0.79x缩量弱反抽。",
+          "schoolF": "缺乏游资接力弹性，短线需看资金能否推动放量重返11.86上方修复均线。",
+          "narrativeTag": "高股息大行防御",
+          "eliminateOrKeepReason": "次席观察：基本面绿灯无雷，但技术面弱于工行且仍受MA60/MA20反压。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext2",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "小幅跌破MA60",
+              "周线破MA10",
+              "缩量弱反抽0.79x"
+            ],
+            "trapVisualCue": "股价位于MA60(11.62)与下行MA20(11.86)下方，上方2.5%处均线密集压制。",
+            "overheadResistancePct": 2.5,
+            "volumeShape": "缩量弱反抽(0.79x)",
+            "verdictOneLine": "跌破MA60与周线MA10后仅0.79x缩量反抽，右侧结构转弱评C。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "688271",
           "name": "联影医疗",
           "sectorName": "",
@@ -1431,7 +1551,7 @@
           "spaceRR": 0.0,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 事件留意",
-          "versusRank": 3,
+          "versusRank": 5,
           "trapScore": 7,
           "trapSignalsHit": [
             "增收不增利"
@@ -1477,7 +1597,7 @@
           "spaceRR": 2.48,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 事件留意",
-          "versusRank": 4,
+          "versusRank": 6,
           "trapScore": 6,
           "trapSignalsHit": [
             "业绩下滑"
@@ -1523,7 +1643,7 @@
           "spaceRR": 3.64,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 事件留意",
-          "versusRank": 5,
+          "versusRank": 7,
           "trapScore": 4,
           "trapSignalsHit": [
             "宽箱巨量避雷针",
@@ -1550,6 +1670,58 @@
             "overheadResistancePct": 3.2,
             "volumeShape": "巨量滞涨派发",
             "verdictOneLine": "箱宽43.6%配3.33倍巨量留42.2%上影撞下行MA60，周线自64深跌反抽。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "001203",
+          "name": "大中矿业",
+          "sectorName": "钢铁",
+          "sectorCellNo": 4,
+          "signal": "B1",
+          "signalLabel": "",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 16.74,
+          "chgPct": 0.0,
+          "triggerPrice": 16.61,
+          "stopPrice": 15.45,
+          "stopPct": 7.7,
+          "spaceRR": 4.94,
+          "vetoFlag": "yellow",
+          "vetoLabel": "黄灯 事件留意",
+          "versusRank": 8,
+          "trapScore": 64,
+          "trapSignalsHit": [
+            "前三季归母净利-12.76%",
+            "钢铁板块仅#4弱势",
+            "近5日3根>50%长上影",
+            "2.02x放量滞涨",
+            "周线空头下跌中继"
+          ],
+          "eventWindow15d": "近60日召开临时股东大会无减持立案，但临近年报预告窗需留意前三季净利下滑延续性。",
+          "capitalTag": "短线脉冲资金博弈、上方套牢盘承压",
+          "lhbSummary": "近60日无机构主导龙虎榜，12月21日主力净流入2288万后次日放量长上影滞涨。",
+          "catalystOneLine": "2026前三季度营收28.84亿(-4.68%)、归母净利5.18亿(-12.76%)，Q3单季净利+4.12%企稳，加达锂矿增储。",
+          "schoolD": "8月29.50单边下跌至13.88，周线与MA60陡峭空头，20日箱宽19.7%且突破日2.02x放量留58.2%长上影。",
+          "schoolF": "近5日3根>50%长上影显示每次冲高均遭密集套牢盘砸盘，短线接力性价比极低。",
+          "narrativeTag": "铁矿锂矿周期反弹",
+          "eliminateOrKeepReason": "剔除前二：命中放量长上影滞涨与周线空头下跌中继双毒图红线，且板块仅#4弱格。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext2",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "近5日3根>50%长上影",
+              "2.02x放量滞涨",
+              "周线空头下跌中继",
+              "箱宽19.7%偏宽"
+            ],
+            "trapVisualCue": "近5日上影50.0%/61.8%/58.2%，今日2.02x放量冲高回落，上方6.3%即遇下行MA60压制。",
+            "overheadResistancePct": 6.3,
+            "volumeShape": "放量长上影滞涨(2.02x)",
+            "verdictOneLine": "周线空头下跌中继叠加近5日3根>50%上影与2.02x放量滞涨，判TOXIC。"
           },
           "dataGaps": [],
           "reportUrl": ""
