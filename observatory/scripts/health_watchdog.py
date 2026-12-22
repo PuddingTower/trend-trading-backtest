@@ -16,11 +16,12 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import pathlib
 import re
 import sys
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 OBS_DIR = SCRIPT_DIR.parent
@@ -61,8 +62,97 @@ def _is_flat_stub(bar: list) -> bool:
     return c <= 0 or (abs(o - c) < 1e-6 and abs(h - c) < 1e-6 and abs(l - c) < 1e-6)
 
 
-def run_health_audit(ci_mode: bool = False) -> Dict[str, Any]:
-    now = tc.now_bj()
+def _is_pre_close_intraday_timestamp(ts_str: str, target_date: str) -> bool:
+    s = str(ts_str or "").strip()
+    if not s or not target_date:
+        return False
+    try:
+        parsed = dt.datetime.fromisoformat(s)
+    except ValueError:
+        return False
+    bj = tc._ensure_bj(parsed)
+    return bj.date().isoformat() == target_date and (bj.hour * 60 + bj.minute) < (15 * 60)
+
+
+def get_watermark_catchup_needs(
+    now: Optional[dt.datetime] = None,
+    arena_state_path: pathlib.Path = ARENA_STATE_JSON,
+    market_path: pathlib.Path = MARKET_JSON,
+    sectors_path: pathlib.Path = SECTORS_JSON,
+) -> Dict[str, Any]:
+    """Single source of truth determining whether market/sectors or Arena watermarks need catch-up."""
+    nb = tc._ensure_bj(now)
+    latest_closed_cn = tc.latest_closed_cn_trading_day(nb)
+    expected_closed_fut = tc.latest_expected_closed_futures_session(nb)
+
+    cn_last = ""
+    fut_last = ""
+    try:
+        st = _read_json(arena_state_path)
+        mkts = st.get("markets") or {}
+        cn_last = str((mkts.get("cn") or {}).get("lastSettledSession") or "").strip()
+        fut_last = str((mkts.get("futures") or {}).get("lastSettledSession") or "").strip()
+    except Exception:
+        pass
+
+    mkt_last_883421 = ""
+    mkt_updated_at = ""
+    try:
+        mkt = _read_json(market_path)
+        bars_3421 = ((mkt.get("indices") or {}).get("883421") or {}).get("bars") or []
+        if bars_3421:
+            mkt_last_883421 = str(bars_3421[-1][0] or "").strip()
+        mkt_updated_at = str(mkt.get("updatedAt") or "").strip()
+    except Exception:
+        pass
+
+    sectors_date = ""
+    sectors_updated_at = ""
+    try:
+        sec = _read_json(sectors_path)
+        sectors_date = str(sec.get("tradeDate") or "").strip()
+        sectors_updated_at = str(sec.get("updatedAt") or "").strip()
+    except Exception:
+        pass
+
+    cn_arena_behind = (not cn_last) or (cn_last < latest_closed_cn)
+    market_behind = (
+        (not mkt_last_883421)
+        or (mkt_last_883421 < latest_closed_cn)
+        or (not sectors_date)
+        or (sectors_date < latest_closed_cn)
+    )
+    market_pre_close_intraday = _is_pre_close_intraday_timestamp(
+        mkt_updated_at, latest_closed_cn
+    ) or _is_pre_close_intraday_timestamp(sectors_updated_at, latest_closed_cn)
+    need_market_sync = cn_arena_behind or market_behind or market_pre_close_intraday
+    fut_arena_behind = (not fut_last) or (
+        ae._session_sort_key(fut_last) < ae._session_sort_key(expected_closed_fut)
+    )
+    recommended_arena_mode = "auto" if cn_arena_behind else ("futures" if fut_arena_behind else "")
+
+    return {
+        "latestClosedCn": latest_closed_cn,
+        "expectedClosedFut": expected_closed_fut,
+        "cnLastSettled": cn_last,
+        "futLastSettled": fut_last,
+        "marketLatest883421": mkt_last_883421,
+        "sectorsDate": sectors_date,
+        "cnArenaBehind": cn_arena_behind,
+        "marketBehind": market_behind,
+        "marketPreCloseIntraday": market_pre_close_intraday,
+        "futArenaBehind": fut_arena_behind,
+        "needMarketSync": need_market_sync,
+        "recommendedArenaMode": recommended_arena_mode,
+    }
+
+
+def run_health_audit(
+    ci_mode: bool = False,
+    now: Optional[dt.datetime] = None,
+    write_status: bool = True,
+) -> Dict[str, Any]:
+    now = tc._ensure_bj(now)
     latest_closed_cn = tc.latest_closed_cn_trading_day(now)
     expected_closed_fut = tc.latest_expected_closed_futures_session(now)
 
@@ -172,7 +262,12 @@ def run_health_audit(ci_mode: bool = False) -> Dict[str, Any]:
     # Check 4: Arena session watermark freshness
     fut_st = (arena_state.get("markets") or {}).get("futures") or {}
     fut_last_settled = str(fut_st.get("lastSettledSession") or "")
-    cn_sess_ok = (cn_last_settled == latest_closed_cn)
+    # Allow a brief job-in-flight grace window right after the 15:05 close cutoff
+    # (e.g., a run started at 15:02-15:04 before close and reached watchdog at 15:05-15:10).
+    hm = now.hour * 60 + now.minute
+    cn_grace_window = tc.is_cn_trading_day(now.date()) and (15 * 60 + 5) <= hm < (15 * 60 + 11)
+    prev_cn = tc.prev_cn_trading_day(latest_closed_cn)
+    cn_sess_ok = (cn_last_settled == latest_closed_cn) or (cn_grace_window and cn_last_settled == prev_cn)
     # Allow at most 1 session lag for futures (e.g. if Sina 60m night session is still propagating right after 02:35)
     next_after_fut = tc.next_futures_session(fut_last_settled) if fut_last_settled else ""
     fut_sess_ok = (
@@ -258,7 +353,8 @@ def run_health_audit(ci_mode: bool = False) -> Dict[str, Any]:
         "failedChecks": failed_checks,
         "checks": checks,
     }
-    HEALTH_JSON.write_text(json.dumps(status_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    if write_status:
+        HEALTH_JSON.write_text(json.dumps(status_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"[health-watchdog] {status_doc['passedCount']}/{status_doc['totalChecks']} passed | allPassed={status_doc['allPassed']}")
     for c in checks:
         mark = "PASS" if c["ok"] else "FAIL"

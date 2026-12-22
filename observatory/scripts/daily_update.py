@@ -863,6 +863,31 @@ def apply_uzi_overlay_file(uzi_json_path: str):
     )
 
 
+def _load_health_watchdog():
+    if str(SCRIPT_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPT_DIR))
+    import health_watchdog
+    return health_watchdog
+
+
+_VALID_ARENA_MODES = ("auto", "cn", "futures", "futures_day_pre", "futures_night_pre")
+
+
+def _resolve_review_arena_mode(explicit_mode: str, catchup: dict = None) -> str:
+    mode = str(explicit_mode or "").strip().lower()
+    if mode not in _VALID_ARENA_MODES:
+        mode = ""
+    if catchup:
+        if catchup.get("cnArenaBehind"):
+            return "auto"
+        if catchup.get("futArenaBehind"):
+            if not mode:
+                return "futures"
+            if mode == "cn":
+                return "auto"
+    return mode
+
+
 def apply_daily_review(review_json_path: str):
     """将当日复盘提炼、三系统子 Agent 观点、多 Skill 对决决策、视频精读、中枢简报与 UZI 外挂排雷合并入数据束。"""
     raw_text = pathlib.Path(review_json_path).read_text(encoding="utf-8-sig")
@@ -932,19 +957,78 @@ def apply_daily_review(review_json_path: str):
             f"[apply-review] Merged strategyIncubator for {trade_date} "
             f"(total={inc_doc['stats']['total']}, pass={inc_doc['stats']['pass']})"
         )
+    explicit_arena_mode = str(payload.get("arenaMode") or "").strip().lower()
     if not has_core_review:
+        catchup = None
+        try:
+            catchup = _load_health_watchdog().get_watermark_catchup_needs()
+        except Exception as exc:
+            print(f"[apply-review] WARN watermark catchup probe failed: {exc}", file=sys.stderr)
+        if catchup and (catchup.get("marketBehind") or catchup.get("marketPreCloseIntraday")):
+            print(
+                f"[apply-review] Addon-only payload detected stale/pre-close market data "
+                f"(mkt={catchup.get('marketLatest883421')}, sectors={catchup.get('sectorsDate')}, "
+                f"target={catchup.get('latestClosedCn')}, preClose={catchup.get('marketPreCloseIntraday')}) -> running sync_market_data()"
+            )
+            try:
+                sync_market_data()
+            except Exception as exc:
+                print(f"[apply-review] WARN addon-only sync_market_data failed: {exc}", file=sys.stderr)
+        effective_arena_mode = _resolve_review_arena_mode(explicit_arena_mode, catchup)
+        if effective_arena_mode:
+            cn_cur = catchup.get("cnLastSettled", "") if catchup else ""
+            cn_tgt = catchup.get("latestClosedCn", "") if catchup else ""
+            fut_cur = catchup.get("futLastSettled", "") if catchup else ""
+            fut_tgt = catchup.get("expectedClosedFut", "") if catchup else ""
+            print(
+                f"[apply-review] Addon-only payload catching up Arena "
+                f"(mode={effective_arena_mode}, cn={cn_cur}->{cn_tgt}, fut={fut_cur}->{fut_tgt})"
+            )
+            try:
+                sync_arena_data(fetch_futures=True, mode=effective_arena_mode)
+            except Exception as exc:
+                print(f"[apply-review] WARN addon-only forward step arena (mode={effective_arena_mode}) failed: {exc}", file=sys.stderr)
         return
 
     if payload.get("marketPatch"):
         _merge_market_patch(payload["marketPatch"])
     if payload.get("sectorsPatch"):
         _merge_sectors_patch(payload["sectorsPatch"])
-    arena_mode = str(payload.get("arenaMode") or "").strip().lower()
-    if arena_mode in ("auto", "cn", "futures", "futures_day_pre", "futures_night_pre"):
+    catchup = None
+    try:
+        catchup = _load_health_watchdog().get_watermark_catchup_needs()
+    except Exception as exc:
+        print(f"[apply-review] WARN watermark catchup probe failed: {exc}", file=sys.stderr)
+    if (
+        catchup
+        and not payload.get("marketPatch")
+        and not payload.get("sectorsPatch")
+        and (catchup.get("marketBehind") or catchup.get("marketPreCloseIntraday"))
+    ):
+        print(
+            f"[apply-review] Core review detected stale/pre-close market data "
+            f"(mkt={catchup.get('marketLatest883421')}, sectors={catchup.get('sectorsDate')}, "
+            f"target={catchup.get('latestClosedCn')}, preClose={catchup.get('marketPreCloseIntraday')}) -> running sync_market_data()"
+        )
         try:
-            sync_arena_data(fetch_futures=True, mode=arena_mode)
+            sync_market_data()
         except Exception as exc:
-            print(f"[apply-review] WARN forward step arena (mode={arena_mode}) failed: {exc}", file=sys.stderr)
+            print(f"[apply-review] WARN core review sync_market_data failed: {exc}", file=sys.stderr)
+    effective_arena_mode = _resolve_review_arena_mode(explicit_arena_mode, catchup)
+    if effective_arena_mode:
+        if effective_arena_mode != explicit_arena_mode:
+            cn_cur = catchup.get("cnLastSettled", "") if catchup else ""
+            cn_tgt = catchup.get("latestClosedCn", "") if catchup else ""
+            fut_cur = catchup.get("futLastSettled", "") if catchup else ""
+            fut_tgt = catchup.get("expectedClosedFut", "") if catchup else ""
+            print(
+                f"[apply-review] Upgraded Arena catch-up mode {explicit_arena_mode or '(none)'} -> {effective_arena_mode} "
+                f"(cn={cn_cur}->{cn_tgt}, fut={fut_cur}->{fut_tgt})"
+            )
+        try:
+            sync_arena_data(fetch_futures=True, mode=effective_arena_mode)
+        except Exception as exc:
+            print(f"[apply-review] WARN forward step arena (mode={effective_arena_mode}) failed: {exc}", file=sys.stderr)
     elif payload.get("marketPatch") or payload.get("sectorsPatch"):
         try:
             sync_arena_data(fetch_futures=False, mode="cn")

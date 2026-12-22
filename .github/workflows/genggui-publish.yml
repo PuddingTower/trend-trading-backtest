@@ -88,6 +88,7 @@ jobs:
           import base64, datetime as dt, gzip, json, os, pathlib, re, sys
 
           sys.path.insert(0, 'observatory/scripts')
+          import health_watchdog as hw
           import trading_calendar as tc
 
           out_path = pathlib.Path('/tmp/incoming_review.json')
@@ -96,6 +97,32 @@ jobs:
           now_bj_dt = tc.now_bj()
           now_bj = now_bj_dt.strftime('%Y-%m-%d')
           now_hm = now_bj_dt.strftime('%H%M')
+          try:
+              catchup = hw.get_watermark_catchup_needs(now_bj_dt)
+          except Exception as exc:
+              print(f'[decode] WARN watermark catchup probe failed: {exc}')
+              catchup = {}
+
+          def apply_catchup(amode_val, sync_val, allow_sync_upgrade=True):
+              if allow_sync_upgrade and catchup.get('needMarketSync') and sync_val != 'true':
+                  print(
+                      f"[decode] Watermark/market behind (CN={catchup.get('cnLastSettled')}->{catchup.get('latestClosedCn')}, "
+                      f"mkt={catchup.get('marketLatest883421')}, preClose={catchup.get('marketPreCloseIntraday')}) -> forcing sync_market=true"
+                  )
+                  sync_val = 'true'
+              if catchup.get('cnArenaBehind') and amode_val not in ('auto', 'cn'):
+                  print(
+                      f"[decode] CN watermark behind ({catchup.get('cnLastSettled')} < {catchup.get('latestClosedCn')}) "
+                      f"-> upgrading arena_mode {amode_val} -> auto"
+                  )
+                  amode_val = 'auto'
+              elif catchup.get('futArenaBehind') and amode_val == 'cn':
+                  print(
+                      f"[decode] FUT watermark behind ({catchup.get('futLastSettled')} < {catchup.get('expectedClosedFut')}) "
+                      f"-> upgrading arena_mode cn -> auto"
+                  )
+                  amode_val = 'auto'
+              return amode_val, sync_val
 
           if event == 'schedule':
               # 权威中国交易日历跳过周末与法定节假日（周六 00:00~03:30 仅放行周五夜盘尾盘）
@@ -138,6 +165,7 @@ jobs:
               amode = (os.environ.get('PAYLOAD_ARENA_MODE') or 'auto').strip()
               if amode not in ('auto', 'cn', 'futures', 'futures_day_pre', 'futures_night_pre'):
                   amode = 'auto'
+              amode, _ = apply_catchup(amode, 'true', allow_sync_upgrade=False)
               print(f'[decode] Cloud heartbeat slot={slot!r} (BJ {now_bj_dt.strftime("%Y-%m-%d %H:%M")}) -> arena_mode={amode}')
               with gh_out.open('a', encoding='utf-8') as f:
                   f.write('should_run=true\n')
@@ -150,6 +178,7 @@ jobs:
           if event != 'repository_dispatch':
               amode = (os.environ.get('INPUT_ARENA_MODE') or 'auto').strip()
               sync_mkt = 'false' if amode in ('futures_day_pre', 'futures_night_pre') else (os.environ.get('INPUT_SYNC_MARKET') or 'true').strip()
+              amode, sync_mkt = apply_catchup(amode, sync_mkt, allow_sync_upgrade=True)
               print(f'[decode] Manual workflow_dispatch -> arena_mode={amode}, sync_market={sync_mkt}')
               with gh_out.open('a', encoding='utf-8') as f:
                   f.write('should_run=true\n')
@@ -184,8 +213,11 @@ jobs:
               raise SystemExit('::error::Payload must contain a supported review/overlay/audit/incubator key')
 
           amode = str(data.get('arenaMode') or 'auto').strip().lower()
+          if amode not in ('auto', 'cn', 'futures', 'futures_day_pre', 'futures_night_pre'):
+              amode = 'auto'
           addon_only = any(k in data for k in ('uziOverlay', 'visualCritic', 'weeklyAudit', 'strategyIncubator')) and not any(k in data for k in ('eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'portalPatch', 'videoDigest', 'marketPatch', 'sectorsPatch'))
           sync_mkt = 'false' if (addon_only or amode in ('futures_day_pre', 'futures_night_pre', 'futures')) else 'true'
+          amode, sync_mkt = apply_catchup(amode, sync_mkt, allow_sync_upgrade=True)
 
           out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
           print(f'[decode] Validated review payload for {trade_date} ({out_path.stat().st_size} bytes, arenaMode={amode})')
