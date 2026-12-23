@@ -18,7 +18,7 @@ import math
 import pathlib
 import re
 import sys
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 DATA_DIR = SCRIPT_DIR.parent / "data"
@@ -73,6 +73,78 @@ def _load_uzi_selector():
     return uzi_selector
 
 
+def classify_uzi_sample_status(
+    matured_5d_total: int, g_top2: dict, g_red: dict, g_non_top2: dict
+) -> Tuple[str, str]:
+    """Require >=3 matured samples per compared group; surface negative drag vs non_top2 if red_veto is unmatured."""
+    def _diff(a, b):
+        if a is None or b is None:
+            return None
+        return round(float(a) - float(b), 2)
+
+    m_top2 = int(g_top2.get("matured5d") or 0)
+    m_red = int(g_red.get("matured5d") or 0)
+    m_non_top2 = int(g_non_top2.get("matured5d") or 0)
+    alpha_vs_red = _diff(g_top2.get("avgRet5d"), g_red.get("avgRet5d"))
+    alpha_vs_nontop2 = _diff(g_top2.get("avgRet5d"), g_non_top2.get("avgRet5d"))
+
+    if matured_5d_total < 5:
+        return "accumulating", f"样本沉淀期（满5日 {matured_5d_total} / 最低5条）"
+    if m_top2 >= 3 and m_red >= 3 and alpha_vs_red is not None:
+        if alpha_vs_red > 0:
+            return "positive_alpha", f"初现正超额（Top2 跑赢否决组 +{alpha_vs_red:.2f}%）"
+        if alpha_vs_red < -1.0:
+            return "negative_drag", f"疑似负拖累（Top2 落后否决组 {alpha_vs_red:.2f}%，需复核排雷口径）"
+        return "neutral", "暂呈中性（Top2 与否决组差异未拉开）"
+    if m_top2 >= 3 and m_non_top2 >= 3 and alpha_vs_nontop2 is not None and alpha_vs_nontop2 < -1.0:
+        return (
+            "negative_drag_nontop2",
+            f"预警：否决组样本未成熟（{m_red}/3），但 Top2 暂跑输其余组 {alpha_vs_nontop2:.2f}%",
+        )
+    return "accumulating", f"分组样本待成熟（Top2={m_top2}/3, 否决组={m_red}/3）"
+
+
+def reconcile_account_from_holdings(
+    market: str, acct_raw: dict, reported_eq: Optional[float]
+) -> Tuple[bool, float, List[str]]:
+    """Independently recompute equity from raw arena_state holdings (never trust bundle mv = eq - cash)."""
+    errors: List[str] = []
+    cash = _round(acct_raw.get("cash"), 2)
+    if reported_eq is None or cash is None:
+        return False, 0.0, [f"[{market}] 报告净值或现金为空"]
+    holdings = acct_raw.get("holdings") or {}
+    recalc_mv = 0.0
+    if market == "cn":
+        for sym, h in holdings.items():
+            if not isinstance(h, dict):
+                continue
+            shares = float(h.get("shares") or 0.0)
+            px = float(h.get("price") or 0.0)
+            if shares < 0 or px < 0:
+                errors.append(f"[cn] 异常持仓 {sym}: shares={shares}, price={px}")
+            recalc_mv += shares * px
+    else:
+        for sym, h in holdings.items():
+            if not isinstance(h, dict):
+                continue
+            margin = float(h.get("marginLocked") or 0.0)
+            shares = float(h.get("shares") or 0.0)
+            mult = float(h.get("mult") or 1.0)
+            raw_cost = h.get("cost") if h.get("cost") is not None else h.get("costPrice")
+            cost = float(raw_cost or 0.0)
+            px = float(h.get("price") or cost)
+            sign = 1.0 if str(h.get("direction") or "long").lower() == "long" else -1.0
+            floating = sign * (px - cost) * shares * mult
+            recalc_mv += margin + floating
+    recalc_eq = round(cash + recalc_mv, 2)
+    diff_val = round(abs(float(reported_eq) - recalc_eq), 2)
+    if diff_val > 1.0:
+        errors.append(f"[{market}] 持仓明细勾稽偏差 {diff_val:.2f} 元 (reported={reported_eq}, recalc={recalc_eq})")
+    if cash < -1.0:
+        errors.append(f"[{market}] 出现异常负现金 {cash:.2f}")
+    return len(errors) == 0, diff_val, errors
+
+
 def _compute_uzi_counterfactual(sectors_obj: dict) -> dict:
     us = _load_uzi_selector()
     refresh_res = us.refresh_shadow_outcomes(sectors_obj)
@@ -99,18 +171,7 @@ def _compute_uzi_counterfactual(sectors_obj: dict) -> dict:
     alpha_10d_vs_red = _diff(g_top2.get("avgRet10d"), g_red.get("avgRet10d"))
     stop_avoid_5d = _diff(g_red.get("stopHitRate5d"), g_top2.get("stopHitRate5d"))
 
-    if len(matured_5d) < 5:
-        status = "accumulating"
-        status_label = f"样本沉淀期（满5日 {len(matured_5d)} / 最低5条）"
-    elif alpha_5d_vs_red is not None and alpha_5d_vs_red > 0:
-        status = "positive_alpha"
-        status_label = f"初现正超额（Top2 跑赢否决组 +{alpha_5d_vs_red:.2f}%）"
-    elif alpha_5d_vs_red is not None and alpha_5d_vs_red < -1.0:
-        status = "negative_drag"
-        status_label = f"疑似负拖累（Top2 落后否决组 {alpha_5d_vs_red:.2f}%，需复核排雷口径）"
-    else:
-        status = "neutral"
-        status_label = "暂呈中性（Top2 与否决组差异未拉开）"
+    status, status_label = classify_uzi_sample_status(len(matured_5d), g_top2, g_red, g_non_top2)
 
     return {
         "targetDays": int(shadow.get("targetDays") or 20),
@@ -182,21 +243,12 @@ def _audit_arena_and_regime(arena_bundle: dict, arena_state: dict, reviews_obj: 
             exp_pct = _round(p.get("exposurePct"), 1)
             stats = p.get("stats") or {}
 
-            # 财务恒等式校验
-            acct_ok = True
-            diff_val = 0.0
-            if eq is None or cash is None or mv is None:
-                acct_ok = False
-                anomalies.append(f"[{mk}/{pid}] 净值/现金/市值出现空值或 NaN")
-            else:
-                if mk == "cn":
-                    diff_val = round(abs(eq - (cash + mv)), 2)
-                    if diff_val > 1.0:
-                        acct_ok = False
-                        anomalies.append(f"[{mk}/{pid}] A股恒等式偏差 {diff_val:.2f} 元 (eq={eq}, cash+mv={cash+mv:.2f})")
-                if cash < -1.0:
-                    acct_ok = False
-                    anomalies.append(f"[{mk}/{pid}] 出现异常负现金 {cash:.2f}")
+            acct_raw = accounts.get(pid) or {}
+
+            # 财务恒等式校验（独立基于 arena_state.holdings 复式重算，覆盖 A 股与期货全部账户）
+            acct_ok, diff_val, rec_errs = reconcile_account_from_holdings(mk, acct_raw, eq)
+            if not acct_ok:
+                anomalies.extend([f"[{mk}/{pid}] {e}" for e in rec_errs])
 
             accounting_checks.append({
                 "market": mk,
@@ -227,7 +279,6 @@ def _audit_arena_and_regime(arena_bundle: dict, arena_state: dict, reviews_obj: 
                         pb["winDays"] += 1
 
             # 已平仓明细统计
-            acct_raw = accounts.get(pid) or {}
             trades = acct_raw.get("trades") or []
             realized_pnls = [float(t.get("pnl") or 0) for t in trades if t.get("side") == "EXIT" and t.get("pnl") is not None]
             avg_win = _round(sum(x for x in realized_pnls if x > 0) / max(1, sum(1 for x in realized_pnls if x > 0)), 2) if any(x > 0 for x in realized_pnls) else None

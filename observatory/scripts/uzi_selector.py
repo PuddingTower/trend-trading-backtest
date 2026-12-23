@@ -587,15 +587,19 @@ def load_shadow_summary(csv_path: pathlib.Path = UZI_SHADOW_CSV) -> dict:
     days = sorted({r.get("trade_date", "") for r in rows if r.get("trade_date")})
 
     def _agg(subset: list) -> dict:
-        def _avg(col: str):
-            vals = []
+        def _vals(col: str) -> list:
+            out = []
             for r in subset:
                 s = (r.get(col) or "").strip()
                 if s != "":
                     try:
-                        vals.append(float(s))
+                        out.append(float(s))
                     except ValueError:
                         pass
+            return out
+
+        def _avg(col: str):
+            vals = _vals(col)
             return round(sum(vals) / len(vals), 2) if vals else None
 
         def _rate(col: str):
@@ -604,12 +608,20 @@ def load_shadow_summary(csv_path: pathlib.Path = UZI_SHADOW_CSV) -> dict:
                 return None
             return round(sum(1 for v in vals if v == "1") / len(vals) * 100.0, 1)
 
+        r5_vals = _vals("ret_5d_pct")
+        win_5d = round(sum(1 for v in r5_vals if v > 0) / len(r5_vals) * 100.0, 1) if r5_vals else None
+        avg_5d = _avg("ret_5d_pct")
+        stop_5d = _rate("stop_hit_5d")
         return {
             "count": len(subset),
-            "avgRet5d": _avg("ret_5d_pct"),
+            "matured5d": len(r5_vals),
+            "winRate5dPct": win_5d,
+            "avgRet5d": avg_5d,
+            "avgRet5dPct": avg_5d,
             "avgRet10d": _avg("ret_10d_pct"),
             "avgRet20d": _avg("ret_20d_pct"),
-            "stopHitRate5d": _rate("stop_hit_5d"),
+            "stopHitRate5d": stop_5d,
+            "stopHitRatePct": stop_5d,
             "stopHitRate10d": _rate("stop_hit_10d"),
         }
 
