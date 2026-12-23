@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-23T15:49:11+08:00",
+  "generatedAt": "2026-12-23T15:51:20+08:00",
   "tradeDate": "2026-12-23",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -188,9 +188,9 @@
       "shouldSkip": false,
       "skipReason": "",
       "rawShardCount": 8,
-      "alreadyDoneSkipped": 0,
-      "count": 8,
-      "codesCsv": "600036,000157,600031,688501,000987,000708,605208,603344",
+      "alreadyDoneSkipped": 7,
+      "count": 1,
+      "codesCsv": "000987",
       "gate": {
         "date": "2026-12-23",
         "posCap": "总仓位 0%–10%",
@@ -200,46 +200,6 @@
       },
       "targets": [
         {
-          "code": "600036",
-          "name": "招商银行",
-          "signal": "B1",
-          "sectorName": "银行",
-          "sectorCellNo": 6,
-          "spaceRR": 3.18,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600036.png"
-        },
-        {
-          "code": "000157",
-          "name": "中联重科",
-          "signal": "B1",
-          "sectorName": "工程机械",
-          "sectorCellNo": 5,
-          "spaceRR": 3.09,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000157.png"
-        },
-        {
-          "code": "600031",
-          "name": "三一重工",
-          "signal": "B2",
-          "sectorName": "工程机械",
-          "sectorCellNo": 5,
-          "spaceRR": 2.07,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600031.png"
-        },
-        {
-          "code": "688501",
-          "name": "青达环保",
-          "signal": "PRE_B",
-          "sectorName": "环保设备",
-          "sectorCellNo": 1,
-          "spaceRR": 6.8,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688501.png"
-        },
-        {
           "code": "000987",
           "name": "越秀资本",
           "signal": "PRE_B",
@@ -248,36 +208,6 @@
           "spaceRR": 3.23,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000987.png"
-        },
-        {
-          "code": "000708",
-          "name": "中信特钢",
-          "signal": "PRE_B",
-          "sectorName": "钢铁",
-          "sectorCellNo": 1,
-          "spaceRR": 2.16,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000708.png"
-        },
-        {
-          "code": "605208",
-          "name": "永茂泰",
-          "signal": "B1",
-          "sectorName": "工业金属",
-          "sectorCellNo": 2,
-          "spaceRR": 4.39,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_605208.png"
-        },
-        {
-          "code": "603344",
-          "name": "星德胜",
-          "signal": "B1",
-          "sectorName": "电机",
-          "sectorCellNo": 2,
-          "spaceRR": 2.19,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603344.png"
         }
       ]
     },
