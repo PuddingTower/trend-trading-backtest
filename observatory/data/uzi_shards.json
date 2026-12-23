@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-23T21:37:59+08:00",
+  "generatedAt": "2026-12-23T23:08:26+08:00",
   "tradeDate": "2026-12-23",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -18,6 +18,7 @@
     "600096",
     "002668",
     "000157",
+    "600350",
     "600031",
     "688501",
     "000987",
@@ -25,6 +26,10 @@
     "605208",
     "603344",
     "603776",
+    "001358",
+    "601601",
+    "300721",
+    "601319",
     "603719",
     "000888",
     "601018",
@@ -115,10 +120,10 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 7,
+      "rawShardCount": 8,
       "alreadyDoneSkipped": 5,
-      "count": 2,
-      "codesCsv": "000987,603776",
+      "count": 3,
+      "codesCsv": "600350,000987,603776",
       "gate": {
         "date": "2026-12-23",
         "posCap": "≤10% 退档严防",
@@ -127,6 +132,16 @@
         "consensus": "全A长阴跌2.30%收1176.59同步击穿高压线1193.79与二十日线1192.77，假突破确认，总仓紧急退档至一成内或空仓防守。"
       },
       "targets": [
+        {
+          "code": "600350",
+          "name": "山东高速",
+          "signal": "B2",
+          "sectorName": "公路铁路运输",
+          "sectorCellNo": 5,
+          "spaceRR": 3.4,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600350.png"
+        },
         {
           "code": "000987",
           "name": "越秀资本",
@@ -156,12 +171,12 @@
       "batchTag": "auto_ext2",
       "docTitle": "GengguiObservatoryReview_2026-12-23_uzi_ext2",
       "skipRecommended": false,
-      "shouldSkip": true,
-      "skipReason": "今日分片 ext2 无候选标的（空片短路）",
-      "rawShardCount": 0,
-      "alreadyDoneSkipped": 0,
-      "count": 0,
-      "codesCsv": "",
+      "shouldSkip": false,
+      "skipReason": "",
+      "rawShardCount": 4,
+      "alreadyDoneSkipped": 1,
+      "count": 3,
+      "codesCsv": "601601,300721,601319",
       "gate": {
         "date": "2026-12-23",
         "posCap": "≤10% 退档严防",
@@ -169,7 +184,38 @@
         "allowNewLong": true,
         "consensus": "全A长阴跌2.30%收1176.59同步击穿高压线1193.79与二十日线1192.77，假突破确认，总仓紧急退档至一成内或空仓防守。"
       },
-      "targets": []
+      "targets": [
+        {
+          "code": "601601",
+          "name": "中国太保",
+          "signal": "B2",
+          "sectorName": "保险",
+          "sectorCellNo": 3,
+          "spaceRR": 2.91,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601601.png"
+        },
+        {
+          "code": "300721",
+          "name": "怡达股份",
+          "signal": "B2",
+          "sectorName": "化学制品",
+          "sectorCellNo": 1,
+          "spaceRR": 2.25,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300721.png"
+        },
+        {
+          "code": "601319",
+          "name": "中国人保",
+          "signal": "B2",
+          "sectorName": "保险",
+          "sectorCellNo": 3,
+          "spaceRR": 2.1,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601319.png"
+        }
+      ]
     },
     "lowrr": {
       "tradeDate": "2026-12-23",
