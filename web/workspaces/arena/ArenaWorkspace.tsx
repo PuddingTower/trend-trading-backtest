@@ -22,6 +22,12 @@ import {
   type LiveQuote,
 } from '../../utils/liveQuotes';
 import {
+  normalizeArenaTrade,
+  normalizeCounterfactualGroup,
+  shouldShowShortSampleWarning,
+  slicePostWarmupEvaluation,
+} from './arenaOosUtils.ts';
+import {
   InstrumentRow,
   PctBadge,
   pillClass,
@@ -95,10 +101,15 @@ interface ArenaTradeItem {
   code: string;
   name: string;
   side?: string;
+  action?: string;
+  actionLabel?: string;
   price?: number;
   shares?: number;
+  pnlPct?: number | null;
   pnlCash?: number;
   reason?: string;
+  verdict?: string;
+  executionDetail?: string;
 }
 
 interface ArenaPlayerFull {
@@ -107,6 +118,7 @@ interface ArenaPlayerFull {
   shortName?: string;
   color?: string;
   skillRef?: string;
+  fidelityTag?: string;
   tagline?: string;
   ruleSpec?: string;
   stopRule?: string;
@@ -119,6 +131,7 @@ interface ArenaPlayerFull {
   maxDrawdownPct: number;
   positionCount: number;
   exposurePct: number;
+  closedTrades?: number;
   liveEquity?: number;
   liveTotalReturnPct?: number;
   liveDayChangePct?: number;
@@ -176,7 +189,9 @@ interface CounterfactualGroupStat {
   count?: number;
   matured5d?: number;
   winRate5dPct?: number | null;
+  avgRet5d?: number | null;
   avgRet5dPct?: number | null;
+  stopHitRate5d?: number | null;
   stopHitRatePct?: number | null;
 }
 
@@ -824,9 +839,10 @@ export function ArenaWorkspace({
 
     const splitIdx = Math.floor(bars.length * 0.65);
     const barsIS = bars.slice(0, splitIdx);
+    const splitDate = bars[splitIdx]?.date || '';
     const barsOOS = bars.slice(Math.max(0, splitIdx - 30));
 
-    const runOnSlice = (slice: typeof bars, feeMult: number) => {
+    const runOnSlice = (slice: typeof bars, feeMult: number, evalStartDate?: string) => {
       const sigs = strat.signals(slice, { ...params, bothWays: false });
       const spec = {
         ...ASHARE_SPEC,
@@ -840,6 +856,15 @@ export function ArenaWorkspace({
         rules: rulesFor(spec),
       });
       const res = eng.run(sigs);
+      if (evalStartDate) {
+        const sliced = slicePostWarmupEvaluation(res.equityCurve, res.trades, evalStartDate);
+        return computeMetrics({
+          equityCurve: sliced.equityCurve,
+          trades: sliced.trades,
+          capital: sliced.baseEquity,
+          bars: slice.filter((b) => String(b.date || '') >= evalStartDate),
+        });
+      }
       return computeMetrics({
         equityCurve: res.equityCurve,
         trades: res.trades,
@@ -849,7 +874,7 @@ export function ArenaWorkspace({
     };
 
     const mIS = runOnSlice(barsIS, 1);
-    const mOOS = runOnSlice(barsOOS, 1);
+    const mOOS = runOnSlice(barsOOS, 1, splitDate);
     const mFull = runOnSlice(bars, 1);
     const mStress = runOnSlice(bars, 2.2);
 
@@ -1073,6 +1098,16 @@ export function ArenaWorkspace({
                   <span class="badge-pill">
                     {arenaMarket === 'cn' ? 'T+1 · 100股整手 · 印花税' : 'T+0 · 保证金逐日盯市'}
                   </span>
+                  {(() => {
+                    const totalClosed = players.reduce((acc, p) => acc + (p.closedTrades ?? 0), 0);
+                    const totalDays = players.reduce((acc, p) => Math.max(acc, p.equityCurve?.length ?? 0), 0);
+                    if (!shouldShowShortSampleWarning(totalClosed, totalDays)) return null;
+                    return (
+                      <span class="badge-pill tone-warn">
+                        样本沉淀期：已平仓 {totalClosed} 笔 / {totalDays} 交易日，暂不具统计显著性
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -1239,6 +1274,53 @@ export function ArenaWorkspace({
                     ))}
                   </div>
                 ) : null}
+
+                {selectedPlayer.trades?.length ? (
+                  <div class="ws-hair" style={{ marginTop: '10px' }}>
+                    <div class="ws-kpi-label" style={{ marginBottom: '6px' }}>
+                      最近成交流水 ({Math.min(selectedPlayer.trades.length, 12)})
+                    </div>
+                    <div class="ws-table-wrap">
+                      <table class="ws-table">
+                        <thead>
+                          <tr>
+                            <th>日期</th>
+                            <th>标的</th>
+                            <th>动作</th>
+                            <th>成交价 / 数量</th>
+                            <th>盈亏%</th>
+                            <th>原因</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {selectedPlayer.trades.slice(0, 12).map((rawTr, idx) => {
+                            const tr = normalizeArenaTrade(rawTr as unknown as Record<string, unknown>);
+                            return (
+                              <tr key={`${tr.date}_${tr.code}_${idx}`}>
+                                <td class="mono tabular-nums">{tr.date || '—'}</td>
+                                <td>
+                                  <strong>{tr.name}</strong>
+                                  <span class="ws-code">{tr.code}</span>
+                                </td>
+                                <td>
+                                  <span class="badge-pill">{tr.sideLabel || '—'}</span>
+                                </td>
+                                <td class="mono tabular-nums">
+                                  {tr.price !== null ? formatPrice(tr.price, tr.code) : '—'}
+                                  {tr.shares !== null ? ` × ${tr.shares}` : ''}
+                                </td>
+                                <td class="mono tabular-nums">
+                                  {tr.pnlPct !== null ? <PctBadge value={tr.pnlPct} /> : '—'}
+                                </td>
+                                <td class="ws-muted" style={{ fontSize: '11.5px' }}>{tr.reason || '—'}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             )}
           </>
@@ -1317,24 +1399,27 @@ export function ArenaWorkspace({
                   </thead>
                   <tbody>
                     {Object.entries(weeklyAudit?.stats?.uziCounterfactual?.groups || {}).map(
-                      ([gKey, gVal]) => (
-                        <tr key={gKey}>
-                          <td>
-                            <strong>{gVal.label || gKey}</strong>
-                          </td>
-                          <td class="tabular-nums">{gVal.count ?? 0}</td>
-                          <td class="tabular-nums">{gVal.matured5d ?? 0}</td>
-                          <td class="tabular-nums">
-                            {typeof gVal.winRate5dPct === 'number' ? `${gVal.winRate5dPct.toFixed(1)}%` : '待成熟'}
-                          </td>
-                          <td class="tabular-nums">
-                            {typeof gVal.avgRet5dPct === 'number' ? `${gVal.avgRet5dPct.toFixed(2)}%` : '待成熟'}
-                          </td>
-                          <td class="tabular-nums">
-                            {typeof gVal.stopHitRatePct === 'number' ? `${gVal.stopHitRatePct.toFixed(1)}%` : '—'}
-                          </td>
-                        </tr>
-                      ),
+                      ([gKey, gVal]) => {
+                        const norm = normalizeCounterfactualGroup(gVal as unknown as Record<string, unknown>);
+                        return (
+                          <tr key={gKey}>
+                            <td>
+                              <strong>{norm.label || gKey}</strong>
+                            </td>
+                            <td class="tabular-nums">{norm.count}</td>
+                            <td class="tabular-nums">{norm.matured5d}</td>
+                            <td class="tabular-nums">
+                              {norm.winRate5dPct !== null ? `${norm.winRate5dPct.toFixed(1)}%` : '待成熟'}
+                            </td>
+                            <td class="tabular-nums">
+                              {norm.avgRet5dPct !== null ? `${norm.avgRet5dPct.toFixed(2)}%` : '待成熟'}
+                            </td>
+                            <td class="tabular-nums">
+                              {norm.stopHitRatePct !== null ? `${norm.stopHitRatePct.toFixed(1)}%` : '—'}
+                            </td>
+                          </tr>
+                        );
+                      },
                     )}
                   </tbody>
                 </table>
@@ -1645,7 +1730,10 @@ export function ArenaWorkspace({
           <div class="ws-row">
             <span class="ws-muted">会计恒等核验账户</span>
             <strong class="mono tabular-nums">
-              {weeklyAudit?.stats?.arenaAudit?.accounting?.checkedAccounts ?? 11} 个 (零异常)
+              {weeklyAudit?.stats?.arenaAudit?.accounting?.checkedAccounts ?? 11} 个{' '}
+              {(weeklyAudit?.stats?.arenaAudit?.accounting?.anomalyCount ?? 0) === 0
+                ? '(零异常)'
+                : `(异常 ${weeklyAudit?.stats?.arenaAudit?.accounting?.anomalyCount} 项)`}
             </strong>
           </div>
         </div>
