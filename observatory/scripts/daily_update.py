@@ -146,15 +146,47 @@ def fetch_ths_daily(code: str, start_ymd: str = "20260415") -> list:
     return [bmap[k] for k in sorted(bmap.keys())]
 
 
+def _get_with_retry(session: requests.Session, url: str, timeout: int = 12, retries: int = 3):
+    last_exc = None
+    for attempt in range(retries):
+        try:
+            r = session.get(url, timeout=timeout)
+            if r.status_code == 200 and r.text:
+                return r
+        except Exception as exc:
+            last_exc = exc
+        if attempt + 1 < retries:
+            time.sleep(0.4 * (attempt + 1))
+    if last_exc is not None:
+        raise last_exc
+    return None
+
+
 def fetch_tencent_daily(sym: str, start_iso: str = "2026-04-15") -> list:
-    """拉取腾讯日K (sh000001 / sz399635 / sh000681 / sh000979)。"""
-    r = requests.get(
+    """拉取腾讯日K (sh000001 / sz399635 / sh000681 / sh000979)，双主机退避重试。"""
+    hosts = (
         f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={sym},day,,,320,",
-        headers={"User-Agent": GOOGLE_AGENT_UA},
-        timeout=12,
+        f"https://proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get?param={sym},day,,,320,",
     )
-    r.raise_for_status()
-    data = r.json().get("data", {}).get(sym, {})
+    last_exc = None
+    data = {}
+    for attempt in range(3):
+        url = hosts[attempt % len(hosts)]
+        try:
+            r = requests.get(url, headers={"User-Agent": GOOGLE_AGENT_UA}, timeout=12)
+            r.raise_for_status()
+            cand = (r.json().get("data") or {}).get(sym) or {}
+            if cand.get("day") or cand.get("qfqday"):
+                data = cand
+                break
+        except Exception as exc:
+            last_exc = exc
+        if attempt + 1 < 3:
+            time.sleep(0.4 * (attempt + 1))
+    if not data:
+        if last_exc is not None:
+            raise last_exc
+        return []
     rows = data.get("day") or data.get("qfqday") or []
     out = []
     for row in rows:
@@ -182,8 +214,11 @@ def fetch_sina_futures_bundle(existing_comm_bars: list, start_iso: str = "2026-0
             f"https://stock2.finance.sina.com.cn/futures/api/jsonp.php/"
             f"var%20_{sym}=/InnerFuturesNewService.getDailyKLine?symbol={sym}"
         )
-        r = s.get(url, timeout=12)
-        if r.status_code == 200 and "(" in r.text:
+        try:
+            r = _get_with_retry(s, url, timeout=12, retries=3)
+        except Exception:
+            r = None
+        if r is not None and r.status_code == 200 and "(" in r.text:
             arr = json.loads(r.text[r.text.find("(") + 1 : r.text.rfind(")")])
             bmap = {}
             for item in arr:
@@ -201,8 +236,11 @@ def fetch_sina_futures_bundle(existing_comm_bars: list, start_iso: str = "2026-0
 
     # Overlay latest realtime/post-close quote from hq.sinajs.cn if newer date exists
     nf_list = ",".join(f"nf_{sym}" for sym in SINA_FUT_TEN)
-    hq = s.get(f"https://hq.sinajs.cn/list={nf_list}", timeout=10)
-    if hq.status_code == 200:
+    try:
+        hq = _get_with_retry(s, f"https://hq.sinajs.cn/list={nf_list}", timeout=10, retries=3)
+    except Exception:
+        hq = None
+    if hq is not None and hq.status_code == 200:
         for line in hq.text.splitlines():
             if '="' not in line:
                 continue
@@ -297,31 +335,41 @@ def sync_market_data():
         except Exception as exc:
             print(f"[sync-market] WARN ths {ths_code} failed: {exc}", file=sys.stderr)
 
-    # 若 883421 极端抖动缺失最新 bar 而 883957 已取得最新日 K，按比例锚定补齐防止指数脑裂
-    bars_3421 = bundle["indices"]["883421"]["bars"]
-    bars_3957 = bundle["indices"]["883957"]["bars"]
-    if bars_3421 and bars_3957 and bars_3421[-1][0] < bars_3957[-1][0]:
-        map_3957 = {b[0]: b for b in bars_3957}
-        map_3421 = {b[0]: b for b in bars_3421}
-        anchor_d = bars_3421[-1][0]
-        if anchor_d in map_3957 and map_3957[anchor_d][4] > 0:
-            ratio = map_3421[anchor_d][4] / map_3957[anchor_d][4]
-            for b9 in bars_3957:
-                if b9[0] > anchor_d:
-                    est = [
-                        b9[0],
-                        round(b9[1] * ratio, 2),
-                        round(b9[2] * ratio, 2),
-                        round(b9[3] * ratio, 2),
-                        round(b9[4] * ratio, 2),
-                        round(b9[5] * 0.995, 2),
-                    ]
-                    map_3421[b9[0]] = est
-                    print(
-                        f"[sync-market] FALLBACK ALERT: 883421 missing {b9[0]}; ratio-anchored from 883957 -> {est}",
-                        file=sys.stderr,
-                    )
-            bundle["indices"]["883421"]["bars"] = [map_3421[k] for k in sorted(map_3421.keys())]
+    # 若 883421 与 883957 任一方缺失最新日 K，对称按比例锚定补齐
+    def _ratio_anchor_series(dst_code: str, src_code: str, vol_scale: float = 1.0) -> int:
+        dst_bars = bundle["indices"][dst_code]["bars"]
+        src_bars = bundle["indices"][src_code]["bars"]
+        if not (dst_bars and src_bars and dst_bars[-1][0] < src_bars[-1][0]):
+            return 0
+        src_map = {b[0]: b for b in src_bars}
+        dst_map = {b[0]: b for b in dst_bars}
+        anchor_d = dst_bars[-1][0]
+        if anchor_d not in src_map or src_map[anchor_d][4] <= 0:
+            return 0
+        ratio = dst_map[anchor_d][4] / src_map[anchor_d][4]
+        added = 0
+        for bs in src_bars:
+            if bs[0] > anchor_d:
+                est = [
+                    bs[0],
+                    round(bs[1] * ratio, 2),
+                    round(bs[2] * ratio, 2),
+                    round(bs[3] * ratio, 2),
+                    round(bs[4] * ratio, 2),
+                    round(bs[5] * vol_scale, 2),
+                ]
+                dst_map[bs[0]] = est
+                added += 1
+                print(
+                    f"[sync-market] FALLBACK ALERT: {dst_code} missing {bs[0]}; ratio-anchored from {src_code} -> {est}",
+                    file=sys.stderr,
+                )
+        if added:
+            bundle["indices"][dst_code]["bars"] = [dst_map[k] for k in sorted(dst_map.keys())]
+        return added
+
+    _ratio_anchor_series("883421", "883957", vol_scale=0.995)
+    _ratio_anchor_series("883957", "883421", vol_scale=1.005)
 
     for tx_code in ("sh000001", "sz399635", "sh000681", "sh000979"):
         try:
@@ -347,6 +395,50 @@ def sync_market_data():
     except Exception as exc:
         print(f"[sync-market] WARN sina futures failed: {exc}", file=sys.stderr)
 
+    # 跨源兜底桥接：若 883421 与 883957 均落后于腾讯 sh000001 + sz399635，用二者均值涨跌幅锚定补齐
+    bars_sh = bundle["indices"]["sh000001"]["bars"]
+    bars_cy = bundle["indices"]["sz399635"]["bars"]
+    map_sh = {b[0]: b for b in bars_sh}
+    map_cy = {b[0]: b for b in bars_cy}
+    common_tx_dates = sorted(set(map_sh.keys()) & set(map_cy.keys()))
+    for ths_code in ("883421", "883957"):
+        t_bars = bundle["indices"][ths_code]["bars"]
+        if not (t_bars and common_tx_dates and t_bars[-1][0] < common_tx_dates[-1]):
+            continue
+        t_map = {b[0]: b for b in t_bars}
+        for d_tx in common_tx_dates:
+            if d_tx <= t_bars[-1][0]:
+                continue
+            prev_candidates = [d for d in common_tx_dates if d < d_tx and d in t_map]
+            if not prev_candidates:
+                continue
+            prev_d = prev_candidates[-1]
+            sh_pc, cy_pc = map_sh[prev_d][4], map_cy[prev_d][4]
+            if sh_pc <= 0 or cy_pc <= 0:
+                continue
+            prev_c = t_map[prev_d][4]
+            b_sh, b_cy = map_sh[d_tx], map_cy[d_tx]
+            o_v = round(prev_c * 0.5 * (b_sh[1] / sh_pc + b_cy[1] / cy_pc), 2)
+            c_v = round(prev_c * 0.5 * (b_sh[4] / sh_pc + b_cy[4] / cy_pc), 2)
+            h_v = round(max(o_v, c_v, prev_c * 0.5 * (b_sh[2] / sh_pc + b_cy[2] / cy_pc)), 2)
+            l_v = round(min(o_v, c_v, prev_c * 0.5 * (b_sh[3] / sh_pc + b_cy[3] / cy_pc)), 2)
+            est = [d_tx, o_v, h_v, l_v, c_v, round(t_map[prev_d][5], 2)]
+            t_map[d_tx] = est
+            t_bars = [t_map[k] for k in sorted(t_map.keys())]
+            print(
+                f"[sync-market] FALLBACK ALERT: {ths_code} missing {d_tx}; bridged from sh000001+sz399635 -> {est}",
+                file=sys.stderr,
+            )
+        bundle["indices"][ths_code]["bars"] = [t_map[k] for k in sorted(t_map.keys())]
+
+    # A 股腾讯指数若仍落后 883421，则按比例锚定补齐
+    for eq_code in ("sh000001", "sz399635", "sh000681"):
+        _ratio_anchor_series(eq_code, "883421", vol_scale=1.0)
+
+    # 商品指数互备桥接：comm_fut <-> sh000979
+    _ratio_anchor_series("comm_fut", "sh000979", vol_scale=1.0)
+    _ratio_anchor_series("sh000979", "comm_fut", vol_scale=1.0)
+
     if ok_sources > 0:
         bundle["updatedAt"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
         MARKET_JSON.write_text(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -357,6 +449,23 @@ def sync_market_data():
             sync_sectors_data()
         except Exception as exc:
             print(f"[sync-market] WARN auto sync_sectors_data failed: {exc}", file=sys.stderr)
+        # 09:30 开盘跨边界防脑裂：若行业同步晚几秒拿到新交易日 T，补刷一次指数避免 market=T-1 vs sectors=T
+        try:
+            if SECTORS_JSON.exists() and not getattr(sync_market_data, "_in_open_refresh", False):
+                sec_doc = json.loads(SECTORS_JSON.read_text(encoding="utf-8"))
+                sec_td = str(sec_doc.get("tradeDate") or "").strip()
+                cur_a_d = str(bundle["indices"]["883421"]["bars"][-1][0] or "").strip()
+                if sec_td and cur_a_d and sec_td > cur_a_d:
+                    print(f"[sync-market] Open-boundary refresh: sectors={sec_td} > market={cur_a_d}; refreshing indices once")
+                    sync_market_data._skip_auto_sectors = True
+                    sync_market_data._in_open_refresh = True
+                    try:
+                        sync_market_data()
+                    finally:
+                        sync_market_data._skip_auto_sectors = False
+                        sync_market_data._in_open_refresh = False
+        except Exception as exc:
+            print(f"[sync-market] WARN open-boundary refresh failed: {exc}", file=sys.stderr)
     try:
         refresh_hourly_analysis()
     except Exception as exc:

@@ -681,7 +681,7 @@ def fetch_ths_industry_bars(code: str) -> list:
                 break
 
     today_obj = None
-    txt_today = _http_get_ths_line(f"line/48_{code}/01/today.js", retries=2, pace_sec=0.04)
+    txt_today = _http_get_ths_line(f"line/48_{code}/01/today.js", retries=3, pace_sec=0.06)
     if txt_today and "(" in txt_today:
         try:
             tjd = json.loads(txt_today[txt_today.find("(") + 1 : txt_today.rfind(")")]).get(f"48_{code}", {})
@@ -1929,6 +1929,16 @@ def run_full_sync(
     industries = discover_ths_industries()
     print(f"[sectors-scanner] Discovered {len(industries)} THS 881xxx secondary industries. Broad gate: {broad_gate['posCap']}")
 
+    mkt_latest_date = ""
+    try:
+        if market_json_path and pathlib.Path(market_json_path).exists():
+            mkt_doc = json.loads(pathlib.Path(market_json_path).read_text(encoding="utf-8"))
+            bars_883421 = ((mkt_doc.get("indices") or {}).get("883421") or {}).get("bars") or []
+            if bars_883421:
+                mkt_latest_date = str(bars_883421[-1][0] or "").strip()
+    except Exception:
+        mkt_latest_date = ""
+
     raw_sector_bars = {}
     partial_sector_bars = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
@@ -1944,10 +1954,26 @@ def run_full_sync(
             except Exception:
                 pass
 
-    # 对偶发抖动未拿满的行业执行退避重试 + 清连接会话，最后再用本地历史缓存兜底确保 90/90 完整率
-    missed = [code for code in industries if code not in raw_sector_bars]
-    for retry_idx, delay in enumerate((0.5, 1.5)):
-        pending = [code for code in missed if code not in raw_sector_bars]
+    # 对偶发抖动未拿满或 today.js 漏拉导致日期停留在 T-1 的行业执行多轮退避重试 + 清连接会话，最后再用本地历史缓存兜底确保 90/90 完整率
+    def _compute_target_date() -> str:
+        observed_dates = [str(b[-1][0]) for b in raw_sector_bars.values() if b]
+        cands = []
+        if mkt_latest_date:
+            cands.append(mkt_latest_date)
+        if observed_dates:
+            cands.append(statistics.mode(observed_dates))
+        return max(cands) if cands else ""
+
+    target_date = _compute_target_date()
+
+    def _needs_sector_retry(c: str) -> bool:
+        bars_c = raw_sector_bars.get(c)
+        if not bars_c or len(bars_c) < 35:
+            return True
+        return bool(target_date and str(bars_c[-1][0]) < target_date)
+
+    for retry_idx, delay in enumerate((0.4, 0.9, 1.6)):
+        pending = [code for code in industries if _needs_sector_retry(code)]
         if not pending:
             break
         if retry_idx >= 1:
@@ -1958,10 +1984,14 @@ def run_full_sync(
                 bars = fetch_ths_industry_bars(code)
             except Exception:
                 bars = []
-            if len(bars) >= 35:
-                raw_sector_bars[code] = bars
-            elif len(bars) > len(partial_sector_bars.get(code) or []):
-                partial_sector_bars[code] = bars
+            base_bars = raw_sector_bars.get(code) or cached_sector_bars.get(code) or []
+            if bars:
+                merged = _merge_bars_by_date(base_bars, bars) if base_bars else bars
+                if len(merged) >= 35:
+                    raw_sector_bars[code] = merged
+                elif len(bars) > len(partial_sector_bars.get(code) or []):
+                    partial_sector_bars[code] = bars
+        target_date = _compute_target_date()
 
     if len(raw_sector_bars) < 70:
         raise RuntimeError(f"Insufficient THS industries fetched ({len(raw_sector_bars)} < 70); check network.")
@@ -2192,6 +2222,7 @@ def export_sectors_sharded_assets(
     bg = bundle.get("broadGate") or {}
     sm = dict(bundle.get("summary") or {})
     sm.pop("prioritySectors", None)
+    sm.pop("alignedVideo", None)
 
     sectors = bundle.get("sectors") or []
     stock_pool = bundle.get("stockPool") or []
@@ -2202,12 +2233,12 @@ def export_sectors_sharded_assets(
         {
             "code": s["code"],
             "name": s["name"],
-            "close": s["close"],
-            "chg": s["chgPct"],
+            "close": round(float(s.get("close") or 0), 2),
+            "chg": round(float(s.get("chgPct") or 0), 2),
             "cell": s["cellNo"],
             "score": round(float(s.get("score") or 0), 1),
             "ex": 1 if (s.get("pLine") or {}).get("exited") else 0,
-            "rr": s.get("spaceRR", 0),
+            "rr": round(float(s.get("spaceRR") or 0), 2),
             "cnt": s.get("signalStockCount", 0),
             "vid": 1 if (s.get("videoMention") or {}).get("mentioned") else 0,
         }
@@ -2219,13 +2250,13 @@ def export_sectors_sharded_assets(
             "name": x["name"],
             "sec": x["sectorCode"],
             "sig": x["signal"],
-            "close": x["close"],
-            "chg": x["chgPct"],
+            "close": round(float(x.get("close") or 0), 2),
+            "chg": round(float(x.get("chgPct") or 0), 2),
             "cell": x["cellNo"],
-            "trig": x.get("triggerPrice", 0),
-            "stop": x.get("stopPrice", 0),
-            "spct": x.get("stopPct", 0),
-            "rr": x.get("spaceRR", 0),
+            "trig": round(float(x.get("triggerPrice") or 0), 2),
+            "stop": round(float(x.get("stopPrice") or 0), 2),
+            "spct": round(float(x.get("stopPct") or 0), 2),
+            "rr": round(float(x.get("spaceRR") or 0), 2),
         }
         for x in stock_pool
     ]
@@ -2253,14 +2284,21 @@ def export_sectors_sharded_assets(
             )
         },
         "summary": sm,
-        "signalMeta": bundle.get("signalMeta") or SIGNAL_META,
         "sectors": idx_sectors,
         "stockPool": idx_stocks,
     }
 
     idx_raw = json.dumps(idx_obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    _assert_no_secrets(idx_raw, "sectors_index.json")
     idx_bytes = len(idx_raw.encode("utf-8"))
+    if idx_bytes >= 20000:
+        if isinstance(idx_obj["broadGate"].get("posture"), str):
+            idx_obj["broadGate"]["posture"] = idx_obj["broadGate"]["posture"][:48]
+        for k_drop in ("flatCount", "boxBreakoutCount", "boxBreakdownCount", "videoMentionCount"):
+            sm.pop(k_drop, None)
+        idx_obj["summary"] = sm
+        idx_raw = json.dumps(idx_obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        idx_bytes = len(idx_raw.encode("utf-8"))
+    _assert_no_secrets(idx_raw, "sectors_index.json")
     if idx_bytes >= 20480:
         raise ValueError(f"sectors_index.json size {idx_bytes} bytes exceeds 20 KB budget (<20480)")
 
@@ -2600,6 +2638,13 @@ def merge_sectors_patch(
         sec_hit_counts = {}
         for st in patch_dict["stockPool"]:
             code = st["code"]
+            if len(stk_bars_map.get(code) or []) < 65:
+                try:
+                    _, fetched_bars = fetch_tencent_stock_qfq(code, 140)
+                    if fetched_bars:
+                        stk_bars_map[code] = _merge_bars_by_date(stk_bars_map.get(code) or [], fetched_bars)[-95:]
+                except Exception:
+                    pass
             st_copy = dict(st)
             st_copy.setdefault("sectorCellNo", sec_cell_lookup.get(st_copy["sectorCode"], st_copy.get("cellNo", 5)))
             hydrated = _hydrate_stock_from_compact(st_copy, stk_bars_map.get(code) or [], broad_gate)

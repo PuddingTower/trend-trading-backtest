@@ -150,6 +150,127 @@ class SectorsFallbackTests(unittest.TestCase):
                 bars = bundle["sectorBars"][code]
                 self.assertEqual(bars[-1][0], prev_end.isoformat())
 
+    def test_stale_today_js_sector_is_retried_and_upgraded(self) -> None:
+        industries = dict(sorted(ss.DEFAULT_THS_INDUSTRIES.items()))
+        codes = list(industries.keys())
+        stale_code = codes[0]
+        prev_end = dt.date(2026, 12, 15)
+        curr_end = dt.date(2026, 12, 16)
+        stale_bars = _make_bars(60, prev_end, 1000.0)
+        fresh_bars = _make_bars(60, curr_end, 1000.0)
+        attempts: dict[str, int] = {}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = pathlib.Path(tmp)
+            out_json = tmp_dir / "sectors_bundle.json"
+            market_json = tmp_dir / "market_bundle.json"
+            reviews_json = tmp_dir / "reviews_bundle.json"
+            market_json.write_text(
+                json.dumps({"indices": {"883421": {"bars": _make_bars(100, curr_end, 1200.0)}}}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            reviews_json.write_text(json.dumps({"eveningReviews": {}}, ensure_ascii=False), encoding="utf-8")
+
+            def fake_fetch_bars(code: str) -> list:
+                attempts[code] = attempts.get(code, 0) + 1
+                if code == stale_code and attempts[code] == 1:
+                    return stale_bars
+                return fresh_bars
+
+            with (
+                mock.patch.object(ss, "discover_ths_industries", return_value=industries),
+                mock.patch.object(ss, "fetch_ths_industry_bars", side_effect=fake_fetch_bars),
+                mock.patch.object(ss, "fetch_sector_constituents", return_value=[]),
+                mock.patch.object(ss.time, "sleep", return_value=None),
+            ):
+                bundle = ss.run_full_sync(
+                    out_json_path=out_json,
+                    market_json_path=market_json,
+                    reviews_json_path=reviews_json,
+                    max_workers=4,
+                )
+
+            self.assertGreaterEqual(attempts[stale_code], 2)
+            self.assertEqual(bundle["sectorBars"][stale_code][-1][0], curr_end.isoformat())
+
+    def test_export_shards_stays_under_19500_bytes_with_90_sectors_and_44_stocks(self) -> None:
+        industries = sorted(ss.DEFAULT_THS_INDUSTRIES.items())
+        sectors = [
+            {
+                "code": code,
+                "name": name,
+                "close": 1234.5678,
+                "chgPct": 1.2345,
+                "cellNo": 5,
+                "score": 88.888,
+                "pLine": {"exited": True},
+                "spaceRR": 2.3456,
+                "signalStockCount": 1,
+                "videoMention": {"mentioned": True},
+            }
+            for code, name in industries
+        ]
+        stock_pool = [
+            {
+                "code": f"60{i:04d}",
+                "name": f"测试股{i:02d}",
+                "sectorCode": industries[i % 90][0],
+                "signal": "PRE_B",
+                "close": 12.3456,
+                "chgPct": 3.4567,
+                "cellNo": 6,
+                "triggerPrice": 12.6789,
+                "stopPrice": 11.4567,
+                "stopPct": -7.8912,
+                "spaceRR": 2.5678,
+            }
+            for i in range(44)
+        ]
+        bundle = {
+            "tradeDate": "2026-12-23",
+            "updatedAt": "2026-12-23T15:30:00+08:00",
+            "broadGate": {
+                "code": "883421",
+                "name": "同花顺全A(沪深)",
+                "date": "2026-12-23",
+                "close": 1200.5,
+                "chgPct": -0.5,
+                "ma20": 1190.2,
+                "ma60": 1170.8,
+                "pLineProj": 1215.4,
+                "distToPLinePct": -1.23,
+                "underPressure": True,
+                "posCap": "30%–50% 试探观察",
+                "posture": "全A压制于对数高压线下方，严控总仓位，仅关注双临界突破与强势逆势行业龙头。",
+            },
+            "summary": {
+                "totalSectors": 90,
+                "upCount": 30,
+                "downCount": 58,
+                "flatCount": 2,
+                "exitedPLineCount": 20,
+                "boxBreakoutCount": 5,
+                "boxBreakdownCount": 12,
+                "videoMentionCount": 4,
+                "alignedVideo": {"date": "2026-12-22", "bvid": "BV1xx411c7mD", "title": "测试复盘标题"},
+                "gridCounts": {str(i): 10 for i in range(1, 10)},
+                "signalCounts": {"B1": 11, "B2": 11, "PRE_B": 11, "S": 11, "total": 44},
+            },
+            "signalMeta": ss.SIGNAL_META,
+            "sectors": sectors,
+            "stockPool": stock_pool,
+            "sectorBars": {s["code"]: [] for s in sectors},
+            "stockBars": {x["code"]: [] for x in stock_pool},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            res = ss.export_sectors_sharded_assets(bundle, pathlib.Path(tmp))
+            self.assertLess(res["indexBytes"], 19500)
+            idx_obj = json.loads((pathlib.Path(tmp) / "sectors_index.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(idx_obj["sectors"]), 90)
+            self.assertEqual(len(idx_obj["stockPool"]), 44)
+            self.assertNotIn("signalMeta", idx_obj)
+            self.assertNotIn("alignedVideo", idx_obj["summary"])
+
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(SectorsFallbackTests)

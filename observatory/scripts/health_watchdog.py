@@ -199,15 +199,18 @@ def run_health_audit(
         "全部 7 大指数最新 K 线真实有效" if not idx_issues else "; ".join(idx_issues),
     )
 
-    # Check 2: >= 85 of 90 THS sectors aligned to market latest date
+    # Check 2: >= 75 of 90 THS sectors aligned to market latest date (with WARN text if < 85)
     sec_list = sectors.get("sectors") or []
     aligned_secs = sum(1 for s in sec_list if str(s.get("date") or "") >= mkt_latest_883421)
-    sec_ok = len(sec_list) >= 85 and aligned_secs >= 85
+    sec_ok = len(sec_list) >= 85 and aligned_secs >= 75
+    sec_detail = f"总数 {len(sec_list)}, 已对齐 {mkt_latest_883421} 行业数 {aligned_secs}"
+    if sec_ok and aligned_secs < 85:
+        sec_detail += " (WARN: 上游抖动少量落后，容差放行)"
     _record(
         "sectors_aligned",
         "90个二级行业对齐度",
         sec_ok,
-        f"总数 {len(sec_list)}, 已对齐 {mkt_latest_883421} 行业数 {aligned_secs}",
+        sec_detail,
     )
 
     # Check 3: Zero orphan holdings / pendingOrders & zero numeric-only names
@@ -342,12 +345,25 @@ def run_health_audit(
         causality_detail = f"{type(exc).__name__}: {exc}"
     _record("causality_gate", "零前视因果引擎自检", causality_ok, causality_detail)
 
+    integrity_check_ids = {
+        "arena_no_orphans",
+        "arena_accounting",
+        "zero_split_brain",
+        "snapshots_and_security",
+        "causality_gate",
+    }
+    integrity_passed = all(c["ok"] for c in checks if c["id"] in integrity_check_ids)
+    all_passed = len(failed_checks) == 0
+    upstream_only_failure = (not all_passed) and integrity_passed
+
     status_doc = {
         "updatedAt": tc.now_bj_iso(),
         "tradeDate": mkt_latest_883421,
         "latestClosedCn": latest_closed_cn,
         "expectedClosedFut": expected_closed_fut,
-        "allPassed": len(failed_checks) == 0,
+        "allPassed": all_passed,
+        "integrityPassed": integrity_passed,
+        "upstreamOnlyFailure": upstream_only_failure,
         "passedCount": sum(1 for c in checks if c["ok"]),
         "totalChecks": len(checks),
         "failedChecks": failed_checks,

@@ -282,6 +282,79 @@ def validate_order_against_player_contract(
     return True, ""
 
 
+def sanitize_player_contract_violations(state: Dict[str, Any]) -> int:
+    """Remove legacy player-contract violations from aiOrderLedger & pendingOrders."""
+    cleaned = 0
+    ledger = list(state.get("aiOrderLedger") or [])
+    rejected = list(state.get("rejectedAiOrders") or [])
+    seen_rejected = {
+        (
+            str(r.get("date") or r.get("signalDate") or ""),
+            str(r.get("playerId") or ""),
+            str(r.get("market") or "").lower(),
+            str(r.get("code") or ""),
+            str(r.get("action") or "").upper(),
+        )
+        for r in rejected
+        if isinstance(r, dict)
+    }
+
+    kept_ledger = []
+    for rec in ledger:
+        if not isinstance(rec, dict):
+            kept_ledger.append(rec)
+            continue
+        pid = str(rec.get("playerId") or "")
+        mk = str(rec.get("market") or "").lower()
+        act = str(rec.get("action") or "").upper()
+        ok, reason = validate_order_against_player_contract(pid, mk, act, rec)
+        if not ok:
+            sig_d = str(rec.get("signalDate") or rec.get("date") or "")
+            key = (sig_d, pid, mk, str(rec.get("code") or ""), act)
+            if key not in seen_rejected:
+                rejected.append({
+                    "date": sig_d,
+                    "playerId": pid,
+                    "market": mk,
+                    "code": str(rec.get("code") or ""),
+                    "action": act,
+                    "reason": f"历史清理: {reason}",
+                })
+                seen_rejected.add(key)
+            cleaned += 1
+        else:
+            kept_ledger.append(rec)
+    if cleaned:
+        state["aiOrderLedger"] = kept_ledger
+        state["rejectedAiOrders"] = rejected[-50:]
+
+    for mk, mobj in (state.get("markets") or {}).items():
+        if not isinstance(mobj, dict):
+            continue
+        for pid, acct in (mobj.get("accounts") or {}).items():
+            if not isinstance(acct, dict):
+                continue
+            p_orders = list(acct.get("pendingOrders") or [])
+            kept_orders = []
+            for od in p_orders:
+                if not isinstance(od, dict):
+                    kept_orders.append(od)
+                    continue
+                side = str(od.get("side") or "").upper()
+                direction = str(od.get("direction") or "").lower()
+                if side == "ENTRY" or direction == "short":
+                    act = "SHORT" if direction == "short" else "BUY"
+                    ok, _ = validate_order_against_player_contract(pid, mk, act, od)
+                    if not ok:
+                        cleaned += 1
+                        continue
+                kept_orders.append(od)
+            if len(kept_orders) != len(p_orders):
+                acct["pendingOrders"] = kept_orders
+
+    return cleaned
+
+
 def _bar_val(b: Dict[str, Any], long_key: str, short_key: str, fallback: float = 0.0) -> float:
     v = b.get(long_key) if b.get(long_key) is not None else b.get(short_key)
     return float(v if v is not None else fallback)
@@ -2308,6 +2381,7 @@ def _execute_futures_session(
 
 def _compile_bundle_from_state(state: Dict[str, Any], cn_pool_size: int, fut_pool_size: int) -> Dict[str, Any]:
     """Compile frontend-ready arena_bundle.json deterministically from persistent arena_state.json."""
+    sanitize_player_contract_violations(state)
     cn_st = state["markets"]["cn"]
     fut_st = state["markets"]["futures"]
 
@@ -2837,6 +2911,10 @@ def step_arena_forward(
         )
 
     state = json.loads(state_json_path.read_text(encoding="utf-8"))
+    cleaned_violations = sanitize_player_contract_violations(state)
+    if cleaned_violations > 0:
+        state_json_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[arena-v3] Sanitized {cleaned_violations} legacy player-contract violation(s) in {state_json_path}")
     market_data = json.loads(market_json_path.read_text(encoding="utf-8"))
     sectors_data = json.loads(sectors_json_path.read_text(encoding="utf-8"))
     ai_ledger: List[Dict[str, Any]] = list(state.get("aiOrderLedger") or [])

@@ -69,6 +69,48 @@ class ArenaP0ContractTests(unittest.TestCase):
                             f"{pid} 挂单含违规空单: {od}",
                         )
 
+    def test_sanitize_player_contract_violations_moves_legacy_short_to_rejected(self) -> None:
+        state = {
+            "aiOrderLedger": [
+                {
+                    "signalDate": "2026-12-18_day",
+                    "market": "futures",
+                    "playerId": "genggui_1_0",
+                    "action": "SHORT",
+                    "code": "RB0",
+                },
+                {
+                    "signalDate": "2026-12-18_day",
+                    "market": "futures",
+                    "playerId": "genggui_2_0",
+                    "action": "SHORT",
+                    "code": "RB0",
+                },
+            ],
+            "rejectedAiOrders": [],
+            "markets": {
+                "futures": {
+                    "accounts": {
+                        "genggui_1_0": {
+                            "pendingOrders": [
+                                {"side": "ENTRY", "direction": "short", "code": "RB0"},
+                                {"side": "ENTRY", "direction": "long", "code": "AU0"},
+                            ]
+                        }
+                    }
+                }
+            },
+        }
+        cleaned = ae.sanitize_player_contract_violations(state)
+        self.assertEqual(cleaned, 2)
+        self.assertEqual(len(state["aiOrderLedger"]), 1)
+        self.assertEqual(state["aiOrderLedger"][0]["playerId"], "genggui_2_0")
+        self.assertEqual(len(state["rejectedAiOrders"]), 1)
+        self.assertEqual(state["rejectedAiOrders"][0]["code"], "RB0")
+        self.assertIn("历史清理", state["rejectedAiOrders"][0]["reason"])
+        p_orders = state["markets"]["futures"]["accounts"]["genggui_1_0"]["pendingOrders"]
+        self.assertEqual([o["code"] for o in p_orders], ["AU0"])
+
 
 class ArenaP0IntradayFillTests(unittest.TestCase):
     def test_t0_stop_detects_intraday_breach_even_if_close_recovers(self) -> None:

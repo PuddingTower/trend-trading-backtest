@@ -49,6 +49,7 @@ jobs:
       trade_date: ${{ steps.decode.outputs.trade_date }}
       has_review: ${{ steps.decode.outputs.has_review }}
       should_run: ${{ steps.decode.outputs.should_run }}
+      should_deploy: ${{ steps.decode.outputs.should_run == 'true' && steps.gate.outputs.skip_publish != 'true' }}
     steps:
       - name: Checkout master
         uses: actions/checkout@v4
@@ -102,6 +103,7 @@ jobs:
           except Exception as exc:
               print(f'[decode] WARN watermark catchup probe failed: {exc}')
               catchup = {}
+          needs_catchup = bool(catchup.get('needMarketSync') or catchup.get('cnArenaBehind') or catchup.get('futArenaBehind'))
 
           def apply_catchup(amode_val, sync_val, allow_sync_upgrade=True):
               if allow_sync_upgrade and catchup.get('needMarketSync') and sync_val != 'true':
@@ -125,10 +127,10 @@ jobs:
               return amode_val, sync_val
 
           if event == 'schedule':
-              # 权威中国交易日历跳过周末与法定节假日（周六 00:00~03:30 仅放行周五夜盘尾盘）
+              # 权威中国交易日历跳过周末与法定节假日（周六 00:00~03:30 仅放行周五夜盘尾盘；若仍落后周五收盘/夜盘水印则补齐一次）
               wd = now_bj_dt.weekday()
               is_fri_night_tail = (wd == 5 and now_bj_dt.hour < 4 and tc.has_futures_night_session((now_bj_dt - dt.timedelta(days=1)).date()))
-              if (not tc.is_cn_trading_day(now_bj_dt.date())) and (not is_fri_night_tail):
+              if (not tc.is_cn_trading_day(now_bj_dt.date())) and (not is_fri_night_tail) and (not needs_catchup):
                   print(f'[decode] Non-trading day / holiday quiet window (BJ {now_bj_dt.isoformat()}); skipping scheduled run.')
                   with gh_out.open('a', encoding='utf-8') as f:
                       f.write('should_run=false\n')
@@ -152,7 +154,7 @@ jobs:
           if event == 'repository_dispatch' and os.environ.get('EVENT_ACTION') == 'genggui-cloud-sync':
               wd = now_bj_dt.weekday()
               is_fri_night_tail = (wd == 5 and now_bj_dt.hour < 4 and tc.has_futures_night_session((now_bj_dt - dt.timedelta(days=1)).date()))
-              if (not tc.is_cn_trading_day(now_bj_dt.date())) and (not is_fri_night_tail):
+              if (not tc.is_cn_trading_day(now_bj_dt.date())) and (not is_fri_night_tail) and (not needs_catchup):
                   print(f'[decode] Cloud heartbeat on non-trading day/holiday (BJ {now_bj_dt.isoformat()}); skipping.')
                   with gh_out.open('a', encoding='utf-8') as f:
                       f.write('should_run=false\n')
@@ -288,26 +290,65 @@ jobs:
           fi
 
       - name: Build v2.0 SPA & run zero-lookahead causality + health watchdog + JS regression suite
+        id: gate
         if: steps.decode.outputs.should_run == 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
         run: |
           npm ci
           npm run build
-          python observatory/scripts/health_watchdog.py --ci
           set +e
-          out=$(node tests/run.js 2>&1)
-          rc=$?
+          python observatory/scripts/health_watchdog.py --ci
+          hw_rc=$?
           set -e
-          if [ "$rc" -eq 0 ] && grep -q " 0 failed" <<<"$out"; then
-            tail -n 30 <<<"$out"
-            echo "All unit tests passed."
-          else
-            grep -E -n -C 4 "✗|Error:" <<<"$out" || echo "$out"
-            echo "::error::Unit tests failed (exit=$rc)!"
-            exit 1
+          skip_pub=false
+          if [ "$hw_rc" -ne 0 ]; then
+            upstream_only=$(python -c "import json; d=json.load(open('observatory/data/health_status.json', encoding='utf-8')); print('true' if d.get('upstreamOnlyFailure') else 'false')" 2>/dev/null || echo "false")
+            if [ "$upstream_only" = "true" ]; then
+              echo "::warning::health_watchdog saw upstream-only failure; sleeping 25s and running one recovery pass..."
+              sleep 25
+              python observatory/scripts/daily_update.py --sync-market || echo "::warning::Recovery --sync-market had partial errors"
+              python observatory/scripts/daily_update.py --sync-arena --arena-mode auto --sync-autobrain --build || echo "::warning::Recovery --sync-arena had partial errors"
+              set +e
+              python observatory/scripts/health_watchdog.py --ci
+              hw_rc=$?
+              set -e
+            fi
+          fi
+          if [ "$hw_rc" -ne 0 ]; then
+            eval "$(python -c "import json; d=json.load(open('observatory/data/health_status.json', encoding='utf-8')); print('integrity_ok=' + ('true' if d.get('integrityPassed') else 'false')); print('upstream_only=' + ('true' if d.get('upstreamOnlyFailure') else 'false'))" 2>/dev/null || printf 'integrity_ok=false\nupstream_only=false\n')"
+            if [ "$integrity_ok" != "true" ]; then
+              echo "::error::Data integrity gate failed (never publishing corrupted/leaked/split-brain data)."
+              exit 1
+            fi
+            if [ "$upstream_only" = "true" ] && { [ "$EVENT_NAME" = "schedule" ] || { [ "$EVENT_NAME" = "repository_dispatch" ] && [ "$EVENT_ACTION" = "genggui-cloud-sync" ]; }; }; then
+              echo "::warning::Upstream Chinese market APIs unreachable from this overseas runner IP after retry; preserving last valid live site and deferring to next cloud tick."
+              skip_pub=true
+            else
+              echo "::error::health_watchdog failed for explicit trigger (event=$EVENT_NAME action=$EVENT_ACTION)."
+              exit 1
+            fi
+          fi
+          echo "skip_publish=$skip_pub" >> "$GITHUB_OUTPUT"
+          if [ "$skip_pub" != "true" ]; then
+            set +e
+            out=$(node tests/run.js 2>&1)
+            rc=$?
+            set -e
+            if [ "$rc" -eq 0 ] && grep -q " 0 failed" <<<"$out"; then
+              tail -n 30 <<<"$out"
+              echo "All unit tests passed."
+            else
+              grep -E -n -C 4 "✗|Error:" <<<"$out" || echo "$out"
+              echo "::error::Unit tests failed (exit=$rc)!"
+              exit 1
+            fi
+            python -m unittest observatory/scripts/test_arena_p0.py observatory/scripts/test_sectors_fallback.py
           fi
 
       - name: Secret scan & commit to master
-        if: steps.decode.outputs.should_run == 'true'
+        if: steps.decode.outputs.should_run == 'true' && steps.gate.outputs.skip_publish != 'true'
         run: |
           python - <<'PY'
           import re, subprocess, sys
@@ -384,22 +425,22 @@ jobs:
           fi
 
       - name: Stage clean ASCII-only Pages artifact
-        if: steps.decode.outputs.should_run == 'true'
+        if: steps.decode.outputs.should_run == 'true' && steps.gate.outputs.skip_publish != 'true'
         run: python observatory/scripts/stage_pages_site.py --out _site --require-visual-cards
 
       - name: Setup Pages
-        if: steps.decode.outputs.should_run == 'true'
+        if: steps.decode.outputs.should_run == 'true' && steps.gate.outputs.skip_publish != 'true'
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
-        if: steps.decode.outputs.should_run == 'true'
+        if: steps.decode.outputs.should_run == 'true' && steps.gate.outputs.skip_publish != 'true'
         uses: actions/upload-pages-artifact@v4
         with:
           path: '_site'
 
   deploy_pages:
     needs: build_and_commit
-    if: needs.build_and_commit.outputs.should_run == 'true'
+    if: needs.build_and_commit.outputs.should_run == 'true' && needs.build_and_commit.outputs.should_deploy == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

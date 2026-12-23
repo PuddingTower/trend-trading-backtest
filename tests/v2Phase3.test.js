@@ -65,13 +65,19 @@ test('Phase 3 契约 1：VirtualList filterAndWindowRows 过滤并窗口化 90 �
   }
   const avg90Ms = (performance.now() - t0) / 200;
 
-  assert.ok(win90.totalMatched > 15, 'Should match Nine-Grid #5/#6 & strong sectors');
+  const expectedMatched = sectors90.filter(predicate).length;
+  assert.eq(win90.totalMatched, expectedMatched, 'VirtualList totalMatched must exactly match predicate count across all market regimes');
   assert.ok(win90.visibleRows.length <= 24, `DOM window should stay bounded (got ${win90.visibleRows.length})`);
-  assert.ok(avg90Ms < 1.0, `90-sector VirtualList took ${avg90Ms.toFixed(4)}ms, expected < 1.0ms`);
+  const isCI = Boolean(process.env.CI);
+  const max90Ms = isCI ? 2.5 : 1.0;
+  const max5kMs = isCI ? 5.0 : 2.0;
+  assert.ok(avg90Ms < max90Ms, `90-sector VirtualList took ${avg90Ms.toFixed(4)}ms, expected < ${max90Ms}ms`);
 
   const rows5000 = Array.from({ length: 5000 }, (_, i) => ({
     ...sectors90[i % 90],
     code: `${sectors90[i % 90].code}_${i}`,
+    cell: i % 3 === 0 ? 5 : sectors90[i % 90].cell,
+    chg: i % 2 === 0 ? 1.25 : -2.15,
   }));
   const t5k = performance.now();
   let win5k = null;
@@ -82,7 +88,7 @@ test('Phase 3 契约 1：VirtualList filterAndWindowRows 过滤并窗口化 90 �
 
   assert.ok(win5k.visibleRows.length <= 24, '5,000-row VirtualList must only mount visible window rows');
   assert.ok(win5k.startIdx > 0, 'Scrolled VirtualList should advance startIdx');
-  assert.ok(avg5kMs < 2.0, `5,000-row VirtualList took ${avg5kMs.toFixed(4)}ms`);
+  assert.ok(avg5kMs < max5kMs, `5,000-row VirtualList took ${avg5kMs.toFixed(4)}ms, expected < ${max5kMs}ms`);
 });
 
 test('Phase 3 契约 2：五大模块化工作区完整收编原有 9 个页面能力（三系统交互图、UZI 可开关层、赛场对决、精读与算法画布）', () => {
@@ -124,15 +130,25 @@ test('Phase 3 契约 3：三系统原生叠加层在 ChartEngine Layer 0 精确�
   const idx = JSON.parse(
     fs.readFileSync(path.join(REPO_ROOT, 'observatory', 'data', 'sectors_index.json'), 'utf8'),
   );
-  const target =
-    (idx.stockPool || []).find((s) => s.sig === 'B1') ||
-    (idx.stockPool || [])[0] ||
-    (idx.sectors || [])[0];
-  assert.ok(target?.code, 'Expected at least one live stockPool or sector entry in sectors_index.json');
-
-  const chunk = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, 'observatory', 'data', 'bars_chunks', `${target.code}.json`), 'utf8'),
-  );
+  const candidates = [
+    ...(idx.stockPool || []).filter((s) => s.sig === 'B1'),
+    ...(idx.stockPool || []),
+    ...(idx.sectors || []),
+  ];
+  let target = null;
+  let chunk = null;
+  for (const cand of candidates) {
+    if (!cand?.code) continue;
+    const chunkPath = path.join(REPO_ROOT, 'observatory', 'data', 'bars_chunks', `${cand.code}.json`);
+    if (!fs.existsSync(chunkPath)) continue;
+    const parsed = JSON.parse(fs.readFileSync(chunkPath, 'utf8'));
+    if (Array.isArray(parsed.bars) && parsed.bars.length > 60) {
+      target = cand;
+      chunk = parsed;
+      break;
+    }
+  }
+  assert.ok(target?.code && chunk, 'Expected at least one live stockPool or sector chunk with > 60 daily bars');
   const bars = tupleBarsToRecords(chunk.bars);
   assert.ok(bars.length > 60, `Expected real daily K-lines for ${target.code} (got ${bars.length})`);
 

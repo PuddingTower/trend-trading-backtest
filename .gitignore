@@ -30,3 +30,4 @@ node_modules/
 dist/
 _site/
 tools/bench_v2_latest.json
+.mcp-trash/
