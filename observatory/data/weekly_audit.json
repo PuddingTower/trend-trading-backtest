@@ -1,10 +1,10 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-23T15:51:20+08:00",
+  "updatedAt": "2026-12-23T15:59:38+08:00",
   "asOfDate": "2026-12-23",
   "stats": {
     "asOfDate": "2026-12-23",
-    "computedAt": "2026-12-23T15:51:20+08:00",
+    "computedAt": "2026-12-23T15:59:38+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 6,
@@ -301,7 +301,7 @@
               "payoffRatio": null,
               "exposurePct": 74.0,
               "positionCount": 8,
-              "pendingCount": 0,
+              "pendingCount": 1,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
               "totalFees": 45.23,
