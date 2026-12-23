@@ -84,4 +84,4 @@ node tools/backtest.js --strategy donchianBreak --grid      # 看 entry/exit 参
 账户：C——"四年合计 1 亿–1.75 亿美元""Faith 赚 3,150 万"均为转述/书封，且 Covel 指出同批学员反而有记录、**唯独 Faith 没有**。
 同族业绩用 A 级 TTU TF Index（7.43% / −20.93%，2000 起）代替；学术支持：Brock–Lakonishok–LeBaron (1992, *JF*) 的区间突破规则 + bootstrap。
 
-详见 `C:\金融学习\docs\趋势交易方法论研究.md` §5.3、§6.5、§10。
+详见 `docs/趋势交易方法论研究.md` §5.3、§6.5、§10。

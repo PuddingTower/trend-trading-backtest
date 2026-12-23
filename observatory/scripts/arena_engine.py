@@ -149,6 +149,7 @@ PLAYER_META: List[Dict[str, Any]] = [
         ),
         "markets": ["cn", "futures"],
         "bidirectionalFutures": False,
+        "fidelityTag": "日线突破规则（主连/主板）",
         "stopRule": "物理硬损 -10% (min(open,stop)) / 次日生效移损",
     },
     {
@@ -166,6 +167,7 @@ PLAYER_META: List[Dict[str, Any]] = [
         ),
         "markets": ["cn", "futures"],
         "bidirectionalFutures": True,
+        "fidelityTag": "日线全A四档总闸规则",
         "stopRule": "T-1 高压线总闸 · 盘中容差 -8% / 破MA20次开清仓",
     },
     {
@@ -183,6 +185,7 @@ PLAYER_META: List[Dict[str, Any]] = [
         ),
         "markets": ["cn", "futures"],
         "bidirectionalFutures": True,
+        "fidelityTag": "日线 20 日箱体 + Avalon 定仓",
         "stopRule": "1%以损定仓 · 半幅/箱底初损 · ≥6日次级平台移损",
     },
     {
@@ -200,6 +203,7 @@ PLAYER_META: List[Dict[str, Any]] = [
         ),
         "markets": ["cn", "futures"],
         "bidirectionalFutures": True,
+        "fidelityTag": "海龟 S1 精简版（注：原版 SKILL 建议仅用于期货/ETF）",
         "stopRule": "2N Wilder-ATR 硬损 + 10日反向通道 (min(open,stop))",
     },
     {
@@ -217,6 +221,7 @@ PLAYER_META: List[Dict[str, Any]] = [
         ),
         "markets": ["cn"],
         "bidirectionalFutures": False,
+        "fidelityTag": "VCP-Lite MA20/50（待补 250 根线恢复 MA150/200）",
         "stopRule": "≤+5% 追高上限 · T+1 后铁律 -7.5% / +12% 保本 / 破MA20",
     },
     {
@@ -234,11 +239,109 @@ PLAYER_META: List[Dict[str, Any]] = [
         ),
         "markets": ["cn", "futures"],
         "bidirectionalFutures": True,
+        "fidelityTag": "日线 EMA10/20 代理版（原版 M5 为 1H EMA20/89）",
         "stopRule": "开盘成交 · 回中性带次开平仓 + 3ATR初损 / 6ATR跟踪",
     },
 ]
 
 PLAYER_META_BY_ID = {m["id"]: m for m in PLAYER_META}
+
+PLAYER_NATIVE_SIZING: Dict[str, str] = {
+    "genggui_1_0": "slot",
+    "genggui_2_0": "regime_slot",
+    "genggui_3_0": "avalon",
+    "turtle_m3": "turtle",
+    "minervini_m4": "slot",
+    "ema_band_m5": "slot",
+}
+
+
+def resolve_player_native_sizing(pid: str, market: str) -> str:
+    """Return the player's canonical position-sizing mode so AI orders never flatten it to 'slot'."""
+    _ = market
+    return PLAYER_NATIVE_SIZING.get(pid, "slot")
+
+
+def validate_order_against_player_contract(
+    pid: str, market: str, action: str, order: Dict[str, Any]
+) -> Tuple[bool, str]:
+    """Enforce player-level market eligibility and directional permissions."""
+    meta = PLAYER_META_BY_ID.get(pid)
+    if not meta:
+        return False, f"未知选手 {pid}"
+    mk = str(market or "").lower()
+    act = str(action or "").upper()
+    if mk not in (meta.get("markets") or []):
+        return False, f"选手 {pid} 未授权市场 {mk}"
+    if mk == "cn" and act in ("SHORT", "COVER"):
+        return False, "A 股禁止做空"
+    if mk == "futures" and act == "SHORT" and not bool(meta.get("bidirectionalFutures", False)):
+        code = str((order or {}).get("code") or "")
+        return False, f"选手 {pid} 契约为仅做多，禁止期货开空 {code}"
+    return True, ""
+
+
+def _bar_val(b: Dict[str, Any], long_key: str, short_key: str, fallback: float = 0.0) -> float:
+    v = b.get(long_key) if b.get(long_key) is not None else b.get(short_key)
+    return float(v if v is not None else fallback)
+
+
+def evaluate_futures_t0_stop_from_subbars(
+    sub_bars: List[Dict[str, Any]],
+    is_long: bool,
+    trigger_price: Optional[float],
+    stop_price: float,
+    fill_price: float,
+    fallback_bar: Dict[str, Any],
+) -> Tuple[bool, float]:
+    """Chronologically detect futures T+0 stop hits after entry trigger using 60m sub-bars."""
+    if sub_bars:
+        triggered = trigger_price is None
+        for sb in sub_bars:
+            o = _bar_val(sb, "open", "o", fill_price)
+            h = _bar_val(sb, "high", "h", o)
+            l = _bar_val(sb, "low", "l", o)
+            if not triggered:
+                hit_entry = (h >= float(trigger_price)) if is_long else (l <= float(trigger_price))
+                if not hit_entry:
+                    continue
+                triggered = True
+            hit_stop = (l <= stop_price) if is_long else (h >= stop_price)
+            if hit_stop:
+                ex_px = min(o, stop_price) if is_long else max(o, stop_price)
+                return True, round(ex_px, 2)
+        return False, 0.0
+
+    # Fallback when no 60m sub-bars are cached: use session extreme conservatively (never close-only!)
+    fl = _bar_val(fallback_bar, "low", "l", fill_price)
+    fh = _bar_val(fallback_bar, "high", "h", fill_price)
+    fc = _bar_val(fallback_bar, "close", "c", fill_price)
+    if is_long and fl <= stop_price:
+        return True, round(min(fc, stop_price) if fc <= stop_price else stop_price, 2)
+    if (not is_long) and fh >= stop_price:
+        return True, round(max(fc, stop_price) if fc >= stop_price else stop_price, 2)
+    return False, 0.0
+
+
+def sort_cn_pending_orders_by_fill_priority(
+    orders: List[Dict[str, Any]], opens_by_code: Dict[str, float]
+) -> List[Dict[str, Any]]:
+    """Order competing CN entries by realistic fill timing: NEXT_OPEN -> gap-triggered -> intraday breakout."""
+    def _rank(item: Tuple[int, Dict[str, Any]]) -> Tuple[int, int]:
+        idx, od = item
+        if od.get("side") != "ENTRY":
+            return (0, idx)
+        otype = str(od.get("orderType") or "STOP_BREAKOUT").upper()
+        if otype == "NEXT_OPEN":
+            return (0, idx)
+        code = str(od.get("code") or "")
+        op = opens_by_code.get(code)
+        trig = od.get("triggerPrice")
+        if op is not None and trig is not None and float(op) >= float(trig):
+            return (1, idx)
+        return (2, idx)
+
+    return [od for _, od in sorted(enumerate(orders), key=_rank)]
 BJ_TZ = dt.timezone(dt.timedelta(hours=8))
 
 
@@ -789,6 +892,7 @@ def aggregate_futures_closed_sessions(
                 "low": l,
                 "close": c,
                 "volume": v,
+                "subBars": [{"d": raw_d, "o": o, "h": h, "l": l, "c": c, "v": v}],
             }
         else:
             g = grouped[sid]
@@ -796,6 +900,7 @@ def aggregate_futures_closed_sessions(
             g["low"] = min(g["low"], l)
             g["close"] = c
             g["volume"] += v
+            g["subBars"].append({"d": raw_d, "o": o, "h": h, "l": l, "c": c, "v": v})
 
     # Filter strictly to CLOSED sessions relative to `now` (CST)
     closed_list: List[Dict[str, Any]] = []
@@ -1257,6 +1362,7 @@ class AccountState:
             "avatar": self.meta["avatar"],
             "color": self.meta["color"],
             "skillRef": self.meta["skillRef"],
+            "fidelityTag": self.meta.get("fidelityTag", ""),
             "tagline": self.meta["tagline"],
             "ruleSpec": self.meta["ruleSpec"],
             "stopRule": self.meta["stopRule"],
@@ -1699,7 +1805,8 @@ def _execute_cn_session(
 
     # Phase 2: Execute pre-placed ENTRY pending orders
     for pid, acct in accounts.items():
-        for od in list(acct.pending_orders):
+        opens_map = {c: float(bar["o"]) for c, bar in bars_today.items() if isinstance(bar, dict) and bar.get("o") is not None}
+        for od in sort_cn_pending_orders_by_fill_priority(list(acct.pending_orders), opens_map):
             if od.get("side") != "ENTRY":
                 continue
             code = od["code"]
@@ -2050,6 +2157,9 @@ def _generate_futures_pending_orders(
             continue
         s = snaps[sym]
         act = str(ao.get("action") or "").upper()
+        contract_ok, _contract_reason = validate_order_against_player_contract(pid, "futures", act, ao)
+        if not contract_ok:
+            continue
         if act in ("SELL", "COVER") and sym in accounts[pid].holdings:
             od = {
                 "signalDate": signal_session, "targetSession": target_session, "side": "EXIT",
@@ -2076,6 +2186,7 @@ def _generate_futures_pending_orders(
                 "orderType": otype, "code": sym, "name": s["name"], "sectorName": s["sectorName"],
                 "mult": s["mult"], "triggerPrice": trig, "stopPrice": stop_p,
                 "maxSlots": 5, "riskPct": 0.015, "slotPct": min(0.25, float(ao.get("weightPct") or 18.0) / 100.0),
+                "sizing": resolve_player_native_sizing(pid, "futures"),
                 "source": "AI", "verdict": str(ao.get("verdict") or ""),
             }
             if ao.get("orderInstruction"):
@@ -2214,11 +2325,12 @@ def _execute_futures_session(
                 trigger_price=od.get("triggerPrice"), false_breakout=false_bo, mult=mult,
                 order_instruction=od.get("orderInstruction") or "",
             )
-            # Futures T+0 same-session stop if session close breached stop
+            # Futures T+0 same-session stop using chronological 60m sub-bars (conservative extreme fallback)
             if opened:
-                t0_hit = (float(sb["close"]) <= stop_p) if is_long else (float(sb["close"]) >= stop_p)
+                t0_hit, ex_px = evaluate_futures_t0_stop_from_subbars(
+                    sb.get("subBars") or [], is_long, od.get("triggerPrice"), stop_p, fill_px, sb
+                )
                 if t0_hit:
-                    ex_px = min(float(sb["close"]), stop_p) if is_long else max(float(sb["close"]), stop_p)
                     sign = 1.0 if is_long else -1.0
                     pnl_pct = sign * (ex_px / fill_px - 1.0) * 100.0
                     acct.close_position(
@@ -3056,8 +3168,9 @@ def apply_arena_decisions(
         mst = (state.get("markets") or {}).get(mkey)
         if not mst or pid not in mst["accounts"]:
             continue
-        if mkey == "cn" and action in ("SHORT", "COVER"):
-            rejected.append({"date": dec_date, "playerId": pid, "code": code, "reason": "A 股禁止做空"})
+        contract_ok, contract_reason = validate_order_against_player_contract(pid, mkey, action, ord_item)
+        if not contract_ok:
+            rejected.append({"date": dec_date, "playerId": pid, "market": mkey, "code": code, "action": action, "reason": contract_reason})
             continue
 
         if mkey == "cn":
@@ -3123,7 +3236,7 @@ def apply_arena_decisions(
             "maxSlots": 8 if mkey == "cn" else 5,
             "slotPct": weight_pct / 100.0,
             "riskPct": 0.015 if mkey == "futures" else 0.01,
-            "sizing": "slot",
+            "sizing": resolve_player_native_sizing(pid, mkey),
             "source": "AI",
             "verdict": verdict,
         }

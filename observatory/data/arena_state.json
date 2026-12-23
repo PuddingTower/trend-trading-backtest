@@ -4917,25 +4917,18 @@
       "weightPct": 12.0,
       "orderInstruction": "2026-12-18 夜盘 21:00 开盘前（基于 2026-12-18_day 结算后）设置开空条件单：价格向下跌破 ¥9980.00 自动开空；同步预设止损条件单：价格上涨突破 ¥10480.00 执行止损",
       "verdict": "沪银大跌2.24%拖累贵金属退入一号空头格，下周一早盘跌破9980整数关顺势轻仓试空并守10480硬损。"
-    },
-    {
-      "signalDate": "2026-12-18_day",
-      "targetSession": "2026-12-18_night",
-      "market": "futures",
-      "playerId": "genggui_1_0",
-      "action": "SHORT",
-      "orderType": "STOP_BREAKOUT",
-      "code": "RB0",
-      "name": "螺纹钢主力",
-      "triggerPrice": 2928.0,
-      "maxChasePrice": null,
-      "stopPrice": 3020.0,
-      "weightPct": 12.0,
-      "orderInstruction": "2026-12-18 夜盘 21:00 开盘前（基于 2026-12-18_day 结算后）设置开空条件单：价格向下跌破 ¥2928.00 自动开空；同步预设止损条件单：价格上涨突破 ¥3020.00 执行止损",
-      "verdict": "螺纹钢夜盘续跌至2944紧贴20日低点2930关键位，下周一早盘击穿2928确认主跌破位即开空并守3020止损。"
     }
   ],
-  "rejectedAiOrders": [],
+  "rejectedAiOrders": [
+    {
+      "date": "2026-12-18_day",
+      "playerId": "genggui_1_0",
+      "market": "futures",
+      "code": "RB0",
+      "action": "SHORT",
+      "reason": "历史清理: 选手 genggui_1_0 契约为仅做多，禁止期货开空 RB0"
+    }
+  ],
   "lastAiDecisionDate": "2026-12-22",
   "aiDecisionSummary": "2026-12-22 Skill AutoBrain 已接管刷新：修复孤儿持仓行情、同步实时盘口触发与止损状态，A股结算至 2026-12-21，期货结算至 2026-12-21_night。"
 }
