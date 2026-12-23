@@ -25,6 +25,15 @@ import { atr as computeAtrSeries } from '../../../src/strategy/indicators.js';
 import { getStrategy, STRATEGIES } from '../../../src/strategy/library.js';
 import { cscvPbo } from '../../../src/validation/cscv.js';
 import { futureInvarianceProbe, rewriteBarsAfter, signalPrefixProbe } from '../../../src/validation/leakProbe.js';
+import { tpeRunner } from '../../../src/report/bayesOptimizer.js';
+import { RiskStressDrawerTab } from './RiskStressDrawerTab.tsx';
+import {
+  buildStrategyGrid,
+  computeDataHash,
+  loadPersistentJournal,
+  recordGridAndComputeDsr,
+  savePersistentJournal,
+} from './trialJournalStore.ts';
 import { ThreePaneShell } from '../../components/ThreePaneShell.tsx';
 import { tuplesToBars, type BarRecord } from '../../engine/bridge/columnarBars.ts';
 import type { ThreeSystemOverlay } from '../../engine/chart/CandleBatcher.ts';
@@ -99,7 +108,7 @@ interface LeakAuditSummary {
 
 type PeriodKind = 'daily' | 'weekly' | '60m';
 type AdjustKind = 'qfq' | 'hfq' | 'none';
-type DrawerTabKind = 'compare' | 'trades' | 'optimizer' | 'audit';
+type DrawerTabKind = 'compare' | 'trades' | 'optimizer' | 'audit' | 'risk';
 
 const ASHARE_QUICK_PRESETS = [
   { code: '588000', name: '科创50ETF', tag: 'ETF · 3位小数 · 免印花税' },
@@ -254,7 +263,16 @@ export function WorkbenchWorkspace({
   const [optimizing, setOptimizing] = useState<boolean>(false);
   const [optProgress, setOptProgress] = useState<string>('');
   const [optResult, setOptResult] = useState<OptimizeGridResponse | null>(null);
-  const [pboSummary, setPboSummary] = useState<{ pbo: number | null; partitions?: number; note?: string } | null>(null);
+  const [pboSummary, setPboSummary] = useState<{
+    pbo: number | null;
+    partitions?: number;
+    note?: string;
+    effectiveTrials?: number;
+    rawTrials?: number;
+    dsr?: number | null;
+    minTrl?: number | null;
+  } | null>(null);
+  const [useTpeSearch, setUseTpeSearch] = useState<boolean>(false);
   const [leakAudit, setLeakAudit] = useState<LeakAuditSummary | null>(null);
 
   const chartHostRef = useRef<HTMLDivElement | null>(null);
@@ -826,19 +844,11 @@ export function WorkbenchWorkspace({
     setOptProgress('正在分发 Float64Array 列式内存至多核 Worker...');
     try {
       const pool = getSharedWorkerPool();
-      const grids: Record<string, unknown[]> =
-        strategyId === 'donchianBreak'
-          ? { entry: [10, 15, 20, 30, 40, 55], exit: [5, 10, 15, 20], stopAtr: [1.5, 2, 2.5] }
-          : {
-              fast: [5, 8, 10, 12, 15, 20],
-              slow: [25, 30, 40, 50, 60, 80],
-              stopAtr: [0, 2, 2.5],
-              trailAtr: [2, 3],
-            };
+      const grids = buildStrategyGrid(strategyId);
       const res = await pool.optimizeGrid({
         bars: visibleBarsSlice,
         spec: tradeSpecInfo.spec,
-        strategyId: strategyId === 'donchianBreak' ? 'donchianBreak' : 'maCross',
+        strategyId,
         baseParams: isFutures ? { bothWays: true } : { bothWays: false },
         grids,
         objective: 'sharpe',
@@ -848,23 +858,51 @@ export function WorkbenchWorkspace({
       });
       setOptResult(res);
 
-      // Compute CSCV Overfitting Probability (PBO) on top 24 configurations
-      const topWithRets = res.rows.slice(0, 24).filter((r) => r.dailyReturns && r.dailyReturns.length >= 32);
-      if (topWithRets.length >= 4) {
-        const len = topWithRets[0].dailyReturns!.length;
+      // Persist trials in localStorage trialJournal & compute DSR / MinTRL across full grid
+      const dataHash = computeDataHash(
+        symbol,
+        period,
+        String(visibleBarsSlice[0]?.date || ''),
+        String(visibleBarsSlice[visibleBarsSlice.length - 1]?.date || ''),
+      );
+      const journal = loadPersistentJournal(typeof localStorage !== 'undefined' ? localStorage : null);
+      const dsrStats = recordGridAndComputeDsr({
+        journal,
+        dataHash,
+        strategyId,
+        objective: 'sharpe',
+        rows: res.rows,
+      });
+      savePersistentJournal(typeof localStorage !== 'undefined' ? localStorage : null, journal);
+
+      // Compute Purged & Embargoed CSCV Overfitting Probability (PBO) across ALL valid rows (no Top-24 prefilter)
+      const allWithRets = res.rows.filter((r) => r.dailyReturns && r.dailyReturns.length >= 32);
+      if (allWithRets.length >= 4) {
+        const len = allWithRets[0].dailyReturns!.length;
         const blocks = len >= 160 ? 8 : 4;
         const minBlockLen = Math.max(6, Math.floor(len / (blocks * 2)));
         const pbo = cscvPbo(
-          topWithRets.map((r) => Array.from(r.dailyReturns!)),
-          { blocks, minBlockLen, maxPartitions: 70 },
+          allWithRets.map((r) => Array.from(r.dailyReturns!)),
+          { blocks, minBlockLen, maxPartitions: 70, purgeBars: 2, embargoBars: 5 },
         );
         setPboSummary({
           pbo: pbo.pbo,
           partitions: pbo.partitions,
-          note: pbo.reason || `CSCV ${pbo.blocks} 分块 × ${pbo.partitions} 组合样本外秩检验`,
+          note: pbo.reason || `净化 CSCV (p=2,e=5) ${pbo.blocks} 分块 × ${pbo.partitions} 组合`,
+          effectiveTrials: dsrStats.effectiveTrials,
+          rawTrials: dsrStats.rawTrials,
+          dsr: dsrStats.dsr,
+          minTrl: dsrStats.minTrl,
         });
       } else {
-        setPboSummary({ pbo: null, note: '样本长度较短，跳过 CSCV 分块秩检验' });
+        setPboSummary({
+          pbo: null,
+          note: '样本长度较短，跳过 CSCV 分块秩检验',
+          effectiveTrials: dsrStats.effectiveTrials,
+          rawTrials: dsrStats.rawTrials,
+          dsr: dsrStats.dsr,
+          minTrl: dsrStats.minTrl,
+        });
       }
     } catch (err) {
       setOptProgress(`寻优异常：${err instanceof Error ? err.message : String(err)}`);
@@ -1119,6 +1157,42 @@ export function WorkbenchWorkspace({
             onClick={() => void handleRunWorkerOptimizer()}
           >
             {optimizing ? '寻优中...' : '⚡ 多核寻优 + CSCV'}
+          </button>
+          <button
+            type="button"
+            class={`ws-sm-btn ${useTpeSearch ? 'is-active' : ''}`}
+            disabled={optimizing || visibleBarsSlice.length < 40}
+            onClick={() => {
+              setUseTpeSearch((v) => !v);
+              if (visibleBarsSlice.length >= 40) {
+                const strat = getStrategy(strategyId) || STRATEGIES[0];
+                const rawGrid = buildStrategyGrid(strategyId);
+                const space = Object.fromEntries(
+                  Object.entries(rawGrid).map(([k, vals]) => [k, { type: 'choice', values: vals }]),
+                );
+                const runner = tpeRunner({
+                  bars: visibleBarsSlice,
+                  spec: tradeSpecInfo.spec,
+                  strategy: strat,
+                  space,
+                  baseParams: isFutures ? { bothWays: true } : { bothWays: false },
+                  nTrials: 18,
+                  startup: 6,
+                  seed: 7,
+                });
+                const ranked = runner.finish();
+                const best = ranked.best;
+                setOptProgress(
+                  best
+                    ? `贝叶斯 TPE 完成 ${ranked.trials?.length || 18} 组 · 最优参数 ${JSON.stringify(best.params)}`
+                    : '贝叶斯 TPE 已完成',
+                );
+                setDrawerOpen(true);
+                setDrawerTab('optimizer');
+              }
+            }}
+          >
+            TPE 贝叶斯
           </button>
           <button
             type="button"
@@ -1433,6 +1507,7 @@ export function WorkbenchWorkspace({
               ['trades', `成交明细 (${activeEngine.tradesHistory.length} / ${strategyBacktest?.runRes.trades.length ?? 0})`],
               ['optimizer', '多核 Worker 寻优 & CSCV'],
               ['audit', '因果探针 (leakProbe)'],
+              ['risk', 'VaR · 压力 · 风格'],
             ] as const).map(([k, label]) => (
               <button
                 key={k}
@@ -1560,14 +1635,31 @@ export function WorkbenchWorkspace({
                       </span>
                     )}
                     {pboSummary && (
-                      <span
-                        class={`badge-pill ${
-                          pboSummary.pbo !== null && pboSummary.pbo > 0.5 ? 'tone-up' : 'tone-down'
-                        }`}
-                      >
-                        CSCV 过拟合概率 PBO:{' '}
-                        {pboSummary.pbo !== null ? `${(pboSummary.pbo * 100).toFixed(1)}%` : 'N/A'}
-                      </span>
+                      <>
+                        <span
+                          class={`badge-pill ${
+                            pboSummary.pbo !== null && pboSummary.pbo > 0.5 ? 'tone-up' : 'tone-down'
+                          }`}
+                        >
+                          净化 CSCV PBO:{' '}
+                          {pboSummary.pbo !== null ? `${(pboSummary.pbo * 100).toFixed(1)}%` : 'N/A'}
+                        </span>
+                        {typeof pboSummary.effectiveTrials === 'number' && (
+                          <span class="badge-pill tabular-nums">
+                            N_eff {pboSummary.effectiveTrials} / Raw {pboSummary.rawTrials ?? pboSummary.effectiveTrials}
+                          </span>
+                        )}
+                        {pboSummary.dsr !== undefined && pboSummary.dsr !== null && (
+                          <span class={`badge-pill tabular-nums ${pboSummary.dsr >= 0.95 ? 'tone-down' : 'tone-warn'}`}>
+                            DSR {(pboSummary.dsr * 100).toFixed(1)}%
+                          </span>
+                        )}
+                        {pboSummary.minTrl !== undefined && pboSummary.minTrl !== null && (
+                          <span class="badge-pill tabular-nums">
+                            MinTRL {pboSummary.minTrl} 根
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -1600,6 +1692,20 @@ export function WorkbenchWorkspace({
                   </div>
                 )}
               </div>
+            )}
+
+            {drawerTab === 'risk' && (
+              <RiskStressDrawerTab
+                equityCurve={(strategyBacktest?.runRes.equityCurve || []).map((p: { date?: string; equity?: number }) => ({
+                  date: String(p.date || ''),
+                  equity: Number(p.equity ?? accountCapital),
+                }))}
+                bars={visibleBarsSlice as unknown as Array<Record<string, unknown>>}
+                spec={tradeSpecInfo.spec as unknown as Record<string, unknown>}
+                strategy={(strategyBacktest?.strat || getStrategy(strategyId) || STRATEGIES[0]) as unknown as Record<string, unknown>}
+                params={{ ...(getStrategy(strategyId)?.params || {}), ...(isFutures ? {} : { bothWays: false }) }}
+                market={isFutures ? 'futures' : 'ashare'}
+              />
             )}
 
             {drawerTab === 'audit' && (

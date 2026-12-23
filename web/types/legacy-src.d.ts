@@ -362,3 +362,64 @@ declare module '*/src/validation/leakProbe.js' {
   ): { ok: boolean; clean?: boolean; note: string; detail?: string; [key: string]: any };
   export function rewriteBarsAfter(bars: any[], a: any, b?: any): any[];
 }
+
+declare module '*/src/validation/trialJournal.js' {
+  export function paramKey(strategyId: string, params: Record<string, any>, opts?: { digits?: number }): string;
+  export function exactKey(strategyId: string, params: Record<string, any>): string;
+  export function createJournal(entries?: any[]): {
+    entries: () => any[];
+    readonly size: number;
+    record: (entry: Record<string, any>) => { entry: any; added: boolean };
+    recordMany: (runs: any[], ctx?: Record<string, any>) => number;
+    counts: (opts?: { digits?: number }) => { raw: number; effective: number; byStrategy: any[]; byData: any[] };
+    nFor: (filter: { strategy?: string; dataHash?: string }) => { raw: number; effective: number };
+    toJSON: () => any[];
+    toJSONString: () => string;
+    clear: () => any;
+  };
+}
+
+declare module '*/src/validation/statTests.js' {
+  export function deflatedSharpe(
+    trials: Array<{ sr: number; skew?: number; kurt?: number; T?: number }>,
+    opts?: { nTrials?: number | null }
+  ): { dsr: number; sr0Star: number; bestSr: number; nTrials: number; effectiveTrials: number; [key: string]: any } | null;
+  export function minBacktestLength(args: { sr: number; skew?: number; kurt?: number; alpha?: number }): number | null;
+  export function psr(args: { sr: number; T: number; skew?: number; kurt?: number; srStar?: number }): number | null;
+}
+
+declare module '*/src/report/riskMetrics.js' {
+  export function fullRiskReport(equityCurve: any[], opts?: Record<string, any>): Record<string, any>;
+  export function varSuite(returns: number[], opts?: Record<string, any>): Record<string, any>;
+  export function marginRisk(equityCurve: any[], opts?: Record<string, any>): Record<string, any>;
+}
+
+declare module '*/src/report/stressTest.js' {
+  export const CRISIS_SCENARIOS: any[];
+  export function runStressSuite(args: Record<string, any>): {
+    results: Array<Record<string, any>>;
+    summary: Record<string, any>;
+  };
+}
+
+declare module '*/src/report/bayesOptimizer.js' {
+  export function tpeRunner(args: Record<string, any>): {
+    total: number;
+    step: (chunk?: number) => any[];
+    finish: () => { best?: any; trials?: any[]; [key: string]: any };
+    rank: () => any;
+    [key: string]: any;
+  };
+}
+
+declare module '*/src/report/styleExposure.js' {
+  export function styleExposure(args: {
+    strategyReturns: number[];
+    factorReturns: { dates: string[]; factors: Record<string, number[]> };
+    factorNames?: string[];
+  }): {
+    usable: boolean;
+    exposures?: Array<{ factor: string; label: string; beta: number; tStat: number | null; interpretation: string | null }>;
+    [key: string]: any;
+  };
+}

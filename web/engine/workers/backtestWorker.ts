@@ -56,6 +56,10 @@ export interface SlimBacktestMetrics {
   winRate: number;
   payoffRatio: number;
   totalFees: number;
+  perPeriodSr?: number;
+  skew?: number;
+  kurt?: number;
+  sampleT?: number;
 }
 
 export interface GridShardRowResult {
@@ -277,12 +281,21 @@ function computeFastOptimizationMetrics(
 
   const meanRet = sumRet / retsLen;
   let varAcc = 0;
+  let m3Acc = 0;
+  let m4Acc = 0;
   for (let i = 0; i < retsLen; i++) {
     const d = scratchRets[i] - meanRet;
-    varAcc += d * d;
+    const d2 = d * d;
+    varAcc += d2;
+    m3Acc += d2 * d;
+    m4Acc += d2 * d2;
   }
   const sd = retsLen >= 2 ? Math.sqrt(varAcc / (retsLen - 1)) : 0;
   const vol = sd * Math.sqrt(periodsPerYear);
+  const perPeriodSr = sd > 0 ? meanRet / sd : 0;
+  const popSd = retsLen >= 1 ? Math.sqrt(varAcc / retsLen) : 0;
+  const skew = popSd > 0 ? (m3Acc / retsLen) / (popSd * popSd * popSd) : 0;
+  const kurt = popSd > 0 ? (m4Acc / retsLen) / (popSd * popSd * popSd * popSd) : 3;
 
   const finalEquity = equityValues[n - 1];
   if (finalEquity <= 0) ruined = true;
@@ -339,6 +352,10 @@ function computeFastOptimizationMetrics(
       winRate,
       payoffRatio,
       totalFees,
+      perPeriodSr,
+      skew,
+      kurt,
+      sampleT: retsLen,
     },
     dailyReturns: rets ?? undefined,
   };
