@@ -252,6 +252,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/kline":
             return self.handle_kline(urllib.parse.parse_qs(parsed.query))
+        if parsed.path == "/api/lake/kline":
+            return self.handle_lake_kline(urllib.parse.parse_qs(parsed.query))
         if parsed.path == "/api/resolve":
             return self.handle_resolve(urllib.parse.parse_qs(parsed.query))
         if parsed.path == "/api/health":
@@ -292,6 +294,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if out["count"] == 0:
             out["warning"] = "上游返回 0 根 K 线：多半是 secid 无效、该合约未上市，或复权/周期组合不支持"
         return self._send(200, out)
+
+    def handle_lake_kline(self, q):
+        def one(k, d=""):
+            v = q.get(k, [None])[0]
+            return str(v) if v not in (None, "") else d
+
+        market = one("market", "ashare")
+        period = one("period", "daily")
+        symbol = one("symbol", "")
+        if not symbol:
+            return self._send(400, {"ok": False, "error": "缺少 symbol 参数"})
+        try:
+            from pathlib import Path
+            import sys
+            tools_dir = str(Path(__file__).resolve().parent / "tools")
+            if tools_dir not in sys.path:
+                sys.path.insert(0, tools_dir)
+            import build_parquet_lake as bpl
+            bars = bpl.query_lake_bars(Path("data_lake"), market, period, symbol, one("beg"), one("end"))
+        except Exception:
+            bars = None
+        if bars is None:
+            return self._send(404, {"fallback": "api/kline"})
+        return self._send(200, {"ok": True, "source": "parquet_lake", "count": len(bars), "bars": bars})
 
     def handle_resolve(self, q):
         keyword = (q.get("q") or [""])[0].strip()
