@@ -1,29 +1,29 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-23T10:17:21+08:00",
-  "asOfDate": "2026-12-22",
+  "updatedAt": "2026-12-23T15:41:09+08:00",
+  "asOfDate": "2026-12-23",
   "stats": {
-    "asOfDate": "2026-12-22",
-    "computedAt": "2026-12-23T10:17:21+08:00",
+    "asOfDate": "2026-12-23",
+    "computedAt": "2026-12-23T15:41:09+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 5,
       "totalEntries": 88,
       "refreshedNow": 0,
       "maturedCounts": {
-        "d5": 5,
+        "d5": 10,
         "d10": 0,
         "d20": 0
       },
-      "sampleStatus": "accumulating",
-      "sampleStatusLabel": "分组样本待成熟（Top2=2/3, 否决组=0/3）",
+      "sampleStatus": "negative_drag_nontop2",
+      "sampleStatusLabel": "预警：否决组样本未成熟（0/3），但 Top2 暂跑输其余组 -1.79%",
       "groups": {
         "top2_green": {
           "count": 8,
-          "matured5d": 2,
+          "matured5d": 4,
           "winRate5dPct": 0.0,
-          "avgRet5d": -1.55,
-          "avgRet5dPct": -1.55,
+          "avgRet5d": -1.59,
+          "avgRet5dPct": -1.59,
           "avgRet10d": null,
           "avgRet20d": null,
           "stopHitRate5d": 50.0,
@@ -32,10 +32,10 @@
         },
         "rest_pass": {
           "count": 70,
-          "matured5d": 3,
-          "winRate5dPct": 100.0,
-          "avgRet5d": 2.19,
-          "avgRet5dPct": 2.19,
+          "matured5d": 6,
+          "winRate5dPct": 50.0,
+          "avgRet5d": 0.2,
+          "avgRet5dPct": 0.2,
           "avgRet10d": null,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
@@ -56,10 +56,10 @@
         },
         "non_top2_all": {
           "count": 80,
-          "matured5d": 3,
-          "winRate5dPct": 100.0,
-          "avgRet5d": 2.19,
-          "avgRet5dPct": 2.19,
+          "matured5d": 6,
+          "winRate5dPct": 50.0,
+          "avgRet5d": 0.2,
+          "avgRet5dPct": 0.2,
           "avgRet10d": null,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
@@ -69,7 +69,7 @@
       },
       "counterfactual": {
         "top2MinusRed5dPct": null,
-        "top2MinusNonTop25dPct": -3.74,
+        "top2MinusNonTop25dPct": -1.79,
         "top2MinusRed10dPct": null,
         "redMinusTop2StopHit5dPct": null
       }
@@ -87,22 +87,12 @@
         "checks": [
           {
             "market": "cn",
-            "playerId": "ema_band_m5",
-            "name": "EMA 趋势带",
-            "ok": true,
-            "equity": 203798.53,
-            "cash": 30109.53,
-            "marketValue": 173689.0,
-            "identityDiff": 0.0
-          },
-          {
-            "market": "cn",
             "playerId": "genggui_2_0",
             "name": "耿鬼 2.0",
             "ok": true,
-            "equity": 203000.45,
-            "cash": 101702.45,
-            "marketValue": 101298.0,
+            "equity": 203722.42,
+            "cash": 115748.42,
+            "marketValue": 87974.0,
             "identityDiff": 0.0
           },
           {
@@ -110,9 +100,29 @@
             "playerId": "genggui_3_0",
             "name": "耿鬼 3.0 · Avalon",
             "ok": true,
-            "equity": 202525.77,
+            "equity": 203682.77,
             "cash": 52877.77,
-            "marketValue": 149648.0,
+            "marketValue": 150805.0,
+            "identityDiff": 0.0
+          },
+          {
+            "market": "cn",
+            "playerId": "ema_band_m5",
+            "name": "EMA 趋势带",
+            "ok": true,
+            "equity": 202622.53,
+            "cash": 30109.53,
+            "marketValue": 172513.0,
+            "identityDiff": 0.0
+          },
+          {
+            "market": "cn",
+            "playerId": "genggui_1_0",
+            "name": "耿鬼 1.0",
+            "ok": true,
+            "equity": 202572.3,
+            "cash": 25164.3,
+            "marketValue": 177408.0,
             "identityDiff": 0.0
           },
           {
@@ -120,9 +130,9 @@
             "playerId": "minervini_m4",
             "name": "Minervini VCP",
             "ok": true,
-            "equity": 201007.99,
-            "cash": 115930.99,
-            "marketValue": 85077.0,
+            "equity": 202428.19,
+            "cash": 56718.19,
+            "marketValue": 145710.0,
             "identityDiff": 0.0
           },
           {
@@ -130,19 +140,9 @@
             "playerId": "turtle_m3",
             "name": "海龟 Donchian",
             "ok": true,
-            "equity": 200618.37,
-            "cash": 81395.37,
-            "marketValue": 119223.0,
-            "identityDiff": 0.0
-          },
-          {
-            "market": "cn",
-            "playerId": "genggui_1_0",
-            "name": "耿鬼 1.0",
-            "ok": true,
-            "equity": 199997.71,
-            "cash": 54811.71,
-            "marketValue": 145186.0,
+            "equity": 200405.37,
+            "cash": 62655.37,
+            "marketValue": 137750.0,
             "identityDiff": 0.0
           },
           {
@@ -150,19 +150,9 @@
             "playerId": "genggui_1_0",
             "name": "耿鬼 1.0",
             "ok": true,
-            "equity": 200115.88,
+            "equity": 200075.88,
             "cash": 194227.88,
-            "marketValue": 5888.0,
-            "identityDiff": 0.0
-          },
-          {
-            "market": "futures",
-            "playerId": "turtle_m3",
-            "name": "海龟 Donchian",
-            "ok": true,
-            "equity": 198202.08,
-            "cash": 138410.88,
-            "marketValue": 59791.2,
+            "marketValue": 5848.0,
             "identityDiff": 0.0
           },
           {
@@ -170,9 +160,19 @@
             "playerId": "genggui_3_0",
             "name": "耿鬼 3.0 · Avalon",
             "ok": true,
-            "equity": 198090.04,
+            "equity": 197130.04,
             "cash": 143293.04,
-            "marketValue": 54797.0,
+            "marketValue": 53837.0,
+            "identityDiff": 0.0
+          },
+          {
+            "market": "futures",
+            "playerId": "turtle_m3",
+            "name": "海龟 Donchian",
+            "ok": true,
+            "equity": 196792.08,
+            "cash": 138410.88,
+            "marketValue": 58381.2,
             "identityDiff": 0.0
           },
           {
@@ -180,9 +180,9 @@
             "playerId": "genggui_2_0",
             "name": "耿鬼 2.0",
             "ok": true,
-            "equity": 195664.45,
+            "equity": 195564.45,
             "cash": 170681.25,
-            "marketValue": 24983.2,
+            "marketValue": 24883.2,
             "identityDiff": 0.0
           },
           {
@@ -190,9 +190,9 @@
             "playerId": "ema_band_m5",
             "name": "EMA 趋势带",
             "ok": true,
-            "equity": 195386.19,
-            "cash": 152318.79,
-            "marketValue": 43067.4,
+            "equity": 194568.57,
+            "cash": 141646.67,
+            "marketValue": 52921.9,
             "identityDiff": 0.0
           }
         ]
@@ -200,26 +200,26 @@
       "markets": {
         "cn": {
           "label": "A 股",
-          "tradeDate": "2026-12-22",
-          "lastSettledSession": "2026-12-22",
-          "nextTargetSession": "2026-12-23",
+          "tradeDate": "2026-12-23",
+          "lastSettledSession": "2026-12-23",
+          "nextTargetSession": "2026-12-24",
           "playerCount": 6,
-          "totalClosedTrades": 2,
+          "totalClosedTrades": 3,
           "leader": {
-            "id": "ema_band_m5",
-            "name": "EMA 趋势带",
-            "equity": 203798.53,
-            "totalReturnPct": 1.9,
-            "maxDrawdownPct": -0.49,
-            "closedTrades": 0,
-            "winRatePct": null,
+            "id": "genggui_2_0",
+            "name": "耿鬼 2.0",
+            "equity": 203722.42,
+            "totalReturnPct": 1.86,
+            "maxDrawdownPct": -0.25,
+            "closedTrades": 1,
+            "winRatePct": 0.0,
             "payoffRatio": null,
-            "exposurePct": 85.2,
-            "positionCount": 6,
+            "exposurePct": 43.2,
+            "positionCount": 4,
             "pendingCount": 0,
-            "falseBreakoutFills": 0,
+            "falseBreakoutFills": 1,
             "t1TrappedCount": 0,
-            "totalFees": 42.47,
+            "totalFees": 39.58,
             "sourceAttribution": {
               "规则": {
                 "count": 0,
@@ -234,20 +234,20 @@
             }
           },
           "laggard": {
-            "id": "genggui_1_0",
-            "name": "耿鬼 1.0",
-            "equity": 199997.71,
-            "totalReturnPct": -0.0,
-            "maxDrawdownPct": -1.52,
+            "id": "turtle_m3",
+            "name": "海龟 Donchian",
+            "equity": 200405.37,
+            "totalReturnPct": 0.2,
+            "maxDrawdownPct": -1.1,
             "closedTrades": 1,
             "winRatePct": 0.0,
             "payoffRatio": null,
-            "exposurePct": 72.6,
-            "positionCount": 5,
-            "pendingCount": 10,
+            "exposurePct": 68.7,
+            "positionCount": 6,
+            "pendingCount": 0,
             "falseBreakoutFills": 0,
             "t1TrappedCount": 0,
-            "totalFees": 63.29,
+            "totalFees": 59.63,
             "sourceAttribution": {
               "规则": {
                 "count": 0,
@@ -263,48 +263,20 @@
           },
           "leaderboard": [
             {
-              "id": "ema_band_m5",
-              "name": "EMA 趋势带",
-              "equity": 203798.53,
-              "totalReturnPct": 1.9,
-              "maxDrawdownPct": -0.49,
-              "closedTrades": 0,
-              "winRatePct": null,
-              "payoffRatio": null,
-              "exposurePct": 85.2,
-              "positionCount": 6,
-              "pendingCount": 0,
-              "falseBreakoutFills": 0,
-              "t1TrappedCount": 0,
-              "totalFees": 42.47,
-              "sourceAttribution": {
-                "规则": {
-                  "count": 0,
-                  "winRatePct": null,
-                  "totalPnl": 0
-                },
-                "AI": {
-                  "count": 0,
-                  "winRatePct": null,
-                  "totalPnl": 0
-                }
-              }
-            },
-            {
               "id": "genggui_2_0",
               "name": "耿鬼 2.0",
-              "equity": 203000.45,
-              "totalReturnPct": 1.5,
+              "equity": 203722.42,
+              "totalReturnPct": 1.86,
               "maxDrawdownPct": -0.25,
-              "closedTrades": 0,
-              "winRatePct": null,
+              "closedTrades": 1,
+              "winRatePct": 0.0,
               "payoffRatio": null,
-              "exposurePct": 49.9,
-              "positionCount": 5,
+              "exposurePct": 43.2,
+              "positionCount": 4,
               "pendingCount": 0,
               "falseBreakoutFills": 1,
               "t1TrappedCount": 0,
-              "totalFees": 27.55,
+              "totalFees": 39.58,
               "sourceAttribution": {
                 "规则": {
                   "count": 0,
@@ -321,13 +293,13 @@
             {
               "id": "genggui_3_0",
               "name": "耿鬼 3.0 · Avalon",
-              "equity": 202525.77,
-              "totalReturnPct": 1.26,
+              "equity": 203682.77,
+              "totalReturnPct": 1.84,
               "maxDrawdownPct": -0.15,
               "closedTrades": 0,
               "winRatePct": null,
               "payoffRatio": null,
-              "exposurePct": 73.9,
+              "exposurePct": 74.0,
               "positionCount": 8,
               "pendingCount": 0,
               "falseBreakoutFills": 0,
@@ -347,48 +319,20 @@
               }
             },
             {
-              "id": "minervini_m4",
-              "name": "Minervini VCP",
-              "equity": 201007.99,
-              "totalReturnPct": 0.5,
-              "maxDrawdownPct": -0.51,
+              "id": "ema_band_m5",
+              "name": "EMA 趋势带",
+              "equity": 202622.53,
+              "totalReturnPct": 1.31,
+              "maxDrawdownPct": -0.58,
               "closedTrades": 0,
               "winRatePct": null,
               "payoffRatio": null,
-              "exposurePct": 42.3,
-              "positionCount": 3,
-              "pendingCount": 6,
-              "falseBreakoutFills": 1,
-              "t1TrappedCount": 0,
-              "totalFees": 21.01,
-              "sourceAttribution": {
-                "规则": {
-                  "count": 0,
-                  "winRatePct": null,
-                  "totalPnl": 0
-                },
-                "AI": {
-                  "count": 0,
-                  "winRatePct": null,
-                  "totalPnl": 0
-                }
-              }
-            },
-            {
-              "id": "turtle_m3",
-              "name": "海龟 Donchian",
-              "equity": 200618.37,
-              "totalReturnPct": 0.31,
-              "maxDrawdownPct": -1.1,
-              "closedTrades": 1,
-              "winRatePct": 0.0,
-              "payoffRatio": null,
-              "exposurePct": 59.4,
-              "positionCount": 5,
-              "pendingCount": 10,
+              "exposurePct": 85.1,
+              "positionCount": 6,
+              "pendingCount": 0,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
-              "totalFees": 54.63,
+              "totalFees": 42.47,
               "sourceAttribution": {
                 "规则": {
                   "count": 0,
@@ -405,18 +349,74 @@
             {
               "id": "genggui_1_0",
               "name": "耿鬼 1.0",
-              "equity": 199997.71,
-              "totalReturnPct": -0.0,
+              "equity": 202572.3,
+              "totalReturnPct": 1.29,
               "maxDrawdownPct": -1.52,
               "closedTrades": 1,
               "winRatePct": 0.0,
               "payoffRatio": null,
-              "exposurePct": 72.6,
-              "positionCount": 5,
-              "pendingCount": 10,
+              "exposurePct": 87.6,
+              "positionCount": 6,
+              "pendingCount": 0,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
-              "totalFees": 63.29,
+              "totalFees": 70.7,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
+            },
+            {
+              "id": "minervini_m4",
+              "name": "Minervini VCP",
+              "equity": 202428.19,
+              "totalReturnPct": 1.21,
+              "maxDrawdownPct": -0.51,
+              "closedTrades": 0,
+              "winRatePct": null,
+              "payoffRatio": null,
+              "exposurePct": 72.0,
+              "positionCount": 5,
+              "pendingCount": 8,
+              "falseBreakoutFills": 1,
+              "t1TrappedCount": 0,
+              "totalFees": 35.81,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
+            },
+            {
+              "id": "turtle_m3",
+              "name": "海龟 Donchian",
+              "equity": 200405.37,
+              "totalReturnPct": 0.2,
+              "maxDrawdownPct": -1.1,
+              "closedTrades": 1,
+              "winRatePct": 0.0,
+              "payoffRatio": null,
+              "exposurePct": 68.7,
+              "positionCount": 6,
+              "pendingCount": 0,
+              "falseBreakoutFills": 0,
+              "t1TrappedCount": 0,
+              "totalFees": 59.63,
               "sourceAttribution": {
                 "规则": {
                   "count": 0,
@@ -434,16 +434,16 @@
         },
         "futures": {
           "label": "商品期货",
-          "tradeDate": "2026-12-22_day",
-          "lastSettledSession": "2026-12-22_day",
-          "nextTargetSession": "2026-12-22_night",
+          "tradeDate": "2026-12-23_day",
+          "lastSettledSession": "2026-12-23_day",
+          "nextTargetSession": "2026-12-23_night",
           "playerCount": 5,
           "totalClosedTrades": 6,
           "leader": {
             "id": "genggui_1_0",
             "name": "耿鬼 1.0",
-            "equity": 200115.88,
-            "totalReturnPct": 0.06,
+            "equity": 200075.88,
+            "totalReturnPct": 0.04,
             "maxDrawdownPct": -0.1,
             "closedTrades": 0,
             "winRatePct": null,
@@ -470,18 +470,18 @@
           "laggard": {
             "id": "ema_band_m5",
             "name": "EMA 趋势带",
-            "equity": 195386.19,
-            "totalReturnPct": -2.31,
+            "equity": 194568.57,
+            "totalReturnPct": -2.72,
             "maxDrawdownPct": -3.79,
             "closedTrades": 3,
             "winRatePct": 0.0,
             "payoffRatio": null,
-            "exposurePct": 21.5,
-            "positionCount": 4,
-            "pendingCount": 4,
+            "exposurePct": 27.1,
+            "positionCount": 5,
+            "pendingCount": 0,
             "falseBreakoutFills": 0,
             "t1TrappedCount": 0,
-            "totalFees": 53.81,
+            "totalFees": 61.43,
             "sourceAttribution": {
               "规则": {
                 "count": 0,
@@ -499,8 +499,8 @@
             {
               "id": "genggui_1_0",
               "name": "耿鬼 1.0",
-              "equity": 200115.88,
-              "totalReturnPct": 0.06,
+              "equity": 200075.88,
+              "totalReturnPct": 0.04,
               "maxDrawdownPct": -0.1,
               "closedTrades": 0,
               "winRatePct": null,
@@ -525,43 +525,15 @@
               }
             },
             {
-              "id": "turtle_m3",
-              "name": "海龟 Donchian",
-              "equity": 198202.08,
-              "totalReturnPct": -0.9,
-              "maxDrawdownPct": -2.83,
-              "closedTrades": 1,
-              "winRatePct": 0.0,
-              "payoffRatio": null,
-              "exposurePct": 30.0,
-              "positionCount": 5,
-              "pendingCount": 0,
-              "falseBreakoutFills": 1,
-              "t1TrappedCount": 0,
-              "totalFees": 48.42,
-              "sourceAttribution": {
-                "规则": {
-                  "count": 0,
-                  "winRatePct": null,
-                  "totalPnl": 0
-                },
-                "AI": {
-                  "count": 0,
-                  "winRatePct": null,
-                  "totalPnl": 0
-                }
-              }
-            },
-            {
               "id": "genggui_3_0",
               "name": "耿鬼 3.0 · Avalon",
-              "equity": 198090.04,
-              "totalReturnPct": -0.95,
-              "maxDrawdownPct": -2.34,
+              "equity": 197130.04,
+              "totalReturnPct": -1.43,
+              "maxDrawdownPct": -2.6,
               "closedTrades": 1,
               "winRatePct": 0.0,
               "payoffRatio": null,
-              "exposurePct": 27.8,
+              "exposurePct": 27.9,
               "positionCount": 5,
               "pendingCount": 0,
               "falseBreakoutFills": 1,
@@ -581,10 +553,38 @@
               }
             },
             {
+              "id": "turtle_m3",
+              "name": "海龟 Donchian",
+              "equity": 196792.08,
+              "totalReturnPct": -1.6,
+              "maxDrawdownPct": -2.83,
+              "closedTrades": 1,
+              "winRatePct": 0.0,
+              "payoffRatio": null,
+              "exposurePct": 30.2,
+              "positionCount": 5,
+              "pendingCount": 0,
+              "falseBreakoutFills": 1,
+              "t1TrappedCount": 0,
+              "totalFees": 48.42,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
+            },
+            {
               "id": "genggui_2_0",
               "name": "耿鬼 2.0",
-              "equity": 195664.45,
-              "totalReturnPct": -2.17,
+              "equity": 195564.45,
+              "totalReturnPct": -2.22,
               "maxDrawdownPct": -2.78,
               "closedTrades": 1,
               "winRatePct": 0.0,
@@ -611,18 +611,18 @@
             {
               "id": "ema_band_m5",
               "name": "EMA 趋势带",
-              "equity": 195386.19,
-              "totalReturnPct": -2.31,
+              "equity": 194568.57,
+              "totalReturnPct": -2.72,
               "maxDrawdownPct": -3.79,
               "closedTrades": 3,
               "winRatePct": 0.0,
               "payoffRatio": null,
-              "exposurePct": 21.5,
-              "positionCount": 4,
-              "pendingCount": 4,
+              "exposurePct": 27.1,
+              "positionCount": 5,
+              "pendingCount": 0,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
-              "totalFees": 53.81,
+              "totalFees": 61.43,
               "sourceAttribution": {
                 "规则": {
                   "count": 0,
