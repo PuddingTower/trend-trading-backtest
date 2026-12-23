@@ -11,11 +11,11 @@ const KINDS = new Set(['builtin', 'rules']);
 const COMPARISON_OPS = new Set(['greaterThan', 'lessThan', 'greaterThanOrEqual', 'lessThanOrEqual', 'equal', 'notEqual']);
 const CROSS_OPS = new Set(['crossUp', 'crossDown']);
 const ARITHMETIC_OPS = new Set(['add', 'subtract', 'multiply', 'divide']);
-const SERIES_OPS = new Set(['sma', 'ema', 'rsi', 'atr', 'priorHigh', 'priorLow']);
+const SERIES_OPS = new Set(['sma', 'ema', 'rsi', 'atr', 'priorHigh', 'priorLow', 'roc', 'slope', 'std']);
 const PARAMETER_TYPES = new Set(['integer', 'number', 'boolean', 'string']);
 const ACTIONS = new Set(['long', 'short', 'close', 'closeLong', 'closeShort', 'noop']);
 const ACTION_FIELDS = new Set(['action', 'reason', 'risk']);
-const RISK_FIELDS = new Set(['stop', 'target', 'trail']);
+const RISK_FIELDS = new Set(['stop', 'target', 'trail', 'trailAtr']);
 const MAX_RULE_NODES = 2048;
 const MAX_RULE_DEPTH = 64;
 const BAR_FIELDS = new Set(['date', 'open', 'high', 'low', 'close', 'volume']);
@@ -69,6 +69,10 @@ function validateParameters(parameters, path, errors) {
 function validateValueRef(ref, path, parameters, series, errors) {
   if (!isRecord(ref)) {
     errors.push(error('INVALID_VALUE_REF', path, '数值引用必须是对象'));
+    return;
+  }
+  if (ref.lag !== undefined && (!Number.isInteger(ref.lag) || ref.lag < 0)) {
+    errors.push(error('NEGATIVE_LAG_FORBIDDEN', `${path}.lag`, 'lag 必须为非负整数以防未来函数'));
     return;
   }
   if (ref.param) {
@@ -182,7 +186,9 @@ export function validateRule(rule) {
   }
 
   if (rule.schemaVersion === undefined) errors.push(error('MISSING_FIELD', '$.schemaVersion', '缺少 schemaVersion'));
-  else if (rule.schemaVersion !== 1) errors.push(error('UNSUPPORTED_SCHEMA_VERSION', '$.schemaVersion', '仅支持 schemaVersion 1'));
+  else if (rule.schemaVersion !== 1 && rule.schemaVersion !== 1.1) {
+    errors.push(error('UNSUPPORTED_SCHEMA_VERSION', '$.schemaVersion', '仅支持 schemaVersion 1 或 1.1'));
+  }
 
   if (rule.kind === undefined) errors.push(error('MISSING_FIELD', '$.kind', '缺少 kind'));
   else if (!KINDS.has(rule.kind)) errors.push(error('UNSUPPORTED_KIND', '$.kind', `kind 只能是 ${[...KINDS].join(' 或 ')}`));
@@ -217,7 +223,7 @@ export function normalizeRule(rule) {
 
   if (rule.kind === 'builtin') {
     return {
-      schemaVersion: 1,
+      schemaVersion: rule.schemaVersion === 1.1 ? 1.1 : 1,
       kind: 'builtin',
       id: rule.id,
       name: rule.name || getStrategy(rule.id).name,
@@ -227,7 +233,7 @@ export function normalizeRule(rule) {
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: rule.schemaVersion === 1.1 ? 1.1 : 1,
     kind: 'rules',
     id: rule.id,
     name: rule.name,

@@ -4,7 +4,7 @@
  * 信号仍严格遵守既有契约：每项只能使用 bars[0..i]，无操作返回 null。
  */
 
-import { sma, ema, rsi, atr, priorExtreme } from './indicators.js';
+import { sma, ema, rsi, atr, priorExtreme, roc } from './indicators.js';
 import { getStrategy } from './library.js';
 import { normalizeRule, ruleHash, validateRule } from './ruleSchema.js';
 
@@ -48,15 +48,63 @@ function resolveNumber(ref, values, params) {
   return null;
 }
 
+function rollingSlope(values, period) {
+  const n = Math.max(2, Math.floor(Number(period) || 0));
+  const out = new Array(values.length).fill(null);
+  const sumX = (n * (n - 1)) / 2;
+  const sumX2 = ((n - 1) * n * (2 * n - 1)) / 6;
+  const denom = n * sumX2 - sumX * sumX;
+  if (!(denom > 0)) return out;
+  for (let i = n - 1; i < values.length; i++) {
+    let sumY = 0;
+    let sumXY = 0;
+    let ok = true;
+    for (let k = 0; k < n; k++) {
+      const y = Number(values[i - n + 1 + k]);
+      if (!Number.isFinite(y)) { ok = false; break; }
+      sumY += y;
+      sumXY += k * y;
+    }
+    if (ok) out[i] = (n * sumXY - sumX * sumY) / denom;
+  }
+  return out;
+}
+
+function rollingStd(values, period) {
+  const n = Math.max(2, Math.floor(Number(period) || 0));
+  const out = new Array(values.length).fill(null);
+  for (let i = n - 1; i < values.length; i++) {
+    let sum = 0;
+    let ok = true;
+    for (let k = i - n + 1; k <= i; k++) {
+      const y = Number(values[k]);
+      if (!Number.isFinite(y)) { ok = false; break; }
+      sum += y;
+    }
+    if (!ok) continue;
+    const mean = sum / n;
+    let sq = 0;
+    for (let k = i - n + 1; k <= i; k++) {
+      const d = Number(values[k]) - mean;
+      sq += d * d;
+    }
+    out[i] = Math.sqrt(sq / n);
+  }
+  return out;
+}
+
 function resolveValue(ref, bars, series, i, params) {
   if (!ref || typeof ref !== 'object') return null;
-  if (ref.field) return Number(bars[i]?.[ref.field]);
-  if (ref.series) return series[ref.series]?.[i] ?? null;
+  const lag = Number.isInteger(ref.lag) && ref.lag > 0 ? ref.lag : 0;
+  const idx = i - lag;
+  if (idx < 0) return null;
+  if (ref.field) return Number(bars[idx]?.[ref.field]);
+  if (ref.series) return series[ref.series]?.[idx] ?? null;
   if (ref.const !== undefined) return Number(ref.const);
   if (ref.param) return Number(params[ref.param]);
   if (ARITHMETIC[ref.op]) {
-    const left = resolveValue(ref.left, bars, series, i, params);
-    const right = resolveValue(ref.right, bars, series, i, params);
+    const left = resolveValue(ref.left, bars, series, idx, params);
+    const right = resolveValue(ref.right, bars, series, idx, params);
     if (!Number.isFinite(left) || !Number.isFinite(right)) return null;
     return ARITHMETIC[ref.op](left, right);
   }
@@ -74,6 +122,9 @@ function buildSeries(specs, bars, params) {
     else if (spec.op === 'priorHigh') out[name] = priorExtreme(bars, period, 'high');
     else if (spec.op === 'priorLow') out[name] = priorExtreme(bars, period, 'low');
     else if (spec.op === 'atr') out[name] = atr(bars, period);
+    else if (spec.op === 'roc') out[name] = roc(values, period);
+    else if (spec.op === 'slope') out[name] = rollingSlope(values, period);
+    else if (spec.op === 'std') out[name] = rollingStd(values, period);
     else throw new Error(`未知指标操作符 ${spec.op}`);
   }
   return out;
