@@ -118,6 +118,26 @@ test('PBO 可复现且报出用了多少划分', () => {
     `ω 的约定必须随结果一起给出去：${a.omegaConvention}`);
 });
 
+test('cscvPbo purgeBars/embargoBars trims boundary points between adjacent IS and OOS blocks', () => {
+  const rows = noiseRows(8, 800, 101);
+  const raw = cscvPbo(rows, { blocks: 8, maxPartitions: 70 });
+  const purged = cscvPbo(rows, { blocks: 8, maxPartitions: 70, purgeBars: 3, embargoBars: 5 });
+  assert.eq(purged.purgeBars, 3);
+  assert.eq(purged.embargoBars, 5);
+  assert.ok(purged.trimmedPointsPerPartition > 0, '边界净化必须实际裁掉交界点');
+  assert.ok(purged.pbo >= 0 && purged.pbo <= 1);
+  assert.eq(raw.purgeBars, 0);
+  assert.eq(raw.embargoBars, 0);
+  assert.eq(raw.trimmedPointsPerPartition, 0);
+});
+
+test('cscvPbo rejects excessive purge+embargo leaving empty blocks', () => {
+  const rows = noiseRows(4, 100, 102);
+  const r = cscvPbo(rows, { blocks: 4, minBlockLen: 20, purgeBars: 15, embargoBars: 15 });
+  assert.eq(r.pbo, null);
+  assert.ok(String(r.reason).includes('净化'), `期望提示净化后样本不足，实际 ${r.reason}`);
+});
+
 // ---------- 试验日志：N 的口径 ----------
 test('paramKey 把相邻参数档算成同一个决策，跨度大的才算两次', () => {
   const k = (p) => paramKey('maCross', p);

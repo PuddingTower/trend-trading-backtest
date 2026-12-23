@@ -52,11 +52,25 @@ function combinations(arr, k) {
   return out;
 }
 
-/** 取若干块拼成一段（保持时间先后顺序，别打乱）。 */
-function pickSeries(row, blocks, idxs) {
+/**
+ * 取若干块拼成一段（保持时间先后顺序）。
+ * 当启用 purgeBars / embargoBars 时：
+ *  - 若当前块 s 的前一块 s-1 属于对侧集合，裁掉本块开头 embargoBars 个点（消除前段自相关残留）；
+ *  - 若当前块 s 的后一块 s+1 属于对侧集合，裁掉本块结尾 purgeBars 个点（消除跨缝标签重叠）。
+ */
+function pickPurgedSeries(row, blocks, idxs, oppositeSet, purgeBars, embargoBars) {
   const out = [];
-  for (const s of idxs) { const b = blocks[s]; for (let i = b.start; i < b.end; i++) out.push(row[i]); }
-  return out;
+  let trimmed = 0;
+  for (const s of idxs) {
+    const b = blocks[s];
+    const startOff = s > 0 && oppositeSet.has(s - 1) ? embargoBars : 0;
+    const endOff = s + 1 < blocks.length && oppositeSet.has(s + 1) ? purgeBars : 0;
+    const lo = b.start + startOff;
+    const hi = b.end - endOff;
+    trimmed += Math.max(0, Math.min(b.end, lo) - b.start) + Math.max(0, b.end - Math.max(b.start, hi));
+    for (let i = lo; i < hi; i++) out.push(row[i]);
+  }
+  return { series: out, trimmed };
 }
 
 /**
@@ -80,9 +94,14 @@ export function cscvPartitions(S, { maxPartitions = 256, seed = 7 } = {}) {
 
 /**
  * @param {Array<Array<number>>} matrix 每个 config 一条单期收益序列，必须等长（同一条时间轴）
- * @returns {{pbo:number|null, partitions:number, blocks:number, configs:number, reason?:string}}
+ * @returns {{pbo:number|null, partitions:number, blocks:number, configs:number, purgeBars?:number, embargoBars?:number, trimmedPointsPerPartition?:number, reason?:string}}
  */
-export function cscvPbo(matrix, { blocks = 16, maxPartitions = 256, seed = 7, minBlockLen = 20 } = {}) {
+export function cscvPbo(
+  matrix,
+  { blocks = 16, maxPartitions = 256, seed = 7, minBlockLen = 20, purgeBars = 0, embargoBars = 0 } = {},
+) {
+  const pBars = Math.max(0, Math.floor(Number(purgeBars) || 0));
+  const eBars = Math.max(0, Math.floor(Number(embargoBars) || 0));
   const rows = (matrix || []).map(r => (r && typeof r.length === 'number' ? Array.from(r) : null))
     .filter(r => r && r.length && r.every(v => Number.isFinite(v)));
   const n = rows.length;
@@ -97,28 +116,39 @@ export function cscvPbo(matrix, { blocks = 16, maxPartitions = 256, seed = 7, mi
     return { pbo: null, reason: `每块只有 ${shortest} 根，少于 ${minBlockLen} 根的块里夏普基本是抽样噪声，`
       + 'PBO 会给出一个看着像结论的数：请减少块数或加长区间' };
   }
+  if (shortest - pBars - eBars < 2) {
+    return {
+      pbo: null,
+      reason: `净化窗口 (purge=${pBars}+embargo=${eBars}) 过大，最短块仅剩 ${shortest - pBars - eBars} 根，请缩短净化窗口或加长样本`,
+    };
+  }
 
   const { partitions, sampled, total } = cscvPartitions(S, { maxPartitions, seed });
   let neg = 0;
+  let totalTrimmed = 0;
   const lambdas = [];
   for (const isIdx of partitions) {
     const isSet = new Set(isIdx);
     const oosIdx = [];
     for (let s = 0; s < S; s++) if (!isSet.has(s)) oosIdx.push(s);
-    const isSr = rows.map(r => srOf(pickSeries(r, bs, isIdx)));
-    const oosSr = rows.map(r => srOf(pickSeries(r, bs, oosIdx)));
+    const oosSet = new Set(oosIdx);
+    let partTrimmed = 0;
+    const isSr = rows.map((r, ri) => {
+      const res = pickPurgedSeries(r, bs, isIdx, oosSet, pBars, eBars);
+      if (ri === 0) partTrimmed += res.trimmed;
+      return srOf(res.series);
+    });
+    const oosSr = rows.map((r, ri) => {
+      const res = pickPurgedSeries(r, bs, oosIdx, isSet, pBars, eBars);
+      if (ri === 0) partTrimmed += res.trimmed;
+      return srOf(res.series);
+    });
+    totalTrimmed += partTrimmed;
     let best = 0;
-    for (let i = 1; i < n; i++) if (isSr[i] > isSr[best]) best = i;   // 并列取靠前的，口径固定
+    for (let i = 1; i < n; i++) if (isSr[i] > isSr[best]) best = i;
     const w = oosSr[best];
     let below = 0, equal = 0;
     for (let i = 0; i < n; i++) { if (oosSr[i] < w) below++; else if (oosSr[i] === w) equal++; }
-    /**
-     * 中位秩 rank ∈ [1, n]（并列取中位），再归一到 ω = (rank - 0.5)/n。
-     * 这里踩过一个坑：用 rank/n 的话冠军会取到 ω=1，λ=ln(1/0)=+∞，
-     * 于是"IS 冠军在 OOS 排最好"被记成无穷确信，整个 PBO 系统性偏低（n=4 时中位 λ 直接是 Infinity）。
-     * (rank-0.5)/n 恒在 (0,1) 内，且 rank ↔ n+1-rank 时 ω ↔ 1-ω 精确对称，
-     * 中位情形 ω=0.5 → λ=0，正对"PBO 数的是 λ≤0"这条边界。
-     */
     const rank = below + (equal + 1) / 2;
     const omega = (rank - 0.5) / n;
     const lambda = Math.log(omega / (1 - omega));
@@ -134,6 +164,9 @@ export function cscvPbo(matrix, { blocks = 16, maxPartitions = 256, seed = 7, mi
     blocks: S,
     configs: n,
     T,
+    purgeBars: pBars,
+    embargoBars: eBars,
+    trimmedPointsPerPartition: lambdas.length ? totalTrimmed / lambdas.length : 0,
     medianLambda: lambdas.length ? lambdas[Math.floor(lambdas.length / 2)] : null,
     omegaConvention: 'ω=(rank-0.5)/n，rank 是 IS 冠军在 OOS 夏普序列里的中位秩(1..n)；恒在 (0,1) 内，且 rank↔(n+1-rank) 时 ω↔(1-ω) 对称'
   };
