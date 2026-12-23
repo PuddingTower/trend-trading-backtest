@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-23T16:01:58+08:00",
+  "generatedAt": "2026-12-23T16:21:10+08:00",
   "tradeDate": "2026-12-23",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -122,12 +122,12 @@
       "batchTag": "auto_lowrr",
       "docTitle": "GengguiObservatoryReview_2026-12-23_uzi_lowrr",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 lowrr 全部 3 只标的已完成扫描（幂等短路）",
       "rawShardCount": 3,
-      "alreadyDoneSkipped": 0,
-      "count": 3,
-      "codesCsv": "601018,603719,603313",
+      "alreadyDoneSkipped": 3,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-23",
         "posCap": "≤10% 退档严防",
@@ -135,38 +135,7 @@
         "allowNewLong": true,
         "consensus": "全A长阴跌2.30%收1176.59同步击穿高压线1193.79与二十日线1192.77，假突破确认，总仓紧急退档至一成内或空仓防守。"
       },
-      "targets": [
-        {
-          "code": "601018",
-          "name": "宁波港",
-          "signal": "B1",
-          "sectorName": "港口航运",
-          "sectorCellNo": 6,
-          "spaceRR": 1.94,
-          "reason": "空间盈亏比 1.94:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601018.png"
-        },
-        {
-          "code": "603719",
-          "name": "良品铺子",
-          "signal": "B1",
-          "sectorName": "食品加工制造",
-          "sectorCellNo": 2,
-          "spaceRR": 1.47,
-          "reason": "空间盈亏比 1.47:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603719.png"
-        },
-        {
-          "code": "603313",
-          "name": "梦百合",
-          "signal": "B2",
-          "sectorName": "家居用品",
-          "sectorCellNo": 5,
-          "spaceRR": 1.48,
-          "reason": "空间盈亏比 1.48:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603313.png"
-        }
-      ]
+      "targets": []
     }
   }
 }
