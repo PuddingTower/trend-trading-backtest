@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-23T15:41:09+08:00",
+  "generatedAt": "2026-12-23T15:49:11+08:00",
   "tradeDate": "2026-12-23",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -22,23 +22,22 @@
     "000157",
     "600031",
     "688501",
+    "000987",
     "000708",
     "605208",
     "603344",
-    "001358",
     "601601",
-    "300721",
     "601319",
     "603719",
+    "000888",
     "601018",
     "301033",
     "600428",
+    "605108",
     "000088",
-    "000425",
     "603313",
     "601398",
-    "601988",
-    "601939"
+    "601988"
   ],
   "shards": {
     "core": {
@@ -191,7 +190,7 @@
       "rawShardCount": 8,
       "alreadyDoneSkipped": 0,
       "count": 8,
-      "codesCsv": "600036,000157,600031,688501,000708,605208,603344,001358",
+      "codesCsv": "600036,000157,600031,688501,000987,000708,605208,603344",
       "gate": {
         "date": "2026-12-23",
         "posCap": "总仓位 0%–10%",
@@ -241,6 +240,16 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688501.png"
         },
         {
+          "code": "000987",
+          "name": "越秀资本",
+          "signal": "PRE_B",
+          "sectorName": "多元金融",
+          "sectorCellNo": 2,
+          "spaceRR": 3.23,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000987.png"
+        },
+        {
           "code": "000708",
           "name": "中信特钢",
           "signal": "PRE_B",
@@ -269,16 +278,6 @@
           "spaceRR": 2.19,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603344.png"
-        },
-        {
-          "code": "001358",
-          "name": "兴欣新材",
-          "signal": "B2",
-          "sectorName": "化学制品",
-          "sectorCellNo": 1,
-          "spaceRR": 8.88,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_001358.png"
         }
       ]
     },
@@ -291,10 +290,10 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 3,
+      "rawShardCount": 2,
       "alreadyDoneSkipped": 0,
-      "count": 3,
-      "codesCsv": "601601,300721,601319",
+      "count": 2,
+      "codesCsv": "601601,601319",
       "gate": {
         "date": "2026-12-23",
         "posCap": "总仓位 0%–10%",
@@ -312,16 +311,6 @@
           "spaceRR": 2.91,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601601.png"
-        },
-        {
-          "code": "300721",
-          "name": "怡达股份",
-          "signal": "B2",
-          "sectorName": "化学制品",
-          "sectorCellNo": 1,
-          "spaceRR": 2.25,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300721.png"
         },
         {
           "code": "601319",
@@ -347,7 +336,7 @@
       "rawShardCount": 10,
       "alreadyDoneSkipped": 0,
       "count": 10,
-      "codesCsv": "603719,601018,301033,600428,000088,000425,603313,601398,601988,601939",
+      "codesCsv": "603719,000888,601018,301033,600428,605108,000088,603313,601398,601988",
       "gate": {
         "date": "2026-12-23",
         "posCap": "总仓位 0%–10%",
@@ -365,6 +354,16 @@
           "spaceRR": 1.47,
           "reason": "空间盈亏比 1.47:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603719.png"
+        },
+        {
+          "code": "000888",
+          "name": "峨眉山Ａ",
+          "signal": "B1",
+          "sectorName": "旅游及酒店",
+          "sectorCellNo": 3,
+          "spaceRR": 1.98,
+          "reason": "空间盈亏比 1.98:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000888.png"
         },
         {
           "code": "601018",
@@ -397,6 +396,16 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600428.png"
         },
         {
+          "code": "605108",
+          "name": "同庆楼",
+          "signal": "B1",
+          "sectorName": "旅游及酒店",
+          "sectorCellNo": 3,
+          "spaceRR": 1.64,
+          "reason": "空间盈亏比 1.64:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_605108.png"
+        },
+        {
           "code": "000088",
           "name": "盐田港",
           "signal": "B1",
@@ -405,16 +414,6 @@
           "spaceRR": 1.68,
           "reason": "空间盈亏比 1.68:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000088.png"
-        },
-        {
-          "code": "000425",
-          "name": "徐工机械",
-          "signal": "B1",
-          "sectorName": "工程机械",
-          "sectorCellNo": 5,
-          "spaceRR": 1.34,
-          "reason": "空间盈亏比 1.34:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000425.png"
         },
         {
           "code": "603313",
@@ -445,16 +444,6 @@
           "spaceRR": 1.96,
           "reason": "空间盈亏比 1.96:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601988.png"
-        },
-        {
-          "code": "601939",
-          "name": "建设银行",
-          "signal": "B2",
-          "sectorName": "银行",
-          "sectorCellNo": 6,
-          "spaceRR": 1.46,
-          "reason": "空间盈亏比 1.46:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601939.png"
         }
       ]
     }
