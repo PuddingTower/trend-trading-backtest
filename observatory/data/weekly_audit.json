@@ -1,10 +1,10 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-23T10:14:04+08:00",
+  "updatedAt": "2026-12-23T10:17:21+08:00",
   "asOfDate": "2026-12-22",
   "stats": {
     "asOfDate": "2026-12-22",
-    "computedAt": "2026-12-23T10:14:04+08:00",
+    "computedAt": "2026-12-23T10:17:21+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 5,
@@ -219,7 +219,19 @@
             "pendingCount": 0,
             "falseBreakoutFills": 0,
             "t1TrappedCount": 0,
-            "totalFees": 42.47
+            "totalFees": 42.47,
+            "sourceAttribution": {
+              "规则": {
+                "count": 0,
+                "winRatePct": null,
+                "totalPnl": 0
+              },
+              "AI": {
+                "count": 0,
+                "winRatePct": null,
+                "totalPnl": 0
+              }
+            }
           },
           "laggard": {
             "id": "genggui_1_0",
@@ -235,7 +247,19 @@
             "pendingCount": 10,
             "falseBreakoutFills": 0,
             "t1TrappedCount": 0,
-            "totalFees": 63.29
+            "totalFees": 63.29,
+            "sourceAttribution": {
+              "规则": {
+                "count": 0,
+                "winRatePct": null,
+                "totalPnl": 0
+              },
+              "AI": {
+                "count": 0,
+                "winRatePct": null,
+                "totalPnl": 0
+              }
+            }
           },
           "leaderboard": [
             {
@@ -252,7 +276,19 @@
               "pendingCount": 0,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
-              "totalFees": 42.47
+              "totalFees": 42.47,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
             },
             {
               "id": "genggui_2_0",
@@ -268,7 +304,19 @@
               "pendingCount": 0,
               "falseBreakoutFills": 1,
               "t1TrappedCount": 0,
-              "totalFees": 27.55
+              "totalFees": 27.55,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
             },
             {
               "id": "genggui_3_0",
@@ -284,7 +332,19 @@
               "pendingCount": 0,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
-              "totalFees": 45.23
+              "totalFees": 45.23,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
             },
             {
               "id": "minervini_m4",
@@ -300,7 +360,19 @@
               "pendingCount": 6,
               "falseBreakoutFills": 1,
               "t1TrappedCount": 0,
-              "totalFees": 21.01
+              "totalFees": 21.01,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
             },
             {
               "id": "turtle_m3",
@@ -316,7 +388,19 @@
               "pendingCount": 10,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
-              "totalFees": 54.63
+              "totalFees": 54.63,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
             },
             {
               "id": "genggui_1_0",
@@ -332,7 +416,19 @@
               "pendingCount": 10,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
-              "totalFees": 63.29
+              "totalFees": 63.29,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
             }
           ]
         },
@@ -357,7 +453,19 @@
             "pendingCount": 0,
             "falseBreakoutFills": 1,
             "t1TrappedCount": 0,
-            "totalFees": 4.12
+            "totalFees": 4.12,
+            "sourceAttribution": {
+              "规则": {
+                "count": 0,
+                "winRatePct": null,
+                "totalPnl": 0
+              },
+              "AI": {
+                "count": 0,
+                "winRatePct": null,
+                "totalPnl": 0
+              }
+            }
           },
           "laggard": {
             "id": "ema_band_m5",
@@ -373,7 +481,19 @@
             "pendingCount": 4,
             "falseBreakoutFills": 0,
             "t1TrappedCount": 0,
-            "totalFees": 53.81
+            "totalFees": 53.81,
+            "sourceAttribution": {
+              "规则": {
+                "count": 0,
+                "winRatePct": null,
+                "totalPnl": 0
+              },
+              "AI": {
+                "count": 0,
+                "winRatePct": null,
+                "totalPnl": 0
+              }
+            }
           },
           "leaderboard": [
             {
@@ -390,7 +510,19 @@
               "pendingCount": 0,
               "falseBreakoutFills": 1,
               "t1TrappedCount": 0,
-              "totalFees": 4.12
+              "totalFees": 4.12,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
             },
             {
               "id": "turtle_m3",
@@ -406,7 +538,19 @@
               "pendingCount": 0,
               "falseBreakoutFills": 1,
               "t1TrappedCount": 0,
-              "totalFees": 48.42
+              "totalFees": 48.42,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
             },
             {
               "id": "genggui_3_0",
@@ -422,7 +566,19 @@
               "pendingCount": 0,
               "falseBreakoutFills": 1,
               "t1TrappedCount": 0,
-              "totalFees": 45.21
+              "totalFees": 45.21,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
             },
             {
               "id": "genggui_2_0",
@@ -438,7 +594,19 @@
               "pendingCount": 0,
               "falseBreakoutFills": 1,
               "t1TrappedCount": 0,
-              "totalFees": 30.55
+              "totalFees": 30.55,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
             },
             {
               "id": "ema_band_m5",
@@ -454,7 +622,19 @@
               "pendingCount": 4,
               "falseBreakoutFills": 0,
               "t1TrappedCount": 0,
-              "totalFees": 53.81
+              "totalFees": 53.81,
+              "sourceAttribution": {
+                "规则": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                },
+                "AI": {
+                  "count": 0,
+                  "winRatePct": null,
+                  "totalPnl": 0
+                }
+              }
             }
           ]
         }

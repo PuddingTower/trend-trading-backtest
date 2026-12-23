@@ -28,6 +28,7 @@ GOOGLE_AGENT_UA = (
     "+https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
 )
 GENGGUI_UID = "3546761960360178"
+PIPELINE_ORDER = ("step_arena_forward", "weekly_audit", "skill_autobrain")
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 OBS_DIR = SCRIPT_DIR.parent
@@ -1375,7 +1376,19 @@ def sync_autobrain(allow_network: bool = True, force: bool = False):
 
 
 def build_pages():
-    """v2.0 数据流构建器：先确保 Skill AutoBrain 数据对齐，再同步轻量分片索引、UZI/审计/孵化元数据与 portal_snapshot.json。"""
+    """v2.0 数据流构建器：严格遵循 PIPELINE_ORDER (step_arena_forward -> weekly_audit -> skill_autobrain)，再导出分片索引与 portal_snapshot.json。"""
+    weekly_audit_doc = {}
+    weekly_audit_meta = {}
+    try:
+        wa = _load_weekly_audit()
+        weekly_audit_doc = wa.load_or_build_audit_doc(preserve_llm=True)
+        wa_text = json.dumps(weekly_audit_doc, ensure_ascii=False, indent=2)
+        _assert_no_secrets(wa_text, "weekly_audit.json")
+        WEEKLY_AUDIT_JSON.write_text(wa_text + "\n", encoding="utf-8", newline="\n")
+        weekly_audit_meta = wa.build_weekly_audit_portal_meta(weekly_audit_doc)
+    except Exception as exc:
+        print(f"[build] WARN sync weekly_audit skipped: {exc}", file=sys.stderr)
+
     sync_autobrain(allow_network=False, force=False)
     market_raw = MARKET_JSON.read_text(encoding="utf-8").strip()
     reviews_raw = REVIEWS_JSON.read_text(encoding="utf-8").strip()
@@ -1429,18 +1442,6 @@ def build_pages():
     shadow_compact = json.dumps(uzi_shadow, ensure_ascii=False, separators=(",", ":"))
     _assert_no_secrets(uzi_compact, "uzi_overlay.json")
     _assert_no_secrets(shadow_compact, "uzi_shadow_log.csv")
-
-    weekly_audit_doc = {}
-    weekly_audit_meta = {}
-    try:
-        wa = _load_weekly_audit()
-        weekly_audit_doc = wa.load_or_build_audit_doc(preserve_llm=True)
-        wa_text = json.dumps(weekly_audit_doc, ensure_ascii=False, indent=2)
-        _assert_no_secrets(wa_text, "weekly_audit.json")
-        WEEKLY_AUDIT_JSON.write_text(wa_text + "\n", encoding="utf-8", newline="\n")
-        weekly_audit_meta = wa.build_weekly_audit_portal_meta(weekly_audit_doc)
-    except Exception as exc:
-        print(f"[build] WARN sync weekly_audit skipped: {exc}", file=sys.stderr)
 
     incubator_doc = {}
     incubator_meta = {}

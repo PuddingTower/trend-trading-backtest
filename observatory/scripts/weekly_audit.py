@@ -200,6 +200,25 @@ def _compute_uzi_counterfactual(sectors_obj: dict) -> dict:
     }
 
 
+def compute_source_attribution(trades: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Separate realized performance attribution between deterministic rules and AI overrides."""
+    buckets: Dict[str, List[float]] = {"规则": [], "AI": []}
+    for t in trades:
+        if t.get("side") != "EXIT" or t.get("pnl") is None:
+            continue
+        src = "AI" if str(t.get("source") or "").upper() == "AI" else "规则"
+        buckets[src].append(float(t["pnl"]))
+    out: Dict[str, Dict[str, Any]] = {}
+    for src, pnls in buckets.items():
+        wins = sum(1 for x in pnls if x > 0)
+        out[src] = {
+            "count": len(pnls),
+            "winRatePct": round(wins / len(pnls) * 100.0, 1) if pnls else None,
+            "totalPnl": round(sum(pnls), 2),
+        }
+    return out
+
+
 def _audit_arena_and_regime(arena_bundle: dict, arena_state: dict, reviews_obj: dict, sectors_obj: dict) -> dict:
     # 1. 构建历史日期 -> 大盘九宫格映射（由 subagentOpinions.sys2.cellNo 与当前 sectors broadGate 补齐）
     date_to_cell: Dict[str, int] = {}
@@ -300,6 +319,7 @@ def _audit_arena_and_regime(arena_bundle: dict, arena_state: dict, reviews_obj: 
                 "falseBreakoutFills": int(stats.get("falseBreakoutFills") or 0),
                 "t1TrappedCount": int(stats.get("t1TrappedCount") or 0),
                 "totalFees": _round(stats.get("totalFees"), 2),
+                "sourceAttribution": compute_source_attribution(trades),
             })
 
         rows.sort(key=lambda r: (r["totalReturnPct"] if r["totalReturnPct"] is not None else -999.0), reverse=True)

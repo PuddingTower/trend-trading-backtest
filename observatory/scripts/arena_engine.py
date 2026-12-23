@@ -50,6 +50,7 @@ DEFAULT_ETF_JSON = DATA_DIR / "arena_etf_bars.json"
 DEFAULT_ACTIVE_CN_JSON = DATA_DIR / "arena_cn_active_bars.json"
 
 sys.path.insert(0, str(SCRIPT_DIR))
+from arena_plugins import PLUGIN_REGISTRY
 try:
     import genggui_engine as ge
 except Exception:
@@ -1528,16 +1529,12 @@ def _generate_cn_pending_orders(
             reason = None
             if h.get("t1Trapped"):
                 reason = f"前日假突破触损受 A 股 T+1 锁仓未能当日出局，{target_date} 开盘无条件市价止损。"
-            elif pid == "genggui_2_0" and c < s["ma20"] * 0.985 and pnl_pct < 8.0:
-                reason = f"{signal_date} 收盘有效失守 MA20({s['ma20']:.2f})，2.0 保下限挂次日开盘清仓。"
-            elif pid == "genggui_3_0" and c < h["stopPrice"]:
-                reason = f"{signal_date} 收盘跌破 3.0 水平防守位 {_fmt_px(h['stopPrice'], code)}，挂次日开盘全平。"
-            elif pid == "turtle_m3" and c < s["lo10"]:
-                reason = f"{signal_date} 收盘跌破 10 日反向唐奇安下沿 {_fmt_px(s['lo10'], code)}，海龟 M3 挂次日开盘离场。"
-            elif pid == "minervini_m4" and pnl_pct > 5.0 and c < s["ma20"] * 0.98:
-                reason = f"{signal_date} 收盘跌破 MA20({s['ma20']:.2f})，Minervini M4 挂次日开盘锁利。"
-            elif pid == "ema_band_m5" and c < min(s["ema10"], s["ema20"]):
-                reason = f"{signal_date} 收盘回落 EMA 中性带，M5 挂次日开盘机械平仓。"
+            else:
+                plugin = PLUGIN_REGISTRY.get(pid)
+                if plugin is not None:
+                    reason = plugin.should_cn_exit(
+                        h, s, {"signal_date": signal_date, "target_date": target_date, "code": code, "pnl_pct": pnl_pct}
+                    )
             if reason:
                 orders_map[pid].append({
                     "signalDate": signal_date, "targetSession": target_date, "side": "EXIT",
@@ -1848,29 +1845,9 @@ def _execute_cn_session(
                 continue
 
             digits = 3 if info_map[code]["assetType"] == "gem_star_etf" else 2
-            if pid == "genggui_1_0":
-                lo10_ref = float(od.get("lo10Ref") or fill_px * 0.90)
-                stop_p = round(max(fill_px * 0.90, lo10_ref * 0.99), digits)
-                if (fill_px - stop_p) / fill_px > 0.13 or stop_p >= fill_px * 0.97:
-                    stop_p = round(fill_px * 0.90, digits)
-            elif pid == "genggui_2_0":
-                lo10_ref = float(od.get("lo10Ref") or fill_px * 0.92)
-                stop_p = round(max(fill_px * 0.92, lo10_ref), digits)
-                if stop_p >= fill_px * 0.97:
-                    stop_p = round(fill_px * 0.92, digits)
-            elif pid == "turtle_m3":
-                n_val = float(od.get("wilderN") or fill_px * 0.04)
-                stop_p = round(fill_px - 2.0 * n_val, digits)
-                if stop_p <= 0 or stop_p >= fill_px * 0.97:
-                    stop_p = round(fill_px * 0.91, digits)
-            elif pid == "minervini_m4":
-                stop_p = round(fill_px * 0.925, digits)
-            elif pid == "ema_band_m5":
-                atr_ref = float(od.get("atr20Ref") or fill_px * 0.03)
-                ema20_ref = float(od.get("ema20Ref") or fill_px * 0.92)
-                stop_p = round(max(fill_px - 3.0 * atr_ref, ema20_ref * 0.96), digits)
-                if stop_p >= fill_px * 0.97:
-                    stop_p = round(fill_px * 0.92, digits)
+            plugin = PLUGIN_REGISTRY.get(pid)
+            if plugin is not None:
+                stop_p = plugin.compute_cn_initial_stop(fill_px, od, digits)
             else:
                 stop_p = round(float(od.get("stopPrice") or fill_px * 0.92), digits)
                 if stop_p >= fill_px * 0.97:
@@ -1914,19 +1891,11 @@ def _execute_cn_session(
                 continue
             pnl_pct = (s["c"] / h_pos["cost"] - 1.0) * 100.0
             prev_stop = float(h_pos["stopPrice"])
-            d = s["digits"]
-            if pid == "genggui_1_0" and pnl_pct >= 12.0:
-                h_pos["stopPrice"] = round(max(prev_stop, h_pos["cost"] * 1.005, s["lo10"]), d)
-            elif pid == "genggui_2_0" and pnl_pct >= 10.0:
-                h_pos["stopPrice"] = round(max(prev_stop, s["lo10"]), d)
-            elif pid == "genggui_3_0" and pnl_pct >= 6.0 and s["lo6"] > prev_stop:
-                h_pos["stopPrice"] = round(s["lo6"], d)
-            elif pid == "minervini_m4" and pnl_pct >= 12.0:
-                h_pos["stopPrice"] = round(max(prev_stop, h_pos["cost"] * 1.005), d)
-            elif pid == "ema_band_m5":
-                tr_stop = h_pos["peakPrice"] - 6.0 * s["atr20"]
-                if tr_stop > prev_stop:
-                    h_pos["stopPrice"] = round(tr_stop, d)
+            plugin = PLUGIN_REGISTRY.get(pid)
+            if plugin is not None:
+                new_stop = plugin.ratchet_cn_stop(h_pos, s, {"pnl_pct": pnl_pct, "date": date, "code": code})
+                if new_stop is not None:
+                    h_pos["stopPrice"] = new_stop
             if h_pos["stopPrice"] != prev_stop:
                 h_pos["stopUpdatedDate"] = date
 
@@ -2008,24 +1977,14 @@ def _generate_futures_pending_orders(
             s = snaps.get(sym)
             if not s:
                 continue
-            c = s["c"]
-            is_long = h_pos["direction"] == "long"
-            reason = None
-            if pid == "genggui_3_0":
-                if (is_long and c < h_pos["stopPrice"]) or ((not is_long) and c > h_pos["stopPrice"]):
-                    reason = f"{signal_session} 收盘破 3.0 平台防守位 {h_pos['stopPrice']:.2f}，挂 {target_session} 开盘全平。"
-            elif pid == "turtle_m3":
-                if (is_long and c < s["lo10"]) or ((not is_long) and c > s["hi10"]):
-                    reason = f"{signal_session} 收盘破 10 日反向唐奇安通道，海龟 M3 挂 {target_session} 开盘离场。"
-            elif pid == "ema_band_m5":
-                hi_b, lo_b = max(s["ema10"], s["ema20"]), min(s["ema10"], s["ema20"])
-                if (is_long and c < lo_b) or ((not is_long) and c > hi_b):
-                    reason = f"{signal_session} 收盘回 EMA 中性带，M5 挂 {target_session} 开盘平仓。"
-            elif pid == "genggui_2_0":
-                if (is_long and c < s["ma20"] * 0.99) or ((not is_long) and c > s["ma20"] * 1.01):
-                    reason = f"{signal_session} 收盘失守 MA20({s['ma20']:.2f})，2.0 挂 {target_session} 开盘平仓。"
-            elif pid == "genggui_1_0" and c < s["lo10"]:
-                reason = f"{signal_session} 收盘破 10 日结构底 {s['lo10']:.2f}，1.0 挂 {target_session} 开盘离场。"
+            plugin = PLUGIN_REGISTRY.get(pid)
+            reason = (
+                plugin.should_futures_exit(
+                    h_pos, s, {"signal_session": signal_session, "target_session": target_session, "code": sym}
+                )
+                if plugin is not None
+                else None
+            )
             if reason:
                 orders_map[pid].append({
                     "signalDate": signal_session, "targetSession": target_session, "side": "EXIT",
@@ -2288,21 +2247,9 @@ def _execute_futures_session(
             if not _futures_contract_affordable(acct.total_equity(), fill_px, mult):
                 continue
 
-            if pid == "turtle_m3":
-                n_val = float(od.get("wilderN") or fill_px * 0.03)
-                stop_p = round(fill_px - 2.0 * n_val, 2) if is_long else round(fill_px + 2.0 * n_val, 2)
-            elif pid == "genggui_3_0":
-                atr_ref = float(od.get("atrRef") or fill_px * 0.025)
-                box_ref = float(od.get("boxRef") or (fill_px * 0.94 if is_long else fill_px * 1.06))
-                stop_p = round(max(box_ref, fill_px - 2.2 * atr_ref), 2) if is_long else round(min(box_ref, fill_px + 2.2 * atr_ref), 2)
-            elif pid == "ema_band_m5":
-                atr_ref = float(od.get("atrRef") or fill_px * 0.025)
-                stop_p = round(fill_px - 3.0 * atr_ref, 2) if is_long else round(fill_px + 3.0 * atr_ref, 2)
-            elif pid == "genggui_2_0":
-                stop_p = round(fill_px * 0.95, 2) if is_long else round(fill_px * 1.05, 2)
-            elif pid == "genggui_1_0":
-                lo10_ref = float(od.get("lo10Ref") or fill_px * 0.94)
-                stop_p = round(max(fill_px * 0.94, lo10_ref), 2)
+            plugin = PLUGIN_REGISTRY.get(pid)
+            if plugin is not None:
+                stop_p = plugin.compute_futures_initial_stop(fill_px, od, is_long)
             else:
                 stop_p = float(od["stopPrice"])
 
@@ -2350,16 +2297,11 @@ def _execute_futures_session(
             sign = 1.0 if is_long else -1.0
             pnl_pct = sign * (s["c"] / h_pos["cost"] - 1.0) * 100.0
             prev_stop = float(h_pos["stopPrice"])
-            if pid == "genggui_3_0" and pnl_pct >= 3.0:
-                if is_long and s["lo6"] > prev_stop:
-                    h_pos["stopPrice"] = round(s["lo6"], 2)
-                elif (not is_long) and s["hi6"] < prev_stop:
-                    h_pos["stopPrice"] = round(s["hi6"], 2)
-            elif pid == "ema_band_m5":
-                if is_long:
-                    h_pos["stopPrice"] = round(max(prev_stop, h_pos["peakPrice"] - 6.0 * s["atr20"]), 2)
-                else:
-                    h_pos["stopPrice"] = round(min(prev_stop, h_pos["peakPrice"] + 6.0 * s["atr20"]), 2)
+            plugin = PLUGIN_REGISTRY.get(pid)
+            if plugin is not None:
+                new_stop = plugin.ratchet_futures_stop(h_pos, s, {"pnl_pct": pnl_pct, "session_id": session_id, "code": sym})
+                if new_stop is not None:
+                    h_pos["stopPrice"] = new_stop
             if h_pos["stopPrice"] != prev_stop:
                 h_pos["stopUpdatedDate"] = session_id
 
@@ -3248,6 +3190,9 @@ def apply_arena_decisions(
             "action": action, "orderType": otype, "code": code, "name": name,
             "triggerPrice": trig, "maxChasePrice": max_chase, "stopPrice": stop_p,
             "weightPct": weight_pct, "orderInstruction": od_obj["orderInstruction"], "verdict": verdict,
+            "briefSha256": str(decisions.get("briefSha256") or ""),
+            "modelId": str(decisions.get("modelId") or ""),
+            "taskRunId": str(decisions.get("taskRunId") or ""),
         }
         ledger = [x for x in ledger if not (x.get("signalDate") == sig_sess and x.get("market") == mkey and x.get("playerId") == pid and x.get("code") == code and x.get("action") == action)]
         ledger.append(rec)
