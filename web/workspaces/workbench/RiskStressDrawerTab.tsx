@@ -17,7 +17,7 @@ function readCvarPct(varBlock: unknown): string {
 export function RiskStressDrawerTab(props: RiskStressArgs) {
   const snap = computeRiskAndStressSnapshot(props);
   return (
-    <div class="ws-stack" style={{ gap: '10px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       <div class="ws-wrap">
         <span class="badge-pill tabular-nums">95% VaR {readVarPct(snap.risk.var95)}</span>
         <span class="badge-pill tabular-nums">95% CVaR {readCvarPct(snap.risk.var95)}</span>
