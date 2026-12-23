@@ -209,13 +209,13 @@ jobs:
               raise SystemExit(f'::error::Invalid trade_date in payload: {trade_date!r}')
           data['date'] = trade_date
 
-          if not any(k in data for k in ('eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'portalPatch', 'videoDigest', 'uziOverlay', 'visualCritic', 'weeklyAudit', 'strategyIncubator')):
+          if not any(k in data for k in ('eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'portalPatch', 'videoDigest', 'uziOverlay', 'visualCritic', 'weeklyAudit', 'strategyIncubator', 'strategyIncubatorCandidates')):
               raise SystemExit('::error::Payload must contain a supported review/overlay/audit/incubator key')
 
           amode = str(data.get('arenaMode') or 'auto').strip().lower()
           if amode not in ('auto', 'cn', 'futures', 'futures_day_pre', 'futures_night_pre'):
               amode = 'auto'
-          addon_only = any(k in data for k in ('uziOverlay', 'visualCritic', 'weeklyAudit', 'strategyIncubator')) and not any(k in data for k in ('eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'portalPatch', 'videoDigest', 'marketPatch', 'sectorsPatch'))
+          addon_only = any(k in data for k in ('uziOverlay', 'visualCritic', 'weeklyAudit', 'strategyIncubator', 'strategyIncubatorCandidates')) and not any(k in data for k in ('eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'portalPatch', 'videoDigest', 'marketPatch', 'sectorsPatch'))
           sync_mkt = 'false' if (addon_only or amode in ('futures_day_pre', 'futures_night_pre', 'futures')) else 'true'
           amode, sync_mkt = apply_catchup(amode, sync_mkt, allow_sync_upgrade=True)
 
@@ -239,6 +239,49 @@ jobs:
         run: |
           AMODE="${{ steps.decode.outputs.arena_mode }}"
           if [ "${{ steps.decode.outputs.has_review }}" = "true" ]; then
+            python - <<'PY'
+          import json, pathlib, subprocess, sys
+          inc_path = pathlib.Path('/tmp/incoming_review.json')
+          data = json.loads(inc_path.read_text(encoding='utf-8'))
+          cands = data.get('strategyIncubatorCandidates')
+          if isinstance(cands, list) and cands:
+              tdate = str(data.get('date') or '')
+              entries = []
+              for i, cand in enumerate(cands[:5], start=1):
+                  if not isinstance(cand, dict) or not isinstance(cand.get('ruleJson'), dict):
+                      continue
+                  tmp_rule = pathlib.Path(f'/tmp/cand_{i}.rule.json')
+                  tmp_res = pathlib.Path(f'/tmp/res_{i}.json')
+                  tmp_rule.write_text(json.dumps(cand['ruleJson'], ensure_ascii=False), encoding='utf-8')
+                  proc = subprocess.run(
+                      ['node', 'tools/incubate_rule.js', '--rule-file', str(tmp_rule), '--source', 'auto', '--out', str(tmp_res)],
+                      capture_output=True, text=True,
+                  )
+                  if tmp_res.exists():
+                      res = json.loads(tmp_res.read_text(encoding='utf-8'))
+                      entries.append({
+                          'date': tdate,
+                          'title': cand.get('title') or res.get('ruleName') or res.get('ruleId'),
+                          'source': cand.get('sourceRef') or 'CandleLedger_StrategyIdea_Inbox',
+                          'hypothesis': cand.get('hypothesis') or '',
+                          'ruleId': res.get('ruleId'),
+                          'ruleHash': res.get('ruleHash'),
+                          'dataSource': res.get('dataSource') or 'auto',
+                          'verdict': res.get('verdict'),
+                          'verdictLabel': res.get('verdictLabel'),
+                          'verdictReason': res.get('verdictReason'),
+                          'summary': res.get('summary') or {},
+                          'monteCarlo': res.get('monteCarlo'),
+                          'symbols': (res.get('symbols') or [])[:8],
+                          'ruleJson': res.get('normalizedRule') if res.get('verdict') in ('PASS', 'WATCH') else None,
+                      })
+                  else:
+                      print(f'[incubator-ci] WARN candidate {i} failed rc={proc.returncode}: {proc.stderr[:240]}', file=sys.stderr)
+              if entries:
+                  wrapped = pathlib.Path('/tmp/incubator_ci_wrapped.json')
+                  wrapped.write_text(json.dumps({'date': tdate, 'strategyIncubator': {'entries': entries}}, ensure_ascii=False), encoding='utf-8')
+                  subprocess.run(['python', 'observatory/scripts/incubator_store.py', '--apply', str(wrapped)], check=True)
+          PY
             python observatory/scripts/daily_update.py --apply-review /tmp/incoming_review.json --sync-autobrain --build
           else
             python observatory/scripts/daily_update.py --sync-arena --arena-mode "$AMODE" --sync-autobrain --build

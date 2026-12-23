@@ -23,6 +23,8 @@ import { compileRule } from '../src/strategy/ruleStrategy.js';
 import { aggregate } from '../src/data/dominant.js';
 import { computeMetrics } from '../src/report/metrics.js';
 import { simulatePaths } from '../src/report/monteCarlo.js';
+import { runStressSuite } from '../src/report/stressTest.js';
+import { signalPrefixProbe } from '../src/validation/leakProbe.js';
 import { rulesFor } from '../src/markets/marketRules.js';
 import { resolveTradeSpec } from '../src/markets/instrumentSpec.js';
 
@@ -174,13 +176,40 @@ function runSingleBacktest(bars, spec, compiled, { capital, slippageTicks, ppy, 
   return { out, metrics };
 }
 
+export function computeComplexityPenalty(ruleDoc) {
+  const params = ruleDoc?.parameters && typeof ruleDoc.parameters === 'object'
+    ? ruleDoc.parameters
+    : (ruleDoc?.params && typeof ruleDoc.params === 'object' ? ruleDoc.params : {});
+  const paramCount = Object.keys(params).length;
+  const extraSharpeHurdle = paramCount > 3 ? Number(((paramCount - 3) * 0.08).toFixed(4)) : 0;
+  return { paramCount, extraSharpeHurdle };
+}
+
 function evaluateSplit(bars, spec, compiled, { capital, slippageTicks, ppy, allowShort, isRatio }) {
   const splitIdx = Math.floor(bars.length * isRatio);
   const full = runSingleBacktest(bars, spec, compiled, { capital, slippageTicks, ppy, allowShort });
   const isBars = bars.slice(0, splitIdx);
-  const oosBars = bars.slice(splitIdx);
+  const warmup = Math.min(30, splitIdx);
+  const oosBarsWithWarmup = bars.slice(splitIdx - warmup);
+  const splitDate = bars[splitIdx]?.date || '';
   const isRes = isBars.length >= 60 ? runSingleBacktest(isBars, spec, compiled, { capital, slippageTicks, ppy, allowShort }) : null;
-  const oosRes = oosBars.length >= 40 ? runSingleBacktest(oosBars, spec, compiled, { capital, slippageTicks, ppy, allowShort }) : null;
+  let oosRes = null;
+  if (bars.length - splitIdx >= 40) {
+    const rawOos = runSingleBacktest(oosBarsWithWarmup, spec, compiled, { capital, slippageTicks, ppy, allowShort });
+    const keptEq = rawOos.out.equityCurve.filter((pt) => String(pt.date || '') >= splitDate);
+    const keptTrades = rawOos.out.trades.filter((tr) => String(tr.exitDate || tr.date || '') >= splitDate);
+    const baseEq = keptEq.length > 0 ? keptEq[0].equity : capital;
+    oosRes = {
+      out: { ...rawOos.out, equityCurve: keptEq, trades: keptTrades },
+      metrics: computeMetrics({
+        equityCurve: keptEq.length > 1 ? keptEq : rawOos.out.equityCurve,
+        trades: keptTrades,
+        capital: baseEq,
+        periodsPerYear: ppy,
+        bars: bars.slice(splitIdx),
+      }),
+    };
+  }
   const slip2x = runSingleBacktest(bars, spec, compiled, { capital, slippageTicks: Math.max(2, slippageTicks * 2), ppy, allowShort });
   const slip3x = runSingleBacktest(bars, spec, compiled, { capital, slippageTicks: Math.max(3, slippageTicks * 3), ppy, allowShort });
 
@@ -190,7 +219,7 @@ function evaluateSplit(bars, spec, compiled, { capital, slippageTicks, ppy, allo
     oosRes,
     slip2x,
     slip3x,
-    splitDate: oosBars[0]?.date || '',
+    splitDate,
   };
 }
 
@@ -268,12 +297,37 @@ export function evaluateRuleOnDatasets(ruleDoc, datasets, opts = {}) {
   const symbolRows = [];
   const allTrades = [];
   let totalOosTrades = 0;
+  let leakProbePassed = true;
+  let boardLockCloseTotal = 0;
+  const complexity = computeComplexityPenalty(normalized);
+  const failureDiagnostics = [];
 
   for (const ds of datasets) {
     const rawBars = ds.bars || [];
     const bars = isMonthly ? aggregate(rawBars, 'monthly') : rawBars;
     if (bars.length < (isMonthly ? 36 : 90)) continue;
-    const spec = resolveSpec(ds.symbol, ds.market);
+    const symKey = ds.symbol || ds.key || 'UNKNOWN';
+    const spec = ds.spec || resolveSpec(symKey, ds.market);
+    if (leakProbePassed) {
+      try {
+        const probe = signalPrefixProbe(compiled, bars.slice(0, Math.min(bars.length, 120)), compiled.defaults || {}, { count: 16 });
+        if (!probe.ok) leakProbePassed = false;
+      } catch {
+        leakProbePassed = false;
+      }
+    }
+    try {
+      const stress = runStressSuite({
+        bars,
+        spec,
+        strategy: compiled,
+        params: compiled.defaults || {},
+        market: spec.market === 'ashare' ? 'aShare' : 'futures',
+      });
+      boardLockCloseTotal += Number(stress?.summary?.boardLockCloseTotal || 0);
+    } catch {
+      // stress suite unavailable for synthetic date ranges
+    }
     const res = evaluateSplit(bars, spec, compiled, {
       capital,
       slippageTicks: baseSlippage,
@@ -292,7 +346,7 @@ export function evaluateRuleOnDatasets(ruleDoc, datasets, opts = {}) {
     totalOosTrades += Number(oosM?.trades || 0);
 
     symbolRows.push({
-      symbol: ds.symbol,
+      symbol: symKey,
       name: ds.name || spec.name,
       market: spec.market,
       bars: bars.length,
@@ -376,16 +430,24 @@ export function evaluateRuleOnDatasets(ruleDoc, datasets, opts = {}) {
     }
   }
 
-  // 硬门禁自动打假裁决
+  // 硬门禁自动打假裁决（含因果探针与复杂度自由度惩罚）
+  const oosSharpeHurdle = 0.35 + complexity.extraSharpeHurdle;
   let verdict = 'WATCH';
   let verdictLabel = '观察备选';
   let verdictReason = '';
 
-  if (totalTrades < 8 || totalOosTrades < 4) {
+  if (!leakProbePassed) {
+    failureDiagnostics.push('LEAK_DETECTED');
+    verdict = 'OVERFIT';
+    verdictLabel = '未来函数淘汰';
+    verdictReason = '前缀截断一致性探针 signalPrefixProbe 未通过，疑似引用未来 K 线。';
+  } else if (totalTrades < 8 || totalOosTrades < 4) {
+    failureDiagnostics.push('INSUFFICIENT_TRADES');
     verdict = 'INSUFFICIENT_TRADES';
     verdictLabel = '样本不足';
     verdictReason = `全区间仅 ${totalTrades} 笔成交（样本外仅 ${totalOosTrades} 笔），低于统计最低门禁（全样本 ≥8 且 OOS ≥4），拒绝给结论。`;
   } else if ((fullAvgRet ?? -1) > 0 && ((slip2xAvgRet ?? -1) <= 0 || (slip2xAvgSharpe ?? -1) <= 0)) {
+    failureDiagnostics.push('COST_KILLED');
     verdict = 'COST_KILLED';
     verdictLabel = '滑点击穿淘汰';
     verdictReason = `1× 滑点平均收益 ${round(fullAvgRet, 2)}%，但 2× 滑点均值跌至 ${round(slip2xAvgRet, 2)}%（Sharpe ${round(slip2xAvgSharpe, 2)}），属手续费/滑点吞噬型伪有效策略。`;
@@ -393,22 +455,28 @@ export function evaluateRuleOnDatasets(ruleDoc, datasets, opts = {}) {
     (isAvgSharpe !== null && isAvgSharpe > 0.25 && ((oosAvgSharpe ?? -1) <= 0 || (oosRetention !== null && oosRetention < 0.35)))
     || ((oosAvgSharpe ?? -1) <= 0 && (oosAvgRet ?? -1) <= 0)
   ) {
+    failureDiagnostics.push('OVERFIT_OOS_LOW');
     verdict = 'OVERFIT';
     verdictLabel = '样本外失效淘汰';
     verdictReason = `样本内 Sharpe ${round(isAvgSharpe, 2)}，样本外跌至 Sharpe ${round(oosAvgSharpe, 2)}（平均收益 ${round(oosAvgRet, 2)}%，正收益标的 ${(oosPositiveRatio * 100).toFixed(0)}%），过拟合或无样本外优势。`;
   } else if (
-    (oosAvgSharpe ?? -1) >= 0.35
+    (oosAvgSharpe ?? -1) >= oosSharpeHurdle
     && oosPositiveRatio >= 0.5
     && (slip2xAvgSharpe ?? -1) > 0.1
     && (mcSummary === null || (mcSummary.ruinProbPct ?? 100) < 10)
   ) {
     verdict = 'PASS';
     verdictLabel = '通过打假门禁';
-    verdictReason = `样本外平均 Sharpe ${round(oosAvgSharpe, 2)}（正收益标的 ${(oosPositiveRatio * 100).toFixed(0)}%），2× 滑点 Sharpe 仍保 ${round(slip2xAvgSharpe, 2)}，蒙特卡洛 P95 回撤 ${mcSummary?.p95MaxDDPct ?? '--'}%，具备进入回测工作台细研资格。`;
+    verdictReason = `样本外平均 Sharpe ${round(oosAvgSharpe, 2)}（门槛 ${round(oosSharpeHurdle, 2)}，正收益标的 ${(oosPositiveRatio * 100).toFixed(0)}%），2× 滑点 Sharpe 仍保 ${round(slip2xAvgSharpe, 2)}，蒙特卡洛 P95 回撤 ${mcSummary?.p95MaxDDPct ?? '--'}%，具备进入回测工作台细研资格。`;
   } else {
+    if (complexity.extraSharpeHurdle > 0 && (oosAvgSharpe ?? -1) >= 0.35 && (oosAvgSharpe ?? -1) < oosSharpeHurdle) {
+      failureDiagnostics.push('COMPLEXITY_HURDLE_MISSED');
+    } else {
+      failureDiagnostics.push('OVERFIT_OOS_LOW');
+    }
     verdict = 'WATCH';
     verdictLabel = '边缘待观察';
-    verdictReason = `未触硬淘汰线，但样本外 Sharpe ${round(oosAvgSharpe, 2)} / 正收益占比 ${(oosPositiveRatio * 100).toFixed(0)}% / 2×滑点 Sharpe ${round(slip2xAvgSharpe, 2)} 尚未同时达到 PASS 硬门槛。`;
+    verdictReason = `未触硬淘汰线，但样本外 Sharpe ${round(oosAvgSharpe, 2)}（门槛 ${round(oosSharpeHurdle, 2)}）/ 正收益占比 ${(oosPositiveRatio * 100).toFixed(0)}% / 2×滑点 Sharpe ${round(slip2xAvgSharpe, 2)} 尚未同时达到 PASS 硬门槛。`;
   }
 
   return {
@@ -421,6 +489,10 @@ export function evaluateRuleOnDatasets(ruleDoc, datasets, opts = {}) {
     ruleName: normalized.name,
     ruleHash: hash,
     freq,
+    complexity,
+    leakProbePassed,
+    boardLockCloseTotal,
+    failureDiagnostics,
     summary: {
       symbolCount: symbolRows.length,
       totalTrades,

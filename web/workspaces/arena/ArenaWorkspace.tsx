@@ -243,14 +243,19 @@ interface StrategyIncubatorData {
   latestDate?: string;
   latestHeadline?: string;
   entries?: Array<{
+    ideaId?: string;
     id?: string;
+    title?: string;
     name?: string;
     market?: string;
     status?: string;
+    verdictLabel?: string;
+    verdictReason?: string;
     sharpeIS?: number;
     sharpeOOS?: number;
     pbo?: number;
     verdict?: string;
+    summary?: { isAvgSharpe?: number | null; oosAvgSharpe?: number | null; oosAvgReturnPct?: number | null };
   }>;
 }
 
@@ -1449,6 +1454,51 @@ export function ArenaWorkspace({
             </div>
 
             {/* Interactive Live 4-Gate Falsification Runner */}
+            {(incubatorData?.entries?.length || 0) > 0 && (
+              <div class="ws-stage-card" style={{ marginBottom: '12px' }}>
+                <div class="ws-head">
+                  <h3 class="ws-h3">CI 历史孵化记录 ({incubatorData?.entries?.length})</h3>
+                  <span class="badge-pill">{incubatorData?.latestDate || '—'}</span>
+                </div>
+                <div class="ws-table-wrap">
+                  <table class="ws-table">
+                    <thead>
+                      <tr>
+                        <th>策略名称</th>
+                        <th>结论</th>
+                        <th>IS Sharpe</th>
+                        <th>OOS Sharpe</th>
+                        <th>PBO</th>
+                        <th>判定说明</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(incubatorData?.entries || []).map((e, idx) => {
+                        const label = e.title || e.name || e.id || `#${idx + 1}`;
+                        const v = e.verdict || e.status || 'WATCH';
+                        const isSr = e.summary?.isAvgSharpe ?? e.sharpeIS;
+                        const oosSr = e.summary?.oosAvgSharpe ?? e.sharpeOOS;
+                        return (
+                          <tr key={e.ideaId || e.id || `${label}_${idx}`}>
+                            <td><strong>{label}</strong></td>
+                            <td>
+                              <span class={pillClass(v === 'PASS' ? 'down' : v === 'WATCH' ? 'warn' : 'up')}>
+                                {e.verdictLabel || v}
+                              </span>
+                            </td>
+                            <td class="mono tabular-nums">{typeof isSr === 'number' ? isSr.toFixed(2) : '—'}</td>
+                            <td class="mono tabular-nums">{typeof oosSr === 'number' ? oosSr.toFixed(2) : '—'}</td>
+                            <td class="mono tabular-nums">{typeof e.pbo === 'number' ? `${(e.pbo * 100).toFixed(1)}%` : '—'}</td>
+                            <td class="ws-muted" style={{ fontSize: '11.5px' }}>{e.verdictReason || '—'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             <div class="ws-stage-card">
               <div class="ws-head">
                 <div>
