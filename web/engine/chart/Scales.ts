@@ -10,6 +10,18 @@
 
 import type { ColumnarBars } from '../bridge/columnarBars.ts';
 
+export interface SubPaneSpec {
+  id: string;
+  ratio: number;
+}
+
+export interface SubPaneBound {
+  id: string;
+  top: number;
+  bottom: number;
+  height: number;
+}
+
 export interface ChartLayoutMetrics {
   width: number;
   height: number;
@@ -23,6 +35,7 @@ export interface ChartLayoutMetrics {
   volumeTop: number;
   volumeBottom: number;
   volumeHeight: number;
+  subPaneBounds: SubPaneBound[];
 }
 
 export interface ViewportSlice {
@@ -42,19 +55,63 @@ export interface ViewportSlice {
   useLog: boolean;
 }
 
-export function computeChartLayout(width: number, height: number, priceAxisWidth = 76, timeAxisHeight = 26): ChartLayoutMetrics {
+export function computeChartLayout(
+  width: number,
+  height: number,
+  priceAxisWidth = 76,
+  timeAxisHeight = 26,
+  subPanes: ReadonlyArray<SubPaneSpec> = [],
+): ChartLayoutMetrics {
   const safeW = Math.max(200, Math.floor(width));
   const safeH = Math.max(180, Math.floor(height));
   const mainWidth = Math.max(120, safeW - priceAxisWidth);
   const plotHeight = Math.max(140, safeH - timeAxisHeight);
-  const klineBottom = Math.floor(plotHeight * 0.74);
-  const klineTop = 0;
   const padY = 14;
+
+  if (!subPanes || subPanes.length === 0) {
+    const klineBottom = Math.floor(plotHeight * 0.74);
+    const klineTop = 0;
+    const klineInnerTop = klineTop + padY;
+    const klineInnerHeight = Math.max(40, klineBottom - klineTop - padY * 2);
+    const volumeTop = klineBottom + 6;
+    const volumeBottom = plotHeight;
+    const volumeHeight = Math.max(24, volumeBottom - volumeTop - 4);
+    return {
+      width: safeW,
+      height: safeH,
+      priceAxisWidth,
+      timeAxisHeight,
+      mainWidth,
+      klineTop,
+      klineBottom,
+      klineInnerTop,
+      klineInnerHeight,
+      volumeTop,
+      volumeBottom,
+      volumeHeight,
+      subPaneBounds: [],
+    };
+  }
+
+  const gap = 4;
+  const subHeights = subPanes.map((p) => Math.max(36, Math.floor(plotHeight * Math.max(0.08, p.ratio))));
+  const totalSubH = subHeights.reduce((a, b) => a + b + gap, 0);
+  const mainPlotH = Math.max(100, plotHeight - totalSubH);
+  const klineBottom = Math.floor(mainPlotH * 0.74);
+  const klineTop = 0;
   const klineInnerTop = klineTop + padY;
   const klineInnerHeight = Math.max(40, klineBottom - klineTop - padY * 2);
   const volumeTop = klineBottom + 6;
-  const volumeBottom = plotHeight;
+  const volumeBottom = mainPlotH;
   const volumeHeight = Math.max(24, volumeBottom - volumeTop - 4);
+
+  const subPaneBounds: SubPaneBound[] = [];
+  let cursorY = volumeBottom + gap;
+  for (let i = 0; i < subPanes.length; i++) {
+    const h = subHeights[i];
+    subPaneBounds.push({ id: subPanes[i].id, top: cursorY, bottom: cursorY + h, height: h });
+    cursorY += h + gap;
+  }
 
   return {
     width: safeW,
@@ -69,6 +126,7 @@ export function computeChartLayout(width: number, height: number, priceAxisWidth
     volumeTop,
     volumeBottom,
     volumeHeight,
+    subPaneBounds,
   };
 }
 

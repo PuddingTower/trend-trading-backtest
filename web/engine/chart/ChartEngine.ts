@@ -43,6 +43,7 @@ import {
   xToBarIndex,
   yToPrice,
   type ChartLayoutMetrics,
+  type SubPaneSpec,
   type ViewportSlice,
 } from './Scales.ts';
 
@@ -74,6 +75,7 @@ export interface ChartEngineConfig {
   replayCutMode?: boolean;
   maskDates?: boolean;
   symbol?: string;
+  subPanes?: ReadonlyArray<SubPaneSpec>;
   layer0Options?: Layer0RenderOptions;
   corridor?: RiskCorridorState | null;
   activePosition?: ActivePositionOverlay | null;
@@ -184,6 +186,7 @@ export class ChartEngine {
 
   private col: ColumnarBars = barsToColumnar([], 'init_empty');
   private layout: ChartLayoutMetrics = computeChartLayout(960, 520);
+  private subPanes: ReadonlyArray<SubPaneSpec> = [];
   private viewport: ViewportSlice = computeViewportSlice(this.col, 0, 120, 0, this.layout, true);
   private palette: ChartThemePalette = resolveChartPalette('light', 'cn');
 
@@ -256,7 +259,7 @@ export class ChartEngine {
     this.ctx0 = ctx0;
     this.ctx1 = ctx1;
     this.ctx2 = ctx2;
-    this.layout = computeChartLayout(width, height);
+    this.layout = computeChartLayout(width, height, 76, 26, this.subPanes);
     this.recomputeViewport();
   }
 
@@ -343,12 +346,20 @@ export class ChartEngine {
       rawCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    this.layout = computeChartLayout(w, h);
+    this.layout = computeChartLayout(w, h, 76, 26, this.subPanes);
     this.recomputeViewport();
     this.invalidate(true, true, true);
   }
 
   applyConfig(cfg: ChartEngineConfig): void {
+    if (cfg.subPanes !== undefined) {
+      this.subPanes = cfg.subPanes;
+      this.layout = computeChartLayout(this.layout.width, this.layout.height, this.layout.priceAxisWidth, this.layout.timeAxisHeight, this.subPanes);
+      this.recomputeViewport();
+      this.dirty0 = true;
+      this.dirty1 = true;
+      this.dirty2 = true;
+    }
     if (cfg.theme || cfg.upDownMode) {
       this.palette = resolveChartPalette(cfg.theme ?? 'light', cfg.upDownMode ?? 'cn');
       this.dirty0 = true;
