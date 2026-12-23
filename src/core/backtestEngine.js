@@ -1245,7 +1245,7 @@ export class BacktestEngine {
   }
 
   canRunColumnarFast() {
-    return !this.rules && !this.impact && !this.pyramid && !this.breakeven && !this.timeStop;
+    return !this.impact && !this.pyramid && !this.breakeven && !this.timeStop;
   }
 
   _prepareColumnarCalendar(col) {
@@ -1268,6 +1268,7 @@ export class BacktestEngine {
     const dayIdx = new Int32Array(n);
     const dayEndAt = new Uint8Array(n);
     const settlePriceAt = new Float64Array(n);
+    const limitBaseAt = new Float64Array(n).fill(Number.NaN);
     if (isSimpleDaily) {
       let curDay = -1;
       let prevTs = Number.NaN;
@@ -1279,6 +1280,7 @@ export class BacktestEngine {
           prevTs = t;
         }
         dayIdx[i] = curDay;
+        if (i > 0) limitBaseAt[i] = col.close[i - 1];
       }
       if (n > 0) dayEndAt[n - 1] = 1;
       for (let i = 0; i < n; i++) {
@@ -1299,16 +1301,19 @@ export class BacktestEngine {
         dayIdx[i] = this._dayIdx[i];
         dayEndAt[i] = this._dayEnd[i] ? 1 : 0;
         settlePriceAt[i] = this._settlePriceAt[i];
+        if (this._limitBaseAt && Number.isFinite(this._limitBaseAt[i])) {
+          limitBaseAt[i] = this._limitBaseAt[i];
+        }
       }
     }
-    hit = { len: n, dayIdx, dayEndAt, settlePriceAt };
+    hit = { len: n, dayIdx, dayEndAt, settlePriceAt, limitBaseAt };
     SETTLEMENT_CALENDAR_CACHE.set(col, hit);
     return hit;
   }
 
   /**
-   * 零堆分配列式回测执行器（与 run(signals) 共用完全一致的次根开盘、跳空止损、ratchetStop、平今费与逐日盯市强平数学逻辑）。
-   * 仅在 canRunColumnarFast() 为真（无板锁 rules / L2 impact / 金字塔加仓 / 保本 / 时间止损）时由寻优 Worker 调用。
+   * 零堆分配列式回测执行器（与 run(signals) 共用完全一致的次根开盘、跳空止损、ratchetStop、T+1、板锁、平今费与逐日盯市强平数学逻辑）。
+   * 仅在 canRunColumnarFast() 为真（无 L2 impact / 金字塔加仓 / 保本 / 时间止损）时由寻优 Worker 调用。
    */
   runColumnar(col, typedSignals) {
     const n = col.length;
@@ -1325,7 +1330,7 @@ export class BacktestEngine {
       trailShort,
     } = typedSignals;
     const cal = this._prepareColumnarCalendar(col);
-    const { dayIdx, dayEndAt, settlePriceAt } = cal;
+    const { dayIdx, dayEndAt, settlePriceAt, limitBaseAt } = cal;
 
     const eqVals =
       this._sharedEqVals && this._sharedEqVals.length === n ? this._sharedEqVals : new Float64Array(n);
@@ -1350,7 +1355,14 @@ export class BacktestEngine {
     const ctFeeIsRate = closeTodayPlan ? closeTodayPlan.mode === 'rate' : false;
     const ctFeeVal = closeTodayPlan ? closeTodayPlan.value : 0;
 
-    const calcSlipFill = (raw, bHigh, bLow, isBuy) => {
+    const rules = this.rules;
+    const limPct = Number(this.spec.limitPct);
+    const tickSize = this.spec.tick || 1;
+    const limitAt = (i) => {
+      const v = limitBaseAt[i];
+      return Number.isFinite(v) ? v : null;
+    };
+    const calcSlipFill = (raw, bHigh, bLow, isBuy, idx = -1) => {
       const p = isBuy ? raw + slipSteps : raw - slipSteps;
       let px =
         slipDec === 0
@@ -1358,10 +1370,22 @@ export class BacktestEngine {
             ? Math.round(p)
             : Number(p.toFixed(0))
           : Math.round((p + Math.sign(p) * 1e-12) * slipScale) / slipScale;
-      return isBuy ? (px < bHigh ? px : bHigh) : (px > bLow ? px : bLow);
+      px = isBuy ? (px < bHigh ? px : bHigh) : (px > bLow ? px : bLow);
+      if (rules && idx >= 0 && limPct > 0) {
+        const base = limitAt(idx);
+        if (base !== null && base > 0) {
+          const up = Math.round((base * (1 + limPct)) / tickSize) * tickSize;
+          const dn = Math.round((base * (1 - limPct)) / tickSize) * tickSize;
+          px = isBuy ? Math.min(px, up) : Math.max(px, dn);
+        }
+      }
+      return px;
     };
 
-    const calcFee = (price, lots, closeToday) => {
+    const calcFee = (price, lots, closeToday, isSell = false) => {
+      if (rules) {
+        return rules.cost(price, lots, { closeToday, sell: isSell });
+      }
       if (closeToday) {
         if (!closeTodayPlan) return 0;
         const raw = ctFeeIsRate ? price * mult * lots * ctFeeVal : ctFeeVal * lots;
@@ -1370,6 +1394,15 @@ export class BacktestEngine {
       if (!feePlan) return 0;
       const raw = openFeeIsRate ? price * mult * lots * openFeeVal : openFeeVal * lots;
       return Math.round(raw * 100) / 100;
+    };
+
+    const canCloseCol = (px, idx, dir, sealRef) => {
+      if (!rules) return true;
+      if (rules.tPlus1 && dayIdx[idx] <= dayIdx[posEntryIdx]) return false;
+      const side = dir === 1 ? 'sell' : 'buy';
+      const base = limitAt(idx);
+      const ref = Number.isFinite(sealRef) ? sealRef : (side === 'sell' ? low[idx] : high[idx]);
+      return rules.canFillAt(side, px, base, { closing: true, sealRef: ref }).ok;
     };
 
     let cash = this.capital0;
@@ -1397,7 +1430,7 @@ export class BacktestEngine {
       const gross = (posDir === 1 ? price - posEntryPrice : posEntryPrice - price) * mult * posLots;
       const cashPnl = (posDir === 1 ? price - posLastSettle : posLastSettle - price) * mult * posLots;
       const sameDay = dayIdx[exitIdx] === dayIdx[posEntryIdx];
-      const exitFee = calcFee(price, posLots, sameDay);
+      const exitFee = calcFee(price, posLots, sameDay, posDir === 1);
       const net = gross - posFeePaid - exitFee;
       cash += posMargin + cashPnl - exitFee;
       const roundedFee = Math.round((posFeePaid + exitFee) * 100) / 100;
@@ -1468,40 +1501,47 @@ export class BacktestEngine {
         if (!Number.isNaN(tr)) pendingTrail = tr;
 
         if (posDir !== 0 && wantDir !== posDir) {
-          const px = calcSlipFill(bOpen, bHigh, bLow, posDir !== 1);
-          closeAll(px, i);
+          const px = calcSlipFill(bOpen, bHigh, bLow, posDir !== 1, i);
+          if (canCloseCol(px, i, posDir, bOpen)) {
+            closeAll(px, i);
+          }
         }
 
         if (wantDir !== 0 && posDir === 0) {
-          if (i !== blockedEntryBar && !(wantDir === -1 && !allowShort)) {
-            const px = calcSlipFill(bOpen, bHigh, bLow, wantDir === 1);
-            const perLotMargin = px * mult * marginRate;
-            const lots = isNotional
-              ? Math.max(1, Math.floor((cash * notionalPct) / (perLotMargin || Infinity)))
-              : fixedLots;
-            const margin = perLotMargin * lots;
-            const fee = calcFee(px, lots, false);
-            if (lots > 0 && cash - margin - fee >= 0) {
-              cash -= margin + fee;
-              posDir = wantDir;
-              posLots = lots;
-              posEntryPrice = px;
-              posEntryIdx = i;
-              posMargin = margin;
-              posFeePaid = fee;
-              posLastSettle = px;
-              posStop = useDirLookup
-                ? wantDir === 1
-                  ? stopLong
-                    ? stopLong[i - 1]
-                    : Number.NaN
-                  : stopShort
-                    ? stopShort[i - 1]
-                    : Number.NaN
-                : sigStop[i - 1];
-              posTrailPrice = tr;
-              posLiqTriggered = false;
-              pendingLiq = -1;
+          const openOk = !rules || rules.canOpen(wantDir).ok;
+          if (i !== blockedEntryBar && openOk && !(wantDir === -1 && !allowShort)) {
+            const px = calcSlipFill(bOpen, bHigh, bLow, wantDir === 1, i);
+            const side = wantDir === 1 ? 'buy' : 'sell';
+            const fillOk = !rules || rules.canFillAt(side, px, limitAt(i), { closing: false, sealRef: bOpen }).ok;
+            if (fillOk) {
+              const perLotMargin = px * mult * marginRate;
+              const lots = isNotional
+                ? Math.max(1, Math.floor((cash * notionalPct) / (perLotMargin || Infinity)))
+                : fixedLots;
+              const margin = perLotMargin * lots;
+              const fee = calcFee(px, lots, false, wantDir === -1);
+              if (lots > 0 && cash - margin - fee >= 0) {
+                cash -= margin + fee;
+                posDir = wantDir;
+                posLots = lots;
+                posEntryPrice = px;
+                posEntryIdx = i;
+                posMargin = margin;
+                posFeePaid = fee;
+                posLastSettle = px;
+                posStop = useDirLookup
+                  ? wantDir === 1
+                    ? stopLong
+                      ? stopLong[i - 1]
+                      : Number.NaN
+                    : stopShort
+                      ? stopShort[i - 1]
+                      : Number.NaN
+                  : sigStop[i - 1];
+                posTrailPrice = tr;
+                posLiqTriggered = false;
+                pendingLiq = -1;
+              }
             }
           }
         }
@@ -1540,8 +1580,10 @@ export class BacktestEngine {
             }
           }
           if (hit) {
-            const px = calcSlipFill(rawPx, bHigh, bLow, posDir !== 1);
-            closeAll(px, i);
+            const px = calcSlipFill(rawPx, bHigh, bLow, posDir !== 1, i);
+            if (canCloseCol(px, i, posDir, rawPx === bOpen ? bOpen : (posDir === 1 ? bLow : bHigh))) {
+              closeAll(px, i);
+            }
           }
         }
       }

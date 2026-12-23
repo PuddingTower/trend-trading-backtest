@@ -175,7 +175,7 @@ test('4小时 必须有底料映射，绝不允许被当成上游周期直接发
   assert.ok(/resolveBars\(/.test(wp), '批量拉取必须走 resolveBars 这一条统一路径');
 });
 
-test('组合引擎遇到分钟级序列必须拒跑，而不是静默压成日线', () => {
+test('组合引擎支持分钟级时间轴并保留全部 bar（不静默压成日线）', () => {
   const day = (n, px) => Array.from({ length: n }, (_, i) => ({
     date: `2023-11-${String(7 + Math.floor(i / 6)).padStart(2, '0')}`,
     open: px, high: px + 1, low: px - 1, close: px, volume: 1000
@@ -195,10 +195,10 @@ test('组合引擎遇到分钟级序列必须拒跑，而不是静默压成日�
   assert.ok(!daily.error, `日线不该被拦，实际：${daily.error}`);
   const res = new PortfolioEngine([{ symbol: 'B', bars: intra, strategy: strat, params: {}, spec }],
                                   { capital: 1e6 }).run();
-  assert.ok(res.error && /只支持日线/.test(res.error), '分钟级必须明确拒跑');
-  // 空结构必须完整：调用方普遍直接 res.rejects.map(...)，缺字段会让上层崩在 undefined 上
+  assert.eq(res.error, undefined, `分钟级不应报错，实际：${res.error}`);
+  assert.eq(res.equityCurve.length, intra.length, '必须保留全部 84 根分钟线，不得压成 21 根日线');
   for (const k of ['trades', 'equityCurve', 'rejects', 'notices', 'symbols']) {
-    assert.ok(Array.isArray(res[k]), `拒跑时 ${k} 仍须是数组`);
+    assert.ok(Array.isArray(res[k]), `${k} 须是数组`);
   }
 });
 

@@ -23,6 +23,7 @@ import { ORDER_KIND, evalExitOrders, evalAddOrders, ratchetStop, makeBracket, py
 import { roundTick } from '../markets/marketRules.js';
 import { atrRiskSize, notionalSize, volTargetSize, annualizedVol } from './sizing.js';
 import { atr } from '../analysis/common.js';
+import { sqrtImpactPrice, participationCapLots } from './impact.js';
 
 const round2 = (v) => Math.round(v * 100) / 100;
 /** 只有杠杆品种才有保证金结算/强平；A股现货 marginRate=1，不适用。 */
@@ -97,13 +98,33 @@ export class PortfolioEngine {
     return Number(p.toFixed(dec));
   }
 
-  /** 与单品种引擎同一条成交约束：不穿出当根 high/low，也不穿出涨跌停板。 */
-  _fillPrice(entry, raw, i, side) {
+  /** 与单品种引擎同一条成交约束：不穿出当根 high/low（未开 L2 impact 时），也不穿出涨跌停板。 */
+  _fillPrice(entry, raw, i, side, lots = null) {
     const tick = entry.spec.tick || 1;
     let px = this._slip(raw, side, tick);
     const bar = entry.bars?.[i];
     if (!bar) return px;
-    px = side === 'buy' ? Math.min(px, bar.high) : Math.max(px, bar.low);
+    if (this.o.impact && lots > 0 && Number.isFinite(bar.volume) && bar.volume > 0) {
+      const capLots = this.o.impact.maxParticipation > 0
+        ? participationCapLots({
+            barVolume: bar.volume,
+            qtyPerLot: entry.spec.qtyPerLot || 1,
+            maxParticipation: this.o.impact.maxParticipation,
+          })
+        : lots;
+      const effLots = Math.max(0, Math.min(lots, capLots || lots));
+      const participation = (effLots * (entry.spec.qtyPerLot || 1)) / bar.volume;
+      px = sqrtImpactPrice({
+        price: px,
+        dailyVol: entry.volSeries?.[i] ? entry.volSeries[i] / Math.sqrt(252) : 0.02,
+        participation,
+        eta: this.o.impact.eta ?? 1.0,
+        delta: this.o.impact.delta ?? 0.5,
+      });
+      if (side === 'sell') px = raw - Math.abs(px - raw);
+    } else {
+      px = side === 'buy' ? Math.min(px, bar.high) : Math.max(px, bar.low);
+    }
     const base = this._limitBaseFor(entry, i);
     const lim = Number(entry.spec.limitPct);
     if (entry.rules && base && lim > 0 && !(bar.stalePrevClose && entry.spec.market === 'ashare')) {
@@ -215,22 +236,9 @@ export class PortfolioEngine {
         symbols: [], note: ''
       };
     }
-    // 分钟级序列在这里会被静默压成日线：日历按 date 前 10 位去重、日期→下标也是同一个键，
-    // 于是一天里 4~8 根 bar 只剩最后一根参与撮合，跑出来的权益曲线看着像 4 小时、其实是日线。
-    // 这种"数字很安静地错"比报错坏得多，所以直接拒跑，让调用方去改周期而不是替用户猜。
-    const intraday = this.entries.find(e => (e.bars || []).some(b => /\d{2}:\d{2}/.test(String(b.date))));
-    if (intraday) {
-      return {
-        error: `组合回测目前只支持日线及以上周期：${intraday.symbol} 的 bar 带钟点，` +
-               `引擎会把同一天的多根压成一根，等于拿日线结果冒充分钟级结果。请切到日线再跑组合。`,
-        trades: [], equityCurve: [], rejects: [], notices: [],
-        rejected: { ...this.rejected }, finalEquity: this.o.capital, capital: this.o.capital,
-        symbols: this.entries.map(e => e.symbol), note: ''
-      };
-    }
     const o = this.o;
 
-    // 每个品种：因果信号序列、ATR 序列、逐根回看的年化波动率、日期→下标
+    // 每个品种：因果信号序列、ATR 序列、逐根回看的年化波动率、完整时间戳（含分钟钟点）→下标
     const S = this.entries.map(e => {
       const signals = e.strategy.signals(e.bars, e.params) || [];
       const a = atr(e.bars, o.atrLen);
@@ -241,11 +249,11 @@ export class PortfolioEngine {
       const volSeries = closes.map((_, k) => annualizedVol(closes.slice(Math.max(0, k - 119), k + 1), py));
       return {
         ...e, signals, atrSeries: a, volSeries,
-        idxOf: new Map(e.bars.map((b, i) => [String(b.date).slice(0, 10), i])),
+        idxOf: new Map(e.bars.map((b, i) => [String(b.date), i])),
         pos: null
       };
     });
-    const calendar = [...new Set(S.flatMap(s => s.bars.map(b => String(b.date).slice(0, 10))))].sort();
+    const calendar = [...new Set(S.flatMap(s => s.bars.map(b => String(b.date))))].sort();
 
     let cash = o.capital;
     let wasCashNegative = false;
@@ -404,21 +412,23 @@ export class PortfolioEngine {
         }
       }
 
-      // ---- 3. 当日无负债结算：期货强制，A股不适用 ----
-      // 结算价优先用交易所结算价（新浪日线带 settlement），缺失才回退收盘价。
-      for (const s of positions.values()) {
-        if (!s.pos || !isLeveragedSpec(s.spec)) continue;
-        const hasSettlement = Number.isFinite(s._lastBar?.settlement) && s._lastBar.settlement > 0;
-        const settle = hasSettlement ? s._lastBar.settlement : s._lastClose;
-        if (settle === undefined) continue;
-        if (hasSettlement) this._settledReal = (this._settledReal || 0) + 1;
-        else this._settledProxy = (this._settledProxy || 0) + 1;
-        const segPnl = (s.pos.dir === DIR.LONG ? settle - s.pos.lastSettle : s.pos.lastSettle - settle) * s.spec.multiplier * s.pos.lots;
-        const newMargin = settle * s.spec.multiplier * (s.spec.marginRate ?? 0.1) * s.pos.lots;
-        const eq = cash + s.pos.margin + segPnl;
-        s.pos.margin = round2(newMargin);
-        s.pos.lastSettle = settle;
-        cash = eq - s.pos.margin;
+      // ---- 3. 当日无负债结算：仅在交易日末尾执行（支持分钟级时间轴） ----
+      const isDayEnd = d === calendar.length - 1 || String(date).slice(0, 10) !== String(calendar[d + 1]).slice(0, 10);
+      if (isDayEnd) {
+        for (const s of positions.values()) {
+          if (!s.pos || !isLeveragedSpec(s.spec)) continue;
+          const hasSettlement = Number.isFinite(s._lastBar?.settlement) && s._lastBar.settlement > 0;
+          const settle = hasSettlement ? s._lastBar.settlement : s._lastClose;
+          if (settle === undefined) continue;
+          if (hasSettlement) this._settledReal = (this._settledReal || 0) + 1;
+          else this._settledProxy = (this._settledProxy || 0) + 1;
+          const segPnl = (s.pos.dir === DIR.LONG ? settle - s.pos.lastSettle : s.pos.lastSettle - settle) * s.spec.multiplier * s.pos.lots;
+          const newMargin = settle * s.spec.multiplier * (s.spec.marginRate ?? 0.1) * s.pos.lots;
+          const eq = cash + s.pos.margin + segPnl;
+          s.pos.margin = round2(newMargin);
+          s.pos.lastSettle = settle;
+          cash = eq - s.pos.margin;
+        }
       }
       const equity = this._equity(cash, positions, priceOf);
       const used = this._usedMargin(positions, true);
