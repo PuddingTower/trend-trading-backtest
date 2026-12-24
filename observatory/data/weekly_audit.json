@@ -1,14 +1,14 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-24T15:56:36+08:00",
+  "updatedAt": "2026-12-24T15:58:43+08:00",
   "asOfDate": "2026-12-24",
   "stats": {
     "asOfDate": "2026-12-24",
-    "computedAt": "2026-12-24T15:56:36+08:00",
+    "computedAt": "2026-12-24T15:58:43+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 7,
-      "totalEntries": 105,
+      "totalEntries": 110,
       "refreshedNow": 0,
       "maturedCounts": {
         "d5": 11,
@@ -19,7 +19,7 @@
       "sampleStatusLabel": "预警：否决组样本未成熟（0/3），但 Top2 暂跑输其余组 -1.96%",
       "groups": {
         "top2_green": {
-          "count": 9,
+          "count": 11,
           "matured5d": 4,
           "winRate5dPct": 0.0,
           "avgRet5d": -1.59,
@@ -31,7 +31,7 @@
           "stopHitRate10d": null
         },
         "rest_pass": {
-          "count": 82,
+          "count": 85,
           "matured5d": 7,
           "winRate5dPct": 57.1,
           "avgRet5d": 0.37,
@@ -55,7 +55,7 @@
           "stopHitRate10d": null
         },
         "non_top2_all": {
-          "count": 96,
+          "count": 99,
           "matured5d": 7,
           "winRate5dPct": 57.1,
           "avgRet5d": 0.37,
