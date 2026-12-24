@@ -1050,7 +1050,7 @@ export function LibraryWorkspace({
                 ) : null}
               </article>
             ) : (
-              <div class="ws-muted">正在加载 37 期全模态视频精读库...</div>
+              <div class="ws-muted">正在加载 {videosData?.totalCount || 44} 期全模态视频精读库...</div>
             )}
           </div>
         )}
@@ -1419,7 +1419,7 @@ export function LibraryWorkspace({
     <ThreePaneShell
       route={route}
       title="⑤ 规则与精读"
-      subtitle="37 期全模态视频精读 × 六大体系规则书 × 趋势线算法实验画布 × 交易归因对账日志"
+      subtitle={`${videosData?.totalCount || 44} 期全模态视频精读 × 六大体系规则书 × 趋势线算法实验画布 × 交易归因对账日志`}
       leftTitle={
         activeTab === 'videos'
           ? '视频精读检索索引'

@@ -61,6 +61,7 @@ REQUIRED_NON_EMPTY = [
     ("observatory/data/strategy_incubator.json", 100),
     ("observatory/visual_cards/visual_critic_rubric.md", 300),
     ("observatory/bili_latest/manifest.json", 60),
+    ("observatory/bili_pending/index.json", 20),
 ]
 
 FORBIDDEN_STAGE_PATHS = {
@@ -157,9 +158,17 @@ def stage_site(out_dir: pathlib.Path, require_visual_cards: bool = False) -> int
             raise RuntimeError(f"Visual card rendering required but dependency missing: {exc}") from exc
         print(f"[stage-pages] WARN skipping visual K-line PNG cards (optional dep missing): {exc}", file=sys.stderr)
 
-    # 3c) Stage latest Bilibili daily review storyboard keyframes for zero-clone Gemini Task 22:05
+    # 3c) Stage pending Bilibili videos (voice audio.m4a + HD/timeline keyframes) for zero-clone Gemini Task
+    import json as _json
     bili_dir = out_dir / "observatory" / "bili_latest"
     bili_dir.mkdir(parents=True, exist_ok=True)
+    pending_root = out_dir / "observatory" / "bili_pending"
+    pending_root.mkdir(parents=True, exist_ok=True)
+    base_pages = "https://puddingtower.github.io/trend-trading-backtest/observatory/"
+    pending_index: dict = {
+        "count": 0,
+        "items": [],
+    }
     bili_manifest: dict = {
         "bvid": "",
         "title": "",
@@ -172,52 +181,128 @@ def stage_site(out_dir: pathlib.Path, require_visual_cards: bool = False) -> int
     brief_path = REPO_ROOT / "observatory" / "data" / "gemini_task_brief.json"
     if brief_path.exists():
         try:
-            import json as _json
             brief_doc = _json.loads(brief_path.read_text(encoding="utf-8"))
             bl = brief_doc.get("biliLatest") or {}
+            pending_list = list(bl.get("pendingVideos") or [])[:3]
             latest_bvid = str(bl.get("latestDailyBvid") or "").strip()
             latest_title = str(bl.get("latestDailyTitle") or "").strip()
             latest_date = str(bl.get("latestDailyDate") or "").strip()
-            if latest_bvid:
+
+            if str(SCRIPT_DIR) not in sys.path:
+                sys.path.insert(0, str(SCRIPT_DIR))
+            import bili_agent_toolkit as bat
+
+            first_staged_meta = None
+            first_staged_dir = None
+            for pv in pending_list:
+                pbvid = str(pv.get("bvid") or "").strip()
+                if not pbvid:
+                    continue
+                pv_dir = pending_root / pbvid
+                pv_dir.mkdir(parents=True, exist_ok=True)
+                pv_base = base_pages + "bili_pending/" + pbvid + "/"
+                item_manifest: dict = {
+                    "bvid": pbvid,
+                    "title": str(pv.get("title") or ""),
+                    "date": str(pv.get("date") or ""),
+                    "kind": str(pv.get("kind") or "daily"),
+                    "duration": str(pv.get("duration") or ""),
+                    "status": "metadata_only",
+                    "modality": "timeline_frames_only",
+                    "isUpowerExclusive": False,
+                    "streamCoverageSec": 0.0,
+                    "audioUrl": "",
+                    "keyframeUrls": [],
+                    "keyframeTimestamps": [],
+                    "subtitles": [],
+                    "topComments": [],
+                    "danmakuSample": [],
+                }
+                try:
+                    m = bat.pack_video_for_pages(pbvid, str(pv_dir), max_keyframes=12)
+                    kf_urls = []
+                    for kf_src in (m.get("saved_keyframes") or []):
+                        src_p = pathlib.Path(kf_src)
+                        if src_p.exists() and src_p.stat().st_size > 100:
+                            kf_urls.append(pv_base + src_p.name)
+                            copied += 1
+                    audio_name = str(m.get("audio_file") or "").strip()
+                    audio_url = (pv_base + audio_name) if (audio_name and (pv_dir / audio_name).exists()) else ""
+                    if audio_url:
+                        copied += 1
+                    item_manifest.update({
+                        "title": str(m.get("title") or pv.get("title") or ""),
+                        "durationSec": m.get("duration_sec"),
+                        "isUpowerExclusive": bool(m.get("is_upower_exclusive")),
+                        "streamCoverageSec": float(m.get("stream_coverage_sec") or 0.0),
+                        "modality": str(m.get("modality") or "timeline_frames_only"),
+                        "status": "ready" if (audio_url or kf_urls) else "metadata_only",
+                        "audioUrl": audio_url,
+                        "keyframeCount": len(kf_urls),
+                        "keyframeUrls": kf_urls,
+                        "keyframeTimestamps": (m.get("keyframe_timestamps") or [])[:len(kf_urls)],
+                        "subtitles": (m.get("subtitles") or [])[:120],
+                        "topComments": (m.get("top_comments") or [])[:10],
+                        "danmakuSample": (m.get("danmaku_sample") or [])[:80],
+                    })
+                    print(
+                        f"[stage-pages] Packed pending {pbvid} ({item_manifest['modality']}, "
+                        f"audio={'yes' if audio_url else 'no'}, kf={len(kf_urls)})"
+                    )
+                except Exception as exc:
+                    item_manifest["fallbackError"] = f"{type(exc).__name__}: {str(exc)[:180]}"
+                    print(f"[stage-pages] WARN packing pending {pbvid} skipped (non-fatal): {exc}", file=sys.stderr)
+                (pv_dir / "manifest.json").write_text(
+                    _json.dumps(item_manifest, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                copied += 1
+                pending_index["items"].append({
+                    "bvid": pbvid,
+                    "title": item_manifest["title"],
+                    "date": item_manifest["date"],
+                    "kind": item_manifest["kind"],
+                    "duration": item_manifest["duration"],
+                    "status": item_manifest["status"],
+                    "modality": item_manifest["modality"],
+                    "isUpowerExclusive": item_manifest["isUpowerExclusive"],
+                    "streamCoverageSec": item_manifest["streamCoverageSec"],
+                    "manifestUrl": pv_base + "manifest.json",
+                    "audioUrl": item_manifest["audioUrl"],
+                    "keyframeCount": len(item_manifest["keyframeUrls"]),
+                })
+                if first_staged_meta is None:
+                    first_staged_meta = item_manifest
+                    first_staged_dir = pv_dir
+
+            if first_staged_meta is not None and first_staged_dir is not None:
+                bili_manifest = dict(first_staged_meta)
+                mirrored_kfs = []
+                for idx_m, kf_url in enumerate(first_staged_meta.get("keyframeUrls") or [], start=1):
+                    fname = kf_url.rsplit("/", 1)[-1]
+                    src_f = first_staged_dir / fname
+                    if src_f.exists():
+                        dst_name = f"kf_{idx_m:02d}{src_f.suffix}"
+                        shutil.copy2(src_f, bili_dir / dst_name)
+                        mirrored_kfs.append(base_pages + "bili_latest/" + dst_name)
+                        copied += 1
+                bili_manifest["keyframeUrls"] = mirrored_kfs
+            elif latest_bvid:
                 bili_manifest.update({
                     "bvid": latest_bvid,
                     "title": latest_title,
                     "date": latest_date,
-                    "status": "metadata_only",
+                    "status": "all_digested",
                 })
-                try:
-                    import tempfile
-                    if str(SCRIPT_DIR) not in sys.path:
-                        sys.path.insert(0, str(SCRIPT_DIR))
-                    import bili_agent_toolkit as bat
-                    with tempfile.TemporaryDirectory() as td_b:
-                        m = bat.watch_video_headless(latest_bvid, td_b, max_keyframes=8)
-                        kf_urls = []
-                        base_bili = "https://puddingtower.github.io/trend-trading-backtest/observatory/bili_latest/"
-                        for idx_k, kf_src in enumerate(m.get("saved_keyframes") or [], start=1):
-                            src_p = pathlib.Path(kf_src)
-                            if src_p.exists() and src_p.stat().st_size > 100:
-                                dst_name = f"kf_{idx_k:02d}.png"
-                                shutil.copy2(src_p, bili_dir / dst_name)
-                                kf_urls.append(base_bili + dst_name)
-                                copied += 1
-                        bili_manifest.update({
-                            "title": str(m.get("title") or latest_title),
-                            "durationSec": m.get("duration_sec"),
-                            "status": "ready" if kf_urls else "metadata_only",
-                            "keyframeCount": len(kf_urls),
-                            "keyframeUrls": kf_urls,
-                            "topComments": (m.get("top_comments") or [])[:8],
-                            "danmakuSample": (m.get("danmaku_sample") or [])[:50],
-                        })
-                        print(f"[stage-pages] Pre-rendered {len(kf_urls)} Bilibili keyframe(s) for {latest_bvid} -> {bili_dir}")
-                except Exception as exc:
-                    bili_manifest["fallbackError"] = f"{type(exc).__name__}: {str(exc)[:180]}"
-                    print(f"[stage-pages] WARN Bilibili storyboard fetch skipped (non-fatal): {exc}", file=sys.stderr)
         except Exception as exc:
-            print(f"[stage-pages] WARN reading gemini_task_brief.json for bili_latest failed: {exc}", file=sys.stderr)
-    import json as _json_out
-    (bili_dir / "manifest.json").write_text(_json_out.dumps(bili_manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            print(f"[stage-pages] WARN reading gemini_task_brief.json for bili_pending failed: {exc}", file=sys.stderr)
+    pending_index["count"] = len(pending_index["items"])
+    (pending_root / "index.json").write_text(
+        _json.dumps(pending_index, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    copied += 1
+    (bili_dir / "manifest.json").write_text(_json.dumps(bili_manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     copied += 1
 
     # 4) Integrity gates: zero-byte check, forbidden JIT check, <1KB redirect shells, non-empty required files

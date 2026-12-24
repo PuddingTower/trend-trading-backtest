@@ -45,14 +45,17 @@
   4. 新建私有纯文本 JSON Google Doc，标题 `GengguiObservatoryReview_<tradeDate>_fut_night`（≤ 20 KB）。
 
 #### 任务 4（原地更新）：`更新耿鬼趋势观测台每日复盘`
-- **触发时间**：每日 **22:05 北京时间**（紧接云端 21:50 `bili_pre` 预抽取 B 站关键帧之后）
+- **触发时间**：每日 **22:00 北京时间（23:00 JST）**（紧接云端 21:40 CST `bili_pre` 预抽取待看 B 站音轨与关键帧之后）
 - **执行步骤**：
   1. 只读拉取：
-     - `curl -fsSL "https://puddingtower.github.io/trend-trading-backtest/observatory/data/gemini_task_brief.json" -o /tmp/brief.json`
-     - `curl -fsSL "https://puddingtower.github.io/trend-trading-backtest/observatory/bili_latest/manifest.json" -o /tmp/bili_manifest.json`
-  2. 检查 `bili_manifest.json`：若 `status == "ready"` 且 `keyframeUrls` 非空，仅用只读 `curl -fsSL` 下载各 `kf_01..08.png` 至 `/tmp/bili_kf/`，逐张多模态读图并结合 `topComments` / `danmakuSample` 提取UP主「趋势耿鬼」当日复盘板书点位、手绘压力线与仓位观点；若当日视频为教程/训练/停更杂谈则防污染跳过行情覆写。
-  3. 结合 `brief.json` 最新数据，生成 `eveningReview`、`videoDigest`、`subagentOpinions` 与 `portalBrief`（**不要覆写 21:00 已开盘的期货夜盘挂单**）。
-  4. 新建私有纯文本 JSON Google Doc，标题 `GengguiObservatoryReview_<tradeDate>_2205`（≤ 35 KB）。
+     - `curl -fsSL "https://puddingtower.github.io/trend-trading-backtest/observatory/data/gemini_task_brief.json" -o /tmp/brief.json`（回退：`https://raw.githubusercontent.com/PuddingTower/trend-trading-backtest/master/observatory/data/gemini_task_brief.json`）
+     - `curl -fsSL "https://puddingtower.github.io/trend-trading-backtest/observatory/bili_pending/index.json" -o /tmp/bili_pending.json`（回退：`https://puddingtower.github.io/trend-trading-backtest/observatory/bili_latest/manifest.json`）
+  2. 遍历 `bili_pending.json` 中的 **全部** `items`（最多 3 期，含同日双更或前几日遗漏视频）：
+     - 对每期 `<bvid>` 只读 `curl -fsSL` 下载其 `manifestUrl`、`audioUrl`（若非空则下载 `/tmp/bili_<bvid>/audio.m4a`）及全部 `keyframeUrls`（`kf_01..12.jpg`）；
+     - **完整原生收听语音轨 `audio.m4a` 并逐张查看高清关键帧 + 字幕/弹幕/热评**。若 `isUpowerExclusive == true` 且 `streamCoverageSec < durationSec * 0.8`，如实结合前 3 分钟试看语音与全时间轴 12 张板书缩略图提炼要点，严禁编造未听到的口述细节；
+     - 严格按 `@lieflat-less-ai-tone` 写出不含 AI 套话的 `"videoDigest": [...]` 数组（每期 1 条，覆盖全部待看视频）。
+  3. 结合 `brief.json` 最新数据，为当日主复盘视频（`复盘 & 实盘公开` 优先）生成 `"eveningReview"`（`status: "aligned"`、`bvid`、`title`、`duration`、`gengguiView`、`diffNote`、`mentionedSectors`）、`"subagentOpinions"` 与 `"portalBrief"`（**不要覆写 21:00 已开盘的期货夜盘挂单**）。
+  4. 新建私有纯文本 JSON Google Doc（严禁共享），标题 `GengguiObservatoryReview_<tradeDate>_2205`（≤ 35 KB），正文仅写纯 ASCII JSON。
 
 #### 任务 5（原地更新）：`每周赛场与 UZI 反事实审计官`
 - **触发时间**：每周六 **10:00 北京时间**

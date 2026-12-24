@@ -81,6 +81,16 @@ def _extract_date_from_title(title: str, pub_time_bj: str) -> str:
     return tc.now_bj().date().isoformat()
 
 
+def _is_placeholder_episode(ep: Dict[str, Any]) -> bool:
+    s = str(ep.get("summary") or "").strip()
+    return (not s) or ("自动巡检入库" in s) or ("待深度逐帧精读" in s)
+
+
+def _is_primary_daily_review_title(title: str) -> bool:
+    t = str(title or "")
+    return any(k in t for k in ("复盘", "实盘", "周评"))
+
+
 def _classify_bili_title(title: str) -> str:
     t = str(title or "")
     if any(k in t for k in ("停更", "刷圈", "闲聊", "Vlog", "公告")):
@@ -160,7 +170,17 @@ def auto_sync_bilibili_reviews(
                 and isinstance(prev_er.get("gengguiView"), dict)
                 and bool(prev_er["gengguiView"].get("regime"))
             )
-            if not has_deep and (not isinstance(prev_er, dict) or prev_er.get("bvid") != bvid):
+            prev_is_primary = isinstance(prev_er, dict) and _is_primary_daily_review_title(prev_er.get("title", ""))
+            cur_is_primary = _is_primary_daily_review_title(title)
+            should_set_er = (
+                not has_deep
+                and (
+                    not isinstance(prev_er, dict)
+                    or (cur_is_primary and not prev_is_primary)
+                    or (cur_is_primary == prev_is_primary and prev_er.get("bvid") != bvid)
+                )
+            )
+            if should_set_er:
                 er_map[vid_date] = {
                     "status": "indexed",
                     "bvid": bvid,
@@ -181,7 +201,11 @@ def auto_sync_bilibili_reviews(
     reviews_obj["eveningReviews"] = {k: er_map[k] for k in sorted(er_map.keys(), reverse=True)}
 
     if result["addedVideos"] > 0:
-        daily_eps = sorted([e for e in eps if e.get("series") == "daily"], key=lambda x: str(x.get("date") or ""), reverse=True)
+        daily_eps = sorted(
+            [e for e in eps if e.get("series") == "daily"],
+            key=lambda x: (str(x.get("date") or ""), 1 if _is_primary_daily_review_title(str(x.get("title") or "")) else 0),
+            reverse=True,
+        )
         other_eps = [e for e in eps if e.get("series") != "daily"]
         all_eps = daily_eps + other_eps
         counts: Dict[str, int] = {}
@@ -892,36 +916,74 @@ def build_gemini_task_brief(
         },
     }
 
-    # 7. Bilibili latest videos & pre-rendered storyboard URL
+    # 7. Bilibili latest videos, pending backlog & pre-rendered storyboard URL
     er_map = reviews_obj.get("eveningReviews") or {}
     bili_items: List[Dict[str, Any]] = []
+    pending_candidates: List[Dict[str, Any]] = []
     seen_bvid = set()
     for ep in (videos_obj.get("episodes") or []):
-        if ep.get("series") not in ("daily", "train"):
+        series_k = str(ep.get("series") or "")
+        if series_k not in ("daily", "train"):
             continue
         bvid = str(ep.get("bvid") or "").strip()
         if not bvid or bvid in seen_bvid:
             continue
         seen_bvid.add(bvid)
         ed = str(ep.get("date") or "")
+        title_s = str(ep.get("title") or "")
+        is_primary = _is_primary_daily_review_title(title_s)
+        is_digested = not _is_placeholder_episode(ep)
         er_item = er_map.get(ed) or {}
-        bili_items.append({
+        if series_k == "train":
+            is_aligned = is_digested
+            rev_status = "aligned" if is_digested else "indexed"
+        else:
+            is_aligned = is_digested and (er_item.get("status") == "aligned" if er_item.get("bvid") == bvid else True)
+            rev_status = "aligned" if is_aligned else ("indexed" if not is_digested else str(er_item.get("status") or "indexed"))
+        entry_dict = {
             "bvid": bvid,
-            "title": ep.get("title"),
+            "title": title_s,
             "date": ed,
             "duration": ep.get("duration"),
-            "kind": ep.get("series"),
-            "isAligned": bool(er_item.get("bvid") == bvid and er_item.get("status") == "aligned"),
-            "reviewStatus": str(er_item.get("status") or "unreviewed"),
-        })
-        if len(bili_items) >= 5:
-            break
-    latest_daily = next((x for x in bili_items if x["kind"] == "daily"), None)
+            "kind": series_k,
+            "isPrimaryDaily": is_primary,
+            "isAligned": is_aligned,
+            "reviewStatus": rev_status,
+        }
+        if len(bili_items) < 6:
+            bili_items.append(entry_dict)
+        if not is_digested:
+            pending_candidates.append(entry_dict)
+
+    pending_candidates.sort(
+        key=lambda x: (1 if (x["kind"] == "daily" and x["isPrimaryDaily"]) else (0 if x["kind"] == "daily" else -1), str(x["date"] or "")),
+        reverse=True,
+    )
+    pending_videos = [
+        {
+            "bvid": x["bvid"],
+            "title": x["title"],
+            "date": x["date"],
+            "duration": x["duration"],
+            "kind": x["kind"],
+            "manifestUrl": f"{PAGES_BASE_URL}/observatory/bili_pending/{x['bvid']}/manifest.json",
+        }
+        for x in pending_candidates[:4]
+    ]
+    latest_daily = (
+        next((x for x in pending_candidates if x["kind"] == "daily" and x["isPrimaryDaily"]), None)
+        or next((x for x in pending_candidates if x["kind"] == "daily"), None)
+        or next((x for x in bili_items if x["kind"] == "daily" and x["isPrimaryDaily"]), None)
+        or next((x for x in bili_items if x["kind"] == "daily"), None)
+    )
     bili_latest = {
         "latestDailyBvid": latest_daily["bvid"] if latest_daily else "",
         "latestDailyTitle": latest_daily["title"] if latest_daily else "",
         "latestDailyDate": latest_daily["date"] if latest_daily else "",
         "latestDailyManifestUrl": f"{PAGES_BASE_URL}/observatory/bili_latest/manifest.json",
+        "pendingCount": len(pending_candidates),
+        "pendingIndexUrl": f"{PAGES_BASE_URL}/observatory/bili_pending/index.json",
+        "pendingVideos": pending_videos,
         "recent": bili_items,
     }
 

@@ -11,7 +11,7 @@
  *        - 10:00 / 11:32 / 14:00 intraday （盘中实时刷新全A、90行业与赛场盘中触发快照）
  *        - 15:18 cn_close          （A股收盘准点结算 + 90行业 + uzi_shards + gemini_task_brief.json）
  *        - 20:30 futures_night_pre （21:00 夜盘开盘前结算日盘 + 刷新夜盘预挂单简报）
- *        - 21:50 bili_pre          （预抓取今晚 B 站复盘板书关键帧至 Pages，供 22:05 Gemini Task 免克隆精读）
+ *        - 21:40 bili_pre          （预抓取今晚待看 B 站复盘音轨与板书关键帧至 Pages，供 22:00/22:05 Gemini Task 零克隆精读）
  *   3. 拦截任何密钥与私有持仓表标识（CandleLedger_PrivateWatch / private_watch_positions）。
  */
 
@@ -34,7 +34,7 @@ const CLOUD_HEARTBEAT_SLOTS = [
   [14, 0, 'intraday_1400', 'auto'],
   [15, 18, 'cn_close', 'auto'],
   [20, 30, 'futures_night_pre', 'futures_night_pre'],
-  [21, 50, 'bili_pre', 'auto'],
+  [21, 40, 'bili_pre', 'auto'],
 ];
 
 function setupAll() {
