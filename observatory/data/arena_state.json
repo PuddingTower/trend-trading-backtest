@@ -3,14 +3,14 @@
   "seasonId": "S2-2026-12-13-20W",
   "seasonStartDate": "2026-12-13",
   "initialCapital": 200000.0,
-  "updatedAt": "2026-12-24T23:51:28+08:00",
+  "updatedAt": "2026-12-25T03:26:36+08:00",
   "markets": {
     "cn": {
       "cadence": "daily_1x",
       "scheduleDesc": "工作日 15:25 CST（收盘结算当日 + 预挂下一交易日 09:30 开盘前条件单）",
       "lastSettledSession": "2026-12-24",
       "nextTargetSession": "2026-12-25",
-      "poolSize": 69,
+      "poolSize": 78,
       "benchmarkBase": 1205.2,
       "benchmarkCurve": [
         {
@@ -2238,8 +2238,8 @@
     "futures": {
       "cadence": "twice_daily_preopen",
       "scheduleDesc": "工作日 08:30 CST（结算昨夜夜盘+挂日盘单）与 20:30 CST（结算今日日盘+挂夜盘单）",
-      "lastSettledSession": "2026-12-24_day",
-      "nextTargetSession": "2026-12-24_night",
+      "lastSettledSession": "2026-12-24_night",
+      "nextTargetSession": "2026-12-25_day",
       "poolSize": 13,
       "benchmarkBase": 855.54,
       "benchmarkCurve": [
@@ -2314,6 +2314,10 @@
         {
           "date": "2026-12-24_day",
           "retPct": 1.13
+        },
+        {
+          "date": "2026-12-24_night",
+          "retPct": 0.99
         }
       ],
       "accounts": {
@@ -2341,7 +2345,7 @@
               "shares": 2,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1027.0,
+              "price": 1032.0,
               "initialStopPrice": 968.2,
               "stopPrice": 968.2,
               "stopUpdatedDate": "2026-12-21_day",
@@ -2354,7 +2358,7 @@
               "source": "AI",
               "verdict": "纯碱收1032保持2手多单微盈80元，夜盘继续严守968.20物理硬损。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.58,
+              "todayPct": 0.49,
               "t1Trapped": false
             }
           },
@@ -2471,6 +2475,11 @@
               "date": "2026-12-24_day",
               "equity": 199875.88,
               "retPct": -0.06
+            },
+            {
+              "date": "2026-12-24_night",
+              "equity": 200075.88,
+              "retPct": 0.04
             }
           ]
         },
@@ -2498,7 +2507,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2944.0,
+              "price": 2926.0,
               "initialStopPrice": 3032.4,
               "stopPrice": 3032.4,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2511,7 +2520,7 @@
               "source": "AI",
               "verdict": "豆粕回落2943助2手空单浮亏减至1100元，守3032.40防线。",
               "verdictDate": "2026-12-23",
-              "todayPct": 0.14,
+              "todayPct": -0.61,
               "t1Trapped": false
             },
             "RB0": {
@@ -2522,7 +2531,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2958.0,
+              "price": 2964.0,
               "initialStopPrice": 3098.55,
               "stopPrice": 3098.55,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2535,7 +2544,7 @@
               "source": "AI",
               "verdict": "螺纹2963使2手空单微亏240元，四号格守3098.55容差位。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.3,
+              "todayPct": 0.2,
               "t1Trapped": false
             },
             "HC0": {
@@ -2546,7 +2555,7 @@
               "shares": 1,
               "mult": 10.0,
               "cost": 3090.0,
-              "price": 3115.0,
+              "price": 3113.0,
               "initialStopPrice": 3244.5,
               "stopPrice": 3244.5,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2559,7 +2568,7 @@
               "source": "AI",
               "verdict": "热卷3120仅1手轻仓亏300元，继续锚定3244.50保护线。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.19,
+              "todayPct": -0.06,
               "t1Trapped": false
             },
             "SA0": {
@@ -2570,7 +2579,7 @@
               "shares": 2,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1027.0,
+              "price": 1032.0,
               "initialStopPrice": 978.5,
               "stopPrice": 978.5,
               "stopUpdatedDate": "2026-12-21_day",
@@ -2583,7 +2592,7 @@
               "source": "AI",
               "verdict": "纯碱1032令2手轻多微盈80元，商品居高压线下破978.50即走。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.58,
+              "todayPct": 0.49,
               "t1Trapped": false
             }
           },
@@ -2799,6 +2808,11 @@
               "date": "2026-12-24_day",
               "equity": 195494.45,
               "retPct": -2.25
+            },
+            {
+              "date": "2026-12-24_night",
+              "equity": 195954.45,
+              "retPct": -2.02
             }
           ]
         },
@@ -2826,7 +2840,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2944.0,
+              "price": 2926.0,
               "initialStopPrice": 3005.48,
               "stopPrice": 3005.48,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2839,7 +2853,7 @@
               "source": "AI",
               "verdict": "豆粕回落2943使2手空单浮亏缩至1100元，缓解3005.48止损压力。",
               "verdictDate": "2026-12-23",
-              "todayPct": 0.14,
+              "todayPct": -0.61,
               "t1Trapped": false
             },
             "I0": {
@@ -2850,7 +2864,7 @@
               "shares": 1,
               "mult": 100.0,
               "cost": 632.5,
-              "price": 619.0,
+              "price": 620.0,
               "initialStopPrice": 659.78,
               "stopPrice": 633.5,
               "stopUpdatedDate": "2026-12-23_night",
@@ -2863,7 +2877,7 @@
               "source": "AI",
               "verdict": "铁矿收621.5维持1手空单浮盈1100元，按次级平台守659.78。",
               "verdictDate": "2026-12-23",
-              "todayPct": 0.9,
+              "todayPct": 0.16,
               "t1Trapped": false
             },
             "RB0": {
@@ -2874,7 +2888,7 @@
               "shares": 4,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2958.0,
+              "price": 2964.0,
               "initialStopPrice": 3022.06,
               "stopPrice": 3022.06,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2887,7 +2901,7 @@
               "source": "AI",
               "verdict": "螺纹反抽收2963致4手空单转亏480元，未破3022.06箱体损续持。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.3,
+              "todayPct": 0.2,
               "t1Trapped": false
             },
             "HC0": {
@@ -2898,7 +2912,7 @@
               "shares": 3,
               "mult": 10.0,
               "cost": 3090.0,
-              "price": 3115.0,
+              "price": 3113.0,
               "initialStopPrice": 3165.24,
               "stopPrice": 3165.24,
               "stopUpdatedDate": "2026-12-14_day",
@@ -2911,7 +2925,7 @@
               "source": "AI",
               "verdict": "热卷升至3120令3手空单浮亏900元，紧盯3165.24水平止损。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.19,
+              "todayPct": -0.06,
               "t1Trapped": false
             },
             "SA0": {
@@ -2922,7 +2936,7 @@
               "shares": 3,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1027.0,
+              "price": 1032.0,
               "initialStopPrice": 988.75,
               "stopPrice": 988.75,
               "stopUpdatedDate": "2026-12-21_day",
@@ -2935,7 +2949,7 @@
               "source": "AI",
               "verdict": "纯碱1032令3手多单赚120元，跌穿988.75水平保护位即平。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.58,
+              "todayPct": 0.49,
               "t1Trapped": false
             }
           },
@@ -3171,6 +3185,11 @@
               "date": "2026-12-24_day",
               "equity": 197410.04,
               "retPct": -1.29
+            },
+            {
+              "date": "2026-12-24_night",
+              "equity": 197790.04,
+              "retPct": -1.1
             }
           ]
         },
@@ -3198,7 +3217,7 @@
               "shares": 1,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2944.0,
+              "price": 2926.0,
               "initialStopPrice": 3061.28,
               "stopPrice": 3061.28,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3211,7 +3230,7 @@
               "source": "AI",
               "verdict": "豆粕跌至2943令1手空单浮亏缩至550元，守3061.28续持。",
               "verdictDate": "2026-12-23",
-              "todayPct": 0.14,
+              "todayPct": -0.61,
               "t1Trapped": false
             },
             "I0": {
@@ -3222,7 +3241,7 @@
               "shares": 1,
               "mult": 100.0,
               "cost": 632.5,
-              "price": 619.0,
+              "price": 620.0,
               "initialStopPrice": 656.13,
               "stopPrice": 656.13,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3235,7 +3254,7 @@
               "source": "AI",
               "verdict": "铁矿621.5空单稳赚1100元，1手底仓锚定656.13的2N止损。",
               "verdictDate": "2026-12-23",
-              "todayPct": 0.9,
+              "todayPct": 0.16,
               "t1Trapped": false
             },
             "RB0": {
@@ -3246,7 +3265,7 @@
               "shares": 5,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2958.0,
+              "price": 2964.0,
               "initialStopPrice": 3010.82,
               "stopPrice": 3010.82,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3259,7 +3278,7 @@
               "source": "AI",
               "verdict": "螺纹涨至2963令5手空单转亏600元，守3010.82通道止损。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.3,
+              "todayPct": 0.2,
               "t1Trapped": false
             },
             "HC0": {
@@ -3270,7 +3289,7 @@
               "shares": 4,
               "mult": 10.0,
               "cost": 3090.0,
-              "price": 3115.0,
+              "price": 3113.0,
               "initialStopPrice": 3152.76,
               "stopPrice": 3152.76,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3283,7 +3302,7 @@
               "source": "AI",
               "verdict": "热卷升至3120致4手空单亏1200元逼近3152.76止损，夜盘严防。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.19,
+              "todayPct": -0.06,
               "t1Trapped": false
             },
             "SA0": {
@@ -3294,7 +3313,7 @@
               "shares": 3,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1027.0,
+              "price": 1032.0,
               "initialStopPrice": 987.98,
               "stopPrice": 987.98,
               "stopUpdatedDate": "2026-12-21_day",
@@ -3307,7 +3326,7 @@
               "source": "AI",
               "verdict": "纯碱1032使3手多单小盈120元，守987.98的2N防线。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.58,
+              "todayPct": 0.49,
               "t1Trapped": false
             }
           },
@@ -3543,6 +3562,11 @@
               "date": "2026-12-24_day",
               "equity": 197182.08,
               "retPct": -1.41
+            },
+            {
+              "date": "2026-12-24_night",
+              "equity": 197342.08,
+              "retPct": -1.33
             }
           ]
         },
@@ -3570,7 +3594,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2899.0,
-              "price": 2944.0,
+              "price": 2926.0,
               "initialStopPrice": 3059.2,
               "stopPrice": 3059.2,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3583,7 +3607,7 @@
               "source": "AI",
               "verdict": "豆粕跌回2943使2手空单浮亏缩至880元脱离带沿，守3059.20。",
               "verdictDate": "2026-12-23",
-              "todayPct": 0.14,
+              "todayPct": -0.61,
               "t1Trapped": false
             },
             "RB0": {
@@ -3594,7 +3618,7 @@
               "shares": 3,
               "mult": 10.0,
               "cost": 2964.0,
-              "price": 2958.0,
+              "price": 2964.0,
               "initialStopPrice": 3060.9,
               "stopPrice": 3060.9,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3607,7 +3631,7 @@
               "source": "AI",
               "verdict": "螺纹收2963令3手空单微盈30元贴近带沿，夜盘返带即平。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.3,
+              "todayPct": 0.2,
               "t1Trapped": false
             },
             "HC0": {
@@ -3618,7 +3642,7 @@
               "shares": 3,
               "mult": 10.0,
               "cost": 3109.0,
-              "price": 3115.0,
+              "price": 3113.0,
               "initialStopPrice": 3211.6,
               "stopPrice": 3211.6,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3631,7 +3655,7 @@
               "source": "AI",
               "verdict": "热卷升至3120致3手空单转亏330元考验快线，盯收盘返带信号。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.19,
+              "todayPct": -0.06,
               "t1Trapped": false
             },
             "SA0": {
@@ -3642,7 +3666,7 @@
               "shares": 3,
               "mult": 20.0,
               "cost": 1004.0,
-              "price": 1027.0,
+              "price": 1032.0,
               "initialStopPrice": 947.75,
               "stopPrice": 947.75,
               "stopUpdatedDate": "2026-12-18_day",
@@ -3655,7 +3679,7 @@
               "source": "AI",
               "verdict": "1004底仓3手纯碱多单收1032稳赚1680元，守947.75防返带。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.58,
+              "todayPct": 0.49,
               "t1Trapped": false
             },
             "CF0": {
@@ -3666,11 +3690,11 @@
               "shares": 1,
               "mult": 5.0,
               "cost": 15235.0,
-              "price": 15115.0,
+              "price": 14955.0,
               "initialStopPrice": 15758.5,
               "stopPrice": 15758.5,
               "stopUpdatedDate": "2026-12-22_night",
-              "peakPrice": 15075.0,
+              "peakPrice": 14925.0,
               "entryDate": "2026-12-22_night",
               "signalDate": "2026-12-22_day",
               "orderType": "NEXT_OPEN",
@@ -3679,7 +3703,7 @@
               "source": "AI",
               "verdict": "昨夜15235顺势开空棉花1手收15295微亏300元，3ATR损15758.50。",
               "verdictDate": "2026-12-23",
-              "todayPct": -0.66,
+              "todayPct": -1.06,
               "t1Trapped": false
             }
           },
@@ -3993,6 +4017,11 @@
               "date": "2026-12-24_day",
               "equity": 195448.57,
               "retPct": -2.28
+            },
+            {
+              "date": "2026-12-24_night",
+              "equity": 196788.57,
+              "retPct": -1.61
             }
           ]
         }
