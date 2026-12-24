@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-24T13:49:22+08:00",
-  "tradeDate": "2026-12-23",
+  "updatedAt": "2026-12-24T14:15:59+08:00",
+  "tradeDate": "2026-12-24",
   "latestClosedCn": "2026-12-23",
   "expectedClosedFut": "2026-12-23_night",
   "allPassed": true,
@@ -22,7 +22,7 @@
       "label": "90个二级行业对齐度",
       "ok": true,
       "critical": true,
-      "detail": "总数 90, 已对齐 2026-12-23 行业数 90"
+      "detail": "总数 90, 已对齐 2026-12-24 行业数 87"
     },
     {
       "id": "arena_no_orphans",
@@ -50,14 +50,14 @@
       "label": "四大模块日期零脑裂门禁",
       "ok": true,
       "critical": true,
-      "detail": "market=2026-12-23, sectors=2026-12-23, portal=2026-12-23, reviews=2026-12-23"
+      "detail": "market=2026-12-24, sectors=2026-12-24, portal=2026-12-24, reviews=2026-12-24"
     },
     {
       "id": "snapshots_and_security",
       "label": "快照有效性及零密钥安全扫描",
       "ok": true,
       "critical": true,
-      "detail": "snapshot=38851B, sectors_index=17909B, secretHits=[]"
+      "detail": "snapshot=39452B, sectors_index=16436B, secretHits=[]"
     },
     {
       "id": "causality_gate",
