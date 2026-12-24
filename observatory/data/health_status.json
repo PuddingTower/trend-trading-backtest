@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T14:15:59+08:00",
+  "updatedAt": "2026-12-24T14:56:59+08:00",
   "tradeDate": "2026-12-24",
   "latestClosedCn": "2026-12-23",
   "expectedClosedFut": "2026-12-23_night",
@@ -22,7 +22,7 @@
       "label": "90个二级行业对齐度",
       "ok": true,
       "critical": true,
-      "detail": "总数 90, 已对齐 2026-12-24 行业数 87"
+      "detail": "总数 90, 已对齐 2026-12-24 行业数 90"
     },
     {
       "id": "arena_no_orphans",
@@ -57,7 +57,7 @@
       "label": "快照有效性及零密钥安全扫描",
       "ok": true,
       "critical": true,
-      "detail": "snapshot=39452B, sectors_index=16436B, secretHits=[]"
+      "detail": "snapshot=39979B, sectors_index=16164B, secretHits=[]"
     },
     {
       "id": "causality_gate",
