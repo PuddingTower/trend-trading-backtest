@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-24T16:01:19+08:00",
+  "generatedAt": "2026-12-24T16:06:09+08:00",
   "tradeDate": "2026-12-24",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -112,12 +112,12 @@
       "batchTag": "auto_lowrr",
       "docTitle": "GengguiObservatoryReview_2026-12-24_uzi_lowrr",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 lowrr 全部 10 只标的已完成扫描（幂等短路）",
       "rawShardCount": 10,
-      "alreadyDoneSkipped": 0,
-      "count": 10,
-      "codesCsv": "603298,301033,601018,000088,002472,300503,000408,603638,601398,300403",
+      "alreadyDoneSkipped": 10,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-24",
         "posCap": "总仓位 0%–10%",
@@ -125,108 +125,7 @@
         "allowNewLong": true,
         "consensus": "同花顺全A(沪深)盘中实时报 1180.87 (+0.36%)，仍受高压线 1190.18 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
       },
-      "targets": [
-        {
-          "code": "603298",
-          "name": "杭叉集团",
-          "signal": "B1",
-          "sectorName": "工程机械",
-          "sectorCellNo": 5,
-          "spaceRR": 1.46,
-          "reason": "空间盈亏比 1.46:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603298.png"
-        },
-        {
-          "code": "301033",
-          "name": "迈普医学",
-          "signal": "B1",
-          "sectorName": "医疗器械",
-          "sectorCellNo": 5,
-          "spaceRR": 1.35,
-          "reason": "空间盈亏比 1.35:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301033.png"
-        },
-        {
-          "code": "601018",
-          "name": "宁波港",
-          "signal": "B1",
-          "sectorName": "港口航运",
-          "sectorCellNo": 5,
-          "spaceRR": 1.57,
-          "reason": "空间盈亏比 1.57:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601018.png"
-        },
-        {
-          "code": "000088",
-          "name": "盐田港",
-          "signal": "B1",
-          "sectorName": "港口航运",
-          "sectorCellNo": 5,
-          "spaceRR": 1.53,
-          "reason": "空间盈亏比 1.53:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000088.png"
-        },
-        {
-          "code": "002472",
-          "name": "双环传动",
-          "signal": "B1",
-          "sectorName": "汽车零部件",
-          "sectorCellNo": 5,
-          "spaceRR": 1.52,
-          "reason": "空间盈亏比 1.52:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002472.png"
-        },
-        {
-          "code": "300503",
-          "name": "昊志机电",
-          "signal": "B1",
-          "sectorName": "通用设备",
-          "sectorCellNo": 5,
-          "spaceRR": 1.35,
-          "reason": "空间盈亏比 1.35:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300503.png"
-        },
-        {
-          "code": "000408",
-          "name": "藏格矿业",
-          "signal": "B1",
-          "sectorName": "农化制品",
-          "sectorCellNo": 5,
-          "spaceRR": 1.85,
-          "reason": "空间盈亏比 1.85:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000408.png"
-        },
-        {
-          "code": "603638",
-          "name": "艾迪精密",
-          "signal": "B1",
-          "sectorName": "工程机械",
-          "sectorCellNo": 5,
-          "spaceRR": 1.25,
-          "reason": "空间盈亏比 1.25:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603638.png"
-        },
-        {
-          "code": "601398",
-          "name": "工商银行",
-          "signal": "B2",
-          "sectorName": "银行",
-          "sectorCellNo": 5,
-          "spaceRR": 1.27,
-          "reason": "空间盈亏比 1.27:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601398.png"
-        },
-        {
-          "code": "300403",
-          "name": "汉宇集团",
-          "signal": "PRE_B",
-          "sectorName": "白色家电",
-          "sectorCellNo": 5,
-          "spaceRR": 1.65,
-          "reason": "空间盈亏比 1.65:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300403.png"
-        }
-      ]
+      "targets": []
     }
   }
 }
