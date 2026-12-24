@@ -3,7 +3,7 @@
   "seasonId": "S2-2026-12-13-20W",
   "seasonStartDate": "2026-12-13",
   "initialCapital": 200000.0,
-  "updatedAt": "2026-12-24T20:45:36+08:00",
+  "updatedAt": "2026-12-24T21:56:27+08:00",
   "markets": {
     "cn": {
       "cadence": "daily_1x",
@@ -2240,7 +2240,7 @@
       "scheduleDesc": "工作日 08:30 CST（结算昨夜夜盘+挂日盘单）与 20:30 CST（结算今日日盘+挂夜盘单）",
       "lastSettledSession": "2026-12-24_day",
       "nextTargetSession": "2026-12-24_night",
-      "poolSize": 12,
+      "poolSize": 13,
       "benchmarkBase": 855.54,
       "benchmarkCurve": [
         {

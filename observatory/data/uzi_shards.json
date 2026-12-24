@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-24T20:46:38+08:00",
+  "generatedAt": "2026-12-24T21:57:08+08:00",
   "tradeDate": "2026-12-24",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -15,18 +15,16 @@
   "allCodes": [
     "600016",
     "600377",
-    "000333",
     "002142",
     "600036",
+    "601000",
     "000157",
     "601919",
     "688271",
     "600018",
-    "603112",
     "601100",
     "688677",
     "600031",
-    "688472",
     "603298",
     "301033",
     "601018",
@@ -36,7 +34,7 @@
     "000408",
     "603638",
     "601398",
-    "300403"
+    "603393"
   ],
   "shards": {
     "core": {
@@ -46,12 +44,12 @@
       "batchTag": "auto_core",
       "docTitle": "GengguiObservatoryReview_2026-12-24_uzi_core",
       "skipRecommended": false,
-      "shouldSkip": true,
-      "skipReason": "今日分片 core 全部 5 只标的已完成扫描（幂等短路）",
+      "shouldSkip": false,
+      "skipReason": "",
       "rawShardCount": 5,
-      "alreadyDoneSkipped": 5,
-      "count": 0,
-      "codesCsv": "",
+      "alreadyDoneSkipped": 4,
+      "count": 1,
+      "codesCsv": "601000",
       "gate": {
         "date": "2026-12-24",
         "posCap": "总仓位 0%–10%",
@@ -59,7 +57,31 @@
         "allowNewLong": true,
         "consensus": "同花顺全A(沪深)盘中实时报 1180.87 (+0.36%)，仍受高压线 1190.18 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
       },
-      "targets": []
+      "targets": [
+        {
+          "code": "601000",
+          "symbol": "sh601000",
+          "name": "唐山港",
+          "sectorCode": "881148",
+          "sectorName": "港口航运",
+          "sectorCellNo": 5,
+          "cellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 5.3,
+          "chgPct": 0.57,
+          "triggerPrice": 5.36,
+          "stopPrice": 5.01,
+          "stopPct": 5.47,
+          "spaceRR": 3.28,
+          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 1.09），收盘 5.30 距水平突破触发位 5.36 仅 1.13%；坚持右侧原则不提前抢跑，待收盘站上 5.36 后跟进，预设止损 5.01 (-5.5%)，目标 6.25（盈亏比 3.28:1）。",
+          "preRank": 5,
+          "selectReason": "PRE_B · 港口航运(#5) · 盈亏比 3.28:1",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601000.png"
+        }
+      ]
     },
     "ext1": {
       "tradeDate": "2026-12-24",
@@ -69,9 +91,9 @@
       "docTitle": "GengguiObservatoryReview_2026-12-24_uzi_ext1",
       "skipRecommended": false,
       "shouldSkip": true,
-      "skipReason": "今日分片 ext1 全部 8 只标的已完成扫描（幂等短路）",
-      "rawShardCount": 8,
-      "alreadyDoneSkipped": 8,
+      "skipReason": "今日分片 ext1 全部 7 只标的已完成扫描（幂等短路）",
+      "rawShardCount": 7,
+      "alreadyDoneSkipped": 7,
       "count": 0,
       "codesCsv": "",
       "gate": {
@@ -91,9 +113,9 @@
       "docTitle": "GengguiObservatoryReview_2026-12-24_uzi_ext2",
       "skipRecommended": false,
       "shouldSkip": true,
-      "skipReason": "今日分片 ext2 全部 1 只标的已完成扫描（幂等短路）",
-      "rawShardCount": 1,
-      "alreadyDoneSkipped": 1,
+      "skipReason": "今日分片 ext2 无候选标的（空片短路）",
+      "rawShardCount": 0,
+      "alreadyDoneSkipped": 0,
       "count": 0,
       "codesCsv": "",
       "gate": {
@@ -112,12 +134,12 @@
       "batchTag": "auto_lowrr",
       "docTitle": "GengguiObservatoryReview_2026-12-24_uzi_lowrr",
       "skipRecommended": false,
-      "shouldSkip": true,
-      "skipReason": "今日分片 lowrr 全部 10 只标的已完成扫描（幂等短路）",
+      "shouldSkip": false,
+      "skipReason": "",
       "rawShardCount": 10,
-      "alreadyDoneSkipped": 10,
-      "count": 0,
-      "codesCsv": "",
+      "alreadyDoneSkipped": 9,
+      "count": 1,
+      "codesCsv": "603393",
       "gate": {
         "date": "2026-12-24",
         "posCap": "总仓位 0%–10%",
@@ -125,7 +147,18 @@
         "allowNewLong": true,
         "consensus": "同花顺全A(沪深)盘中实时报 1180.87 (+0.36%)，仍受高压线 1190.18 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
       },
-      "targets": []
+      "targets": [
+        {
+          "code": "603393",
+          "name": "新天然气",
+          "signal": "PRE_B",
+          "sectorName": "油气开采及服务",
+          "sectorCellNo": 1,
+          "spaceRR": 1.49,
+          "reason": "空间盈亏比 1.49:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603393.png"
+        }
+      ]
     }
   }
 }
