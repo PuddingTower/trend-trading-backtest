@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-24T15:49:16+08:00",
+  "generatedAt": "2026-12-24T15:56:36+08:00",
   "tradeDate": "2026-12-24",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -287,12 +287,12 @@
       "batchTag": "auto_ext2",
       "docTitle": "GengguiObservatoryReview_2026-12-24_uzi_ext2",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 ext2 全部 1 只标的已完成扫描（幂等短路）",
       "rawShardCount": 1,
-      "alreadyDoneSkipped": 0,
-      "count": 1,
-      "codesCsv": "688472",
+      "alreadyDoneSkipped": 1,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-24",
         "posCap": "总仓位 0%–10%",
@@ -300,18 +300,7 @@
         "allowNewLong": true,
         "consensus": "同花顺全A(沪深)盘中实时报 1180.87 (+0.36%)，仍受高压线 1190.18 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
       },
-      "targets": [
-        {
-          "code": "688472",
-          "name": "阿特斯",
-          "signal": "B2",
-          "sectorName": "光伏设备",
-          "sectorCellNo": 1,
-          "spaceRR": 6.49,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688472.png"
-        }
-      ]
+      "targets": []
     },
     "lowrr": {
       "tradeDate": "2026-12-24",
