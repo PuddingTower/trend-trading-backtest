@@ -48,6 +48,30 @@ class TurtleM3Plugin(StrategyPlugin):
         n_val = float(order.get("wilderN") or fill_px * 0.03)
         return round(fill_px - 2.0 * n_val, 2) if is_long else round(fill_px + 2.0 * n_val, 2)
 
+    def enrich_cn_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+        reg: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        order["riskPct"] = 0.01
+        order["maxSlots"] = 6
+        order["slotPct"] = min(float(order.get("slotPct") or 0.15), 0.15)
+        if snap and snap.get("wilderAtr20") is not None and float(snap["wilderAtr20"]) > 0:
+            order["wilderN"] = round(float(snap["wilderAtr20"]), 4)
+        return order
+
+    def enrich_futures_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        order["riskPct"] = 0.015
+        order["maxSlots"] = 5
+        if snap and snap.get("wilderAtr20") is not None and float(snap["wilderAtr20"]) > 0:
+            order["wilderN"] = round(float(snap["wilderAtr20"]), 4)
+        return order
+
 
 class MinerviniM4Plugin(StrategyPlugin):
     player_id = "minervini_m4"
@@ -70,6 +94,24 @@ class MinerviniM4Plugin(StrategyPlugin):
         if float(ctx["pnl_pct"]) >= 12.0:
             return round(max(float(holding["stopPrice"]), float(holding["cost"]) * 1.005), int(snap["digits"]))
         return None
+
+    def enrich_cn_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+        reg: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        order["maxSlots"] = 6
+        order["slotPct"] = min(float(order.get("slotPct") or 0.15), 0.15)
+        trig = order.get("triggerPrice")
+        if trig is not None and float(trig) > 0:
+            code = str(order.get("code") or "")
+            digits = int(snap["digits"]) if (snap and snap.get("digits") is not None) else (3 if code.startswith(("159", "510", "588")) else 2)
+            cap_chase = round(float(trig) * 1.05, digits)
+            cur_chase = order.get("maxChasePrice")
+            if cur_chase is None or float(cur_chase) > cap_chase:
+                order["maxChasePrice"] = cap_chase
+        return order
 
 
 class EmaBandM5Plugin(StrategyPlugin):
@@ -126,3 +168,29 @@ class EmaBandM5Plugin(StrategyPlugin):
         if is_long:
             return round(max(prev_stop, float(holding["peakPrice"]) - 6.0 * float(snap["atr20"])), 2)
         return round(min(prev_stop, float(holding["peakPrice"]) + 6.0 * float(snap["atr20"])), 2)
+
+    def enrich_cn_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+        reg: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        order["maxSlots"] = 6
+        order["slotPct"] = min(float(order.get("slotPct") or 0.15), 0.15)
+        if snap:
+            if snap.get("atr20") is not None:
+                order["atr20Ref"] = round(float(snap["atr20"]), 4)
+            if snap.get("ema20") is not None:
+                order["ema20Ref"] = round(float(snap["ema20"]), 4)
+        return order
+
+    def enrich_futures_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        order["maxSlots"] = 5
+        order["riskPct"] = 0.018
+        if snap and snap.get("atr20") is not None:
+            order["atrRef"] = round(float(snap["atr20"]), 4)
+        return order

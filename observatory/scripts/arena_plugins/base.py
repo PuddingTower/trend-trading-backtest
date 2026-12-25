@@ -50,3 +50,18 @@ class StrategyPlugin:
         self, holding: Dict[str, Any], snap: Dict[str, Any], ctx: Dict[str, Any]
     ) -> Optional[float]:
         return None
+
+    def enrich_cn_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+        reg: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        return order
+
+    def enrich_futures_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        return order

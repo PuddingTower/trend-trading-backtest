@@ -200,14 +200,62 @@ def _compute_uzi_counterfactual(sectors_obj: dict) -> dict:
     }
 
 
+def _extract_closed_trade_records(trades: List[Dict[str, Any]]) -> List[Tuple[str, float]]:
+    """Extract (entry_source, realized_pnl) pairs supporting both legacy EXIT rows and real arena_engine trades."""
+    records: List[Tuple[str, float]] = []
+    open_pos: Dict[str, Dict[str, Any]] = {}
+    fut_mults: Dict[str, float] = {}
+    try:
+        if str(SCRIPT_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPT_DIR))
+        import arena_engine as ae
+        fut_mults = {k: float(v.get("mult") or 1.0) for k, v in (ae.FUTURES_SPECS or {}).items()}
+    except Exception:
+        fut_mults = {}
+
+    for t in trades:
+        if not isinstance(t, dict):
+            continue
+        if t.get("side") == "EXIT" and t.get("pnl") is not None:
+            src = "AI" if str(t.get("source") or "").upper() == "AI" else "规则"
+            records.append((src, float(t["pnl"])))
+            continue
+
+        action = str(t.get("action") or "").upper()
+        code = str(t.get("code") or "").strip()
+        if action in ("BUY", "SHORT") and code:
+            open_pos[code] = t
+            continue
+        if action in ("SELL", "COVER"):
+            entry = open_pos.pop(code, None)
+            raw_src = t.get("entrySource") or (entry.get("source") if entry else None) or t.get("source")
+            src = "AI" if str(raw_src or "").upper() == "AI" else "规则"
+            if t.get("pnlCash") is not None:
+                pnl_val = float(t["pnlCash"])
+            elif t.get("pnl") is not None:
+                pnl_val = float(t["pnl"])
+            elif entry is not None and t.get("price") is not None and entry.get("price") is not None:
+                entry_px = float(entry["price"])
+                exit_px = float(t["price"])
+                shares = float(t.get("shares") if t.get("shares") is not None else (entry.get("shares") or 0.0))
+                mult = float(fut_mults.get(code, 1.0)) if action == "COVER" or code in fut_mults else 1.0
+                sign = 1.0 if action == "SELL" else -1.0
+                exit_fee = float(t.get("fee") or 0.0)
+                entry_fee = float(entry.get("fee") or 0.0)
+                pnl_val = round(sign * (exit_px - entry_px) * shares * mult - exit_fee - entry_fee, 2)
+            elif t.get("pnlPct") is not None:
+                pnl_val = float(t["pnlPct"])
+            else:
+                continue
+            records.append((src, pnl_val))
+    return records
+
+
 def compute_source_attribution(trades: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
     """Separate realized performance attribution between deterministic rules and AI overrides."""
     buckets: Dict[str, List[float]] = {"规则": [], "AI": []}
-    for t in trades:
-        if t.get("side") != "EXIT" or t.get("pnl") is None:
-            continue
-        src = "AI" if str(t.get("source") or "").upper() == "AI" else "规则"
-        buckets[src].append(float(t["pnl"]))
+    for src, pnl_val in _extract_closed_trade_records(trades):
+        buckets[src].append(pnl_val)
     out: Dict[str, Dict[str, Any]] = {}
     for src, pnls in buckets.items():
         wins = sum(1 for x in pnls if x > 0)
@@ -299,7 +347,7 @@ def _audit_arena_and_regime(arena_bundle: dict, arena_state: dict, reviews_obj: 
 
             # 已平仓明细统计
             trades = acct_raw.get("trades") or []
-            realized_pnls = [float(t.get("pnl") or 0) for t in trades if t.get("side") == "EXIT" and t.get("pnl") is not None]
+            realized_pnls = [pnl for _, pnl in _extract_closed_trade_records(trades)]
             avg_win = _round(sum(x for x in realized_pnls if x > 0) / max(1, sum(1 for x in realized_pnls if x > 0)), 2) if any(x > 0 for x in realized_pnls) else None
             avg_loss = _round(abs(sum(x for x in realized_pnls if x < 0)) / max(1, sum(1 for x in realized_pnls if x < 0)), 2) if any(x < 0 for x in realized_pnls) else None
             payoff = _round(avg_win / avg_loss, 2) if (avg_win and avg_loss and avg_loss > 0) else None

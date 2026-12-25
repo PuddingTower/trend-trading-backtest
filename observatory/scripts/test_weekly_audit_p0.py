@@ -117,6 +117,25 @@ class WeeklyAuditP0Tests(unittest.TestCase):
             self.assertEqual(g["stopHitRatePct"], 50.0)
             self.assertEqual(g["stopHitRate5d"], 50.0)
 
+    def test_source_attribution_tracks_entry_source_for_arena_trades(self) -> None:
+        trades = [
+            {"action": "BUY", "code": "000888", "source": "AI", "shares": 1000, "price": 15.0, "fee": 5.0},
+            {"action": "SELL", "code": "000888", "source": "纪律", "shares": 1000, "price": 16.5, "fee": 12.0},
+            {"action": "SHORT", "code": "TA0", "source": "规则", "shares": 2, "price": 5690.0, "fee": 5.69},
+            {"action": "COVER", "code": "TA0", "source": "纪律", "shares": 2, "price": 5974.5, "fee": 5.97},
+            {"action": "BUY", "code": "600001", "source": "AI", "shares": 100, "price": 10.0, "fee": 5.0},
+            {"action": "SELL", "code": "600001", "source": "纪律", "entrySource": "AI", "shares": 100, "price": 9.0, "fee": 5.0, "pnlCash": -105.0},
+        ]
+        attr = wa.compute_source_attribution(trades)
+        self.assertEqual(attr["AI"]["count"], 2)
+        self.assertEqual(attr["AI"]["winRatePct"], 50.0)
+        # 1500 - 12 - 5 = 1483.0; plus -105.0 = 1378.0
+        self.assertEqual(attr["AI"]["totalPnl"], 1378.0)
+        self.assertEqual(attr["规则"]["count"], 1)
+        self.assertEqual(attr["规则"]["winRatePct"], 0.0)
+        # short TA0 (mult=5): -(5974.5 - 5690) * 2 * 5 - 5.97 - 5.69 = -2845 - 11.66 = -2856.66
+        self.assertEqual(attr["规则"]["totalPnl"], -2856.66)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1343,11 +1343,13 @@ class AccountState:
         if self.market == "cn":
             fee = _calc_cn_fee(code, notional, is_sell=True)
             self.cash += notional - fee
+            pnl_cash = round((notional - fee) - (h["shares"] * h["cost"] * h["mult"]), 2)
             pnl_pct = ((price / h["cost"]) - 1.0) * 100.0
         else:
             fee = _calc_futures_fee(notional)
             upnl = sign * (price - h["cost"]) * h["shares"] * h["mult"]
             self.cash += h["marginLocked"] + upnl - fee
+            pnl_cash = round(upnl - fee, 2)
             pnl_pct = sign * ((price / h["cost"]) - 1.0) * 100.0
 
         self.stats["totalFees"] = round(self.stats["totalFees"] + fee, 2)
@@ -1380,11 +1382,13 @@ class AccountState:
             "action": act,
             "actionLabel": lbl,
             "source": source,
+            "entrySource": h.get("source") or "规则",
             "code": code,
             "name": h["name"],
             "shares": int(h["shares"]),
             "price": round(float(price), 4),
             "fee": fee,
+            "pnlCash": pnl_cash,
             "pnlPct": round(pnl_pct, 2),
             "orderInstruction": order_inst,
             "executionDetail": exec_detail,
@@ -1821,9 +1825,13 @@ def _generate_cn_pending_orders(
                 "direction": "long", "actionLabel": "挂买", "orderType": otype,
                 "code": code, "name": s["name"], "sectorName": s["sectorName"],
                 "triggerPrice": trig, "maxChasePrice": max_chase, "stopPrice": stop_p,
-                "lotUnit": 100, "maxSlots": 8, "slotPct": w_pct, "sizing": "slot",
+                "lotUnit": 100, "maxSlots": 8, "slotPct": w_pct, "riskPct": 0.01,
+                "sizing": resolve_player_native_sizing(pid, "cn"),
                 "source": "AI", "verdict": str(ao.get("verdict") or ""),
             }
+            plugin = PLUGIN_REGISTRY.get(pid)
+            if plugin is not None:
+                od = plugin.enrich_cn_ai_order(od, s, reg)
             if ao.get("orderInstruction"):
                 od["orderInstruction"] = str(ao["orderInstruction"]).strip()
             orders_map[pid].insert(0, od)
@@ -2101,7 +2109,7 @@ def _generate_futures_pending_orders(
                     "signalDate": signal_session, "targetSession": target_session, "side": "EXIT",
                     "direction": h_pos["direction"], "actionLabel": "次开平仓", "orderType": "CLOSE_EXIT",
                     "code": sym, "name": h_pos["name"], "sectorName": h_pos["sectorName"],
-                    "triggerPrice": round(c, 2), "stopPrice": round(h_pos["stopPrice"], 2),
+                    "triggerPrice": round(float(s["c"]), 2), "stopPrice": round(h_pos["stopPrice"], 2),
                     "source": "纪律", "verdict": reason,
                 })
 
@@ -2259,6 +2267,9 @@ def _generate_futures_pending_orders(
                 "sizing": resolve_player_native_sizing(pid, "futures"),
                 "source": "AI", "verdict": str(ao.get("verdict") or ""),
             }
+            plugin = PLUGIN_REGISTRY.get(pid)
+            if plugin is not None:
+                od = plugin.enrich_futures_ai_order(od, s)
             if ao.get("orderInstruction"):
                 od["orderInstruction"] = str(ao["orderInstruction"]).strip()
             orders_map[pid].insert(0, od)
@@ -2913,6 +2924,18 @@ def repair_state_from_commit(
     return restored
 
 
+def _is_pre_close_intraday_timestamp(ts_str: str, target_date: str) -> bool:
+    s = str(ts_str or "").strip()
+    if not s or not target_date:
+        return False
+    try:
+        parsed = dt.datetime.fromisoformat(s)
+    except ValueError:
+        return False
+    bj = parsed.astimezone(BJ_TZ) if parsed.tzinfo else parsed.replace(tzinfo=BJ_TZ)
+    return bj.date().isoformat() == target_date and (bj.hour * 60 + bj.minute) < (15 * 60)
+
+
 def step_arena_forward(
     market_json_path: pathlib.Path = DEFAULT_MARKET_JSON,
     sectors_json_path: pathlib.Path = DEFAULT_SECTORS_JSON,
@@ -2973,6 +2996,21 @@ def step_arena_forward(
         else:
             today_str = now.date().isoformat()
             cn_closed_cutoff = today_str if (now.hour > 15 or (now.hour == 15 and now.minute >= 5)) else (now.date() - dt.timedelta(days=1)).isoformat()
+
+        mkt_ts = str(market_data.get("updatedAt") or "").strip()
+        sec_ts = str(sectors_data.get("updatedAt") or "").strip()
+        if _is_pre_close_intraday_timestamp(mkt_ts, cn_closed_cutoff) or _is_pre_close_intraday_timestamp(sec_ts, cn_closed_cutoff):
+            deferred_from = cn_closed_cutoff
+            cn_closed_cutoff = (
+                tc.prev_cn_trading_day(deferred_from)
+                if tc is not None
+                else (dt.date.fromisoformat(deferred_from) - dt.timedelta(days=1)).isoformat()
+            )
+            print(
+                f"[arena-v3] Deferred CN settlement for {deferred_from}: bundle timestamp is pre-close "
+                f"(market={mkt_ts or 'NONE'}, sectors={sec_ts or 'NONE'}); using cutoff={cn_closed_cutoff}",
+                file=sys.stderr,
+            )
 
         # 收集所有在持仓/挂单/AI台账中的合规主板股票，主动补齐缺失 K 线与真实中文名
         required_cn_codes: List[str] = []
@@ -3249,6 +3287,8 @@ def apply_arena_decisions(
                     holdings[code]["verdictDate"] = dec_date
 
     # 3. Queue AI orders strictly for next-session pre-open execution (with hard CN eligibility gate!)
+    cn_last_for_reg = str((state.get("markets") or {}).get("cn", {}).get("lastSettledSession") or dec_date)
+    reg_cn = _compute_all_a_regime_at(market_data, cn_last_for_reg) if market_data else None
     ledger: List[Dict[str, Any]] = list(state.get("aiOrderLedger") or [])
     rejected: List[Dict[str, Any]] = list(state.get("rejectedAiOrders") or [])
     queued_cn_orders: List[Dict[str, str]] = []
@@ -3349,7 +3389,39 @@ def apply_arena_decisions(
             "source": "AI",
             "verdict": verdict,
         }
+        plugin = PLUGIN_REGISTRY.get(pid)
+        if plugin is not None and side == "ENTRY":
+            if mkey == "cn":
+                snap_cn = None
+                cand_bars = (
+                    sectors_stock_bars.get(code)
+                    or etf_cache.get(code)
+                    or cached_active_bars.get(code)
+                    or []
+                )
+                if len(cand_bars) >= 30:
+                    f_cn = _compute_symbol_features(cand_bars)
+                    idx_cn = len(f_cn["dates"]) - 1
+                    snap_cn = _eod_snapshot_cn(
+                        code,
+                        f_cn,
+                        idx_cn,
+                        {
+                            "name": name,
+                            "sectorName": sector_name,
+                            "assetType": atype,
+                            "lotUnit": 100,
+                        },
+                    )
+                else:
+                    snap_cn = {"digits": digits}
+                od_obj = plugin.enrich_cn_ai_order(od_obj, snap_cn, reg_cn)
+            else:
+                od_obj = plugin.enrich_futures_ai_order(od_obj, None)
         od_obj["orderInstruction"] = str(ord_item.get("orderInstruction") or "").strip() or _format_pending_order_instruction(od_obj, mkey, tgt_sess)
+        max_chase = od_obj.get("maxChasePrice")
+        stop_p = od_obj.get("stopPrice")
+        weight_pct = round(float(od_obj.get("slotPct") or (weight_pct / 100.0)) * 100.0, 2)
 
         # Persist in aiOrderLedger (dedup)
         rec = {

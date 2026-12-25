@@ -266,9 +266,9 @@ def run_health_audit(
     fut_st = (arena_state.get("markets") or {}).get("futures") or {}
     fut_last_settled = str(fut_st.get("lastSettledSession") or "")
     # Allow a brief job-in-flight grace window right after the 15:05 close cutoff
-    # (e.g., a run started at 15:02-15:04 before close and reached watchdog at 15:05-15:10).
+    # (e.g., a run started at 14:55-15:04 before close and deferred until the 15:18 cn_close heartbeat).
     hm = now.hour * 60 + now.minute
-    cn_grace_window = tc.is_cn_trading_day(now.date()) and (15 * 60 + 5) <= hm < (15 * 60 + 11)
+    cn_grace_window = tc.is_cn_trading_day(now.date()) and (15 * 60 + 5) <= hm < (15 * 60 + 18)
     prev_cn = tc.prev_cn_trading_day(latest_closed_cn)
     cn_sess_ok = (cn_last_settled == latest_closed_cn) or (cn_grace_window and cn_last_settled == prev_cn)
     # Allow at most 1 session lag for futures (e.g. if Sina 60m night session is still propagating right after 02:35)

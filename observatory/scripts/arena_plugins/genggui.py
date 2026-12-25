@@ -47,6 +47,28 @@ class Genggui10Plugin(StrategyPlugin):
         lo10_ref = float(order.get("lo10Ref") or fill_px * 0.94)
         return round(max(fill_px * 0.94, lo10_ref), 2)
 
+    def enrich_cn_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+        reg: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        order["maxSlots"] = 6
+        order["slotPct"] = min(float(order.get("slotPct") or 0.15), 0.15)
+        if snap and snap.get("lo10") is not None:
+            order["lo10Ref"] = snap["lo10"]
+        return order
+
+    def enrich_futures_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        order["maxSlots"] = 4
+        if snap and snap.get("lo10") is not None:
+            order["lo10Ref"] = snap["lo10"]
+        return order
+
 
 class Genggui20Plugin(StrategyPlugin):
     player_id = "genggui_2_0"
@@ -90,6 +112,28 @@ class Genggui20Plugin(StrategyPlugin):
         self, fill_px: float, order: Dict[str, Any], is_long: bool
     ) -> float:
         return round(fill_px * 0.95, 2) if is_long else round(fill_px * 1.05, 2)
+
+    def enrich_cn_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+        reg: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        cap = float(reg["cap"]) if (reg and reg.get("cap") is not None) else 0.30
+        order["regimeCap"] = cap
+        order["maxSlots"] = 6
+        order["slotPct"] = min(float(order.get("slotPct") or 0.12), 0.15 if cap >= 0.9 else 0.12)
+        if snap and snap.get("lo10") is not None:
+            order["lo10Ref"] = snap["lo10"]
+        return order
+
+    def enrich_futures_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        order["maxSlots"] = 4
+        return order
 
 
 class Genggui30Plugin(StrategyPlugin):
@@ -141,3 +185,39 @@ class Genggui30Plugin(StrategyPlugin):
         if (not is_long) and float(snap["hi6"]) < prev_stop:
             return round(float(snap["hi6"]), 2)
         return None
+
+    def enrich_cn_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+        reg: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        order["riskPct"] = 0.01
+        order["maxSlots"] = 8
+        order["slotPct"] = min(float(order.get("slotPct") or 0.15), 0.15)
+        if snap and snap.get("hi20") is not None and snap.get("lo20") is not None:
+            trig = float(order.get("triggerPrice") or snap["hi20"])
+            stop_p = order.get("stopPrice")
+            if stop_p is None or float(stop_p) >= trig:
+                hi20 = float(snap["hi20"])
+                lo20 = float(snap["lo20"])
+                digits = int(snap.get("digits") or 2)
+                box_w = (hi20 - lo20) / max(lo20, 1e-6)
+                order["stopPrice"] = round((hi20 + lo20) * 0.5, digits) if box_w > 0.15 else round(lo20, digits)
+        return order
+
+    def enrich_futures_ai_order(
+        self,
+        order: Dict[str, Any],
+        snap: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        order["maxSlots"] = 5
+        order["riskPct"] = 0.015
+        if snap:
+            if snap.get("atr20") is not None:
+                order["atrRef"] = snap["atr20"]
+            is_long = str(order.get("direction") or "long").lower() == "long"
+            box_key = "lo20" if is_long else "hi20"
+            if snap.get(box_key) is not None:
+                order["boxRef"] = snap[box_key]
+        return order
