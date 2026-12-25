@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-25T15:56:14+08:00",
+  "updatedAt": "2026-12-25T16:06:10+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-25",
   "visualCriticByCode": {
@@ -1139,12 +1139,16 @@
     },
     "000088": {
       "chartGrade": "B",
-      "patternTags": [],
-      "trapVisualCue": "无明显毒图瑕疵",
+      "patternTags": [
+        "放量突破新高",
+        "多头顺排",
+        "港口板块共振"
+      ],
+      "trapVisualCue": "单日+5.02%拉升偏离MA20约11%，20周箱宽扩至13.9%",
       "overheadResistancePct": null,
-      "volumeShape": "",
-      "verdictOneLine": "",
-      "tradeDate": "2026-12-24"
+      "volumeShape": "突破显著放量(2.34x)",
+      "verdictOneLine": "2.34x放量站上5.00创21周新高，上影仅6.2%，但箱宽13.9%与止损-11.1%略宽。",
+      "tradeDate": "2026-12-25"
     },
     "300503": {
       "chartGrade": "C",
@@ -1273,6 +1277,19 @@
       "volumeShape": "放量反抽遇阻",
       "verdictOneLine": "自13.4深跌距高压线-31.9%，周线W-MA10陡降，2.31倍量撞下行MA60。",
       "tradeDate": "2026-12-25"
+    },
+    "000985": {
+      "chartGrade": "TOXIC",
+      "patternTags": [
+        "游资爆量连板",
+        "T字板断层拉升",
+        "宽箱V反高乖离"
+      ],
+      "trapVisualCue": "4日暴力急拉+5.20x巨量T字涨停，20周振幅30.7%，偏离MA20高达+24.4%且止损-15.5%",
+      "overheadResistancePct": 0.8,
+      "volumeShape": "巨量5.20x高潮爆量",
+      "verdictOneLine": "5.20x爆量T字板连拉偏离MA20达+24.4%，30.7%宽箱高潮追高毒图，坚决回避。",
+      "tradeDate": "2026-12-25"
     }
   },
   "disciplineGuard": {
@@ -1291,7 +1308,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-25",
-    "generatedAt": "2026-12-25T15:56:14+08:00",
+    "generatedAt": "2026-12-25T16:06:10+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -1538,12 +1555,12 @@
   "runs": [
     {
       "tradeDate": "2026-12-25",
-      "updatedAt": "2026-12-25T15:55:51+08:00",
+      "updatedAt": "2026-12-25T16:05:47+08:00",
       "runMode": "multi_session_full_pool",
       "skillVersion": "UZI-Skill v3.9.4 + VisualCritic",
-      "gateSnapshot": "高压线下 · ≤30%快进快出",
-      "headline": "2026-12-25 全池 14 只买点排雷+视觉二审：11 绿 / 3 黄 / 0 红",
-      "versusSummary": ")与银行(#6)等高股息红利蓝筹凸显避险韧性。600018上港集团以6.4%极窄箱体+1.32x放量创21周新高居首(绿灯+图A)；000333美的集团7.2%紧凑蓄势紧贴突破位列次席(绿灯+图A)；600377宁沪高速、601018宁波港、600919江苏银行形态稳健列图B；600033福建高速与600688上海石化受上方密集压力压制列图C；000429粤高速A因前三季净利-15.45%列黄灯。 | 本分片仅1只标的(002493荣盛石化)，基本面与增持催化无雷(绿灯)，但图形属典型四阶段空头下降通道缩量反抽、贴近下行MA60(11.48)且连续5日出现31%-47%上影阻滞，视觉一票警示评TOXIC并强制移出topPicks，无绿灯+图A遗珠。 | 全A放量跌1.94%压至0%至10%极弱防守阀门，北京银行(601169)以4.8%最窄箱宽、2.77%最窄止损与6.03:1最高盈亏比胜出排第一。中远海控(601919)前三季净利增13.2%、Q3营收大增29.4%，均线多头顺排且缩量0.64倍紧贴18.43触发位，跨板块排第二。邮储银行(601658)视觉A级且已完成中期除息但与第一名同属银行且止损6.19%偏宽列第三；民生银行(600016)Q3净利降33.18%兼司法拍卖降级C；北部湾港(000582)自13.4深跌周线空头反抽且盈亏比仅2.12:1，判TOXIC强制淘汰。",
+      "gateSnapshot": "高压线下 · <=30%快进快出 | 同花顺全A跌1.94%报1159.43，量比1.28x放量回落，压在1186.58高压线下方2.29%，总仓压至0%-10%极弱防守。",
+      "headline": "2026-12-25 全池 16 只买点排雷+视觉二审：13 绿 / 3 黄 / 0 红",
+      "versusSummary": "灯。 | 本分片仅1只标的(002493荣盛石化)，基本面与增持催化无雷(绿灯)，但图形属典型四阶段空头下降通道缩量反抽、贴近下行MA60(11.48)且连续5日出现31%-47%上影阻滞，视觉一票警示评TOXIC并强制移出topPicks，无绿灯+图A遗珠。 | 全A放量跌1.94%压至0%至10%极弱防守阀门，北京银行(601169)以4.8%最窄箱宽、2.77%最窄止损与6.03:1最高盈亏比胜出排第一。中远海控(601919)前三季净利增13.2%、Q3营收大增29.4%，均线多头顺排且缩量0.64倍紧贴18.43触发位，跨板块排第二。邮储银行(601658)视觉A级且已完成中期除息但与第一名同属银行且止损6.19%偏宽列第三；民生银行(600016)Q3净利降33.18%兼司法拍卖降级C；北部湾港(000582)自13.4深跌周线空头反抽且盈亏比仅2.12:1，判TOXIC强制淘汰。 | 本分片2只标的排雷均绿灯但形态分化极大：000088盐田港与上港集团/宁波港形成港口航运(#6)板块共振，放量2.34x创21周新高列第1(绿灯+图B)；000985大庆华科属游资4日暴力连板+5.20x爆量垂直拉升，偏离MA20达+24.4%且止损宽达-15.5%，评图TOXIC强制剔出精选。今日三片收官共检出2只绿灯+图A(600018上港集团/000333美的集团，均在ext1)。",
       "topPicks": [
         "601658",
         "000333",
@@ -1552,13 +1569,13 @@
         "601919"
       ],
       "counts": {
-        "total": 14,
-        "green": 11,
+        "total": 16,
+        "green": 13,
         "yellow": 3,
         "red": 0,
         "coreTop5": 5,
         "overflowRrPass": 9,
-        "lowRrWatch": 0
+        "lowRrWatch": 2
       },
       "items": [
         {
@@ -1928,6 +1945,54 @@
           "reportUrl": ""
         },
         {
+          "code": "000088",
+          "name": "盐田港",
+          "sectorName": "港口航运",
+          "sectorCellNo": 6,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 5.23,
+          "chgPct": 5.02,
+          "triggerPrice": 5.0,
+          "stopPrice": 4.65,
+          "stopPct": 11.09,
+          "spaceRR": 1.62,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 9,
+          "trapScore": 18,
+          "trapSignalsHit": [
+            "RR 1.62:1偏低",
+            "止损-11.1%偏宽且短线偏离MA20"
+          ],
+          "eventWindow15d": "近15日无公司层面减持/解禁/监管负面公告(12月中上旬红利ETF申赎清单调整属指数常规调仓)。",
+          "capitalTag": "国资高股息机构主导",
+          "lhbSummary": "未登龙虎榜，量比2.34x放量长阳突破。",
+          "catalystOneLine": "2026前三季营收7.07亿元(+14.71%)、净利11.52亿元(+7.56%)，分红承诺>=50%，港口航运(#6)逆势领涨。",
+          "schoolD": "放量2.34x大涨+5.02%突破5.00触发位收5.23，创21周新高，上影仅6.2%，但箱宽扩至13.9%、止损-11.1%、RR 1.62:1。",
+          "schoolF": "国资港口业绩稳健增长+高分红预期，近60日无排雷风险。",
+          "narrativeTag": "港口红利共振·放量长阳突破",
+          "eliminateOrKeepReason": "保留备选(Top1)：排雷绿灯+港口板块共振强劲，仅因单日+5.02%拉升使箱宽扩至13.9%且止损-11.1%、RR 1.62:1评图B，宜轻仓或等回踩。",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "B",
+            "patternTags": [
+              "放量突破新高",
+              "多头顺排",
+              "港口板块共振"
+            ],
+            "trapVisualCue": "单日+5.02%拉升偏离MA20约11%，20周箱宽扩至13.9%",
+            "overheadResistancePct": null,
+            "volumeShape": "突破显著放量(2.34x)",
+            "verdictOneLine": "2.34x放量站上5.00创21周新高，上影仅6.2%，但箱宽13.9%与止损-11.1%略宽。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "600688",
           "name": "上海石化",
           "sectorName": "石油加工贸易",
@@ -1944,7 +2009,7 @@
           "spaceRR": 3.46,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 9,
+          "versusRank": 10,
           "trapScore": 28,
           "trapSignalsHit": [
             "上方2.82-3.08巨量套牢区",
@@ -1991,7 +2056,7 @@
           "spaceRR": 3.19,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 10,
+          "versusRank": 11,
           "trapScore": 22,
           "trapSignalsHit": [
             "近2日42.9%/50.0%长上影",
@@ -2038,7 +2103,7 @@
           "spaceRR": 2.88,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 11,
+          "versusRank": 12,
           "trapScore": 38,
           "trapSignalsHit": [
             "图TOXIC周线空头下跌反抽",
@@ -2071,6 +2136,55 @@
           "reportUrl": ""
         },
         {
+          "code": "000985",
+          "name": "大庆华科",
+          "sectorName": "石油加工贸易",
+          "sectorCellNo": 2,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 18.55,
+          "chgPct": 10.02,
+          "triggerPrice": 16.86,
+          "stopPrice": 15.68,
+          "stopPct": 15.47,
+          "spaceRR": 1.16,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 13,
+          "trapScore": 44,
+          "trapSignalsHit": [
+            "图TOXIC巨量5.20x连板T字板追高",
+            "箱宽30.7%且止损-15.5%",
+            "RR仅1.16:1且偏离MA20+24.4%"
+          ],
+          "eventWindow15d": "近15日无减持/解禁/问询负面公告，12月22日及25日因石化板块异动连续涨停登龙虎榜。",
+          "capitalTag": "短线游资接力主导",
+          "lhbSummary": "12月22日及25日短线游资主导涨停，25日量比5.20x放出近期天量。",
+          "catalystOneLine": "2026前三季营收15.59亿元(+8.90%)、归母净利1583.27万元(+19.71%)，叠加石化新材料与东北国企改革题材。",
+          "schoolD": "4日内多次涨停急拉至18.55(+10.02% T字板)，20周箱宽30.7%、偏离MA20达+24.4%，止损-15.5%而RR仅1.16:1。",
+          "schoolF": "财务低负债且前三季业绩修复、无负面雷，但净利润体量仅1583万元且纯属短线游资情绪驱动。",
+          "narrativeTag": "精细化工小盘·游资爆量连板",
+          "eliminateOrKeepReason": "强制剔出topPicks：虽排雷绿灯，但5.20x爆量T字板连拉+30.7%宽箱V反+15.5%极宽止损+1.16:1低RR属典型图TOXIC末端追高风险。",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "游资爆量连板",
+              "T字板断层拉升",
+              "宽箱V反高乖离"
+            ],
+            "trapVisualCue": "4日暴力急拉+5.20x巨量T字涨停，20周振幅30.7%，偏离MA20高达+24.4%且止损-15.5%",
+            "overheadResistancePct": 0.8,
+            "volumeShape": "巨量5.20x高潮爆量",
+            "verdictOneLine": "5.20x爆量T字板连拉偏离MA20达+24.4%，30.7%宽箱高潮追高毒图，坚决回避。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "000429",
           "name": "粤高速Ａ",
           "sectorName": "公路铁路运输",
@@ -2087,7 +2201,7 @@
           "spaceRR": 3.12,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 12,
+          "versusRank": 14,
           "trapScore": 46,
           "trapSignalsHit": [
             "前三季净利-15.45%",
@@ -2134,7 +2248,7 @@
           "spaceRR": 5.25,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 事件留意",
-          "versusRank": 13,
+          "versusRank": 15,
           "trapScore": 5,
           "trapSignalsHit": [
             "Q3净利大降33%",
@@ -2181,7 +2295,7 @@
           "spaceRR": 2.12,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 事件留意",
-          "versusRank": 14,
+          "versusRank": 16,
           "trapScore": 4,
           "trapSignalsHit": [
             "周线空头深跌反抽",
