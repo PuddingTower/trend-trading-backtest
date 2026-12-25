@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
@@ -175,6 +177,213 @@ class ArenaP0FidelityAndSkillPathTests(unittest.TestCase):
                 text,
                 f"{md} 仍包含工作区外硬编码绝对路径",
             )
+
+
+class ArenaApplyDecisionsActiveBarsTests(unittest.TestCase):
+    def _build_fixture(self, tp: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, pathlib.Path, pathlib.Path, pathlib.Path, pathlib.Path]:
+        m_p = tp / "market.json"
+        s_p = tp / "sectors.json"
+        st_p = tp / "state.json"
+        ar_p = tp / "arena.json"
+        ef_p = tp / "etf.json"
+        ac_p = tp / "active_cn.json"
+
+        m_p.write_text(
+            json.dumps({"indices": {"883421": {"bars": [["2026-12-24", 1180.0, 1190.0, 1175.0, 1182.0, 100.0]]}}, "futuresSnap": []}),
+            encoding="utf-8",
+        )
+        # 600377 absent from stockBars (NONE); 000333 stale at 2026-12-23
+        s_p.write_text(
+            json.dumps(
+                {
+                    "stockPool": [],
+                    "stockBars": {
+                        "000333": [["2026-12-23", 93.7, 94.99, 93.3, 94.68, 24.76]],
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        ef_p.write_text(json.dumps({"etfBars": {}}), encoding="utf-8")
+        st_p.write_text(
+            json.dumps(
+                {
+                    "seasonId": "test-s2",
+                    "seasonStartDate": "2026-12-13",
+                    "initialCapital": 200000.0,
+                    "aiOrderLedger": [],
+                    "rejectedAiOrders": [],
+                    "markets": {
+                        "cn": {
+                            "lastSettledSession": "2026-12-24",
+                            "nextTargetSession": "2026-12-25",
+                            "poolSize": 10,
+                            "benchmarkBase": 1182.0,
+                            "benchmarkCurve": [],
+                            "accounts": {
+                                "turtle_m3": {
+                                    "cash": 200000.0,
+                                    "holdings": {},
+                                    "pendingOrders": [],
+                                    "trades": [],
+                                    "equityCurve": [],
+                                    "stats": {},
+                                },
+                                "minervini_m4": {
+                                    "cash": 150000.0,
+                                    "holdings": {
+                                        "000333": {
+                                            "code": "000333",
+                                            "name": "美的集团",
+                                            "sectorName": "白色家电",
+                                            "direction": "long",
+                                            "shares": 500,
+                                            "mult": 1.0,
+                                            "cost": 94.0,
+                                            "price": 94.68,
+                                            "stopPrice": 89.0,
+                                            "initialStopPrice": 89.0,
+                                            "stopUpdatedDate": "2026-12-23",
+                                            "peakPrice": 95.0,
+                                            "entryDate": "2026-12-23",
+                                            "signalDate": "2026-12-22",
+                                            "orderType": "NEXT_OPEN",
+                                            "entryOrderInstruction": "",
+                                            "marginLocked": 47000.0,
+                                            "source": "规则",
+                                            "verdict": "",
+                                            "verdictDate": "2026-12-23",
+                                            "todayPct": 0.0,
+                                            "t1Trapped": False,
+                                        }
+                                    },
+                                    "pendingOrders": [],
+                                    "trades": [],
+                                    "equityCurve": [],
+                                    "stats": {},
+                                },
+                            },
+                        },
+                        "futures": {
+                            "lastSettledSession": "2026-12-24_day",
+                            "nextTargetSession": "2026-12-24_night",
+                            "poolSize": 13,
+                            "benchmarkCurve": [],
+                            "accounts": {},
+                        },
+                    },
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        return m_p, s_p, st_p, ar_p, ef_p, ac_p
+
+    def test_apply_arena_decisions_syncs_active_bars_and_repairs_names(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            m_p, s_p, st_p, ar_p, ef_p, ac_p = self._build_fixture(pathlib.Path(td))
+            decisions = {
+                "date": "2026-12-24",
+                "orders": [
+                    {
+                        "market": "cn",
+                        "playerId": "turtle_m3",
+                        "action": "BUY",
+                        "code": "600377",
+                        "triggerPrice": 14.30,
+                        "stopPrice": 13.60,
+                        "verdict": "突破挂单测试",
+                    },
+                    {
+                        "market": "cn",
+                        "playerId": "minervini_m4",
+                        "action": "BUY",
+                        "code": "000333",
+                        "triggerPrice": 95.50,
+                        "stopPrice": 90.00,
+                        "verdict": "VCP 挂单测试",
+                    },
+                ],
+            }
+            mocked_bars = {
+                "600377": [["2026-12-24", 14.1, 14.35, 14.0, 14.2, 8.0]],
+                "000333": [["2026-12-24", 94.3, 95.8, 94.0, 95.2, 19.0]],
+            }
+            mocked_names = {"600377": "宁沪高速", "000333": "美的集团"}
+
+            with mock.patch.object(ae, "fetch_active_cn_stock_bars", return_value=(mocked_bars, mocked_names)) as m_fetch:
+                ae.apply_arena_decisions(
+                    decisions=decisions,
+                    arena_json_path=ar_p,
+                    market_json_path=m_p,
+                    sectors_json_path=s_p,
+                    state_json_path=st_p,
+                    etf_cache_path=ef_p,
+                    allow_network=True,
+                    active_cn_cache_path=ac_p,
+                )
+            m_fetch.assert_called_once()
+            st = json.loads(st_p.read_text(encoding="utf-8"))
+            t_orders = st["markets"]["cn"]["accounts"]["turtle_m3"]["pendingOrders"]
+            m_orders = st["markets"]["cn"]["accounts"]["minervini_m4"]["pendingOrders"]
+            self.assertEqual(len(t_orders), 1)
+            self.assertEqual(t_orders[0]["code"], "600377")
+            self.assertEqual(t_orders[0]["name"], "宁沪高速")
+            self.assertEqual(len(m_orders), 1)
+            self.assertEqual(m_orders[0]["code"], "000333")
+            self.assertEqual(m_orders[0]["name"], "美的集团")
+            self.assertEqual(len(st["rejectedAiOrders"]), 0)
+
+    def test_apply_arena_decisions_rejects_unfetchable_entry_to_prevent_orphan(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            m_p, s_p, st_p, ar_p, ef_p, ac_p = self._build_fixture(pathlib.Path(td))
+            decisions = {
+                "date": "2026-12-24",
+                "orders": [
+                    {
+                        "market": "cn",
+                        "playerId": "turtle_m3",
+                        "action": "BUY",
+                        "code": "600377",
+                        "triggerPrice": 14.30,
+                        "stopPrice": 13.60,
+                        "verdict": "无法拉取行情测试",
+                    },
+                    {
+                        "market": "cn",
+                        "playerId": "minervini_m4",
+                        "action": "SELL",
+                        "code": "000333",
+                        "triggerPrice": 94.50,
+                        "stopPrice": 89.00,
+                        "verdict": "平仓退出单不被误删",
+                    },
+                ],
+            }
+            with mock.patch.object(ae, "fetch_active_cn_stock_bars", return_value=({}, {})):
+                ae.apply_arena_decisions(
+                    decisions=decisions,
+                    arena_json_path=ar_p,
+                    market_json_path=m_p,
+                    sectors_json_path=s_p,
+                    state_json_path=st_p,
+                    etf_cache_path=ef_p,
+                    allow_network=True,
+                    active_cn_cache_path=ac_p,
+                )
+            st = json.loads(st_p.read_text(encoding="utf-8"))
+            self.assertEqual(st["markets"]["cn"]["accounts"]["turtle_m3"]["pendingOrders"], [])
+            self.assertEqual(
+                [x["code"] for x in st["aiOrderLedger"]],
+                ["000333"],
+            )
+            self.assertEqual(
+                [o["code"] for o in st["markets"]["cn"]["accounts"]["minervini_m4"]["pendingOrders"]],
+                ["000333"],
+            )
+            self.assertEqual(len(st["rejectedAiOrders"]), 1)
+            self.assertEqual(st["rejectedAiOrders"][0]["code"], "600377")
+            self.assertIn("防孤儿", st["rejectedAiOrders"][0]["reason"])
 
 
 if __name__ == "__main__":

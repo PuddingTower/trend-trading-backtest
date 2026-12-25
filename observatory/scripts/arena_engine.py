@@ -31,6 +31,7 @@ import json
 import math
 import pathlib
 import sys
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -619,6 +620,7 @@ def fetch_cn_gem_star_etf_bars(
     etf_cache_path: pathlib.Path = DEFAULT_ETF_JSON,
     allow_network: bool = True,
     count: int = 100,
+    extra_codes: Optional[List[str]] = None,
 ) -> Dict[str, List[List[Any]]]:
     """Fetch real daily OHLCV bars for ChiNext / STAR ETFs via Tencent fqkline, fixing 3-decimal qt precision."""
     cached: Dict[str, List[List[Any]]] = {}
@@ -631,10 +633,18 @@ def fetch_cn_gem_star_etf_bars(
     if not allow_network or requests is None:
         return cached
 
+    fetch_targets: Dict[str, str] = {code: info["tx"] for code, info in CN_GEM_STAR_ETFS.items()}
+    if extra_codes:
+        for raw_c in extra_codes:
+            c = str(raw_c or "").strip()
+            if c and c not in fetch_targets:
+                ok_u, atype_u, _ = validate_cn_symbol(c)
+                if ok_u and atype_u == "gem_star_etf":
+                    fetch_targets[c] = ("sh" if c.startswith("5") else "sz") + c
+
     out: Dict[str, List[List[Any]]] = dict(cached)
     updated = 0
-    for code, info in CN_GEM_STAR_ETFS.items():
-        tx_sym = info["tx"]
+    for code, tx_sym in fetch_targets.items():
         try:
             r = requests.get(
                 f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={tx_sym},day,,,{count},",
@@ -682,6 +692,29 @@ def fetch_cn_gem_star_etf_bars(
             json.dumps({"updatedAt": _now_bj_iso(), "etfBars": out}, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8",
         )
+    return out
+
+
+def _fetch_qt_cn_names(codes: List[str]) -> Dict[str, str]:
+    """Batch-resolve Chinese stock/ETF names via qt.gtimg.cn using explicit GB18030 decoding."""
+    if not codes or requests is None:
+        return {}
+    wanted = list(dict.fromkeys(str(c).strip() for c in codes if str(c).strip()))
+    if not wanted:
+        return {}
+    out: Dict[str, str] = {}
+    try:
+        q_syms = ",".join(("sh" + c if c.startswith(("5", "6")) else "sz" + c) for c in wanted)
+        r = requests.get(f"https://qt.gtimg.cn/q={q_syms}", timeout=8)
+        raw_txt = r.content.decode("gb18030", errors="ignore")
+        for line in raw_txt.splitlines():
+            parts = line.split("~")
+            if len(parts) > 3 and parts[2] in wanted and parts[1]:
+                nm = str(parts[1]).replace(" ", "").strip()
+                if nm and not nm.isdigit():
+                    out[parts[2]] = nm
+    except Exception:
+        pass
     return out
 
 
@@ -739,35 +772,37 @@ def fetch_active_cn_stock_bars(
         if best_last >= cutoff_date and len(sb or cb) >= 35 and has_name:
             continue
         if ss is not None:
-            try:
-                qt_name, bars = ss.fetch_tencent_stock_qfq(code, count=140)
-                if bars and len(bars) >= 30:
-                    # Merge onto cached bars to preserve history length
-                    bmap = {str(b[0]): b for b in cb}
-                    for b in sb:
-                        bmap[str(b[0])] = b
-                    for b in bars:
-                        bmap[str(b[0])] = b
-                    cached_bars[code] = [bmap[k] for k in sorted(bmap.keys())][-140:]
-                    fetched_any += 1
-                if qt_name and not qt_name.isdigit():
-                    cached_names[code] = qt_name.replace(" ", "").strip()
-            except Exception as exc:
-                print(f"[arena-v3] WARN active stock {code} fetch failed: {exc}", file=sys.stderr)
+            qt_name = ""
+            bars: List[List[Any]] = []
+            for attempt in range(2):
+                try:
+                    qt_name, bars = ss.fetch_tencent_stock_qfq(code, count=140)
+                except Exception as exc:
+                    print(f"[arena-v3] WARN active stock {code} fetch attempt {attempt + 1} failed: {exc}", file=sys.stderr)
+                    qt_name, bars = "", []
+                if bars and len(bars) >= 30 and str(bars[-1][0]) >= cutoff_date:
+                    break
+                if attempt == 0:
+                    time.sleep(0.5)
+            if bars and len(bars) >= 30:
+                # Merge onto cached bars to preserve history length
+                bmap = {str(b[0]): b for b in cb}
+                for b in sb:
+                    bmap[str(b[0])] = b
+                for b in bars:
+                    bmap[str(b[0])] = b
+                cached_bars[code] = [bmap[k] for k in sorted(bmap.keys())][-140:]
+                fetched_any += 1
+            if qt_name and not qt_name.isdigit():
+                cached_names[code] = qt_name.replace(" ", "").strip()
 
-    # Batch resolve any still-missing Chinese stock names via qt.gtimg.cn
+    # Batch resolve any still-missing Chinese stock names via qt.gtimg.cn (GB18030)
     missing_names = [c for c in unique_codes if not cached_names.get(c) or str(cached_names.get(c)).isdigit()]
-    if missing_names and requests is not None:
-        try:
-            q_syms = ",".join(("sh" + c if c.startswith(("5", "6")) else "sz" + c) for c in missing_names)
-            r = requests.get(f"https://qt.gtimg.cn/q={q_syms}", timeout=8)
-            for line in r.text.splitlines():
-                parts = line.split("~")
-                if len(parts) > 3 and parts[2] in missing_names and parts[1]:
-                    cached_names[parts[2]] = str(parts[1]).replace(" ", "").strip()
-                    fetched_any += 1
-        except Exception:
-            pass
+    if missing_names:
+        resolved = _fetch_qt_cn_names(missing_names)
+        for k, v in resolved.items():
+            cached_names[k] = v
+            fetched_any += 1
 
     if fetched_any > 0 or (unique_codes and not cache_path.exists()):
         cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1509,7 +1544,10 @@ def _build_cn_universe(
     # 2. ChiNext / STAR ETFs
     for code, bars in etf_bars.items():
         c = str(code).strip()
-        em = CN_GEM_STAR_ETFS.get(c, {"name": c, "sector": "双创ETF"})
+        em = CN_GEM_STAR_ETFS.get(c) or {
+            "name": str((extra_stock_names or {}).get(c) or c),
+            "sector": "双创ETF",
+        }
         ok, atype, _ = validate_cn_symbol(c, em["name"])
         if not ok or atype != "gem_star_etf" or not bars or len(bars) < 35:
             continue
@@ -2947,6 +2985,16 @@ def step_arena_forward(
             if od.get("market") == "cn" and od.get("code"):
                 required_cn_codes.append(str(od["code"]))
 
+        extra_etf_codes = list(
+            dict.fromkeys(
+                str(c).strip()
+                for c in required_cn_codes
+                if str(c).strip()
+                and str(c).strip() not in CN_GEM_STAR_ETFS
+                and validate_cn_symbol(str(c).strip())[0]
+                and validate_cn_symbol(str(c).strip())[1] == "gem_star_etf"
+            )
+        )
         eff_active_cache = active_cn_cache_path if active_cn_cache_path is not None else (
             DEFAULT_ACTIVE_CN_JSON if state_json_path == DEFAULT_STATE_JSON else (state_json_path.parent / "active_cn.json")
         )
@@ -2957,7 +3005,17 @@ def step_arena_forward(
             cache_path=eff_active_cache,
             allow_network=allow_network,
         )
-        etf_bars = custom_etf_bars if custom_etf_bars is not None else fetch_cn_gem_star_etf_bars(etf_cache_path, allow_network=allow_network)
+        etf_bars = custom_etf_bars if custom_etf_bars is not None else fetch_cn_gem_star_etf_bars(
+            etf_cache_path, allow_network=allow_network, extra_codes=extra_etf_codes or None
+        )
+        if extra_etf_codes and allow_network:
+            missing_etf_names = [
+                c for c in extra_etf_codes
+                if not extra_cn_names.get(c) or str(extra_cn_names.get(c)).isdigit()
+            ]
+            if missing_etf_names:
+                extra_cn_names = dict(extra_cn_names)
+                extra_cn_names.update(_fetch_qt_cn_names(missing_etf_names))
         cn_feats, cn_info = _build_cn_universe(sectors_data, etf_bars, extra_stock_bars=extra_cn_bars, extra_stock_names=extra_cn_names)
 
         # 修复历史持仓/挂单/流水中缺失的纯数字中文简称
@@ -3120,11 +3178,15 @@ def apply_arena_decisions(
     sectors_json_path: pathlib.Path = DEFAULT_SECTORS_JSON,
     state_json_path: pathlib.Path = DEFAULT_STATE_JSON,
     etf_cache_path: pathlib.Path = DEFAULT_ETF_JSON,
+    allow_network: bool = False,
+    active_cn_cache_path: Optional[pathlib.Path] = None,
 ) -> Dict[str, Any]:
     """
     Merge Gemini Task `arenaDecisions` payload into persistent `arena_state.json` & `arena_bundle.json`:
       - Enforces A-share eligibility gate (`validate_cn_symbol`): rejects 300/301/688/689 stocks!
       - Queues AI orders strictly as next-session pre-open conditional orders (NEVER retroactive fills).
+      - When `allow_network=True`, proactively syncs active CN stock/ETF bars & Chinese names for
+        newly queued orders and rejects unfetchable ENTRY orders to prevent orphan pendingOrders.
       - Updates playerNotes & current holdingVerdicts (NEVER mutates historical trades).
       - Preserves the other market's notes/verdicts untouched when a futures-only or cn-only Task runs.
     """
@@ -3133,8 +3195,23 @@ def apply_arena_decisions(
     if not state_json_path.exists():
         reset_season(market_json_path, sectors_json_path, state_json_path, arena_json_path, etf_cache_path, allow_network=False)
 
+    eff_active_cache = active_cn_cache_path if active_cn_cache_path is not None else (
+        DEFAULT_ACTIVE_CN_JSON if state_json_path == DEFAULT_STATE_JSON else (state_json_path.parent / "active_cn.json")
+    )
+    cached_active_bars: Dict[str, List[List[Any]]] = {}
+    cached_active_names: Dict[str, str] = {}
+    if eff_active_cache.exists():
+        try:
+            active_doc = json.loads(eff_active_cache.read_text(encoding="utf-8"))
+            cached_active_bars = active_doc.get("stockBars") or {}
+            cached_active_names = active_doc.get("stockNames") or {}
+        except Exception:
+            cached_active_bars = {}
+            cached_active_names = {}
+
     state = json.loads(state_json_path.read_text(encoding="utf-8"))
     sectors_data = json.loads(sectors_json_path.read_text(encoding="utf-8")) if sectors_json_path.exists() else {}
+    sectors_stock_bars = sectors_data.get("stockBars") or {}
     stock_by_code = {str(s["code"]): s for s in (sectors_data.get("stockPool") or []) if s.get("code")}
     etf_cache = json.loads(etf_cache_path.read_text(encoding="utf-8")).get("etfBars", {}) if etf_cache_path.exists() else {}
     market_data = json.loads(market_json_path.read_text(encoding="utf-8")) if market_json_path.exists() else {}
@@ -3174,6 +3251,7 @@ def apply_arena_decisions(
     # 3. Queue AI orders strictly for next-session pre-open execution (with hard CN eligibility gate!)
     ledger: List[Dict[str, Any]] = list(state.get("aiOrderLedger") or [])
     rejected: List[Dict[str, Any]] = list(state.get("rejectedAiOrders") or [])
+    queued_cn_orders: List[Dict[str, str]] = []
     queued = 0
     for ord_item in (decisions.get("orders") or []):
         if not isinstance(ord_item, dict):
@@ -3195,7 +3273,13 @@ def apply_arena_decisions(
 
         if mkey == "cn":
             st_meta = stock_by_code.get(code, {})
-            nm_hint = str(ord_item.get("name") or st_meta.get("name") or CN_GEM_STAR_ETFS.get(code, {}).get("name") or CN_FALLBACK_META.get(code, ("", ""))[0])
+            nm_hint = str(
+                ord_item.get("name")
+                or st_meta.get("name")
+                or cached_active_names.get(code)
+                or CN_GEM_STAR_ETFS.get(code, {}).get("name")
+                or CN_FALLBACK_META.get(code, ("", ""))[0]
+            )
             ok, atype, reason = validate_cn_symbol(code, nm_hint)
             if not ok:
                 rejected.append({"date": dec_date, "playerId": pid, "code": code, "reason": reason})
@@ -3205,7 +3289,12 @@ def apply_arena_decisions(
                 continue
             name = nm_hint.replace(" ", "").strip() or code
             sector_name = CN_GEM_STAR_ETFS[code]["sector"] if code in CN_GEM_STAR_ETFS else (str(st_meta.get("sectorName") or "") or CN_FALLBACK_META.get(code, ("", "主板"))[1])
-            ref_c = float(st_meta.get("close") or (etf_cache[code][-1][4] if code in etf_cache and etf_cache[code] else 0))
+            ref_c = float(
+                st_meta.get("close")
+                or (etf_cache[code][-1][4] if code in etf_cache and etf_cache[code] else 0)
+                or (cached_active_bars[code][-1][4] if code in cached_active_bars and cached_active_bars[code] else 0)
+                or (sectors_stock_bars[code][-1][4] if code in sectors_stock_bars and sectors_stock_bars[code] else 0)
+            )
             digits = 3 if atype == "gem_star_etf" else 2
             sig_sess = mst["lastSettledSession"]
             tgt_sess = mst["nextTargetSession"]
@@ -3280,7 +3369,120 @@ def apply_arena_decisions(
         p_orders = [x for x in p_orders if not (x.get("code") == code and x.get("side") == side)]
         p_orders.insert(0, od_obj)
         mst["accounts"][pid]["pendingOrders"] = p_orders[:10]
+        if mkey == "cn":
+            queued_cn_orders.append({"pid": pid, "code": code, "side": side, "sig_sess": sig_sess, "action": action})
         queued += 1
+
+    # Sync active CN bars/names for newly queued AI orders & guard against orphan ENTRY orders
+    if queued_cn_orders:
+        cn_last_settled = str(state["markets"]["cn"].get("lastSettledSession") or "")
+        queued_main_codes = list(
+            dict.fromkeys(
+                q["code"] for q in queued_cn_orders if validate_cn_symbol(q["code"])[1] == "main_stock"
+            )
+        )
+        queued_etf_codes = list(
+            dict.fromkeys(
+                q["code"] for q in queued_cn_orders if validate_cn_symbol(q["code"])[1] == "gem_star_etf"
+            )
+        )
+        if queued_main_codes:
+            extra_cn_bars, extra_cn_names = fetch_active_cn_stock_bars(
+                required_codes=queued_main_codes,
+                sectors_stock_bars=sectors_stock_bars,
+                cutoff_date=cn_last_settled,
+                cache_path=eff_active_cache,
+                allow_network=allow_network,
+            )
+        else:
+            extra_cn_bars, extra_cn_names = dict(cached_active_bars), dict(cached_active_names)
+        extra_cn_names = dict(extra_cn_names)
+
+        if queued_etf_codes and allow_network:
+            etf_needs_sync = any(
+                (c not in etf_cache) or (not etf_cache[c]) or (str(etf_cache[c][-1][0]) < cn_last_settled)
+                for c in queued_etf_codes
+            )
+            if etf_needs_sync:
+                etf_cache = fetch_cn_gem_star_etf_bars(
+                    etf_cache_path, allow_network=True, extra_codes=queued_etf_codes
+                )
+            missing_etf_names = [
+                c for c in queued_etf_codes
+                if c not in CN_GEM_STAR_ETFS and (not extra_cn_names.get(c) or str(extra_cn_names.get(c)).isdigit())
+            ]
+            if missing_etf_names:
+                extra_cn_names.update(_fetch_qt_cn_names(missing_etf_names))
+
+        merged_names: Dict[str, str] = {}
+        for c, (fb_nm, _) in CN_FALLBACK_META.items():
+            if fb_nm and not fb_nm.isdigit():
+                merged_names[c] = fb_nm
+        for c, meta in stock_by_code.items():
+            nm = str(meta.get("name") or "").replace(" ", "").strip()
+            if nm and nm != c and not nm.isdigit():
+                merged_names[c] = nm
+        for c, info in CN_GEM_STAR_ETFS.items():
+            nm = str(info.get("name") or "").strip()
+            if nm and nm != c and not nm.isdigit():
+                merged_names[c] = nm
+        for c, nm in extra_cn_names.items():
+            ns = str(nm or "").replace(" ", "").strip()
+            if ns and ns != c and not ns.isdigit():
+                merged_names[c] = ns
+
+        _repair_missing_cn_names(state, merged_names)
+        for rec in ledger:
+            if rec.get("market") == "cn":
+                rc = str(rec.get("code") or "").strip()
+                rn = str(rec.get("name") or "").strip()
+                real = merged_names.get(rc)
+                if real and (not rn or rn == rc or rn.isdigit()):
+                    rec["name"] = real
+
+        if allow_network and cn_last_settled:
+            cn_accts = state["markets"]["cn"]["accounts"]
+            for q in queued_cn_orders:
+                if q["side"] != "ENTRY":
+                    continue
+                q_code = q["code"]
+                q_pid = q["pid"]
+                max_d = max(
+                    (str(m[q_code][-1][0]) for m in (sectors_stock_bars, etf_cache, extra_cn_bars) if q_code in m and m[q_code]),
+                    default="",
+                )
+                acct_orders = list(cn_accts[q_pid].get("pendingOrders") or [])
+                cur_od = next((o for o in acct_orders if o.get("code") == q_code and o.get("side") == "ENTRY"), None)
+                cur_nm = str((cur_od or {}).get("name") or merged_names.get(q_code) or "").strip()
+                nm_ok = bool(cur_nm and cur_nm != q_code and not cur_nm.isdigit())
+                if max_d < cn_last_settled or not nm_ok:
+                    cn_accts[q_pid]["pendingOrders"] = [
+                        o for o in acct_orders if not (o.get("code") == q_code and o.get("side") == "ENTRY")
+                    ]
+                    ledger = [
+                        x for x in ledger
+                        if not (
+                            x.get("signalDate") == q["sig_sess"]
+                            and x.get("market") == "cn"
+                            and x.get("playerId") == q_pid
+                            and x.get("code") == q_code
+                            and x.get("action") == q["action"]
+                        )
+                    ]
+                    queued = max(0, queued - 1)
+                    rejected.append({
+                        "date": dec_date,
+                        "playerId": q_pid,
+                        "market": "cn",
+                        "code": q_code,
+                        "action": q["action"],
+                        "reason": f"无法拉取截至 {cn_last_settled} 的有效日K或中文简称（可能停牌/退市或行情暂不可达），跳过挂单防孤儿",
+                    })
+                    print(
+                        f"[arena-v3] Rejected unfetchable CN ENTRY {q_pid}/{q_code} "
+                        f"(max_d={max_d or 'NONE'} < {cn_last_settled}, name={cur_nm!r}) to prevent orphan.",
+                        file=sys.stderr,
+                    )
 
     state["aiOrderLedger"] = ledger[-200:]
     state["rejectedAiOrders"] = rejected[-50:]
@@ -3520,7 +3722,7 @@ def main():
         step_arena_forward(mode=args.mode, allow_network=not args.no_futures_fetch)
     if args.apply_decisions:
         dec = json.loads(pathlib.Path(args.apply_decisions).read_text(encoding="utf-8"))
-        apply_arena_decisions(dec)
+        apply_arena_decisions(dec, allow_network=not args.no_futures_fetch)
     if not (args.reset_season or args.step or args.repair_from_commit or args.apply_decisions or args.verify_causality):
         step_arena_forward(mode=args.mode, allow_network=not args.no_futures_fetch)
 

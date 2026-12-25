@@ -782,6 +782,7 @@ def _apply_arena_decisions(decisions: dict):
             arena_json_path=ARENA_JSON,
             market_json_path=MARKET_JSON,
             sectors_json_path=SECTORS_JSON,
+            allow_network=True,
         )
     except Exception as exc:
         print(f"[apply-review] WARN applying arenaDecisions failed: {exc}", file=sys.stderr)

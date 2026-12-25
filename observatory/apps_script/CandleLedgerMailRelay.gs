@@ -1,5 +1,5 @@
 /**
- * CandleLedgerMailRelay.gs (A0.3 无人值守 100% HTML 自发邮件中继)
+ * CandleLedgerMailRelay.gs (A0.4 无人值守 100% HTML 自发邮件中继 · 非 BMP 防乱码 & Outlook 兼容版)
  * ==================================================================
  * 定位：
  *   当 Gemini Web Task 在无人值守定时执行中，将待发邮件写入私有 Outbox
@@ -11,8 +11,10 @@
  *   1. 若正文为显式 HTML（<!DOCTYPE html>/<html>/<table>/<div> 等），自动
  *      剥离误加的代码围栏与 Google Docs 标签内智能引号后，以富文本 htmlBody
  *      原样精美投递；
- *   2. 若正文为 Markdown 或纯文本，自动智能合并硬断行并渲染为适配新版 Outlook
- *      与 Gmail 的精致卡片式 HTML 邮件，确保 100% 发出富文本 HTML 邮件。
+ *   2. 若正文为 Markdown 或纯文本，自动渲染为适配新版 Outlook 与 Gmail 的精致
+ *      卡片式 HTML 邮件（Google Docs 保留真实段落换行、纯色顶栏兜底防白底白字）；
+ *   3. 全量非 BMP Emoji（如 🟢/🟡/🔴/🚀）转为纯 ASCII 数值实体 &#xXXXX;，
+ *      主题与纯文本摘要映射为可读标记，规避 GmailApp.sendEmail 代理对乱码。
  *
  * 隐私与安全铁律：
  *   - 仓库代码内严禁硬编码任何外部个人邮箱地址、Token 或持仓数据；
@@ -47,6 +49,37 @@ function escapeHtml_(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function encodeNonBmpHtmlEntities_(html) {
+  return String(html || '')
+    .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function (pair) {
+      const high = pair.charCodeAt(0);
+      const low = pair.charCodeAt(1);
+      const cp = ((high - 0xD800) << 10) + (low - 0xDC00) + 0x10000;
+      return '&#x' + cp.toString(16).toUpperCase() + ';';
+    })
+    .replace(/[\uD800-\uDFFF]/g, '');
+}
+
+function sanitizeSubjectForGmailApp_(subject) {
+  return String(subject || '')
+    .replace(/\uD83D\uDFE2/g, '[绿灯]')
+    .replace(/\uD83D\uDFE1/g, '[黄灯]')
+    .replace(/\uD83D\uDD34/g, '[红灯]')
+    .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '')
+    .replace(/[\uD800-\uDFFF]/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+function sanitizePlainTextForGmailApp_(text) {
+  return String(text || '')
+    .replace(/\uD83D\uDFE2/g, '[绿灯]')
+    .replace(/\uD83D\uDFE1/g, '[黄灯]')
+    .replace(/\uD83D\uDD34/g, '[红灯]')
+    .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '')
+    .replace(/[\uD800-\uDFFF]/g, '');
 }
 
 function stripHtmlPrefixAndFence_(rawText) {
@@ -100,7 +133,7 @@ function sanitizeDocHtml_(rawText) {
       html +
       '</body></html>';
   }
-  return html;
+  return encodeNonBmpHtmlEntities_(html);
 }
 
 function htmlToPlainText_(html) {
@@ -155,11 +188,11 @@ function formatInlineHtml_(raw) {
     '<code style="background:#F1F5F9;border:1px solid #E2E8F0;border-radius:4px;padding:1px 5px;font-family:Consolas,Monaco,monospace;font-size:13px;color:#0F172A;">$1</code>'
   );
   escaped = escaped
-    .replace(/🔴/g, '<span style="background:#FEE2E2;color:#991B1B;padding:1px 6px;border-radius:4px;font-weight:600;font-size:12px;">🔴</span>')
-    .replace(/🟡/g, '<span style="background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:4px;font-weight:600;font-size:12px;">🟡</span>')
-    .replace(/🟢/g, '<span style="background:#DCFCE7;color:#166534;padding:1px 6px;border-radius:4px;font-weight:600;font-size:12px;">🟢</span>')
-    .replace(/⭐⭐⭐/g, '<span style="background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:4px;font-weight:700;font-size:12px;">⭐⭐⭐</span>')
-    .replace(/⭐⭐/g, '<span style="background:#EFF6FF;color:#1E40AF;padding:1px 6px;border-radius:4px;font-weight:600;font-size:12px;">⭐⭐</span>');
+    .replace(/\uD83D\uDD34/g, '<span style="background:#FEE2E2;color:#991B1B;padding:1px 6px;border-radius:4px;font-weight:600;font-size:12px;">&#x1F534;</span>')
+    .replace(/\uD83D\uDFE1/g, '<span style="background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:4px;font-weight:600;font-size:12px;">&#x1F7E1;</span>')
+    .replace(/\uD83D\uDFE2/g, '<span style="background:#DCFCE7;color:#166534;padding:1px 6px;border-radius:4px;font-weight:600;font-size:12px;">&#x1F7E2;</span>')
+    .replace(/\u2B50\u2B50\u2B50/g, '<span style="background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:4px;font-weight:700;font-size:12px;">&#x2B50;&#x2B50;&#x2B50;</span>')
+    .replace(/\u2B50\u2B50/g, '<span style="background:#EFF6FF;color:#1E40AF;padding:1px 6px;border-radius:4px;font-weight:600;font-size:12px;">&#x2B50;&#x2B50;</span>');
 
   return escaped.replace(/\u0000LINK(\d+)\u0000/g, function (_m, idxStr) {
     return linkTokens[Number(idxStr)] || '';
@@ -175,6 +208,10 @@ function isBlockBoundaryLine_(trimmed) {
   if (/^>\s*/.test(trimmed)) return true;
   if (/^(?:[-*•▪▸])\s+/.test(trimmed)) return true;
   if (/^(?:\d{1,2}[.、]|[①②③④⑤⑥⑦⑧⑨⑩])\s*/.test(trimmed)) return true;
+  if (/^#\d+\b/.test(trimmed)) return true;
+  if (/\s\|\s/.test(trimmed)) return true;
+  if (/^[\u4e00-\u9fa5A-Za-z0-9_（）()]{1,12}[：:]\s*\S/.test(trimmed)) return true;
+  if (/^https?:\/\//i.test(trimmed)) return true;
   return false;
 }
 
@@ -245,8 +282,14 @@ function renderMarkdownTable_(tableLines) {
   return html;
 }
 
-function renderMarkdownToHtmlEmail_(subject, rawText) {
-  const lines = joinSmartWrappedLines_(String(rawText || '').split(/\r?\n/));
+function renderMarkdownToHtmlEmail_(subject, rawText, options) {
+  const opts = options || {};
+  const rawLines = String(rawText || '').split(/\r?\n/);
+  const lines = opts.preserveParagraphs
+    ? rawLines.map(function (l) {
+        return String(l || '').replace(/\r$/, '').trim();
+      })
+    : joinSmartWrappedLines_(rawLines);
   const blocks = [];
   let i = 0;
 
@@ -357,14 +400,14 @@ function renderMarkdownToHtmlEmail_(subject, rawText) {
   const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Shanghai', 'yyyy-MM-dd HH:mm');
   const cleanSubject = String(subject || '').replace(/^\[CL-AUTO\]\s*/i, '');
 
-  return (
+  return encodeNonBmpHtmlEntities_(
     '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
     '<body style="margin:0;padding:0;background:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'PingFang SC\',\'Microsoft YaHei\',sans-serif;">' +
     '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#F1F5F9;padding:24px 12px;">' +
     '<tr><td align="center">' +
     '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:740px;background:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #E2E8F0;box-shadow:0 4px 16px rgba(15,23,42,0.06);">' +
-    '<tr><td style="background:linear-gradient(135deg,#0F172A 0%,#1E3A8A 100%);padding:22px 26px;color:#FFFFFF;">' +
+    '<tr><td bgcolor="#0F172A" style="background-color:#0F172A;background-image:linear-gradient(135deg,#0F172A 0%,#1E3A8A 100%);padding:22px 26px;color:#FFFFFF;">' +
     '<div style="font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#93C5FD;font-weight:700;margin-bottom:6px;">CandleLedger Auto Relay · HTML Edition</div>' +
     '<div style="font-size:20px;line-height:1.4;font-weight:700;color:#FFFFFF;">' + escapeHtml_(cleanSubject) + '</div>' +
     '<div style="margin-top:8px;font-size:12px;color:#CBD5E1;">投递时间：' + escapeHtml_(nowStr) + ' (CST)</div>' +
@@ -402,9 +445,12 @@ function relaySelfEmails() {
       const plainBody = msg.getPlainBody() || '';
       const rawHtml = msg.getBody() || '';
       const hasRichHtml = /<(?:table|h1|h2|h3|section|article)\b|style\s*=/i.test(rawHtml);
-      const htmlBody = hasRichHtml ? sanitizeDocHtml_(rawHtml) : renderMarkdownToHtmlEmail_(subject, plainBody);
-      const fallbackText = plainBody || htmlToPlainText_(htmlBody) || subject;
-      GmailApp.sendEmail(selfEmail, subject, fallbackText, { htmlBody: htmlBody });
+      const htmlBody = encodeNonBmpHtmlEntities_(
+        hasRichHtml ? sanitizeDocHtml_(rawHtml) : renderMarkdownToHtmlEmail_(subject, plainBody, { preserveParagraphs: false })
+      );
+      const safeSubject = sanitizeSubjectForGmailApp_(subject);
+      const fallbackText = sanitizePlainTextForGmailApp_(plainBody || htmlToPlainText_(htmlBody) || subject);
+      GmailApp.sendEmail(selfEmail, safeSubject, fallbackText, { htmlBody: htmlBody });
       draft.deleteDraft();
       sentCount++;
       Logger.log('[relay-draft] Sent HTML self-email: ' + subject);
@@ -439,14 +485,15 @@ function relaySelfEmails() {
       let htmlBody;
       let plainFallback;
       if (isExplicitHtml_(body)) {
-        htmlBody = sanitizeDocHtml_(body);
-        plainFallback = htmlToPlainText_(htmlBody) || subject;
+        htmlBody = encodeNonBmpHtmlEntities_(sanitizeDocHtml_(body));
+        plainFallback = sanitizePlainTextForGmailApp_(htmlToPlainText_(htmlBody) || subject);
       } else {
-        htmlBody = renderMarkdownToHtmlEmail_(subject, body);
-        plainFallback = body;
+        htmlBody = encodeNonBmpHtmlEntities_(renderMarkdownToHtmlEmail_(subject, body, { preserveParagraphs: true }));
+        plainFallback = sanitizePlainTextForGmailApp_(body);
       }
 
-      GmailApp.sendEmail(selfEmail, subject, plainFallback, { htmlBody: htmlBody });
+      const safeSubject = sanitizeSubjectForGmailApp_(subject);
+      GmailApp.sendEmail(selfEmail, safeSubject, plainFallback, { htmlBody: htmlBody });
       file.setName(SENT_DOC_PREFIX + title);
       sentCount++;
       Logger.log('[relay-doc] Sent & archived HTML self-email: ' + subject);
