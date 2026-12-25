@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-25T15:51:13+08:00",
+  "updatedAt": "2026-12-25T15:56:14+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-25",
   "visualCriticByCode": {
@@ -23,11 +23,11 @@
         "窄箱缩量蓄势",
         "周线右侧共振"
       ],
-      "trapVisualCue": "无明显毒图瑕疵，仅MA5回踩微穿MA20",
-      "overheadResistancePct": 2.9,
+      "trapVisualCue": "无明显毒图瑕疵，MA5走平微贴MA20下方",
+      "overheadResistancePct": 2.8,
       "volumeShape": "回调缩量蓄势",
-      "verdictOneLine": "箱宽5.0%缩量0.76倍且近5日无长上影，周线回踩W-MA10后企稳。",
-      "tradeDate": "2026-12-23"
+      "verdictOneLine": "箱宽4.8%缩量0.75倍且近5日无长上影，周线回踩W-MA10企稳抗跌。",
+      "tradeDate": "2026-12-25"
     },
     "601997": {
       "chartGrade": "C",
@@ -1077,25 +1077,24 @@
         "横盘箱体整理",
         "上方套牢密集"
       ],
-      "trapVisualCue": "4至5日前两根50%上影，周线W-MA10走平且3.56至3.63反复长上影受阻",
-      "overheadResistancePct": 1.4,
-      "volumeShape": "量能温和持平",
-      "verdictOneLine": "箱宽4.7%但9月起横盘拉锯，周线W-MA10走平且3.56至3.63上影密集。",
-      "tradeDate": "2026-12-24"
+      "trapVisualCue": "今日1.10倍放量留50.0%上影，周线W-MA10走平且3.56至3.63上影密集",
+      "overheadResistancePct": 1.1,
+      "volumeShape": "温和放量遇阻",
+      "verdictOneLine": "箱宽4.7%但今日留50%上影，周线W-MA10走平且3.56至3.63反复受阻。",
+      "tradeDate": "2026-12-25"
     },
     "601919": {
-      "chartGrade": "A",
+      "chartGrade": "B",
       "patternTags": [
-        "7.5%紧凑箱体",
-        "MA5>20>60多头",
-        "0.79x缩量蓄势",
-        "周线二阶段右侧"
+        "窄箱缩量蓄势",
+        "均线多头顺排",
+        "周线右侧共振"
       ],
-      "trapVisualCue": "尚差0.02元触发18.40，须待放量收盘站上确认，切忌抢跑。",
-      "overheadResistancePct": 18.0,
-      "volumeShape": "箱顶缩量蓄势(0.79x)",
-      "verdictOneLine": "7.5%窄箱体缩量紧贴21周新高触发位，周线多头完好，评A。",
-      "tradeDate": "2026-12-24"
+      "trapVisualCue": "今日缩量0.64倍试盘18.43留65.0%上影，无放量派发痕迹",
+      "overheadResistancePct": 0.5,
+      "volumeShape": "突破前缩量试盘",
+      "verdictOneLine": "箱宽7.7%均线顺排，今日0.64倍缩量试盘18.43，周线稳居W-MA10上方。",
+      "tradeDate": "2026-12-25"
     },
     "601100": {
       "chartGrade": "C",
@@ -1249,6 +1248,31 @@
       "volumeShape": "缩量弱势反抽(0.78x)",
       "verdictOneLine": "周线陡峭空头下跌中继反抽，缩量0.78x碰触下行MA60(11.48)连出长上影，毒图警示。",
       "tradeDate": "2026-12-25"
+    },
+    "601658": {
+      "chartGrade": "A",
+      "patternTags": [
+        "窄箱缩量蓄势",
+        "均线多头顺排",
+        "周线右侧共振"
+      ],
+      "trapVisualCue": "无明显毒图瑕疵",
+      "overheadResistancePct": 1.0,
+      "volumeShape": "回调温和缩量蓄势",
+      "verdictOneLine": "箱宽7.7%均线顺排，今日0.72倍缩量阳线逼近5.88，周线稳居W-MA10上方。",
+      "tradeDate": "2026-12-25"
+    },
+    "000582": {
+      "chartGrade": "TOXIC",
+      "patternTags": [
+        "周线空头反抽",
+        "上方套牢密集"
+      ],
+      "trapVisualCue": "周线自13.4瀑布深跌且W-MA10陡峭下行，今日2.31倍放量撞下行MA60",
+      "overheadResistancePct": 0.7,
+      "volumeShape": "放量反抽遇阻",
+      "verdictOneLine": "自13.4深跌距高压线-31.9%，周线W-MA10陡降，2.31倍量撞下行MA60。",
+      "tradeDate": "2026-12-25"
     }
   },
   "disciplineGuard": {
@@ -1267,7 +1291,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-25",
-    "generatedAt": "2026-12-25T15:51:13+08:00",
+    "generatedAt": "2026-12-25T15:56:14+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -1514,29 +1538,74 @@
   "runs": [
     {
       "tradeDate": "2026-12-25",
-      "updatedAt": "2026-12-25T15:50:50+08:00",
+      "updatedAt": "2026-12-25T15:55:51+08:00",
       "runMode": "multi_session_full_pool",
       "skillVersion": "UZI-Skill v3.9.4 + VisualCritic",
-      "gateSnapshot": "高压线下 · <=30%快进快出 | 同花顺全A跌1.94%报1159.43，量比1.28x放量回落，压在1186.58高压线下方2.29%，总仓压至0%-10%极弱防守。",
-      "headline": "2026-12-25 全池 9 只买点排雷+视觉二审：8 绿 / 1 黄 / 0 红",
-      "versusSummary": "大盘放量下挫1.94%的弱势环境下，港口航运(#6)、高速(#5)与银行(#6)等高股息红利蓝筹凸显避险韧性。600018上港集团以6.4%极窄箱体+1.32x放量创21周新高居首(绿灯+图A)；000333美的集团7.2%紧凑蓄势紧贴突破位列次席(绿灯+图A)；600377宁沪高速、601018宁波港、600919江苏银行形态稳健列图B；600033福建高速与600688上海石化受上方密集压力压制列图C；000429粤高速A因前三季净利-15.45%列黄灯。 | 本分片仅1只标的(002493荣盛石化)，基本面与增持催化无雷(绿灯)，但图形属典型四阶段空头下降通道缩量反抽、贴近下行MA60(11.48)且连续5日出现31%-47%上影阻滞，视觉一票警示评TOXIC并强制移出topPicks，无绿灯+图A遗珠。",
+      "gateSnapshot": "高压线下 · ≤30%快进快出",
+      "headline": "2026-12-25 全池 14 只买点排雷+视觉二审：11 绿 / 3 黄 / 0 红",
+      "versusSummary": ")与银行(#6)等高股息红利蓝筹凸显避险韧性。600018上港集团以6.4%极窄箱体+1.32x放量创21周新高居首(绿灯+图A)；000333美的集团7.2%紧凑蓄势紧贴突破位列次席(绿灯+图A)；600377宁沪高速、601018宁波港、600919江苏银行形态稳健列图B；600033福建高速与600688上海石化受上方密集压力压制列图C；000429粤高速A因前三季净利-15.45%列黄灯。 | 本分片仅1只标的(002493荣盛石化)，基本面与增持催化无雷(绿灯)，但图形属典型四阶段空头下降通道缩量反抽、贴近下行MA60(11.48)且连续5日出现31%-47%上影阻滞，视觉一票警示评TOXIC并强制移出topPicks，无绿灯+图A遗珠。 | 全A放量跌1.94%压至0%至10%极弱防守阀门，北京银行(601169)以4.8%最窄箱宽、2.77%最窄止损与6.03:1最高盈亏比胜出排第一。中远海控(601919)前三季净利增13.2%、Q3营收大增29.4%，均线多头顺排且缩量0.64倍紧贴18.43触发位，跨板块排第二。邮储银行(601658)视觉A级且已完成中期除息但与第一名同属银行且止损6.19%偏宽列第三；民生银行(600016)Q3净利降33.18%兼司法拍卖降级C；北部湾港(000582)自13.4深跌周线空头反抽且盈亏比仅2.12:1，判TOXIC强制淘汰。",
       "topPicks": [
+        "601658",
         "000333",
         "600018",
-        "600919",
-        "600377",
-        "601018"
+        "601169",
+        "601919"
       ],
       "counts": {
-        "total": 9,
-        "green": 8,
-        "yellow": 1,
+        "total": 14,
+        "green": 11,
+        "yellow": 3,
         "red": 0,
-        "coreTop5": 0,
+        "coreTop5": 5,
         "overflowRrPass": 9,
         "lowRrWatch": 0
       },
       "items": [
+        {
+          "code": "601658",
+          "name": "邮储银行",
+          "sectorName": "银行",
+          "sectorCellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 5.82,
+          "chgPct": 1.22,
+          "triggerPrice": 5.88,
+          "stopPrice": 5.46,
+          "stopPct": 6.19,
+          "spaceRR": 2.92,
+          "vetoFlag": "green",
+          "vetoLabel": "🟢 通过",
+          "versusRank": 1,
+          "trapScore": 9,
+          "trapSignalsHit": [],
+          "eventWindow15d": "2026中期分红10派1.33元(合计159.73亿元)已于2026-12-11除权除息并派发完毕，无除权跳空干扰，近60日无减持立案雷",
+          "capitalTag": "机构主导",
+          "lhbSummary": "近30日无龙虎榜，国有大行险资与高股息机构主导，今日缩量0.72倍逆势涨1.22%",
+          "catalystOneLine": "2026Q3单季归母净利285.53亿元(+4.46%)、扣非+4.22%，中期分红落地后除息填权走势稳健",
+          "schoolD": "全场唯一视觉A级，MA5/20/60多头顺排且站上高压线4.87%，距5.88触发位1.03%，但止损6.19%与盈亏比2.92:1弱于北京银行",
+          "schoolF": "形态最干净但与首选北京银行同属银行板块且止损幅度偏宽，列第三备选",
+          "narrativeTag": "高息防御",
+          "eliminateOrKeepReason": "全场唯一视觉A级且无除权干扰，但与首选同属银行且止损6.19%偏宽，列第三备选",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "A",
+            "patternTags": [
+              "窄箱缩量蓄势",
+              "均线多头顺排",
+              "周线右侧共振"
+            ],
+            "trapVisualCue": "无明显毒图瑕疵",
+            "overheadResistancePct": 1.0,
+            "volumeShape": "回调温和缩量蓄势",
+            "verdictOneLine": "箱宽7.7%均线顺排，今日0.72倍缩量阳线逼近5.88，周线稳居W-MA10上方。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
         {
           "code": "000333",
           "name": "美的集团",
@@ -1554,7 +1623,7 @@
           "spaceRR": 3.07,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 1,
+          "versusRank": 2,
           "trapScore": 15,
           "trapSignalsHit": [
             "板块白色家电(#2)偏弱"
@@ -1601,7 +1670,7 @@
           "spaceRR": 2.49,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 2,
+          "versusRank": 3,
           "trapScore": 14,
           "trapSignalsHit": [],
           "eventWindow15d": "近15日无减持/解禁/问询函等负面事件窗口。",
@@ -1630,6 +1699,95 @@
           "reportUrl": ""
         },
         {
+          "code": "601169",
+          "name": "北京银行",
+          "sectorName": "银行",
+          "sectorCellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 6.14,
+          "chgPct": 0.66,
+          "triggerPrice": 6.31,
+          "stopPrice": 5.97,
+          "stopPct": 2.77,
+          "spaceRR": 6.03,
+          "vetoFlag": "green",
+          "vetoLabel": "🟢 通过",
+          "versusRank": 4,
+          "trapScore": 9,
+          "trapSignalsHit": [],
+          "eventWindow15d": "2026中期分红预案10派1.3元待定股权登记日，近60日无大股东减持解禁司法拍卖或立案问询雷",
+          "capitalTag": "机构主导",
+          "lhbSummary": "近30日无龙虎榜，城商行高股息机构配置主导，今日缩量0.75倍抗跌收红",
+          "catalystOneLine": "2026前三季营收548.15亿元(+6.26%)、归母净利223.49亿元(+6.10%)，Q3单季净利提速至+7.29%叠加中期分红预期",
+          "schoolD": "20日箱宽4.8%与止损2.77%全场最窄，近5日无长上影，今日逆势收红报6.14，待站上6.31右侧确认",
+          "schoolF": "极弱防守阀门下风控最优，6.03:1全场最高盈亏比，单笔1%以损定仓容错率居银行三杰之首",
+          "narrativeTag": "高息防御",
+          "eliminateOrKeepReason": "全A极弱防守日下箱宽最窄、止损最窄且盈亏比6.03:1最高，保留为首选",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "B",
+            "patternTags": [
+              "窄箱缩量蓄势",
+              "周线右侧共振"
+            ],
+            "trapVisualCue": "无明显毒图瑕疵，MA5走平微贴MA20下方",
+            "overheadResistancePct": 2.8,
+            "volumeShape": "回调缩量蓄势",
+            "verdictOneLine": "箱宽4.8%缩量0.75倍且近5日无长上影，周线回踩W-MA10企稳抗跌。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "601919",
+          "name": "中远海控",
+          "sectorName": "港口航运",
+          "sectorCellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 18.33,
+          "chgPct": -0.27,
+          "triggerPrice": 18.43,
+          "stopPrice": 17.12,
+          "stopPct": 6.6,
+          "spaceRR": 2.73,
+          "vetoFlag": "green",
+          "vetoLabel": "🟢 通过",
+          "versusRank": 5,
+          "trapScore": 9,
+          "trapSignalsHit": [],
+          "eventWindow15d": "2026-12-11公告子公司订造12艘11900TEU集装箱船(总价16.86亿美元)，近60日无大股东减持解禁或立案问询雷",
+          "capitalTag": "机构主导",
+          "lhbSummary": "近30日无龙虎榜，航运周期机构与红利资金主导，今日极度缩量0.64倍",
+          "catalystOneLine": "2026前三季营收1876.1亿元(+11.9%)、归母净利306.5亿元(+13.2%)，Q3单季营收756.9亿元(+29.4%)业绩领跑全批",
+          "schoolD": "MA5/20/60多头顺排且已站上高压线35.91%，20日箱宽7.7%收18.33距18.43触发位仅0.55%",
+          "schoolF": "港口航运龙头辨识度高，业绩增速全场第一，跨板块配置互补银行首选",
+          "narrativeTag": "业绩拐点",
+          "eliminateOrKeepReason": "业绩增速全场领跑且日周线二阶段多头逼近触发位，跨板块保留为次选",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "B",
+            "patternTags": [
+              "窄箱缩量蓄势",
+              "均线多头顺排",
+              "周线右侧共振"
+            ],
+            "trapVisualCue": "今日缩量0.64倍试盘18.43留65.0%上影，无放量派发痕迹",
+            "overheadResistancePct": 0.5,
+            "volumeShape": "突破前缩量试盘",
+            "verdictOneLine": "箱宽7.7%均线顺排，今日0.64倍缩量试盘18.43，周线稳居W-MA10上方。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "600919",
           "name": "江苏银行",
           "sectorName": "银行",
@@ -1646,7 +1804,7 @@
           "spaceRR": 5.74,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 3,
+          "versusRank": 6,
           "trapScore": 18,
           "trapSignalsHit": [
             "当日上影73.3%试盘",
@@ -1693,7 +1851,7 @@
           "spaceRR": 3.58,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 4,
+          "versusRank": 7,
           "trapScore": 16,
           "trapSignalsHit": [
             "当日上影29.0%微承压"
@@ -1739,7 +1897,7 @@
           "spaceRR": 2.09,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 5,
+          "versusRank": 8,
           "trapScore": 20,
           "trapSignalsHit": [
             "连涨3日略偏离MA20",
@@ -1786,7 +1944,7 @@
           "spaceRR": 3.46,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 6,
+          "versusRank": 9,
           "trapScore": 28,
           "trapSignalsHit": [
             "上方2.82-3.08巨量套牢区",
@@ -1833,7 +1991,7 @@
           "spaceRR": 3.19,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 7,
+          "versusRank": 10,
           "trapScore": 22,
           "trapSignalsHit": [
             "近2日42.9%/50.0%长上影",
@@ -1880,7 +2038,7 @@
           "spaceRR": 2.88,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 8,
+          "versusRank": 11,
           "trapScore": 38,
           "trapSignalsHit": [
             "图TOXIC周线空头下跌反抽",
@@ -1929,7 +2087,7 @@
           "spaceRR": 3.12,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 9,
+          "versusRank": 12,
           "trapScore": 46,
           "trapSignalsHit": [
             "前三季净利-15.45%",
@@ -1955,6 +2113,100 @@
             "overheadResistancePct": 0.4,
             "volumeShape": "缩量贴顶蓄势(0.73x)",
             "verdictOneLine": "6.6%窄箱MA5>20>60顺排贴近14.46，当日上影仅11.8%，缩量0.73x待放量确认。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "600016",
+          "name": "民生银行",
+          "sectorName": "银行",
+          "sectorCellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 3.52,
+          "chgPct": 0.28,
+          "triggerPrice": 3.56,
+          "stopPrice": 3.4,
+          "stopPct": 3.41,
+          "spaceRR": 5.25,
+          "vetoFlag": "yellow",
+          "vetoLabel": "🟡 事件留意",
+          "versusRank": 13,
+          "trapScore": 5,
+          "trapSignalsHit": [
+            "Q3净利大降33%",
+            "股东股权司法拍卖"
+          ],
+          "eventWindow15d": "2026-12-15东方集团所持25笔股权司法拍卖落地(南方希望实业3.9亿元接盘)，留意信用减值压力",
+          "capitalTag": "机构博弈",
+          "lhbSummary": "近30日无龙虎榜，今日量比1.10倍冲高回落留50.0%上影，筹码偏分散",
+          "catalystOneLine": "2026前三季归母净利243.2亿元(-14.78%)，Q3单季净利47.86亿元(-33.18%、环比降40%)显著承压",
+          "schoolD": "虽箱宽4.7%、盈亏比5.25:1，但9月起横盘拉锯且周线W-MA10走平，今日放量留50.0%上影受阻3.56",
+          "schoolF": "基本面在银行三杰中垫底且刚历股权司法拍卖，远不如北京银行与邮储银行",
+          "narrativeTag": "业绩承压",
+          "eliminateOrKeepReason": "Q3净利大降33.18%且涉股东司法拍卖，今日留50%上影且周线W-MA10走平，视觉C级淘汰",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "横盘箱体整理",
+              "上方套牢密集"
+            ],
+            "trapVisualCue": "今日1.10倍放量留50.0%上影，周线W-MA10走平且3.56至3.63上影密集",
+            "overheadResistancePct": 1.1,
+            "volumeShape": "温和放量遇阻",
+            "verdictOneLine": "箱宽4.7%但今日留50%上影，周线W-MA10走平且3.56至3.63反复受阻。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "000582",
+          "name": "北部湾港",
+          "sectorName": "港口航运",
+          "sectorCellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 8.42,
+          "chgPct": 4.99,
+          "triggerPrice": 8.48,
+          "stopPrice": 7.77,
+          "stopPct": 7.72,
+          "spaceRR": 2.12,
+          "vetoFlag": "yellow",
+          "vetoLabel": "🟡 事件留意",
+          "versusRank": 14,
+          "trapScore": 4,
+          "trapSignalsHit": [
+            "周线空头深跌反抽",
+            "盈亏比偏低"
+          ],
+          "eventWindow15d": "12月临时股东会审议2027年投资计划及预计日常关联交易11.61亿元，近60日无减持解禁立案雷",
+          "capitalTag": "游资博弈",
+          "lhbSummary": "近30日无龙虎榜，今日量比2.31倍脉冲涨4.99%冲至下行MA60与8.48触发位",
+          "catalystOneLine": "2026前三季营收54.83亿元(-0.95%)、归母净利7.91亿元(+0.28%)，业绩增速平淡缺乏基本面驱动",
+          "schoolD": "8月自13.4瀑布深跌至7.37，距对数高压线12.36仍差-31.9%，箱宽15.1%、止损7.72%配2.12:1全场最低盈亏比",
+          "schoolF": "同属港口航运但基本面与趋势结构全面落后中远海控，周线空头反抽上方8.8至11.5套牢盘沉重",
+          "narrativeTag": "纯技术博弈",
+          "eliminateOrKeepReason": "自13.4深跌周线W-MA10陡峭下行空头反抽，箱宽15.1%且盈亏比2.12:1全场垫底，判TOXIC强制踢出",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "周线空头反抽",
+              "上方套牢密集"
+            ],
+            "trapVisualCue": "周线自13.4瀑布深跌且W-MA10陡峭下行，今日2.31倍放量撞下行MA60",
+            "overheadResistancePct": 0.7,
+            "volumeShape": "放量反抽遇阻",
+            "verdictOneLine": "自13.4深跌距高压线-31.9%，周线W-MA10陡降，2.31倍量撞下行MA60。"
           },
           "dataGaps": [],
           "reportUrl": ""
