@@ -1,41 +1,41 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-25T08:43:39+08:00",
-  "asOfDate": "2026-12-24",
+  "updatedAt": "2026-12-25T10:47:04+08:00",
+  "asOfDate": "2026-12-25",
   "stats": {
-    "asOfDate": "2026-12-24",
-    "computedAt": "2026-12-25T08:43:39+08:00",
+    "asOfDate": "2026-12-25",
+    "computedAt": "2026-12-25T10:47:04+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 7,
       "totalEntries": 128,
       "refreshedNow": 0,
       "maturedCounts": {
-        "d5": 9,
+        "d5": 12,
         "d10": 0,
         "d20": 0
       },
       "sampleStatus": "negative_drag_nontop2",
-      "sampleStatusLabel": "预警：否决组样本未成熟（0/3），但 Top2 暂跑输其余组 -1.96%",
+      "sampleStatusLabel": "预警：否决组样本未成熟（0/3），但 Top2 暂跑输其余组 -2.00%",
       "groups": {
         "top2_green": {
           "count": 10,
-          "matured5d": 4,
+          "matured5d": 5,
           "winRate5dPct": 0.0,
-          "avgRet5d": -1.59,
-          "avgRet5dPct": -1.59,
+          "avgRet5d": -1.27,
+          "avgRet5dPct": -1.27,
           "avgRet10d": null,
           "avgRet20d": null,
-          "stopHitRate5d": 50.0,
-          "stopHitRatePct": 50.0,
+          "stopHitRate5d": 40.0,
+          "stopHitRatePct": 40.0,
           "stopHitRate10d": null
         },
         "rest_pass": {
           "count": 103,
-          "matured5d": 7,
-          "winRate5dPct": 57.1,
-          "avgRet5d": 0.37,
-          "avgRet5dPct": 0.37,
+          "matured5d": 9,
+          "winRate5dPct": 55.6,
+          "avgRet5d": 0.73,
+          "avgRet5dPct": 0.73,
           "avgRet10d": null,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
@@ -56,10 +56,10 @@
         },
         "non_top2_all": {
           "count": 118,
-          "matured5d": 7,
-          "winRate5dPct": 57.1,
-          "avgRet5d": 0.37,
-          "avgRet5dPct": 0.37,
+          "matured5d": 9,
+          "winRate5dPct": 55.6,
+          "avgRet5d": 0.73,
+          "avgRet5dPct": 0.73,
           "avgRet10d": null,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
@@ -69,7 +69,7 @@
       },
       "counterfactual": {
         "top2MinusRed5dPct": null,
-        "top2MinusNonTop25dPct": -1.96,
+        "top2MinusNonTop25dPct": -2.0,
         "top2MinusRed10dPct": null,
         "redMinusTop2StopHit5dPct": null
       }
