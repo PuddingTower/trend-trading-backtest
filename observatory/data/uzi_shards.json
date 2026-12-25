@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-25T22:29:16+08:00",
+  "generatedAt": "2026-12-25T23:17:29+08:00",
   "tradeDate": "2026-12-25",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -13,23 +13,20 @@
     "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
   },
   "allCodes": [
-    "601169",
-    "600016",
-    "601658",
     "601919",
     "000582",
-    "600377",
-    "600033",
-    "000429",
     "600018",
     "601018",
-    "600919",
-    "300512",
-    "300456",
-    "688820",
+    "600688",
+    "002568",
+    "002493",
+    "000987",
     "000837",
+    "000985",
     "000088",
-    "688981",
+    "002961",
+    "002702",
+    "603129",
     "300083",
     "688433"
   ],
@@ -65,10 +62,10 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 8,
-      "alreadyDoneSkipped": 6,
+      "rawShardCount": 3,
+      "alreadyDoneSkipped": 1,
       "count": 2,
-      "codesCsv": "300512,300456",
+      "codesCsv": "002568,000987",
       "gate": {
         "date": "2026-12-25",
         "posCap": "0%-10% 极弱防守",
@@ -78,24 +75,24 @@
       },
       "targets": [
         {
-          "code": "300512",
-          "name": "中亚股份",
+          "code": "002568",
+          "name": "百润股份",
           "signal": "PRE_B",
-          "sectorName": "专用设备",
+          "sectorName": "饮料制造",
           "sectorCellNo": 2,
-          "spaceRR": 2.34,
+          "spaceRR": 3.24,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300512.png"
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002568.png"
         },
         {
-          "code": "300456",
-          "name": "赛微电子",
-          "signal": "B1",
-          "sectorName": "半导体",
+          "code": "000987",
+          "name": "越秀资本",
+          "signal": "PRE_B",
+          "sectorName": "多元金融",
           "sectorCellNo": 2,
-          "spaceRR": 4.49,
+          "spaceRR": 2.54,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300456.png"
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000987.png"
         }
       ]
     },
@@ -106,12 +103,12 @@
       "batchTag": "auto_ext2",
       "docTitle": "GengguiObservatoryReview_2026-12-25_uzi_ext2",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
-      "rawShardCount": 1,
+      "shouldSkip": true,
+      "skipReason": "今日分片 ext2 无候选标的（空片短路）",
+      "rawShardCount": 0,
       "alreadyDoneSkipped": 0,
-      "count": 1,
-      "codesCsv": "688820",
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-25",
         "posCap": "0%-10% 极弱防守",
@@ -119,18 +116,7 @@
         "allowNewLong": true,
         "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
       },
-      "targets": [
-        {
-          "code": "688820",
-          "name": "盛合晶微",
-          "signal": "B2",
-          "sectorName": "半导体",
-          "sectorCellNo": 2,
-          "spaceRR": 5.38,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688820.png"
-        }
-      ]
+      "targets": []
     },
     "lowrr": {
       "tradeDate": "2026-12-25",
@@ -141,10 +127,10 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 5,
-      "alreadyDoneSkipped": 1,
-      "count": 4,
-      "codesCsv": "000837,688981,300083,688433",
+      "rawShardCount": 8,
+      "alreadyDoneSkipped": 2,
+      "count": 6,
+      "codesCsv": "000837,002961,002702,603129,300083,688433",
       "gate": {
         "date": "2026-12-25",
         "posCap": "0%-10% 极弱防守",
@@ -164,14 +150,34 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000837.png"
         },
         {
-          "code": "688981",
-          "name": "中芯国际",
-          "signal": "B2",
-          "sectorName": "半导体",
+          "code": "002961",
+          "name": "瑞达期货",
+          "signal": "PRE_B",
+          "sectorName": "多元金融",
           "sectorCellNo": 2,
-          "spaceRR": 1.62,
-          "reason": "空间盈亏比 1.62:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688981.png"
+          "spaceRR": 1.45,
+          "reason": "空间盈亏比 1.45:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002961.png"
+        },
+        {
+          "code": "002702",
+          "name": "海欣食品",
+          "signal": "PRE_B",
+          "sectorName": "食品加工制造",
+          "sectorCellNo": 2,
+          "spaceRR": 1.68,
+          "reason": "空间盈亏比 1.68:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002702.png"
+        },
+        {
+          "code": "603129",
+          "name": "春风动力",
+          "signal": "PRE_B",
+          "sectorName": "汽车服务及其他",
+          "sectorCellNo": 2,
+          "spaceRR": 1.65,
+          "reason": "空间盈亏比 1.65:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603129.png"
         },
         {
           "code": "300083",
