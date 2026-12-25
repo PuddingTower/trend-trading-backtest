@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-25T11:50:16+08:00",
+  "updatedAt": "2026-12-25T12:05:07+08:00",
   "tradeDate": "2026-12-25",
   "latestClosedCn": "2026-12-24",
   "expectedClosedFut": "2026-12-24_night",
@@ -57,7 +57,7 @@
       "label": "快照有效性及零密钥安全扫描",
       "ok": true,
       "critical": true,
-      "detail": "snapshot=37469B, sectors_index=16670B, secretHits=[]"
+      "detail": "snapshot=37682B, sectors_index=16670B, secretHits=[]"
     },
     {
       "id": "causality_gate",
