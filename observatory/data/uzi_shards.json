@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-25T21:55:11+08:00",
+  "generatedAt": "2026-12-25T22:29:16+08:00",
   "tradeDate": "2026-12-25",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -8,24 +8,30 @@
   "gate": {
     "date": "2026-12-25",
     "posCap": "0%-10% 极弱防守",
-    "regimeTag": "高压线下 · ≤30%快进快出",
+    "regimeTag": "总仓位 0%-10% · 极弱防守",
     "allowNewLong": true,
-    "consensus": "同花顺全A跌1.94%报1159.43，量比1.28倍放量回落，压在1186.58高压线下方2.29%且低于1196.99二十日线，总仓压至0%-10%极弱防守。"
+    "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
   },
   "allCodes": [
+    "601169",
+    "600016",
+    "601658",
     "601919",
     "000582",
-    "001965",
     "600377",
     "600033",
     "000429",
-    "601333",
     "600018",
     "601018",
+    "600919",
+    "300512",
+    "300456",
+    "688820",
+    "000837",
     "000088",
-    "601006",
-    "600020",
-    "603344"
+    "688981",
+    "300083",
+    "688433"
   ],
   "shards": {
     "core": {
@@ -35,44 +41,20 @@
       "batchTag": "auto_core",
       "docTitle": "GengguiObservatoryReview_2026-12-25_uzi_core",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 core 全部 5 只标的已完成扫描（幂等短路）",
       "rawShardCount": 5,
-      "alreadyDoneSkipped": 4,
-      "count": 1,
-      "codesCsv": "001965",
+      "alreadyDoneSkipped": 5,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-25",
         "posCap": "0%-10% 极弱防守",
-        "regimeTag": "高压线下 · ≤30%快进快出",
+        "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A跌1.94%报1159.43，量比1.28倍放量回落，压在1186.58高压线下方2.29%且低于1196.99二十日线，总仓压至0%-10%极弱防守。"
+        "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
       },
-      "targets": [
-        {
-          "code": "001965",
-          "symbol": "sz001965",
-          "name": "招商公路",
-          "sectorCode": "881149",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
-          "cellNo": 6,
-          "signal": "PRE_B",
-          "signalLabel": "Pre-B #5临界",
-          "board": "main",
-          "boardLabel": "主板",
-          "close": 10.89,
-          "chgPct": 0.93,
-          "triggerPrice": 11.19,
-          "stopPrice": 10.38,
-          "stopPct": 4.68,
-          "spaceRR": 3.84,
-          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 1.03），收盘 10.89 距水平突破触发位 11.19 仅 2.75%；坚持右侧原则不提前抢跑，待收盘站上 11.19 后跟进，预设止损 10.38 (-4.7%)，目标 12.85（盈亏比 3.84:1）。",
-          "preRank": 3,
-          "selectReason": "PRE_B · 公路铁路运输(#5) · 盈亏比 3.84:1",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_001965.png"
-        }
-      ]
+      "targets": []
     },
     "ext1": {
       "tradeDate": "2026-12-25",
@@ -83,27 +65,37 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 4,
-      "alreadyDoneSkipped": 3,
-      "count": 1,
-      "codesCsv": "601333",
+      "rawShardCount": 8,
+      "alreadyDoneSkipped": 6,
+      "count": 2,
+      "codesCsv": "300512,300456",
       "gate": {
         "date": "2026-12-25",
         "posCap": "0%-10% 极弱防守",
-        "regimeTag": "高压线下 · ≤30%快进快出",
+        "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A跌1.94%报1159.43，量比1.28倍放量回落，压在1186.58高压线下方2.29%且低于1196.99二十日线，总仓压至0%-10%极弱防守。"
+        "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
       },
       "targets": [
         {
-          "code": "601333",
-          "name": "广深铁路",
+          "code": "300512",
+          "name": "中亚股份",
           "signal": "PRE_B",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
-          "spaceRR": 3.11,
+          "sectorName": "专用设备",
+          "sectorCellNo": 2,
+          "spaceRR": 2.34,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601333.png"
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300512.png"
+        },
+        {
+          "code": "300456",
+          "name": "赛微电子",
+          "signal": "B1",
+          "sectorName": "半导体",
+          "sectorCellNo": 2,
+          "spaceRR": 4.49,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300456.png"
         }
       ]
     },
@@ -114,20 +106,31 @@
       "batchTag": "auto_ext2",
       "docTitle": "GengguiObservatoryReview_2026-12-25_uzi_ext2",
       "skipRecommended": false,
-      "shouldSkip": true,
-      "skipReason": "今日分片 ext2 无候选标的（空片短路）",
-      "rawShardCount": 0,
+      "shouldSkip": false,
+      "skipReason": "",
+      "rawShardCount": 1,
       "alreadyDoneSkipped": 0,
-      "count": 0,
-      "codesCsv": "",
+      "count": 1,
+      "codesCsv": "688820",
       "gate": {
         "date": "2026-12-25",
         "posCap": "0%-10% 极弱防守",
-        "regimeTag": "高压线下 · ≤30%快进快出",
+        "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A跌1.94%报1159.43，量比1.28倍放量回落，压在1186.58高压线下方2.29%且低于1196.99二十日线，总仓压至0%-10%极弱防守。"
+        "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
       },
-      "targets": []
+      "targets": [
+        {
+          "code": "688820",
+          "name": "盛合晶微",
+          "signal": "B2",
+          "sectorName": "半导体",
+          "sectorCellNo": 2,
+          "spaceRR": 5.38,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688820.png"
+        }
+      ]
     },
     "lowrr": {
       "tradeDate": "2026-12-25",
@@ -138,47 +141,57 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 4,
+      "rawShardCount": 5,
       "alreadyDoneSkipped": 1,
-      "count": 3,
-      "codesCsv": "601006,600020,603344",
+      "count": 4,
+      "codesCsv": "000837,688981,300083,688433",
       "gate": {
         "date": "2026-12-25",
         "posCap": "0%-10% 极弱防守",
-        "regimeTag": "高压线下 · ≤30%快进快出",
+        "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A跌1.94%报1159.43，量比1.28倍放量回落，压在1186.58高压线下方2.29%且低于1196.99二十日线，总仓压至0%-10%极弱防守。"
+        "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
       },
       "targets": [
         {
-          "code": "601006",
-          "name": "大秦铁路",
-          "signal": "PRE_B",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
-          "spaceRR": 1.75,
-          "reason": "空间盈亏比 1.75:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601006.png"
+          "code": "000837",
+          "name": "秦川机床",
+          "signal": "B1",
+          "sectorName": "通用设备",
+          "sectorCellNo": 2,
+          "spaceRR": 1.38,
+          "reason": "空间盈亏比 1.38:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000837.png"
         },
         {
-          "code": "600020",
-          "name": "中原高速",
-          "signal": "PRE_B",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
-          "spaceRR": 1.76,
-          "reason": "空间盈亏比 1.76:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600020.png"
+          "code": "688981",
+          "name": "中芯国际",
+          "signal": "B2",
+          "sectorName": "半导体",
+          "sectorCellNo": 2,
+          "spaceRR": 1.62,
+          "reason": "空间盈亏比 1.62:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688981.png"
         },
         {
-          "code": "603344",
-          "name": "星德胜",
+          "code": "300083",
+          "name": "创世纪",
           "signal": "PRE_B",
-          "sectorName": "电机",
-          "sectorCellNo": 1,
-          "spaceRR": 1.57,
-          "reason": "空间盈亏比 1.57:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603344.png"
+          "sectorName": "通用设备",
+          "sectorCellNo": 2,
+          "spaceRR": 1.59,
+          "reason": "空间盈亏比 1.59:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300083.png"
+        },
+        {
+          "code": "688433",
+          "name": "华曙高科",
+          "signal": "PRE_B",
+          "sectorName": "通用设备",
+          "sectorCellNo": 2,
+          "spaceRR": 1.73,
+          "reason": "空间盈亏比 1.73:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688433.png"
         }
       ]
     }
