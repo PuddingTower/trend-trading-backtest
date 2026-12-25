@@ -1,17 +1,17 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-25T15:36:44+08:00",
+  "updatedAt": "2026-12-25T15:46:37+08:00",
   "asOfDate": "2026-12-25",
   "stats": {
     "asOfDate": "2026-12-25",
-    "computedAt": "2026-12-25T15:36:44+08:00",
+    "computedAt": "2026-12-25T15:46:37+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
-      "loggedDays": 7,
-      "totalEntries": 128,
+      "loggedDays": 8,
+      "totalEntries": 136,
       "refreshedNow": 0,
       "maturedCounts": {
-        "d5": 13,
+        "d5": 11,
         "d10": 0,
         "d20": 0
       },
@@ -31,7 +31,7 @@
           "stopHitRate10d": null
         },
         "rest_pass": {
-          "count": 103,
+          "count": 111,
           "matured5d": 10,
           "winRate5dPct": 60.0,
           "avgRet5d": 1.57,
@@ -55,7 +55,7 @@
           "stopHitRate10d": null
         },
         "non_top2_all": {
-          "count": 118,
+          "count": 126,
           "matured5d": 10,
           "winRate5dPct": 60.0,
           "avgRet5d": 1.57,
