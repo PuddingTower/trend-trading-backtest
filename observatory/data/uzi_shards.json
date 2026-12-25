@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-25T15:46:38+08:00",
+  "generatedAt": "2026-12-25T15:51:13+08:00",
   "tradeDate": "2026-12-25",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -198,12 +198,12 @@
       "batchTag": "auto_ext2",
       "docTitle": "GengguiObservatoryReview_2026-12-25_uzi_ext2",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 ext2 全部 1 只标的已完成扫描（幂等短路）",
       "rawShardCount": 1,
-      "alreadyDoneSkipped": 0,
-      "count": 1,
-      "codesCsv": "002493",
+      "alreadyDoneSkipped": 1,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-25",
         "posCap": "0%-10% 极弱防守",
@@ -211,18 +211,7 @@
         "allowNewLong": true,
         "consensus": "同花顺全A跌1.94%报1159.43，量比1.28倍放量回落，压在1186.58高压线下方2.29%且低于1196.99二十日线，总仓压至0%-10%极弱防守。"
       },
-      "targets": [
-        {
-          "code": "002493",
-          "name": "荣盛石化",
-          "signal": "PRE_B",
-          "sectorName": "石油加工贸易",
-          "sectorCellNo": 2,
-          "spaceRR": 2.88,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002493.png"
-        }
-      ]
+      "targets": []
     },
     "lowrr": {
       "tradeDate": "2026-12-25",

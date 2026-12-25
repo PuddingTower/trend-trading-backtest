@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-25T15:46:38+08:00",
+  "updatedAt": "2026-12-25T15:51:13+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-25",
   "visualCriticByCode": {
@@ -1236,6 +1236,19 @@
       "volumeShape": "缩量贴顶蓄势(0.73x)",
       "verdictOneLine": "6.6%窄箱MA5>20>60顺排贴近14.46，当日上影仅11.8%，缩量0.73x待放量确认。",
       "tradeDate": "2026-12-25"
+    },
+    "002493": {
+      "chartGrade": "TOXIC",
+      "patternTags": [
+        "周线空头下跌反抽",
+        "下行MA60压顶",
+        "缩量上影阻滞"
+      ],
+      "trapVisualCue": "周线自15.27跌至9.98仍处空头主跌浪，W-MA10陡峭向下，近5日上影31%-47%受压于下行MA60(11.48)",
+      "overheadResistancePct": 1.2,
+      "volumeShape": "缩量弱势反抽(0.78x)",
+      "verdictOneLine": "周线陡峭空头下跌中继反抽，缩量0.78x碰触下行MA60(11.48)连出长上影，毒图警示。",
+      "tradeDate": "2026-12-25"
     }
   },
   "disciplineGuard": {
@@ -1254,7 +1267,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-25",
-    "generatedAt": "2026-12-25T15:46:38+08:00",
+    "generatedAt": "2026-12-25T15:51:13+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -1501,74 +1514,29 @@
   "runs": [
     {
       "tradeDate": "2026-12-25",
-      "updatedAt": "2026-12-25T15:45:45+08:00",
+      "updatedAt": "2026-12-25T15:50:50+08:00",
       "runMode": "multi_session_full_pool",
       "skillVersion": "UZI-Skill v3.9.4 + VisualCritic",
       "gateSnapshot": "高压线下 · <=30%快进快出 | 同花顺全A跌1.94%报1159.43，量比1.28x放量回落，压在1186.58高压线下方2.29%，总仓压至0%-10%极弱防守。",
-      "headline": "2026-12-25 全池 8 只买点排雷+视觉二审：7 绿 / 1 黄 / 0 红",
-      "versusSummary": "大盘放量下挫1.94%的弱势环境下，港口航运(#6)、高速(#5)与银行(#6)等高股息红利蓝筹凸显避险韧性。600018上港集团以6.4%极窄箱体+1.32x放量创21周新高居首(绿灯+图A)；000333美的集团7.2%紧凑蓄势紧贴突破位列次席(绿灯+图A)；600377宁沪高速、601018宁波港、600919江苏银行形态稳健列图B；600033福建高速与600688上海石化受上方密集压力压制列图C；000429粤高速A因前三季净利-15.45%列黄灯。",
+      "headline": "2026-12-25 全池 9 只买点排雷+视觉二审：8 绿 / 1 黄 / 0 红",
+      "versusSummary": "大盘放量下挫1.94%的弱势环境下，港口航运(#6)、高速(#5)与银行(#6)等高股息红利蓝筹凸显避险韧性。600018上港集团以6.4%极窄箱体+1.32x放量创21周新高居首(绿灯+图A)；000333美的集团7.2%紧凑蓄势紧贴突破位列次席(绿灯+图A)；600377宁沪高速、601018宁波港、600919江苏银行形态稳健列图B；600033福建高速与600688上海石化受上方密集压力压制列图C；000429粤高速A因前三季净利-15.45%列黄灯。 | 本分片仅1只标的(002493荣盛石化)，基本面与增持催化无雷(绿灯)，但图形属典型四阶段空头下降通道缩量反抽、贴近下行MA60(11.48)且连续5日出现31%-47%上影阻滞，视觉一票警示评TOXIC并强制移出topPicks，无绿灯+图A遗珠。",
       "topPicks": [
-        "600018",
         "000333",
+        "600018",
+        "600919",
         "600377",
-        "601018",
-        "600919"
+        "601018"
       ],
       "counts": {
-        "total": 8,
-        "green": 7,
+        "total": 9,
+        "green": 8,
         "yellow": 1,
         "red": 0,
         "coreTop5": 0,
-        "overflowRrPass": 8,
+        "overflowRrPass": 9,
         "lowRrWatch": 0
       },
       "items": [
-        {
-          "code": "600018",
-          "name": "上港集团",
-          "sectorName": "港口航运",
-          "sectorCellNo": 6,
-          "signal": "B1",
-          "signalLabel": "B1 右侧突破",
-          "board": "main",
-          "boardLabel": "主板",
-          "close": 6.23,
-          "chgPct": 1.63,
-          "triggerPrice": 6.15,
-          "stopPrice": 5.78,
-          "stopPct": 7.22,
-          "spaceRR": 2.49,
-          "vetoFlag": "green",
-          "vetoLabel": "绿灯 通过",
-          "versusRank": 1,
-          "trapScore": 14,
-          "trapSignalsHit": [],
-          "eventWindow15d": "近15日无减持/解禁/问询函等负面事件窗口。",
-          "capitalTag": "国资大盘机构主导",
-          "lhbSummary": "未登龙虎榜，量比1.32x温和放量突破。",
-          "catalystOneLine": "2026前三季营收328.36亿元、净利130.85亿元(+16.08%)，Q3单季净利45.66亿元(+41.22%)，港口航运(#6)逆势领涨。",
-          "schoolD": "6.4%极窄箱体放量1.32x站稳6.15触发位，收报6.23(+1.63%)，止损-7.2%，RR 2.49:1，周线创21周新高。",
-          "schoolF": "国资港口龙头业绩加速、现金流稳健，近60日无排雷瑕疵。",
-          "narrativeTag": "港口红利龙头·逆势紧凑突破",
-          "eliminateOrKeepReason": "保留优选(Top1)：全分片最强绿灯+图A，大盘大跌日逆势放量创阶段新高且箱体仅6.4%。",
-          "poolTier": "overflow_rr_pass",
-          "batchTag": "auto_ext1",
-          "visualCritic": {
-            "chartGrade": "A",
-            "patternTags": [
-              "极窄箱体蓄势",
-              "周线二阶段新高",
-              "多头顺排"
-            ],
-            "trapVisualCue": "无明显毒图瑕疵",
-            "overheadResistancePct": null,
-            "volumeShape": "回调缩量+突破温和放量(1.32x)",
-            "verdictOneLine": "6.4%极窄箱体温和放量突破6.15，MA5>20>60顺排且创21周新高，上影仅15.4%。"
-          },
-          "dataGaps": [],
-          "reportUrl": ""
-        },
         {
           "code": "000333",
           "name": "美的集团",
@@ -1586,7 +1554,7 @@
           "spaceRR": 3.07,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 2,
+          "versusRank": 1,
           "trapScore": 15,
           "trapSignalsHit": [
             "板块白色家电(#2)偏弱"
@@ -1617,6 +1585,98 @@
           "reportUrl": ""
         },
         {
+          "code": "600018",
+          "name": "上港集团",
+          "sectorName": "港口航运",
+          "sectorCellNo": 6,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 6.23,
+          "chgPct": 1.63,
+          "triggerPrice": 6.15,
+          "stopPrice": 5.78,
+          "stopPct": 7.22,
+          "spaceRR": 2.49,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 2,
+          "trapScore": 14,
+          "trapSignalsHit": [],
+          "eventWindow15d": "近15日无减持/解禁/问询函等负面事件窗口。",
+          "capitalTag": "国资大盘机构主导",
+          "lhbSummary": "未登龙虎榜，量比1.32x温和放量突破。",
+          "catalystOneLine": "2026前三季营收328.36亿元、净利130.85亿元(+16.08%)，Q3单季净利45.66亿元(+41.22%)，港口航运(#6)逆势领涨。",
+          "schoolD": "6.4%极窄箱体放量1.32x站稳6.15触发位，收报6.23(+1.63%)，止损-7.2%，RR 2.49:1，周线创21周新高。",
+          "schoolF": "国资港口龙头业绩加速、现金流稳健，近60日无排雷瑕疵。",
+          "narrativeTag": "港口红利龙头·逆势紧凑突破",
+          "eliminateOrKeepReason": "保留优选(Top1)：全分片最强绿灯+图A，大盘大跌日逆势放量创阶段新高且箱体仅6.4%。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext1",
+          "visualCritic": {
+            "chartGrade": "A",
+            "patternTags": [
+              "极窄箱体蓄势",
+              "周线二阶段新高",
+              "多头顺排"
+            ],
+            "trapVisualCue": "无明显毒图瑕疵",
+            "overheadResistancePct": null,
+            "volumeShape": "回调缩量+突破温和放量(1.32x)",
+            "verdictOneLine": "6.4%极窄箱体温和放量突破6.15，MA5>20>60顺排且创21周新高，上影仅15.4%。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "600919",
+          "name": "江苏银行",
+          "sectorName": "银行",
+          "sectorCellNo": 6,
+          "signal": "B2",
+          "signalLabel": "B2 破底翻 S→B",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 13.4,
+          "chgPct": 0.07,
+          "triggerPrice": 13.35,
+          "stopPrice": 12.98,
+          "stopPct": 3.13,
+          "spaceRR": 5.74,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 3,
+          "trapScore": 18,
+          "trapSignalsHit": [
+            "当日上影73.3%试盘",
+            "位于1.0高压线下方-1.58%"
+          ],
+          "eventWindow15d": "近15日无公司层面减持/违规公告(12月24日银行ETF申赎清单调整属指数常规调仓)。",
+          "capitalTag": "城商行机构与红利资金",
+          "lhbSummary": "未登龙虎榜，量比0.73x缩量企稳。",
+          "catalystOneLine": "2026前三季营收760.79亿元(+13.24%创2023年来新高)、归母净利330.95亿元(+8.21%)，银行(#6)逆势抗跌。",
+          "schoolD": "5.5%极窄箱体B2回踩W-MA10，止损仅-3.1%、RR高达5.74:1，但MA5仍在MA20下方且受1.0高压线13.61小压。",
+          "schoolF": "城商行绩优龙头营收净利双增，无排雷风险。",
+          "narrativeTag": "绩优城商行·极窄箱B2回踩",
+          "eliminateOrKeepReason": "保留观察：基本面优异且RR 5.74:1、止损-3.1%极优，但当日缩量十字星上影73.3%且未站回MA20，评图B等待转强。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext1",
+          "visualCritic": {
+            "chartGrade": "B",
+            "patternTags": [
+              "极窄箱回踩",
+              "高RR低止损"
+            ],
+            "trapVisualCue": "当日缩量小十字星上影占73.3%，受压于MA20",
+            "overheadResistancePct": 1.6,
+            "volumeShape": "回踩缩量企稳(0.73x)",
+            "verdictOneLine": "5.5%极窄箱回踩上升W-MA10、止损仅-3.1%，但日线MA5<MA20且上方13.61高压线近压。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "600377",
           "name": "宁沪高速",
           "sectorName": "公路铁路运输",
@@ -1633,7 +1693,7 @@
           "spaceRR": 3.58,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 3,
+          "versusRank": 4,
           "trapScore": 16,
           "trapSignalsHit": [
             "当日上影29.0%微承压"
@@ -1679,7 +1739,7 @@
           "spaceRR": 2.09,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 4,
+          "versusRank": 5,
           "trapScore": 20,
           "trapSignalsHit": [
             "连涨3日略偏离MA20",
@@ -1710,100 +1770,6 @@
           "reportUrl": ""
         },
         {
-          "code": "600919",
-          "name": "江苏银行",
-          "sectorName": "银行",
-          "sectorCellNo": 6,
-          "signal": "B2",
-          "signalLabel": "B2 破底翻 S→B",
-          "board": "main",
-          "boardLabel": "主板",
-          "close": 13.4,
-          "chgPct": 0.07,
-          "triggerPrice": 13.35,
-          "stopPrice": 12.98,
-          "stopPct": 3.13,
-          "spaceRR": 5.74,
-          "vetoFlag": "green",
-          "vetoLabel": "绿灯 通过",
-          "versusRank": 5,
-          "trapScore": 18,
-          "trapSignalsHit": [
-            "当日上影73.3%试盘",
-            "位于1.0高压线下方-1.58%"
-          ],
-          "eventWindow15d": "近15日无公司层面减持/违规公告(12月24日银行ETF申赎清单调整属指数常规调仓)。",
-          "capitalTag": "城商行机构与红利资金",
-          "lhbSummary": "未登龙虎榜，量比0.73x缩量企稳。",
-          "catalystOneLine": "2026前三季营收760.79亿元(+13.24%创2023年来新高)、归母净利330.95亿元(+8.21%)，银行(#6)逆势抗跌。",
-          "schoolD": "5.5%极窄箱体B2回踩W-MA10，止损仅-3.1%、RR高达5.74:1，但MA5仍在MA20下方且受1.0高压线13.61小压。",
-          "schoolF": "城商行绩优龙头营收净利双增，无排雷风险。",
-          "narrativeTag": "绩优城商行·极窄箱B2回踩",
-          "eliminateOrKeepReason": "保留观察：基本面优异且RR 5.74:1、止损-3.1%极优，但当日缩量十字星上影73.3%且未站回MA20，评图B等待转强。",
-          "poolTier": "overflow_rr_pass",
-          "batchTag": "auto_ext1",
-          "visualCritic": {
-            "chartGrade": "B",
-            "patternTags": [
-              "极窄箱回踩",
-              "高RR低止损"
-            ],
-            "trapVisualCue": "当日缩量小十字星上影占73.3%，受压于MA20",
-            "overheadResistancePct": 1.6,
-            "volumeShape": "回踩缩量企稳(0.73x)",
-            "verdictOneLine": "5.5%极窄箱回踩上升W-MA10、止损仅-3.1%，但日线MA5<MA20且上方13.61高压线近压。"
-          },
-          "dataGaps": [],
-          "reportUrl": ""
-        },
-        {
-          "code": "600033",
-          "name": "福建高速",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
-          "signal": "PRE_B",
-          "signalLabel": "Pre-B #5临界",
-          "board": "main",
-          "boardLabel": "主板",
-          "close": 3.7,
-          "chgPct": 0.82,
-          "triggerPrice": 3.71,
-          "stopPrice": 3.49,
-          "stopPct": 5.68,
-          "spaceRR": 3.19,
-          "vetoFlag": "green",
-          "vetoLabel": "绿灯 通过",
-          "versusRank": 6,
-          "trapScore": 22,
-          "trapSignalsHit": [
-            "近2日42.9%/50.0%长上影",
-            "周线W-MA10下行"
-          ],
-          "eventWindow15d": "控股股东福建高速集团11月10日已首次增持170.31万股(耗资约622万元)并继续推进增持计划，属正向催化。",
-          "capitalTag": "国资大股东增持托底",
-          "lhbSummary": "未登龙虎榜，缩量0.76x冲击箱顶受阻。",
-          "catalystOneLine": "2026前三季营收22.22亿元、归母净利7.48亿元，控股股东增持护盘。",
-          "schoolD": "6.3%窄箱体收3.70紧贴3.71触发位，RR 3.19:1，但日线MA20仍在MA60下方且周线W-MA10下行。",
-          "schoolF": "国资高速业绩平稳且大股东真金白银增持，排雷绿灯。",
-          "narrativeTag": "高速股东增持·震荡试顶",
-          "eliminateOrKeepReason": "降级观察：基本面与增持催化良好，但上方3.71-3.81密集套牢且近两日连续42.9%/50%长上影受阻，评图C。",
-          "poolTier": "overflow_rr_pass",
-          "batchTag": "auto_ext1",
-          "visualCritic": {
-            "chartGrade": "C",
-            "patternTags": [
-              "大箱体震荡",
-              "箱顶上影受阻"
-            ],
-            "trapVisualCue": "近2日连续出现42.9%与50.0%上影线受阻于3.71-3.75",
-            "overheadResistancePct": 3.0,
-            "volumeShape": "缩量上攻遇阻(0.76x)",
-            "verdictOneLine": "虽6.3%窄箱但周线W-MA10下行且3.71-3.81密集成交压顶，近两日连续长上影受阻。"
-          },
-          "dataGaps": [],
-          "reportUrl": ""
-        },
-        {
           "code": "600688",
           "name": "上海石化",
           "sectorName": "石油加工贸易",
@@ -1820,7 +1786,7 @@
           "spaceRR": 3.46,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 7,
+          "versusRank": 6,
           "trapScore": 28,
           "trapSignalsHit": [
             "上方2.82-3.08巨量套牢区",
@@ -1851,6 +1817,102 @@
           "reportUrl": ""
         },
         {
+          "code": "600033",
+          "name": "福建高速",
+          "sectorName": "公路铁路运输",
+          "sectorCellNo": 5,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 3.7,
+          "chgPct": 0.82,
+          "triggerPrice": 3.71,
+          "stopPrice": 3.49,
+          "stopPct": 5.68,
+          "spaceRR": 3.19,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 7,
+          "trapScore": 22,
+          "trapSignalsHit": [
+            "近2日42.9%/50.0%长上影",
+            "周线W-MA10下行"
+          ],
+          "eventWindow15d": "控股股东福建高速集团11月10日已首次增持170.31万股(耗资约622万元)并继续推进增持计划，属正向催化。",
+          "capitalTag": "国资大股东增持托底",
+          "lhbSummary": "未登龙虎榜，缩量0.76x冲击箱顶受阻。",
+          "catalystOneLine": "2026前三季营收22.22亿元、归母净利7.48亿元，控股股东增持护盘。",
+          "schoolD": "6.3%窄箱体收3.70紧贴3.71触发位，RR 3.19:1，但日线MA20仍在MA60下方且周线W-MA10下行。",
+          "schoolF": "国资高速业绩平稳且大股东真金白银增持，排雷绿灯。",
+          "narrativeTag": "高速股东增持·震荡试顶",
+          "eliminateOrKeepReason": "降级观察：基本面与增持催化良好，但上方3.71-3.81密集套牢且近两日连续42.9%/50%长上影受阻，评图C。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext1",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "大箱体震荡",
+              "箱顶上影受阻"
+            ],
+            "trapVisualCue": "近2日连续出现42.9%与50.0%上影线受阻于3.71-3.75",
+            "overheadResistancePct": 3.0,
+            "volumeShape": "缩量上攻遇阻(0.76x)",
+            "verdictOneLine": "虽6.3%窄箱但周线W-MA10下行且3.71-3.81密集成交压顶，近两日连续长上影受阻。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "002493",
+          "name": "荣盛石化",
+          "sectorName": "石油加工贸易",
+          "sectorCellNo": 2,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 11.34,
+          "chgPct": 1.8,
+          "triggerPrice": 11.47,
+          "stopPrice": 10.44,
+          "stopPct": 7.94,
+          "spaceRR": 2.88,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 8,
+          "trapScore": 38,
+          "trapSignalsHit": [
+            "图TOXIC周线空头下跌反抽",
+            "下行MA60(11.48)紧贴压顶",
+            "近5日连续31%-47%上影"
+          ],
+          "eventWindow15d": "控股股东荣盛控股已启动10-20亿元增持计划(2026年11月23日起6个月，获工行专项贷款承诺函)并承诺不主动减持，近15日无负面公告。",
+          "capitalTag": "产业资本增持托底·短线缩量博弈",
+          "lhbSummary": "未登龙虎榜，量比0.78x缩量反抽。",
+          "catalystOneLine": "2026前三季归母净利80.15亿元(+802.12%)、扣非79.22亿元(+640.93%)，叠加控股股东10-20亿元增持计划。",
+          "schoolD": "虽站上1.0高压线(+11.66%)且RR 2.88:1，但20周箱体14.9%位于15.27跌至9.98的深跌底部，缩量0.78x反抽至下行MA60(11.48)即受阻。",
+          "schoolF": "业绩大幅反转且大股东真金白银增持，无减持/问询/解禁雷，但板块石油加工贸易(#2)弱势。",
+          "narrativeTag": "大炼化反转·空头通道反抽",
+          "eliminateOrKeepReason": "强制剔出topPicks：基本面与大股东增持虽好(绿灯)，但周线W-MA10陡峭下行+日线下行MA60压顶+连续5日长上影，属图TOXIC左侧下跌反抽，等待右侧站稳MA60再评估。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext2",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "周线空头下跌反抽",
+              "下行MA60压顶",
+              "缩量上影阻滞"
+            ],
+            "trapVisualCue": "周线自15.27跌至9.98仍处空头主跌浪，W-MA10陡峭向下，近5日上影31%-47%受压于下行MA60(11.48)",
+            "overheadResistancePct": 1.2,
+            "volumeShape": "缩量弱势反抽(0.78x)",
+            "verdictOneLine": "周线陡峭空头下跌中继反抽，缩量0.78x碰触下行MA60(11.48)连出长上影，毒图警示。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "000429",
           "name": "粤高速Ａ",
           "sectorName": "公路铁路运输",
@@ -1867,7 +1929,7 @@
           "spaceRR": 3.12,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 8,
+          "versusRank": 9,
           "trapScore": 46,
           "trapSignalsHit": [
             "前三季净利-15.45%",
