@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-26T10:16:09+08:00",
+  "generatedAt": "2026-12-26T22:29:53+08:00",
   "tradeDate": "2026-12-25",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -10,24 +10,13 @@
     "posCap": "0%-10% 极弱防守",
     "regimeTag": "总仓位 0%-10% · 极弱防守",
     "allowNewLong": true,
-    "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
+    "consensus": "同花顺全A(2026-12-25收)大跌3.08%报1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，面向12月28日开盘总仓锁死0%-10%极弱防守。"
   },
   "allCodes": [
-    "601919",
-    "000582",
-    "001965",
-    "600377",
-    "600033",
-    "000429",
-    "601333",
-    "600018",
-    "601018",
-    "300456",
-    "688820",
-    "000088",
-    "688981",
-    "601006",
-    "600020"
+    "002568",
+    "300124",
+    "600887",
+    "603129"
   ],
   "shards": {
     "core": {
@@ -39,40 +28,86 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 5,
-      "alreadyDoneSkipped": 4,
-      "count": 1,
-      "codesCsv": "001965",
+      "rawShardCount": 3,
+      "alreadyDoneSkipped": 0,
+      "count": 3,
+      "codesCsv": "002568,300124,600887",
       "gate": {
         "date": "2026-12-25",
         "posCap": "0%-10% 极弱防守",
         "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
+        "consensus": "同花顺全A(2026-12-25收)大跌3.08%报1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，面向12月28日开盘总仓锁死0%-10%极弱防守。"
       },
       "targets": [
         {
-          "code": "001965",
-          "symbol": "sz001965",
-          "name": "招商公路",
-          "sectorCode": "881149",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
+          "code": "002568",
+          "symbol": "sz002568",
+          "name": "百润股份",
+          "sectorCode": "881133",
+          "sectorName": "饮料制造",
+          "sectorCellNo": 2,
           "cellNo": 6,
           "signal": "PRE_B",
           "signalLabel": "Pre-B #5临界",
           "board": "main",
           "boardLabel": "主板",
-          "close": 10.89,
-          "chgPct": 0.93,
-          "triggerPrice": 11.19,
-          "stopPrice": 10.38,
-          "stopPct": 4.68,
-          "spaceRR": 3.84,
-          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 1.03），收盘 10.89 距水平突破触发位 11.19 仅 2.75%；坚持右侧原则不提前抢跑，待收盘站上 11.19 后跟进，预设止损 10.38 (-4.7%)，目标 12.85（盈亏比 3.84:1）。",
+          "close": 20.17,
+          "chgPct": 0.8,
+          "triggerPrice": 20.59,
+          "stopPrice": 19.05,
+          "stopPct": 5.55,
+          "spaceRR": 3.24,
+          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 0.92），收盘 20.17 距水平突破触发位 20.59 仅 2.08%；坚持右侧原则不提前抢跑，待收盘站上 20.59 后跟进，预设止损 19.05 (-5.5%)，目标 23.80（盈亏比 3.24:1）。",
+          "preRank": 1,
+          "selectReason": "PRE_B · 饮料制造(#2) · 盈亏比 3.24:1",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002568.png"
+        },
+        {
+          "code": "300124",
+          "symbol": "sz300124",
+          "name": "汇川技术",
+          "sectorCode": "881171",
+          "sectorName": "自动化设备",
+          "sectorCellNo": 1,
+          "cellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "gem",
+          "boardLabel": "创业板",
+          "close": 59.69,
+          "chgPct": -0.88,
+          "triggerPrice": 61.0,
+          "stopPrice": 55.04,
+          "stopPct": 7.79,
+          "spaceRR": 3.16,
+          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 0.93），收盘 59.69 距水平突破触发位 61.00 仅 2.19%；坚持右侧原则不提前抢跑，待收盘站上 61.00 后跟进，预设止损 55.04 (-7.8%)，目标 74.37（盈亏比 3.16:1）。",
+          "preRank": 2,
+          "selectReason": "PRE_B · 自动化设备(#1) · 盈亏比 3.16:1",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300124.png"
+        },
+        {
+          "code": "600887",
+          "symbol": "sh600887",
+          "name": "伊利股份",
+          "sectorCode": "881133",
+          "sectorName": "饮料制造",
+          "sectorCellNo": 2,
+          "cellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 34.16,
+          "chgPct": 1.21,
+          "triggerPrice": 35.01,
+          "stopPrice": 31.55,
+          "stopPct": 7.64,
+          "spaceRR": 2.36,
+          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 1.02），收盘 34.16 距水平突破触发位 35.01 仅 2.49%；坚持右侧原则不提前抢跑，待收盘站上 35.01 后跟进，预设止损 31.55 (-7.6%)，目标 40.31（盈亏比 2.36:1）。",
           "preRank": 3,
-          "selectReason": "PRE_B · 公路铁路运输(#5) · 盈亏比 3.84:1",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_001965.png"
+          "selectReason": "PRE_B · 饮料制造(#2) · 盈亏比 2.36:1",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600887.png"
         }
       ]
     },
@@ -83,51 +118,20 @@
       "batchTag": "auto_ext1",
       "docTitle": "GengguiObservatoryReview_2026-12-25_uzi_ext1",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
-      "rawShardCount": 6,
-      "alreadyDoneSkipped": 3,
-      "count": 3,
-      "codesCsv": "601333,300456,688820",
+      "shouldSkip": true,
+      "skipReason": "今日分片 ext1 无候选标的（空片短路）",
+      "rawShardCount": 0,
+      "alreadyDoneSkipped": 0,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-25",
         "posCap": "0%-10% 极弱防守",
         "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
+        "consensus": "同花顺全A(2026-12-25收)大跌3.08%报1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，面向12月28日开盘总仓锁死0%-10%极弱防守。"
       },
-      "targets": [
-        {
-          "code": "601333",
-          "name": "广深铁路",
-          "signal": "PRE_B",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
-          "spaceRR": 3.11,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601333.png"
-        },
-        {
-          "code": "300456",
-          "name": "赛微电子",
-          "signal": "B1",
-          "sectorName": "半导体",
-          "sectorCellNo": 2,
-          "spaceRR": 4.49,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300456.png"
-        },
-        {
-          "code": "688820",
-          "name": "盛合晶微",
-          "signal": "B2",
-          "sectorName": "半导体",
-          "sectorCellNo": 2,
-          "spaceRR": 5.38,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688820.png"
-        }
-      ]
+      "targets": []
     },
     "ext2": {
       "tradeDate": "2026-12-25",
@@ -147,7 +151,7 @@
         "posCap": "0%-10% 极弱防守",
         "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
+        "consensus": "同花顺全A(2026-12-25收)大跌3.08%报1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，面向12月28日开盘总仓锁死0%-10%极弱防守。"
       },
       "targets": []
     },
@@ -160,47 +164,27 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 4,
-      "alreadyDoneSkipped": 1,
-      "count": 3,
-      "codesCsv": "688981,601006,600020",
+      "rawShardCount": 1,
+      "alreadyDoneSkipped": 0,
+      "count": 1,
+      "codesCsv": "603129",
       "gate": {
         "date": "2026-12-25",
         "posCap": "0%-10% 极弱防守",
         "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A大跌3.08%收1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，总仓压至0%-10%极弱防守。"
+        "consensus": "同花顺全A(2026-12-25收)大跌3.08%报1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，面向12月28日开盘总仓锁死0%-10%极弱防守。"
       },
       "targets": [
         {
-          "code": "688981",
-          "name": "中芯国际",
-          "signal": "B2",
-          "sectorName": "半导体",
+          "code": "603129",
+          "name": "春风动力",
+          "signal": "PRE_B",
+          "sectorName": "汽车服务及其他",
           "sectorCellNo": 2,
-          "spaceRR": 1.62,
-          "reason": "空间盈亏比 1.62:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688981.png"
-        },
-        {
-          "code": "601006",
-          "name": "大秦铁路",
-          "signal": "PRE_B",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
-          "spaceRR": 1.75,
-          "reason": "空间盈亏比 1.75:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601006.png"
-        },
-        {
-          "code": "600020",
-          "name": "中原高速",
-          "signal": "PRE_B",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
-          "spaceRR": 1.76,
-          "reason": "空间盈亏比 1.76:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600020.png"
+          "spaceRR": 1.65,
+          "reason": "空间盈亏比 1.65:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603129.png"
         }
       ]
     }
