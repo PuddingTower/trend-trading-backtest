@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-26T22:29:53+08:00",
+  "updatedAt": "2026-12-27T11:33:11+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-25",
   "visualCriticByCode": {
@@ -1308,7 +1308,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-25",
-    "generatedAt": "2026-12-26T22:29:53+08:00",
+    "generatedAt": "2026-12-27T11:33:11+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -1328,7 +1328,7 @@
       "posCap": "0%-10% 极弱防守",
       "regimeTag": "总仓位 0%-10% · 极弱防守",
       "allowNewLong": true,
-      "consensus": "同花顺全A(2026-12-25收)大跌3.08%报1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，面向12月28日开盘总仓锁死0%-10%极弱防守。"
+      "consensus": "同花顺全A(2026-12-25收)大跌3.08%报1145.96，量比0.85倍，压在1186.58高压线下方3.42%并跌破1159.17箱体中轴，面向12月28日周一开盘总仓锁死0%-10%极弱防守。"
     },
     "skipRecommended": false,
     "candidates": [
