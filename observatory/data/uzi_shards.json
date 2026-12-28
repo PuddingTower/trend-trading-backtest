@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-28T15:35:02+08:00",
+  "generatedAt": "2026-12-28T15:52:11+08:00",
   "tradeDate": "2026-12-28",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -18,25 +18,19 @@
     "600036",
     "600377",
     "601333",
+    "601000",
     "601006",
     "000828",
     "601298",
     "600018",
     "600717",
-    "600714",
-    "603816",
-    "301183",
-    "688037",
-    "300666",
-    "600722",
-    "301362",
-    "605589",
-    "002522",
+    "603132",
+    "000816",
     "000088",
-    "301376",
     "600026",
     "603565",
-    "601816"
+    "601816",
+    "601168"
   ],
   "shards": {
     "core": {
@@ -189,7 +183,7 @@
       "rawShardCount": 8,
       "alreadyDoneSkipped": 0,
       "count": 8,
-      "codesCsv": "601006,000828,601298,600018,600717,600714,603816,301183",
+      "codesCsv": "601000,601006,000828,601298,600018,600717,603132,000816",
       "gate": {
         "date": "2026-12-28",
         "posCap": "总仓位 0%–10%",
@@ -198,6 +192,16 @@
         "consensus": "同花顺全A(沪深)盘中实时报 1147.32 (+0.12%)，仍受高压线 1182.99 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
       },
       "targets": [
+        {
+          "code": "601000",
+          "name": "唐山港",
+          "signal": "PRE_B",
+          "sectorName": "港口航运",
+          "sectorCellNo": 9,
+          "spaceRR": 2.42,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601000.png"
+        },
         {
           "code": "601006",
           "name": "大秦铁路",
@@ -249,34 +253,24 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600717.png"
         },
         {
-          "code": "600714",
-          "name": "金瑞矿业",
+          "code": "603132",
+          "name": "金徽股份",
           "signal": "PRE_B",
-          "sectorName": "化学原料",
-          "sectorCellNo": 1,
-          "spaceRR": 2.56,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600714.png"
-        },
-        {
-          "code": "603816",
-          "name": "顾家家居",
-          "signal": "PRE_B",
-          "sectorName": "家居用品",
+          "sectorName": "工业金属",
           "sectorCellNo": 2,
-          "spaceRR": 2.43,
+          "spaceRR": 2.02,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603816.png"
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603132.png"
         },
         {
-          "code": "301183",
-          "name": "东田微",
+          "code": "000816",
+          "name": "智慧农业",
           "signal": "B2",
-          "sectorName": "光学光电子",
-          "sectorCellNo": 1,
-          "spaceRR": 9.12,
+          "sectorName": "工业金属",
+          "sectorCellNo": 2,
+          "spaceRR": 3.7,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301183.png"
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000816.png"
         }
       ]
     },
@@ -287,12 +281,12 @@
       "batchTag": "auto_ext2",
       "docTitle": "GengguiObservatoryReview_2026-12-28_uzi_ext2",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
-      "rawShardCount": 6,
+      "shouldSkip": true,
+      "skipReason": "今日分片 ext2 无候选标的（空片短路）",
+      "rawShardCount": 0,
       "alreadyDoneSkipped": 0,
-      "count": 6,
-      "codesCsv": "688037,300666,600722,301362,605589,002522",
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-28",
         "posCap": "总仓位 0%–10%",
@@ -300,68 +294,7 @@
         "allowNewLong": true,
         "consensus": "同花顺全A(沪深)盘中实时报 1147.32 (+0.12%)，仍受高压线 1182.99 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
       },
-      "targets": [
-        {
-          "code": "688037",
-          "name": "芯源微",
-          "signal": "B2",
-          "sectorName": "半导体",
-          "sectorCellNo": 2,
-          "spaceRR": 6.93,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688037.png"
-        },
-        {
-          "code": "300666",
-          "name": "江丰电子",
-          "signal": "B2",
-          "sectorName": "半导体",
-          "sectorCellNo": 2,
-          "spaceRR": 6.22,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300666.png"
-        },
-        {
-          "code": "600722",
-          "name": "金牛化工",
-          "signal": "B2",
-          "sectorName": "化学原料",
-          "sectorCellNo": 1,
-          "spaceRR": 4.72,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600722.png"
-        },
-        {
-          "code": "301362",
-          "name": "民爆光电",
-          "signal": "B2",
-          "sectorName": "光学光电子",
-          "sectorCellNo": 1,
-          "spaceRR": 3.23,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301362.png"
-        },
-        {
-          "code": "605589",
-          "name": "圣泉集团",
-          "signal": "B2",
-          "sectorName": "塑料制品",
-          "sectorCellNo": 2,
-          "spaceRR": 2.21,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_605589.png"
-        },
-        {
-          "code": "002522",
-          "name": "浙江众成",
-          "signal": "B2",
-          "sectorName": "塑料制品",
-          "sectorCellNo": 2,
-          "spaceRR": 2.0,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002522.png"
-        }
-      ]
+      "targets": []
     },
     "lowrr": {
       "tradeDate": "2026-12-28",
@@ -375,7 +308,7 @@
       "rawShardCount": 5,
       "alreadyDoneSkipped": 0,
       "count": 5,
-      "codesCsv": "000088,301376,600026,603565,601816",
+      "codesCsv": "000088,600026,603565,601816,601168",
       "gate": {
         "date": "2026-12-28",
         "posCap": "总仓位 0%–10%",
@@ -393,16 +326,6 @@
           "spaceRR": 1.83,
           "reason": "空间盈亏比 1.83:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000088.png"
-        },
-        {
-          "code": "301376",
-          "name": "致欧科技",
-          "signal": "PRE_B",
-          "sectorName": "家居用品",
-          "sectorCellNo": 2,
-          "spaceRR": 1.6,
-          "reason": "空间盈亏比 1.60:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301376.png"
         },
         {
           "code": "600026",
@@ -433,6 +356,16 @@
           "spaceRR": 1.94,
           "reason": "空间盈亏比 1.94:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601816.png"
+        },
+        {
+          "code": "601168",
+          "name": "西部矿业",
+          "signal": "PRE_B",
+          "sectorName": "工业金属",
+          "sectorCellNo": 2,
+          "spaceRR": 1.23,
+          "reason": "空间盈亏比 1.23:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601168.png"
         }
       ]
     }

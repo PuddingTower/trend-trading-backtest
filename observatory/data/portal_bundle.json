@@ -53,15 +53,15 @@
       "tag": "NightWatch"
     }
   ],
-  "lastSyncNote": "Skill AutoBrain 确定性三系统自动同步（2026-12-28 15:34 CST · 零停更零脑裂）",
+  "lastSyncNote": "工作日每小时自动更新行情与 90 行业/信号分析（最近 2026-12-28 15:50 CST） · 晚间 22:00 对齐 B 站复盘",
   "hourlyPulse": {
-    "updatedAt": "2026-12-28T15:33:48+08:00",
+    "updatedAt": "2026-12-28T15:50:57+08:00",
     "tradeDate": "2026-12-28",
     "allAClose": 1140.5,
     "allAChgPct": -0.48,
     "grid6": 1,
     "grid5": 1,
     "grid9": 1,
-    "signalTotal": 35
+    "signalTotal": 27
   }
 }
