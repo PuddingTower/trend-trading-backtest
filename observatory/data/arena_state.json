@@ -3,7 +3,7 @@
   "seasonId": "S2-2026-12-13-20W",
   "seasonStartDate": "2026-12-13",
   "initialCapital": 200000.0,
-  "updatedAt": "2026-12-29T02:07:01+08:00",
+  "updatedAt": "2026-12-29T06:57:56+08:00",
   "markets": {
     "cn": {
       "cadence": "daily_1x",
@@ -3144,8 +3144,8 @@
     "futures": {
       "cadence": "twice_daily_preopen",
       "scheduleDesc": "工作日 08:30 CST（结算昨夜夜盘+挂日盘单）与 20:30 CST（结算今日日盘+挂夜盘单）",
-      "lastSettledSession": "2026-12-28_day",
-      "nextTargetSession": "2026-12-28_night",
+      "lastSettledSession": "2026-12-28_night",
+      "nextTargetSession": "2026-12-29_day",
       "poolSize": 13,
       "benchmarkBase": 855.54,
       "benchmarkCurve": [
@@ -3236,6 +3236,10 @@
         {
           "date": "2026-12-28_day",
           "retPct": 0.42
+        },
+        {
+          "date": "2026-12-28_night",
+          "retPct": -0.19
         }
       ],
       "accounts": {
@@ -3263,7 +3267,7 @@
               "shares": 2,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1029.0,
+              "price": 1026.0,
               "initialStopPrice": 968.2,
               "stopPrice": 968.2,
               "stopUpdatedDate": "2026-12-21_day",
@@ -3276,35 +3280,11 @@
               "source": "AI",
               "verdict": "成本1030.0现价1029.0(-0.10%)，距止损968.2有-5.9%缓冲，夜盘继续持有，跌破968.2离场。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.39,
+              "todayPct": -0.29,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28_day",
-              "targetSession": "2026-12-28_night",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "RB0",
-              "name": "螺纹钢主力",
-              "sectorName": "黑色建材",
-              "mult": 10.0,
-              "triggerPrice": 3072.0,
-              "maxChasePrice": null,
-              "stopPrice": 2930.0,
-              "lotUnit": 1,
-              "maxSlots": 4,
-              "slotPct": 0.042,
-              "riskPct": 0.015,
-              "sizing": "slot",
-              "source": "AI",
-              "verdict": "RB0现价2969.0，随最新20日箱顶下调触发价至3072.0，单手风险1420元占当前权益0.71%。",
-              "orderInstruction": "2026-12-28 21:00夜盘开盘前设置做多突破条件单：RB0价格向上突破3072.0自动开多（1手保证金4157元）；同步预设止损条件单：价格向下跌破2930.0执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-21_day",
@@ -3437,6 +3417,11 @@
               "date": "2026-12-28_day",
               "equity": 199955.88,
               "retPct": -0.02
+            },
+            {
+              "date": "2026-12-28_night",
+              "equity": 199835.88,
+              "retPct": -0.08
             }
           ]
         },
@@ -3464,7 +3449,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2864.0,
+              "price": 2871.0,
               "initialStopPrice": 3032.4,
               "stopPrice": 3032.4,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3477,7 +3462,7 @@
               "source": "AI",
               "verdict": "成本2888.0现价2864.0(+0.83%)，距止损3032.4有+5.9%安全垫，空单转盈持有。",
               "verdictDate": "2026-12-28",
-              "todayPct": -1.85,
+              "todayPct": 0.24,
               "t1Trapped": false
             },
             "RB0": {
@@ -3488,7 +3473,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2969.0,
+              "price": 2956.0,
               "initialStopPrice": 3098.55,
               "stopPrice": 3098.55,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3501,7 +3486,7 @@
               "source": "AI",
               "verdict": "成本2951.0现价2969.0(-0.61%)，距止损3098.55为+4.4%，继续持有。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.37,
+              "todayPct": -0.44,
               "t1Trapped": false
             },
             "HC0": {
@@ -3512,7 +3497,7 @@
               "shares": 1,
               "mult": 10.0,
               "cost": 3090.0,
-              "price": 3112.0,
+              "price": 3093.0,
               "initialStopPrice": 3244.5,
               "stopPrice": 3244.5,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3525,7 +3510,7 @@
               "source": "AI",
               "verdict": "成本3090.0现价3112.0(-0.71%)，距止损3244.5为+4.3%，继续持有。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.45,
+              "todayPct": -0.61,
               "t1Trapped": false
             },
             "SA0": {
@@ -3536,7 +3521,7 @@
               "shares": 2,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1029.0,
+              "price": 1026.0,
               "initialStopPrice": 978.5,
               "stopPrice": 978.5,
               "stopUpdatedDate": "2026-12-21_day",
@@ -3549,35 +3534,11 @@
               "source": "AI",
               "verdict": "成本1030.0现价1029.0(-0.10%)，距止损978.5为-4.9%，维持底仓不加码。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.39,
+              "todayPct": -0.29,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28_day",
-              "targetSession": "2026-12-28_night",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "STOP_BREAKOUT",
-              "code": "AG0",
-              "name": "沪银主力",
-              "sectorName": "贵金属",
-              "mult": 15.0,
-              "triggerPrice": 9693.0,
-              "maxChasePrice": null,
-              "stopPrice": 9980.0,
-              "lotUnit": 1,
-              "maxSlots": 4,
-              "slotPct": 0.107,
-              "riskPct": 0.015,
-              "sizing": "regime_slot",
-              "source": "AI",
-              "verdict": "comm_fut压制于#2格，AG0回落至10003.0逼近20日箱底9693.0，跌破即顺势轻仓开空1手。",
-              "orderInstruction": "2026-12-28 21:00夜盘开盘前设置做空突破条件单：AG0价格向下跌破9693.0自动开空（1手保证金21006元）；同步预设止损条件单：价格向上涨破9980.0执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -3809,6 +3770,11 @@
               "date": "2026-12-28_day",
               "equity": 196984.45,
               "retPct": -1.51
+            },
+            {
+              "date": "2026-12-28_night",
+              "equity": 197174.45,
+              "retPct": -1.41
             }
           ]
         },
@@ -3836,7 +3802,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2864.0,
+              "price": 2871.0,
               "initialStopPrice": 3005.48,
               "stopPrice": 3005.48,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3849,7 +3815,7 @@
               "source": "AI",
               "verdict": "成本2888.0现价2864.0(+0.83%)，距止损3005.48有+4.9%缓冲，空单转盈继续持有。",
               "verdictDate": "2026-12-28",
-              "todayPct": -1.85,
+              "todayPct": 0.24,
               "t1Trapped": false
             },
             "I0": {
@@ -3860,7 +3826,7 @@
               "shares": 1,
               "mult": 100.0,
               "cost": 632.5,
-              "price": 622.0,
+              "price": 618.0,
               "initialStopPrice": 659.78,
               "stopPrice": 633.5,
               "stopUpdatedDate": "2026-12-23_night",
@@ -3873,7 +3839,7 @@
               "source": "AI",
               "verdict": "成本632.5现价622.0(+1.66%)，距止损633.5为+1.8%，夜盘继续严守原止损保护浮盈。",
               "verdictDate": "2026-12-28",
-              "todayPct": -1.03,
+              "todayPct": -0.64,
               "t1Trapped": false
             },
             "RB0": {
@@ -3884,7 +3850,7 @@
               "shares": 4,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2969.0,
+              "price": 2956.0,
               "initialStopPrice": 3022.06,
               "stopPrice": 3022.06,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3897,7 +3863,7 @@
               "source": "AI",
               "verdict": "成本2951.0现价2969.0(-0.61%)，距止损3022.06为+1.8%，触线即平绝不后移。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.37,
+              "todayPct": -0.44,
               "t1Trapped": false
             },
             "HC0": {
@@ -3908,7 +3874,7 @@
               "shares": 3,
               "mult": 10.0,
               "cost": 3090.0,
-              "price": 3112.0,
+              "price": 3093.0,
               "initialStopPrice": 3165.24,
               "stopPrice": 3165.24,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3921,7 +3887,7 @@
               "source": "AI",
               "verdict": "成本3090.0现价3112.0(-0.71%)，距止损3165.24为+1.7%，夜盘维持原止损。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.45,
+              "todayPct": -0.61,
               "t1Trapped": false
             },
             "SA0": {
@@ -3932,7 +3898,7 @@
               "shares": 3,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1029.0,
+              "price": 1026.0,
               "initialStopPrice": 988.75,
               "stopPrice": 988.75,
               "stopUpdatedDate": "2026-12-21_day",
@@ -3945,35 +3911,11 @@
               "source": "AI",
               "verdict": "成本1030.0现价1029.0(-0.10%)，距止损988.75为-3.9%，维持水平箱体防守。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.39,
+              "todayPct": -0.29,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28_day",
-              "targetSession": "2026-12-28_night",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "STOP_BREAKOUT",
-              "code": "AG0",
-              "name": "沪银主力",
-              "sectorName": "贵金属",
-              "mult": 15.0,
-              "triggerPrice": 9693.0,
-              "maxChasePrice": null,
-              "stopPrice": 9930.0,
-              "lotUnit": 1,
-              "maxSlots": 5,
-              "slotPct": 0.106,
-              "riskPct": 0.015,
-              "sizing": "avalon",
-              "source": "AI",
-              "verdict": "AG0水平箱体[9693.0,11242.0]下破触发Avalon以损定仓空单，1手止损237点合3555元占总权益1.79%。",
-              "orderInstruction": "2026-12-28 21:00夜盘开盘前设置做空突破条件单：AG0价格向下跌破9693.0自动开空（1手保证金21006元）；同步预设止损条件单：价格向上涨破9930.0执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -4225,6 +4167,11 @@
               "date": "2026-12-28_day",
               "equity": 198480.04,
               "retPct": -0.76
+            },
+            {
+              "date": "2026-12-28_night",
+              "equity": 199650.04,
+              "retPct": -0.17
             }
           ]
         },
@@ -4252,7 +4199,7 @@
               "shares": 1,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2864.0,
+              "price": 2871.0,
               "initialStopPrice": 3061.28,
               "stopPrice": 3061.28,
               "stopUpdatedDate": "2026-12-14_day",
@@ -4265,7 +4212,7 @@
               "source": "AI",
               "verdict": "成本2888.0现价2864.0(+0.83%)，距止损3061.28有+6.9%缓冲，空单转盈持有。",
               "verdictDate": "2026-12-28",
-              "todayPct": -1.85,
+              "todayPct": 0.24,
               "t1Trapped": false
             },
             "I0": {
@@ -4276,7 +4223,7 @@
               "shares": 1,
               "mult": 100.0,
               "cost": 632.5,
-              "price": 622.0,
+              "price": 618.0,
               "initialStopPrice": 656.13,
               "stopPrice": 656.13,
               "stopUpdatedDate": "2026-12-14_day",
@@ -4289,7 +4236,7 @@
               "source": "AI",
               "verdict": "成本632.5现价622.0(+1.66%)，距止损656.13有+5.5%空间，继续持有。",
               "verdictDate": "2026-12-28",
-              "todayPct": -1.03,
+              "todayPct": -0.64,
               "t1Trapped": false
             },
             "RB0": {
@@ -4300,7 +4247,7 @@
               "shares": 5,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2969.0,
+              "price": 2956.0,
               "initialStopPrice": 3010.82,
               "stopPrice": 3010.82,
               "stopUpdatedDate": "2026-12-14_day",
@@ -4313,7 +4260,7 @@
               "source": "AI",
               "verdict": "成本2951.0现价2969.0(-0.61%)，5手仓位距止损3010.82为+1.4%，夜盘触线无条件执行。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.37,
+              "todayPct": -0.44,
               "t1Trapped": false
             },
             "HC0": {
@@ -4324,7 +4271,7 @@
               "shares": 4,
               "mult": 10.0,
               "cost": 3090.0,
-              "price": 3112.0,
+              "price": 3093.0,
               "initialStopPrice": 3152.76,
               "stopPrice": 3152.76,
               "stopUpdatedDate": "2026-12-14_day",
@@ -4337,7 +4284,7 @@
               "source": "AI",
               "verdict": "成本3090.0现价3112.0(-0.71%)，4手仓位距止损3152.76为+1.3%，严守通道止损。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.45,
+              "todayPct": -0.61,
               "t1Trapped": false
             },
             "SA0": {
@@ -4348,7 +4295,7 @@
               "shares": 3,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1029.0,
+              "price": 1026.0,
               "initialStopPrice": 987.98,
               "stopPrice": 987.98,
               "stopUpdatedDate": "2026-12-21_day",
@@ -4361,35 +4308,11 @@
               "source": "AI",
               "verdict": "成本1030.0现价1029.0(-0.10%)，距止损987.98为-4.0%，继续持有。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.39,
+              "todayPct": -0.29,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28_day",
-              "targetSession": "2026-12-28_night",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "STOP_BREAKOUT",
-              "code": "AG0",
-              "name": "沪银主力",
-              "sectorName": "贵金属",
-              "mult": 15.0,
-              "triggerPrice": 9693.0,
-              "maxChasePrice": null,
-              "stopPrice": 9940.0,
-              "lotUnit": 1,
-              "maxSlots": 5,
-              "slotPct": 0.106,
-              "riskPct": 0.015,
-              "sizing": "turtle",
-              "source": "AI",
-              "verdict": "AG0跌破前20日唐奇安低点9693.0触发1手空单，保证金21006元合规，止损9940.0控风险1.88%。",
-              "orderInstruction": "2026-12-28 21:00夜盘开盘前设置做空突破条件单：AG0价格向下跌破9693.0自动开空（1手保证金21006元）；同步预设止损条件单：价格向上涨破9940.0执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -4641,6 +4564,11 @@
               "date": "2026-12-28_day",
               "equity": 197372.08,
               "retPct": -1.31
+            },
+            {
+              "date": "2026-12-28_night",
+              "equity": 198932.08,
+              "retPct": -0.53
             }
           ]
         },
@@ -4668,7 +4596,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2899.0,
-              "price": 2864.0,
+              "price": 2871.0,
               "initialStopPrice": 3059.2,
               "stopPrice": 3059.2,
               "stopUpdatedDate": "2026-12-14_day",
@@ -4681,7 +4609,7 @@
               "source": "AI",
               "verdict": "成本2899.0现价2864.0(+1.21%)，距止损3059.2有+6.8%空间，空单转盈继续持有。",
               "verdictDate": "2026-12-28",
-              "todayPct": -1.85,
+              "todayPct": 0.24,
               "t1Trapped": false
             },
             "RB0": {
@@ -4692,7 +4620,7 @@
               "shares": 3,
               "mult": 10.0,
               "cost": 2964.0,
-              "price": 2969.0,
+              "price": 2956.0,
               "initialStopPrice": 3060.9,
               "stopPrice": 3060.9,
               "stopUpdatedDate": "2026-12-14_day",
@@ -4705,7 +4633,7 @@
               "source": "AI",
               "verdict": "成本2964.0现价2969.0(-0.17%)，距止损3060.9为+3.1%，按原止损持有。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.37,
+              "todayPct": -0.44,
               "t1Trapped": false
             },
             "HC0": {
@@ -4716,7 +4644,7 @@
               "shares": 3,
               "mult": 10.0,
               "cost": 3109.0,
-              "price": 3112.0,
+              "price": 3093.0,
               "initialStopPrice": 3211.6,
               "stopPrice": 3211.6,
               "stopUpdatedDate": "2026-12-14_day",
@@ -4729,7 +4657,7 @@
               "source": "AI",
               "verdict": "成本3109.0现价3112.0(-0.10%)，距止损3211.6为+3.2%，按原止损持有。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.45,
+              "todayPct": -0.61,
               "t1Trapped": false
             },
             "SA0": {
@@ -4740,7 +4668,7 @@
               "shares": 3,
               "mult": 20.0,
               "cost": 1004.0,
-              "price": 1029.0,
+              "price": 1026.0,
               "initialStopPrice": 947.75,
               "stopPrice": 947.75,
               "stopUpdatedDate": "2026-12-18_day",
@@ -4753,7 +4681,7 @@
               "source": "AI",
               "verdict": "成本1004.0现价1029.0(+2.49%)，距止损947.75有-7.9%缓冲，持多观察。",
               "verdictDate": "2026-12-28",
-              "todayPct": -0.39,
+              "todayPct": -0.29,
               "t1Trapped": false
             },
             "CF0": {
@@ -4764,11 +4692,11 @@
               "shares": 1,
               "mult": 5.0,
               "cost": 15235.0,
-              "price": 14285.0,
+              "price": 14275.0,
               "initialStopPrice": 15758.5,
-              "stopPrice": 15462.0,
-              "stopUpdatedDate": "2026-12-28_day",
-              "peakPrice": 14235.0,
+              "stopPrice": 15455.0,
+              "stopUpdatedDate": "2026-12-28_night",
+              "peakPrice": 14225.0,
               "entryDate": "2026-12-22_night",
               "signalDate": "2026-12-22_day",
               "orderType": "NEXT_OPEN",
@@ -4777,35 +4705,11 @@
               "source": "AI",
               "verdict": "成本15235.0现价14285.0(+6.24%)，移动止损已收紧至15462.0(+8.2%)，趋势带空头占优继续持有。",
               "verdictDate": "2026-12-28",
-              "todayPct": -1.62,
+              "todayPct": -0.07,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28_day",
-              "targetSession": "2026-12-28_night",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "STOP_BREAKOUT",
-              "code": "AG0",
-              "name": "沪银主力",
-              "sectorName": "贵金属",
-              "mult": 15.0,
-              "triggerPrice": 9693.0,
-              "maxChasePrice": null,
-              "stopPrice": 9980.0,
-              "lotUnit": 1,
-              "maxSlots": 5,
-              "slotPct": 0.10400000000000001,
-              "riskPct": 0.018,
-              "sizing": "slot",
-              "source": "AI",
-              "verdict": "AG0日盘回落至10003.0，跌破20日低点9693.0确认空头破位后顺势开空1手，上破9980.0离场。",
-              "orderInstruction": "2026-12-28 21:00夜盘开盘前设置做空突破条件单：AG0价格向下跌破9693.0自动开空（1手保证金21006元）；同步预设止损条件单：价格向上涨破9980.0执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -5135,6 +5039,11 @@
               "date": "2026-12-28_day",
               "equity": 201078.57,
               "retPct": 0.54
+            },
+            {
+              "date": "2026-12-28_night",
+              "equity": 201768.57,
+              "retPct": 0.88
             }
           ]
         }
