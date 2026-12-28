@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-28T16:06:29+08:00",
+  "generatedAt": "2026-12-28T16:16:22+08:00",
   "tradeDate": "2026-12-28",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -106,12 +106,12 @@
       "batchTag": "auto_lowrr",
       "docTitle": "GengguiObservatoryReview_2026-12-28_uzi_lowrr",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 lowrr 全部 5 只标的已完成扫描（幂等短路）",
       "rawShardCount": 5,
-      "alreadyDoneSkipped": 0,
-      "count": 5,
-      "codesCsv": "000088,600026,603565,601816,601168",
+      "alreadyDoneSkipped": 5,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-28",
         "posCap": "总仓位 0%–10%",
@@ -119,58 +119,7 @@
         "allowNewLong": true,
         "consensus": "同花顺全A(沪深)盘中实时报 1147.32 (+0.12%)，仍受高压线 1182.99 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
       },
-      "targets": [
-        {
-          "code": "000088",
-          "name": "盐田港",
-          "signal": "B1",
-          "sectorName": "港口航运",
-          "sectorCellNo": 9,
-          "spaceRR": 1.83,
-          "reason": "空间盈亏比 1.83:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000088.png"
-        },
-        {
-          "code": "600026",
-          "name": "中远海能",
-          "signal": "PRE_B",
-          "sectorName": "港口航运",
-          "sectorCellNo": 9,
-          "spaceRR": 1.3,
-          "reason": "空间盈亏比 1.30:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600026.png"
-        },
-        {
-          "code": "603565",
-          "name": "中谷物流",
-          "signal": "PRE_B",
-          "sectorName": "港口航运",
-          "sectorCellNo": 9,
-          "spaceRR": 1.75,
-          "reason": "空间盈亏比 1.75:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603565.png"
-        },
-        {
-          "code": "601816",
-          "name": "京沪高铁",
-          "signal": "PRE_B",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
-          "spaceRR": 1.94,
-          "reason": "空间盈亏比 1.94:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601816.png"
-        },
-        {
-          "code": "601168",
-          "name": "西部矿业",
-          "signal": "PRE_B",
-          "sectorName": "工业金属",
-          "sectorCellNo": 2,
-          "spaceRR": 1.23,
-          "reason": "空间盈亏比 1.23:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601168.png"
-        }
-      ]
+      "targets": []
     }
   }
 }
