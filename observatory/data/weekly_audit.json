@@ -1,10 +1,10 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-28T08:44:39+08:00",
-  "asOfDate": "2026-12-25",
+  "updatedAt": "2026-12-28T10:17:37+08:00",
+  "asOfDate": "2026-12-28",
   "stats": {
-    "asOfDate": "2026-12-25",
-    "computedAt": "2026-12-28T08:44:39+08:00",
+    "asOfDate": "2026-12-28",
+    "computedAt": "2026-12-28T10:17:37+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 8,
@@ -24,11 +24,11 @@
           "winRate5dPct": 0.0,
           "avgRet5d": -1.27,
           "avgRet5dPct": -1.27,
-          "avgRet10d": null,
+          "avgRet10d": 1.43,
           "avgRet20d": null,
           "stopHitRate5d": 40.0,
           "stopHitRatePct": 40.0,
-          "stopHitRate10d": null
+          "stopHitRate10d": 66.7
         },
         "rest_pass": {
           "count": 118,
