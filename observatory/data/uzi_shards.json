@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-28T15:53:58+08:00",
+  "generatedAt": "2026-12-28T16:01:30+08:00",
   "tradeDate": "2026-12-28",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -178,12 +178,12 @@
       "batchTag": "auto_ext1",
       "docTitle": "GengguiObservatoryReview_2026-12-28_uzi_ext1",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 ext1 全部 8 只标的已完成扫描（幂等短路）",
       "rawShardCount": 8,
-      "alreadyDoneSkipped": 0,
-      "count": 8,
-      "codesCsv": "601000,601006,000828,601298,600018,600717,603132,000816",
+      "alreadyDoneSkipped": 8,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-28",
         "posCap": "总仓位 0%–10%",
@@ -191,88 +191,7 @@
         "allowNewLong": true,
         "consensus": "同花顺全A(沪深)盘中实时报 1147.32 (+0.12%)，仍受高压线 1182.99 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
       },
-      "targets": [
-        {
-          "code": "601000",
-          "name": "唐山港",
-          "signal": "PRE_B",
-          "sectorName": "港口航运",
-          "sectorCellNo": 9,
-          "spaceRR": 2.42,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601000.png"
-        },
-        {
-          "code": "601006",
-          "name": "大秦铁路",
-          "signal": "B1",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
-          "spaceRR": 4.35,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601006.png"
-        },
-        {
-          "code": "000828",
-          "name": "东莞控股",
-          "signal": "B1",
-          "sectorName": "公路铁路运输",
-          "sectorCellNo": 5,
-          "spaceRR": 2.79,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000828.png"
-        },
-        {
-          "code": "601298",
-          "name": "青岛港",
-          "signal": "B1",
-          "sectorName": "港口航运",
-          "sectorCellNo": 9,
-          "spaceRR": 2.4,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601298.png"
-        },
-        {
-          "code": "600018",
-          "name": "上港集团",
-          "signal": "B1",
-          "sectorName": "港口航运",
-          "sectorCellNo": 9,
-          "spaceRR": 2.15,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600018.png"
-        },
-        {
-          "code": "600717",
-          "name": "天津港",
-          "signal": "B1",
-          "sectorName": "港口航运",
-          "sectorCellNo": 9,
-          "spaceRR": 2.07,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600717.png"
-        },
-        {
-          "code": "603132",
-          "name": "金徽股份",
-          "signal": "PRE_B",
-          "sectorName": "工业金属",
-          "sectorCellNo": 2,
-          "spaceRR": 2.02,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603132.png"
-        },
-        {
-          "code": "000816",
-          "name": "智慧农业",
-          "signal": "B2",
-          "sectorName": "工业金属",
-          "sectorCellNo": 2,
-          "spaceRR": 3.7,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000816.png"
-        }
-      ]
+      "targets": []
     },
     "ext2": {
       "tradeDate": "2026-12-28",

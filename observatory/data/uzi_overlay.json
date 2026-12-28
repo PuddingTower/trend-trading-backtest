@@ -1,21 +1,21 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-28T15:53:58+08:00",
+  "updatedAt": "2026-12-28T16:01:30+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-28",
   "visualCriticByCode": {
     "600018": {
       "chartGrade": "A",
       "patternTags": [
-        "极窄箱体蓄势",
+        "极窄箱体突破",
         "周线二阶段新高",
         "多头顺排"
       ],
       "trapVisualCue": "无明显毒图瑕疵",
       "overheadResistancePct": null,
-      "volumeShape": "回调缩量+突破温和放量(1.32x)",
-      "verdictOneLine": "6.4%极窄箱体温和放量突破6.15，MA5>20>60顺排且创21周新高，上影仅15.4%。",
-      "tradeDate": "2026-12-25"
+      "volumeShape": "持续温和放量(1.36x)",
+      "verdictOneLine": "7.6%窄箱1.36x放量站上6.25创21周新高，MA5>20>60顺排，上影仅14.3%。",
+      "tradeDate": "2026-12-28"
     },
     "601169": {
       "chartGrade": "B",
@@ -1362,6 +1362,92 @@
       "volumeShape": "破位后缩量弱反抽(0.80x)",
       "verdictOneLine": "上周长阴砸破MA20后缩量0.80x弱反抽，箱宽37.0%且基本面亏损红灯否决。",
       "tradeDate": "2026-12-28"
+    },
+    "000828": {
+      "chartGrade": "A",
+      "patternTags": [
+        "极窄箱体突破",
+        "周线拐头新高",
+        "放量光头阳"
+      ],
+      "trapVisualCue": "无明显毒图瑕疵",
+      "overheadResistancePct": null,
+      "volumeShape": "缩量整理后放量突破(1.71x)",
+      "verdictOneLine": "5.9%极窄箱1.71x放量站上10.15创21周新高，当日上影仅4.8%，结构极净。",
+      "tradeDate": "2026-12-28"
+    },
+    "601000": {
+      "chartGrade": "A",
+      "patternTags": [
+        "窄箱贴顶蓄势",
+        "周线右侧多头",
+        "多头顺排"
+      ],
+      "trapVisualCue": "无明显毒图瑕疵(微跌十字星属箱顶正常停顿)",
+      "overheadResistancePct": 0.9,
+      "volumeShape": "箱顶平量蓄势(0.99x)",
+      "verdictOneLine": "9.0%窄箱MA5>20>60顺排贴近5.46箱顶，周线二阶段完好，待放量过顶。",
+      "tradeDate": "2026-12-28"
+    },
+    "601298": {
+      "chartGrade": "B",
+      "patternTags": [
+        "多头顺排",
+        "周线连阳新高"
+      ],
+      "trapVisualCue": "连涨偏离MA20约9%且当日上影36.4%略显短线分歧",
+      "overheadResistancePct": null,
+      "volumeShape": "温和放量上攻(1.42x)",
+      "verdictOneLine": "1.42x放量过11.55创21周新高，均线顺排，但箱宽16.4%且短线略偏离MA20。",
+      "tradeDate": "2026-12-28"
+    },
+    "600717": {
+      "chartGrade": "B",
+      "patternTags": [
+        "放量加速突破",
+        "周线二阶段新高"
+      ],
+      "trapVisualCue": "5连阳加速后偏离MA20约8.6%，短线追高性价比收敛",
+      "overheadResistancePct": null,
+      "volumeShape": "显著放量突破(1.90x)",
+      "verdictOneLine": "1.90x放量站上4.78创21周新高，上影22.7%，但连涨后箱宽13.3%略显加速。",
+      "tradeDate": "2026-12-28"
+    },
+    "000816": {
+      "chartGrade": "TOXIC",
+      "patternTags": [
+        "放量破位反抽",
+        "周线空头下行"
+      ],
+      "trapVisualCue": "放量长阴跌破MA20/MA60后仅0.65x缩量弱反抽，周线W-MA10持续向下",
+      "overheadResistancePct": 5.0,
+      "volumeShape": "破位后极度缩量反抽(0.65x)",
+      "verdictOneLine": "放量长阴砸破MA20/MA60后0.65x缩量死猫跳，周线空头下行，毒图回避。",
+      "tradeDate": "2026-12-28"
+    },
+    "603132": {
+      "chartGrade": "TOXIC",
+      "patternTags": [
+        "密集长上影避雷针",
+        "下行MA60阻力"
+      ],
+      "trapVisualCue": "近5日出现3根>50%巨长上影(64.6%/72.2%/51.2%)，箱顶16.65抛压极重",
+      "overheadResistancePct": 2.0,
+      "volumeShape": "平量反复冲高回落(1.07x)",
+      "verdictOneLine": "近5日三现>50%避雷针且受制于下行MA60与16.65前压，毒图警示回避。",
+      "tradeDate": "2026-12-28"
+    },
+    "601006": {
+      "chartGrade": "B",
+      "patternTags": [
+        "极窄箱放量修复",
+        "高RR低止损"
+      ],
+      "trapVisualCue": "上方4.95-5.02(+2.5%)存10-11月双顶套牢压制，W-MA10略走平",
+      "overheadResistancePct": 2.5,
+      "volumeShape": "底箱放量突破(1.40x)",
+      "verdictOneLine": "4.7%极窄箱1.40x放量收复MA60，上影仅10%，但上方4.95-5.02前高近压。",
+      "tradeDate": "2026-12-28"
     }
   },
   "disciplineGuard": {
@@ -1380,7 +1466,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-28",
-    "generatedAt": "2026-12-28T15:53:58+08:00",
+    "generatedAt": "2026-12-28T16:01:30+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -1645,25 +1731,262 @@
   "runs": [
     {
       "tradeDate": "2026-12-28",
-      "updatedAt": "2026-12-28T15:53:35+08:00",
+      "updatedAt": "2026-12-28T16:01:06+08:00",
       "runMode": "multi_session_full_pool",
       "skillVersion": "UZI-Skill v3.9.4 + VisualCritic",
       "gateSnapshot": "高压线下 · <=30%快进快出 | 同花顺全A报1147.32(+0.12%)，仍受高压线1182.99压制，总仓锁死<=30%(当前建议0%-10%)仅做#5/#6短差试错。",
-      "headline": "2026-12-28 全池 6 只买点排雷+视觉二审：2 绿 / 3 黄 / 1 红",
-      "versusSummary": "本分片6只标的均处九宫格#1/#2弱势板块，整体形态极差(0A/0B/2C/4TOXIC)：002522浙江众成受光纤题材催化涨停反抽但上方紧贴下行MA60(绿灯+图C)居首；600722金牛化工虽业绩增长但周线腰斩空头通道评TOXIC；300666江丰电子刚经历12月23日1065万股解禁且高位放量跌破MA20列黄灯+TOXIC；605589圣泉集团与301362民爆光电均呈业绩下滑+周线主跌浪(黄灯+TOXIC)；688037芯源微因前三季及Q3亏损扩大列红灯否决。无绿灯+图A遗珠，topPicks置空。",
+      "headline": "2026-12-28 全池 14 只买点排雷+视觉二审：9 绿 / 4 黄 / 1 红",
+      "versusSummary": "本分片6只标的均处九宫格#1/#2弱势板块，整体形态极差(0A/0B/2C/4TOXIC)：002522浙江众成受光纤题材催化涨停反抽但上方紧贴下行MA60(绿灯+图C)居首；600722金牛化工虽业绩增长但周线腰斩空头通道评TOXIC；300666江丰电子刚经历12月23日1065万股解禁且高位放量跌破MA20列黄灯+TOXIC；605589圣泉集团与301362民爆光电均呈业绩下滑+周线主跌浪(黄灯+TOXIC)；688037芯源微因前三季及Q3亏损扩大列红灯否决。无绿灯+图A遗珠，topPicks置空。 | 今日全A弱势震荡下红利交通板块呈现极强聚集效应：港口航运(#9)占4席且均绿灯过关，600018上港集团(7.6%箱宽+1.36x放量新高)、601000唐山港(9.0%窄箱贴顶蓄势)与公路铁路000828东莞控股(5.9%极窄箱+1.71x突破)同获绿灯+图A；601298青岛港与600717天津港短线略加速列绿灯+图B；工业金属(#2)两只标的603132金徽股份(近5日3根>50%避雷针)与000816智慧农业(周线空头破位弱反抽)评图TOXIC踢出精选；601006大秦铁路虽图B但Q3净利-25.59%列黄灯后置。",
       "topPicks": [
-        "002522"
+        "000828",
+        "601000",
+        "600018",
+        "601298",
+        "600717"
       ],
       "counts": {
-        "total": 6,
-        "green": 2,
-        "yellow": 3,
+        "total": 14,
+        "green": 9,
+        "yellow": 4,
         "red": 1,
         "coreTop5": 0,
-        "overflowRrPass": 6,
+        "overflowRrPass": 14,
         "lowRrWatch": 0
       },
       "items": [
+        {
+          "code": "000828",
+          "name": "东莞控股",
+          "sectorName": "公路铁路运输",
+          "sectorCellNo": 5,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 10.24,
+          "chgPct": 1.69,
+          "triggerPrice": 10.15,
+          "stopPrice": 9.58,
+          "stopPct": 6.45,
+          "spaceRR": 2.79,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 1,
+          "trapScore": 18,
+          "trapSignalsHit": [
+            "Q3单季净利-10.92%小幅波动"
+          ],
+          "eventWindow15d": "11月9日公告拟挂牌转让东能公司50%股权退出新能源充换电业务聚焦主业，近15日无减持/问询雷。",
+          "capitalTag": "地方国资红利资金",
+          "lhbSummary": "未登龙虎榜，量比1.71x放量光头突破。",
+          "catalystOneLine": "2026前三季营收10.70亿元(-9.58%)、归母净利8.21亿元(-1.81%)投资收益增近四成，剥离非核心资产聚焦高速主业。",
+          "schoolD": "5.9%极窄箱体放量1.71x突破10.15触发位收10.24(+1.69%)，上影仅4.8%，止损-6.5%，RR 2.79:1，创21周新高。",
+          "schoolF": "盈利韧性强、无负面公告，排雷绿灯。",
+          "narrativeTag": "高速红利·极窄箱光头突破",
+          "eliminateOrKeepReason": "保留备选(Top3)：绿灯+图A，5.9%极窄箱+1.71x放量突破+4.8%极短上影且RR 2.79:1，仅因Q3单季净利微降排第3。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext1",
+          "visualCritic": {
+            "chartGrade": "A",
+            "patternTags": [
+              "极窄箱体突破",
+              "周线拐头新高",
+              "放量光头阳"
+            ],
+            "trapVisualCue": "无明显毒图瑕疵",
+            "overheadResistancePct": null,
+            "volumeShape": "缩量整理后放量突破(1.71x)",
+            "verdictOneLine": "5.9%极窄箱1.71x放量站上10.15创21周新高，当日上影仅4.8%，结构极净。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "601000",
+          "name": "唐山港",
+          "sectorName": "港口航运",
+          "sectorCellNo": 9,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 5.41,
+          "chgPct": -0.18,
+          "triggerPrice": 5.46,
+          "stopPrice": 5.01,
+          "stopPct": 7.39,
+          "spaceRR": 2.42,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 2,
+          "trapScore": 15,
+          "trapSignalsHit": [
+            "当日微跌小十字星上影40%"
+          ],
+          "eventWindow15d": "近15日无减持/解禁/监管负面公告。",
+          "capitalTag": "高股息国资机构配置",
+          "lhbSummary": "未登龙虎榜，量比0.99x平量贴顶蓄势。",
+          "catalystOneLine": "2026前三季营收44.9亿元(+9.7%)、归母净利15.0亿元(+7.9%)，主业量增利稳，港口航运(#9)强共振。",
+          "schoolD": "9.0%紧凑箱体贴近5.46触发位收5.41(-0.18%)，止损-7.4%，RR 2.42:1，周线二阶段沿W-MA10稳步上行。",
+          "schoolF": "国企高股息港口标的，营收净利双稳增且排雷干净。",
+          "narrativeTag": "高股息港口·窄箱贴顶蓄势",
+          "eliminateOrKeepReason": "保留优选(Top2)：绿灯+图A，9.0%紧致箱体+RR 2.42:1+港口(#9)强板块，待放量站上5.46确认突破。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext1",
+          "visualCritic": {
+            "chartGrade": "A",
+            "patternTags": [
+              "窄箱贴顶蓄势",
+              "周线右侧多头",
+              "多头顺排"
+            ],
+            "trapVisualCue": "无明显毒图瑕疵(微跌十字星属箱顶正常停顿)",
+            "overheadResistancePct": 0.9,
+            "volumeShape": "箱顶平量蓄势(0.99x)",
+            "verdictOneLine": "9.0%窄箱MA5>20>60顺排贴近5.46箱顶，周线二阶段完好，待放量过顶。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "600018",
+          "name": "上港集团",
+          "sectorName": "港口航运",
+          "sectorCellNo": 9,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 6.34,
+          "chgPct": 1.77,
+          "triggerPrice": 6.25,
+          "stopPrice": 5.81,
+          "stopPct": 8.36,
+          "spaceRR": 2.15,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 3,
+          "trapScore": 14,
+          "trapSignalsHit": [],
+          "eventWindow15d": "近15日无减持/解禁/问询函等负面事件窗口。",
+          "capitalTag": "国资大盘机构主导",
+          "lhbSummary": "未登龙虎榜，量比1.36x持续温和放量。",
+          "catalystOneLine": "2026前三季营收328.36亿元、净利130.85亿元(+16.08%)，Q3单季净利45.66亿元(+41.22%)，港口航运(#9)领涨主线。",
+          "schoolD": "7.6%极窄箱体放量1.36x站稳6.25触发位收6.34(+1.77%)，止损-8.4%，RR 2.15:1，周线连续创21周新高。",
+          "schoolF": "国资港口龙头业绩加速、现金流稳健，近60日无排雷瑕疵。",
+          "narrativeTag": "港口红利主线·连续新高突破",
+          "eliminateOrKeepReason": "保留优选(Top1)：本分片最强绿灯+图A，业绩加速+7.6%极窄箱+1.36x温和放量且近5日上影均<=15.4%。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext1",
+          "visualCritic": {
+            "chartGrade": "A",
+            "patternTags": [
+              "极窄箱体突破",
+              "周线二阶段新高",
+              "多头顺排"
+            ],
+            "trapVisualCue": "无明显毒图瑕疵",
+            "overheadResistancePct": null,
+            "volumeShape": "持续温和放量(1.36x)",
+            "verdictOneLine": "7.6%窄箱1.36x放量站上6.25创21周新高，MA5>20>60顺排，上影仅14.3%。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "601298",
+          "name": "青岛港",
+          "sectorName": "港口航运",
+          "sectorCellNo": 9,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 11.61,
+          "chgPct": 1.22,
+          "triggerPrice": 11.55,
+          "stopPrice": 10.74,
+          "stopPct": 7.49,
+          "spaceRR": 2.4,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 4,
+          "trapScore": 17,
+          "trapSignalsHit": [
+            "20周箱宽16.4%略宽",
+            "短线偏离MA20约9%"
+          ],
+          "eventWindow15d": "近15日无减持/解禁/监管负面事件窗口。",
+          "capitalTag": "国资港口蓝筹机构主导",
+          "lhbSummary": "未登龙虎榜，量比1.42x温和放量新高。",
+          "catalystOneLine": "2026前三季营收154.74亿元(+8.68%)、归母净利41.49亿元(-0.76%)、扣非41.06亿元(+3%)，吞吐量稳健增长。",
+          "schoolD": "1.42x放量站上11.55触发位收11.61(+1.22%)，止损-7.5%，RR 2.40:1，周线多连阳创21周新高。",
+          "schoolF": "北方枢纽大港扣非正增长、现金流充沛，排雷绿灯。",
+          "narrativeTag": "港口蓝筹·连阳加速新高",
+          "eliminateOrKeepReason": "保留备选：排雷绿灯+港口(#9)强共振，但连涨后20周箱宽达16.4%且当日留36.4%上影评图B，宜控仓防短线回踩。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext1",
+          "visualCritic": {
+            "chartGrade": "B",
+            "patternTags": [
+              "多头顺排",
+              "周线连阳新高"
+            ],
+            "trapVisualCue": "连涨偏离MA20约9%且当日上影36.4%略显短线分歧",
+            "overheadResistancePct": null,
+            "volumeShape": "温和放量上攻(1.42x)",
+            "verdictOneLine": "1.42x放量过11.55创21周新高，均线顺排，但箱宽16.4%且短线略偏离MA20。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "600717",
+          "name": "天津港",
+          "sectorName": "港口航运",
+          "sectorCellNo": 9,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 4.92,
+          "chgPct": 3.14,
+          "triggerPrice": 4.78,
+          "stopPrice": 4.49,
+          "stopPct": 8.74,
+          "spaceRR": 2.07,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 5,
+          "trapScore": 19,
+          "trapSignalsHit": [
+            "连涨5日箱宽扩至13.3%",
+            "止损-8.7%略宽"
+          ],
+          "eventWindow15d": "近15日无减持/解禁/问询负面公告。",
+          "capitalTag": "国资港口波段资金",
+          "lhbSummary": "未登龙虎榜，量比1.90x显著放量加速。",
+          "catalystOneLine": "2026前三季营收80.09亿元(-14.54%)、归母净利9.73亿元(+24.82%)，利润端显著改善，港口航运(#9)联动。",
+          "schoolD": "1.90x放量大涨+3.14%突破4.78收4.92，止损-8.7%，RR 2.07:1，周线大阳创21周新高。",
+          "schoolF": "前三季利润同比+24.82%且无负面雷，排雷绿灯。",
+          "narrativeTag": "环渤海港口·放量加速突破",
+          "eliminateOrKeepReason": "保留观察：绿灯+港口共振，但5连阳加速后箱宽扩至13.3%、偏离MA20约8.6%且止损-8.7%，评图B不追高。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext1",
+          "visualCritic": {
+            "chartGrade": "B",
+            "patternTags": [
+              "放量加速突破",
+              "周线二阶段新高"
+            ],
+            "trapVisualCue": "5连阳加速后偏离MA20约8.6%，短线追高性价比收敛",
+            "overheadResistancePct": null,
+            "volumeShape": "显著放量突破(1.90x)",
+            "verdictOneLine": "1.90x放量站上4.78创21周新高，上影22.7%，但连涨后箱宽13.3%略显加速。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
         {
           "code": "002522",
           "name": "浙江众成",
@@ -1681,7 +2004,7 @@
           "spaceRR": 0.0,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 1,
+          "versusRank": 6,
           "trapScore": 26,
           "trapSignalsHit": [
             "上方2.2%紧贴下行MA60(4.73)",
@@ -1712,6 +2035,100 @@
           "reportUrl": ""
         },
         {
+          "code": "000816",
+          "name": "智慧农业",
+          "sectorName": "工业金属",
+          "sectorCellNo": 2,
+          "signal": "B2",
+          "signalLabel": "B2 破底翻 S→B",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 2.58,
+          "chgPct": 2.38,
+          "triggerPrice": 2.57,
+          "stopPrice": 2.48,
+          "stopPct": 3.88,
+          "spaceRR": 3.7,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 7,
+          "trapScore": 46,
+          "trapSignalsHit": [
+            "图TOXIC周线空头破位弱反抽",
+            "放量长阴破MA20/MA60后0.65x缩量"
+          ],
+          "eventWindow15d": "近15日无减持/立案/问询负面公告。",
+          "capitalTag": "小盘低价股短线资金",
+          "lhbSummary": "未登龙虎榜，量比0.65x极度缩量反抽。",
+          "catalystOneLine": "2026前三季营收10.58亿元(+16.22%)、归母净利2190.42万元(+113.64%)，Q3单季净利1624万元。",
+          "schoolD": "12月17日放量长阴砸穿MA20与MA60，周线W-MA10持续下行，现仅以0.65x极缩量弱反抽至2.58，上方2.71均线压顶。",
+          "schoolF": "利润小幅改善排雷绿灯，但净利体量偏小(2190万元)且板块(#2)弱势。",
+          "narrativeTag": "低价周期小盘·破位缩量反抽",
+          "eliminateOrKeepReason": "强制剔出topPicks：放量长阴砸破均线体系后极缩量(0.65x)弱反抽且周线W-MA10空头下行，评图TOXIC回避。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext1",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "放量破位反抽",
+              "周线空头下行"
+            ],
+            "trapVisualCue": "放量长阴跌破MA20/MA60后仅0.65x缩量弱反抽，周线W-MA10持续向下",
+            "overheadResistancePct": 5.0,
+            "volumeShape": "破位后极度缩量反抽(0.65x)",
+            "verdictOneLine": "放量长阴砸破MA20/MA60后0.65x缩量死猫跳，周线空头下行，毒图回避。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "603132",
+          "name": "金徽股份",
+          "sectorName": "工业金属",
+          "sectorCellNo": 2,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 16.32,
+          "chgPct": 1.75,
+          "triggerPrice": 16.65,
+          "stopPrice": 15.18,
+          "stopPct": 6.99,
+          "spaceRR": 2.02,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 8,
+          "trapScore": 42,
+          "trapSignalsHit": [
+            "图TOXIC近5日3根>50%避雷针",
+            "下行MA60压制且板块(#2)弱势"
+          ],
+          "eventWindow15d": "近15日无减持/解禁/违规负面公告。",
+          "capitalTag": "有色资源波段资金分歧",
+          "lhbSummary": "未登龙虎榜，量比1.07x反复冲高回落。",
+          "catalystOneLine": "2026前三季营收20.17亿元(+22.04%)、归母净利同比+86.86%，Q3净利2.38亿元(+155.9%)，银铅锌高景气。",
+          "schoolD": "虽站上1.0高压线(+9.49%)，但20周箱宽17.2%，近5日在下行MA60与16.65附近连续出现64.6%/72.2%/51.2%巨长上影。",
+          "schoolF": "业绩高增排雷绿灯，但工业金属(#2)弱势且盘面抛压极重。",
+          "narrativeTag": "贵金属矿业·密集避雷针受阻",
+          "eliminateOrKeepReason": "强制剔出topPicks：虽业绩亮眼(绿灯)，但近5日连现3根>50%巨长上影避雷针遇阻16.65，触碰图TOXIC硬红线。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext1",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "密集长上影避雷针",
+              "下行MA60阻力"
+            ],
+            "trapVisualCue": "近5日出现3根>50%巨长上影(64.6%/72.2%/51.2%)，箱顶16.65抛压极重",
+            "overheadResistancePct": 2.0,
+            "volumeShape": "平量反复冲高回落(1.07x)",
+            "verdictOneLine": "近5日三现>50%避雷针且受制于下行MA60与16.65前压，毒图警示回避。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "600722",
           "name": "金牛化工",
           "sectorName": "",
@@ -1728,7 +2145,7 @@
           "spaceRR": 0.0,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 2,
+          "versusRank": 9,
           "trapScore": 45,
           "trapSignalsHit": [
             "图TOXIC周线腰斩空头通道",
@@ -1759,6 +2176,53 @@
           "reportUrl": ""
         },
         {
+          "code": "601006",
+          "name": "大秦铁路",
+          "sectorName": "公路铁路运输",
+          "sectorCellNo": 5,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 4.86,
+          "chgPct": 1.89,
+          "triggerPrice": 4.81,
+          "stopPrice": 4.66,
+          "stopPct": 4.12,
+          "spaceRR": 4.35,
+          "vetoFlag": "yellow",
+          "vetoLabel": "黄灯 事件留意",
+          "versusRank": 10,
+          "trapScore": 48,
+          "trapSignalsHit": [
+            "Q3单季净利同比-25.59%",
+            "10月大秦线运量同比-1.51%"
+          ],
+          "eventWindow15d": "近15日无减持/违规公告，但Q3单季净利大降25.59%及煤运量微降构成基本面压制。",
+          "capitalTag": "高股息煤运防御机构",
+          "lhbSummary": "未登龙虎榜，量比1.40x放量收复MA60。",
+          "catalystOneLine": "2026前三季营收582.35亿元、归母净利58.24亿元，但Q3单季营收-5.74%、净利15.69亿元(-25.59%)。",
+          "schoolD": "4.7%极窄箱体1.40x放量突破4.81并站回MA60，止损仅-4.1%、RR高达4.35:1，但上方4.95-5.02存前高阻力。",
+          "schoolF": "Q3单季净利润下滑25.59%定级黄灯，需留意煤炭运量修复节奏。",
+          "narrativeTag": "高股息煤运·低位窄箱放量修复",
+          "eliminateOrKeepReason": "后置观察：K线4.7%极窄箱+1.40x放量+RR 4.35:1评图B，但因Q3净利-25.59%列黄灯按顺位排末位。",
+          "poolTier": "overflow_rr_pass",
+          "batchTag": "auto_ext1",
+          "visualCritic": {
+            "chartGrade": "B",
+            "patternTags": [
+              "极窄箱放量修复",
+              "高RR低止损"
+            ],
+            "trapVisualCue": "上方4.95-5.02(+2.5%)存10-11月双顶套牢压制，W-MA10略走平",
+            "overheadResistancePct": 2.5,
+            "volumeShape": "底箱放量突破(1.40x)",
+            "verdictOneLine": "4.7%极窄箱1.40x放量收复MA60，上影仅10%，但上方4.95-5.02前高近压。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "300666",
           "name": "江丰电子",
           "sectorName": "",
@@ -1775,7 +2239,7 @@
           "spaceRR": 0.0,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 3,
+          "versusRank": 11,
           "trapScore": 54,
           "trapSignalsHit": [
             "12月23日1065万股限售股解禁",
@@ -1823,7 +2287,7 @@
           "spaceRR": 0.0,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 4,
+          "versusRank": 12,
           "trapScore": 58,
           "trapSignalsHit": [
             "前三季净利-13.19%",
@@ -1871,7 +2335,7 @@
           "spaceRR": 0.0,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 5,
+          "versusRank": 13,
           "trapScore": 68,
           "trapSignalsHit": [
             "前三季净利-39.4%",
@@ -1919,7 +2383,7 @@
           "spaceRR": 0.0,
           "vetoFlag": "red",
           "vetoLabel": "红灯 否决",
-          "versusRank": 6,
+          "versusRank": 14,
           "trapScore": 76,
           "trapSignalsHit": [
             "前三季归母净利亏损5499.65万元(-447.27%)",
