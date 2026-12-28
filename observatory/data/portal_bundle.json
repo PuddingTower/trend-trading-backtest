@@ -53,9 +53,9 @@
       "tag": "NightWatch"
     }
   ],
-  "lastSyncNote": "由 Gemini Task 22:00 晚间零克隆复盘巡检自动同步",
+  "lastSyncNote": "工作日每小时自动更新行情与 90 行业/信号分析（最近 2026-12-29 00:17 CST） · 晚间 22:00 对齐 B 站复盘",
   "hourlyPulse": {
-    "updatedAt": "2026-12-28T22:35:21+08:00",
+    "updatedAt": "2026-12-29T00:17:41+08:00",
     "tradeDate": "2026-12-28",
     "allAClose": 1140.5,
     "allAChgPct": -0.48,
