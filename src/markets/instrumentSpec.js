@@ -11,9 +11,11 @@ import { FUTURES_SPECS } from './contractSpecs.js';
 /** A股现货默认规格：1 手=100 股、全额资金（marginRate=1）、佣金万 2.5 最低 5 元、卖出印花税 0.05%。 */
 export const ASHARE_SPEC = {
   name: 'A股现货',
+  market: 'ashare',
   multiplier: 100,
   tick: 0.01,
   marginRate: 1.0,
+  limitPct: 0.10,
   fee: { mode: 'rate', value: 0.00025, min: 5 },
   closeTodayFee: { mode: 'rate', value: 0.00025, min: 5 },
   stampTax: { mode: 'rate', value: 0.0005, onSellOnly: true },
@@ -64,15 +66,17 @@ export function resolveTradeSpec(code) {
 
 /** 手续费：支持「最低收费」，A股佣金最低 5 元就是靠它。 */
 export function tradeCost(spec, price, qty, { sell = false, closeToday = false } = {}) {
+  if (!spec || !Number.isFinite(price) || !Number.isFinite(qty) || !(price > 0) || !(qty > 0)) return 0;
   const plan = (closeToday && spec.closeTodayFee) ? spec.closeTodayFee : spec.fee;
+  const notional = price * (Number(spec.multiplier) || 1) * qty;
   let fee = 0;
   if (plan) {
-    const notional = price * spec.multiplier * qty;
     fee = plan.mode === 'rate' ? notional * plan.value : plan.value * qty;
     if (plan.min) fee = Math.max(fee, plan.min);
   }
-  const notional = price * spec.multiplier * qty;
-  if (sell && spec.stampTax) fee += notional * spec.stampTax.value;
-  if (spec.transferFee) fee += notional * spec.transferFee.value;
-  return Math.round(fee * 100) / 100;
+  const stampRate = typeof spec.stampTax === 'number' ? spec.stampTax : spec.stampTax?.value;
+  if (sell && Number.isFinite(stampRate) && stampRate > 0) fee += notional * stampRate;
+  const transferRate = typeof spec.transferFee === 'number' ? spec.transferFee : spec.transferFee?.value;
+  if (Number.isFinite(transferRate) && transferRate > 0) fee += notional * transferRate;
+  return Number.isFinite(fee) ? Math.round(fee * 100) / 100 : 0;
 }

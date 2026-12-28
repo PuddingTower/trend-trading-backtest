@@ -147,7 +147,8 @@ export function parseSymbol(raw, nameHint = '') {
   if (prefixed) {
     const cls = classifyAShare(prefixed[2]);
     if (cls.ok) {
-      const wantEx = prefixed[1].toUpperCase() === 'SH' ? 'SH' : prefixed[1].toUpperCase() === 'BJ' ? 'BJ' : 'SZ';
+      const pfx = prefixed[1].toUpperCase();
+      const wantEx = (pfx === 'SH' || pfx === 'SS') ? 'SH' : pfx === 'BJ' ? 'BJ' : 'SZ';
       if (cls.exchange === wantEx || !cls.candidates) return { ...cls, exchange: wantEx, via: 'prefix' };
       const picked = cls.candidates.find(c => c.exchange === wantEx);
       if (picked) return { ...picked, via: 'prefix' };

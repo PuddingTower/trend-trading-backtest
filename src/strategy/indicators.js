@@ -9,24 +9,29 @@ import { atr, trueRanges } from '../analysis/common.js';
 export { atr, trueRanges };
 
 export function sma(values, period) {
-  const out = new Array(values.length).fill(null);
+  const n = Array.isArray(values) ? values.length : 0;
+  const out = new Array(n).fill(null);
+  const p = Math.floor(Number(period));
+  if (!(p > 0) || n < p) return out;
   let sum = 0;
-  for (let i = 0; i < values.length; i++) {
+  for (let i = 0; i < n; i++) {
     sum += values[i];
-    if (i >= period) sum -= values[i - period];
-    if (i >= period - 1) out[i] = sum / period;
+    if (i >= p) sum -= values[i - p];
+    if (i >= p - 1) out[i] = sum / p;
   }
   return out;
 }
 
 export function ema(values, period) {
-  const out = new Array(values.length).fill(null);
-  if (values.length < period) return out;
-  const k = 2 / (period + 1);
+  const n = Array.isArray(values) ? values.length : 0;
+  const out = new Array(n).fill(null);
+  const p = Math.floor(Number(period));
+  if (!(p > 0) || n < p) return out;
+  const k = 2 / (p + 1);
   let seed = 0;
-  for (let i = 0; i < period; i++) seed += values[i];
-  out[period - 1] = seed / period;
-  for (let i = period; i < values.length; i++) out[i] = values[i] * k + out[i - 1] * (1 - k);
+  for (let i = 0; i < p; i++) seed += values[i];
+  out[p - 1] = seed / p;
+  for (let i = p; i < n; i++) out[i] = values[i] * k + out[i - 1] * (1 - k);
   return out;
 }
 
@@ -73,19 +78,21 @@ export function donchian(bars, period = 20) {
 }
 
 export function rsi(closes, period = 14) {
-  const out = new Array(closes.length).fill(null);
-  if (closes.length <= period) return out;
+  const n = Array.isArray(closes) ? closes.length : 0;
+  const out = new Array(n).fill(null);
+  const p = Math.floor(Number(period));
+  if (!(p > 0) || n <= p) return out;
   let gain = 0, loss = 0;
-  for (let i = 1; i <= period; i++) {
+  for (let i = 1; i <= p; i++) {
     const d = closes[i] - closes[i - 1];
     if (d > 0) gain += d; else loss -= d;
   }
-  let ag = gain / period, al = loss / period;
-  out[period] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
-  for (let i = period + 1; i < closes.length; i++) {
+  let ag = gain / p, al = loss / p;
+  out[p] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  for (let i = p + 1; i < n; i++) {
     const d = closes[i] - closes[i - 1];
-    ag = (ag * (period - 1) + (d > 0 ? d : 0)) / period;
-    al = (al * (period - 1) + (d < 0 ? -d : 0)) / period;
+    ag = (ag * (p - 1) + (d > 0 ? d : 0)) / p;
+    al = (al * (p - 1) + (d < 0 ? -d : 0)) / p;
     out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
   }
   return out;
@@ -111,10 +118,13 @@ export function kdj(bars, { period = 9, k = 3, d = 3 } = {}) {
 
 /** 上一根为止的 N 根最高/最低（突破判定用，不含当前 bar）。 */
 export function priorExtreme(bars, period, field) {
-  const out = new Array(bars.length).fill(null);
-  for (let i = period; i < bars.length; i++) {
+  const n = Array.isArray(bars) ? bars.length : 0;
+  const out = new Array(n).fill(null);
+  const p = Math.floor(Number(period));
+  if (!(p > 0) || n <= p) return out;
+  for (let i = p; i < n; i++) {
     let v = field === 'high' ? -Infinity : Infinity;
-    for (let j = i - period; j < i; j++) v = field === 'high' ? Math.max(v, bars[j].high) : Math.min(v, bars[j].low);
+    for (let j = i - p; j < i; j++) v = field === 'high' ? Math.max(v, bars[j].high) : Math.min(v, bars[j].low);
     out[i] = v;
   }
   return out;
@@ -139,9 +149,12 @@ export function fieldSma(bars, field, period) {
 
 /** N 根涨幅（ROC）。基期数据不足给 null，不当成 0%。 */
 export function roc(values, period) {
-  const out = new Array(values.length).fill(null);
-  for (let i = period; i < values.length; i++) {
-    const base = values[i - period];
+  const n = Array.isArray(values) ? values.length : 0;
+  const out = new Array(n).fill(null);
+  const p = Math.floor(Number(period));
+  if (!(p > 0) || n <= p) return out;
+  for (let i = p; i < n; i++) {
+    const base = values[i - p];
     if (Number.isFinite(base) && base !== 0 && Number.isFinite(values[i])) out[i] = values[i] / base - 1;
   }
   return out;

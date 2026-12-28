@@ -142,7 +142,7 @@ export type WorkerResponseMessage =
       id: number;
       ok: true;
       type: 'optimizeShard';
-      /** Flat zero-copy buffer of 14 float64s per plan: [planIndex, score, capital, finalEquity, ruined, totalReturn, annualReturn(NaN=null), sharpe(NaN=null), calmar(NaN=null), maxDDPct, trades, winRate, payoffRatio, totalFees] */
+      /** Flat zero-copy buffer of 18 float64s per plan: [planIndex, score, capital, finalEquity, ruined, totalReturn, annualReturn(NaN=null), sharpe(NaN=null), calmar(NaN=null), maxDDPct, trades, winRate, payoffRatio, totalFees, perPeriodSr(NaN=null), skew(NaN=null), kurt(NaN=null), sampleT] */
       metricsSlab: Float64Array;
       dailyReturns?: Array<Float32Array | undefined>;
       cacheHits: number;
@@ -177,10 +177,11 @@ function ensureDataset(datasetId: string, packed?: PackedColumnarSlab): CachedWo
         return lazyBars;
       },
     };
-    if (datasetCache.size >= 16 && !datasetCache.has(packed.datasetId)) {
+    if (datasetCache.size >= 32 && !datasetCache.has(packed.datasetId)) {
       const oldest = datasetCache.keys().next().value;
       if (oldest !== undefined) datasetCache.delete(oldest);
     }
+    datasetCache.delete(packed.datasetId);
     datasetCache.set(packed.datasetId, entry);
     return entry;
   }
@@ -188,6 +189,9 @@ function ensureDataset(datasetId: string, packed?: PackedColumnarSlab): CachedWo
   if (!hit) {
     throw new Error(`Worker missing cached dataset: ${datasetId}`);
   }
+  // Touch LRU order on hit
+  datasetCache.delete(datasetId);
+  datasetCache.set(datasetId, hit);
   return hit;
 }
 
@@ -220,21 +224,21 @@ interface FastTradeStatsSummary {
   totalFees: number;
 }
 
-function computeFastOptimizationMetrics(
-  equityValues: Float64Array,
+export function computeFastOptimizationMetrics(
+  equityValues: Float64Array | null | undefined,
   tradeStats: FastTradeStatsSummary | null | undefined,
   trades: ReadonlyArray<{ netPnL: number; fee: number }>,
   capital: number,
   periodsPerYear: number,
   wantReturns: boolean,
-  scratchRetsBuf?: Float64Array,
 ): { metrics: SlimBacktestMetrics; dailyReturns?: Float32Array } {
-  const n = equityValues.length;
+  const safeCap = Number.isFinite(capital) && capital > 0 ? capital : 100000;
+  const n = equityValues ? equityValues.length : 0;
   if (n < 2) {
     return {
       metrics: {
-        capital,
-        finalEquity: capital,
+        capital: safeCap,
+        finalEquity: safeCap,
         ruined: false,
         totalReturn: 0,
         annualReturn: 0,
@@ -245,64 +249,77 @@ function computeFastOptimizationMetrics(
         winRate: 0,
         payoffRatio: 0,
         totalFees: 0,
+        perPeriodSr: 0,
+        skew: 0,
+        kurt: 3,
+        sampleT: 0,
       },
     };
   }
+  const eqArr = equityValues!;
 
   const retsLen = n - 1;
   const rets = wantReturns ? new Float32Array(retsLen) : null;
-  let peak = equityValues[0];
+  let peak = eqArr[0];
   let maxDD = 0;
   let maxDDPct = 0;
   let ruined = peak <= 0;
-  let sumRet = 0;
-  let sumRetSq = 0;
-  // Welford / two-pass precision: cache step returns in scratch Float64Array to avoid dividing twice
-  const scratchRets =
-    scratchRetsBuf && scratchRetsBuf.length === retsLen ? scratchRetsBuf : new Float64Array(retsLen);
+  let s1 = 0;
+  let s2 = 0;
+  let s3 = 0;
+  let s4 = 0;
+  let prevEq = eqArr[0];
 
   for (let i = 1; i < n; i++) {
-    const prevEq = equityValues[i - 1];
-    const eq = equityValues[i];
-    if (eq <= 0) ruined = true;
-    const r = eq === prevEq ? 0 : prevEq !== 0 ? eq / prevEq - 1 : 0;
-    scratchRets[i - 1] = r;
-    sumRet += r;
-    if (rets) rets[i - 1] = r;
-
-    if (eq > peak) peak = eq;
-    const dd = peak - eq;
-    if (dd > maxDD) {
-      maxDD = dd;
-      maxDDPct = peak > 0 ? dd / peak : 0;
+    const eq = eqArr[i];
+    if (eq !== prevEq) {
+      if (eq <= 0) ruined = true;
+      if (prevEq !== 0) {
+        const r = eq / prevEq - 1;
+        s1 += r;
+        const r2 = r * r;
+        s2 += r2;
+        s3 += r2 * r;
+        s4 += r2 * r2;
+        if (rets) rets[i - 1] = r;
+      }
+      if (eq > peak) {
+        peak = eq;
+      } else {
+        const dd = peak - eq;
+        if (dd > maxDD) {
+          maxDD = dd;
+          maxDDPct = peak > 0 ? dd / peak : 0;
+        }
+      }
+      prevEq = eq;
+    } else if (eq <= 0) {
+      ruined = true;
     }
   }
-  void sumRetSq;
 
-  const meanRet = sumRet / retsLen;
-  let varAcc = 0;
-  let m3Acc = 0;
-  let m4Acc = 0;
-  for (let i = 0; i < retsLen; i++) {
-    const d = scratchRets[i] - meanRet;
-    const d2 = d * d;
-    varAcc += d2;
-    m3Acc += d2 * d;
-    m4Acc += d2 * d2;
-  }
-  const sd = retsLen >= 2 ? Math.sqrt(varAcc / (retsLen - 1)) : 0;
+  const invN = 1 / retsLen;
+  const meanRet = s1 * invN;
+  const e2 = s2 * invN;
+  const e3 = s3 * invN;
+  const e4 = s4 * invN;
+  const m2Raw = e2 - meanRet * meanRet;
+  const m2 = m2Raw > 1e-18 * (e2 + 1) ? m2Raw : 0;
+  const sd = retsLen >= 2 && m2 > 0 ? Math.sqrt((m2 * retsLen) / (retsLen - 1)) : 0;
   const vol = sd * Math.sqrt(periodsPerYear);
   const perPeriodSr = sd > 0 ? meanRet / sd : 0;
-  const popSd = retsLen >= 1 ? Math.sqrt(varAcc / retsLen) : 0;
-  const skew = popSd > 0 ? (m3Acc / retsLen) / (popSd * popSd * popSd) : 0;
-  const kurt = popSd > 0 ? (m4Acc / retsLen) / (popSd * popSd * popSd * popSd) : 3;
+  const popSd = m2 > 0 ? Math.sqrt(m2) : 0;
+  const m3 = popSd > 0 ? e3 - 3 * meanRet * e2 + 2 * meanRet * meanRet * meanRet : 0;
+  const m4Raw = popSd > 0 ? e4 - 4 * meanRet * e3 + 6 * meanRet * meanRet * e2 - 3 * meanRet * meanRet * meanRet * meanRet : 0;
+  const skew = popSd > 0 ? m3 / (popSd * m2) : 0;
+  const kurt = popSd > 0 && m4Raw > 0 ? m4Raw / (m2 * m2) : 3;
 
-  const finalEquity = equityValues[n - 1];
+  const finalEquity = eqArr[n - 1];
   if (finalEquity <= 0) ruined = true;
-  const totalReturn = finalEquity / capital - 1;
+  const totalReturn = finalEquity / safeCap - 1;
   const years = retsLen / periodsPerYear;
   const annualReturn =
-    ruined || years <= 0 ? null : Math.pow(finalEquity / capital, 1 / years) - 1;
+    ruined || years <= 0 ? null : Math.pow(finalEquity / safeCap, 1 / years) - 1;
   const sharpe = annualReturn === null ? null : vol > 0 ? annualReturn / vol : 0;
   const calmar = annualReturn === null ? null : maxDDPct > 0 ? annualReturn / maxDDPct : 0;
 
@@ -340,7 +357,7 @@ function computeFastOptimizationMetrics(
 
   return {
     metrics: {
-      capital,
+      capital: safeCap,
       finalEquity,
       ruined,
       totalReturn,
@@ -450,7 +467,7 @@ export function executeWorkerTask(msg: WorkerRequestMessage): {
             )
           : [];
       const planCount = shardPlans.length;
-      const metricsSlab = new Float64Array(planCount * 14);
+      const metricsSlab = new Float64Array(planCount * 18);
       const wantCscv = Boolean(msg.captureReturnsForCscv);
       const dailyReturnsList = wantCscv ? new Array<Float32Array | undefined>(planCount) : undefined;
       const transfer: ArrayBuffer[] = [metricsSlab.buffer];
@@ -458,7 +475,6 @@ export function executeWorkerTask(msg: WorkerRequestMessage): {
       const canUseDonchianColumnar =
         !msg.ruleDoc && strategy.id === 'donchianBreak' && !shardPlans.some((p) => Number(p.trailAtr) > 0);
       const sharedEquityBuffer = new Float64Array(ds.length);
-      const scratchRetsBuf = ds.length >= 2 ? new Float64Array(ds.length - 1) : undefined;
       const baseEngineOpts = msg.useMarketRules
         ? {
             ...rawOpts,
@@ -528,7 +544,6 @@ export function executeWorkerTask(msg: WorkerRequestMessage): {
           res.capital,
           periodsPerYear,
           wantCscv,
-          scratchRetsBuf,
         );
         const rawScore = obj.get(fast.metrics as unknown as Parameters<typeof obj.get>[0]);
         const score = Number.isFinite(rawScore) ? rawScore : -Infinity;
@@ -537,7 +552,7 @@ export function executeWorkerTask(msg: WorkerRequestMessage): {
           transfer.push(fast.dailyReturns.buffer as ArrayBuffer);
         }
         const m = fast.metrics;
-        const base = k * 14;
+        const base = k * 18;
         metricsSlab[base] = msg.planStartIndex + k;
         metricsSlab[base + 1] = score;
         metricsSlab[base + 2] = m.capital;
@@ -552,6 +567,10 @@ export function executeWorkerTask(msg: WorkerRequestMessage): {
         metricsSlab[base + 11] = m.winRate;
         metricsSlab[base + 12] = m.payoffRatio;
         metricsSlab[base + 13] = m.totalFees;
+        metricsSlab[base + 14] = m.perPeriodSr === undefined ? Number.NaN : m.perPeriodSr;
+        metricsSlab[base + 15] = m.skew === undefined ? Number.NaN : m.skew;
+        metricsSlab[base + 16] = m.kurt === undefined ? Number.NaN : m.kurt;
+        metricsSlab[base + 17] = m.sampleT === undefined ? 0 : m.sampleT;
       }
 
       return {

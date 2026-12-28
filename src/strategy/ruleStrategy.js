@@ -163,16 +163,18 @@ export function compileRule(rule) {
   if (errors.length) {
     throw new Error(`策略规则校验失败: ${errors.map((e) => `${e.code} ${e.path}`).join('; ')}`);
   }
+  const sv = rule.schemaVersion === 1.1 ? 1.1 : 1;
   if (rule.kind === 'builtin') {
     const base = getStrategy(rule.id);
     if (!base) throw new Error(`未知内置策略 ${rule.id}`);
     return {
       id: rule.id,
       name: base.name,
-      schemaVersion: 1,
+      schemaVersion: sv,
       contentHash: ruleHash(rule),
       params: { ...base.params, ...(rule.params || {}) },
       signals(bars, overrides = {}) {
+        if (!Array.isArray(bars) || !bars.length) return [];
         return base.signals(bars, { ...this.params, ...overrides });
       }
     };
@@ -183,11 +185,12 @@ export function compileRule(rule) {
     id: rule.id,
     name: rule.name,
     description: rule.description || '',
-    schemaVersion: 1,
+    schemaVersion: sv,
     contentHash: ruleHash(rule),
     params: defaultParams(rule.parameters),
     parameters: rule.parameters || {},
     signals(bars, overrides = {}) {
+      if (!Array.isArray(bars) || !bars.length) return [];
       const params = { ...this.params, ...overrides };
       ensureRequiredFields(rule.requires?.fields, bars, rule.id);
       const series = buildSeries(rule.series, bars, params);

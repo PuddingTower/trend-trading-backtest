@@ -47,7 +47,9 @@ export function stitch(segments, mode = STITCH_MODES.DIFF) {
       if (mode === STITCH_MODES.DIFF) {
         offset -= gap;
       } else if (mode === STITCH_MODES.RATIO) {
-        scale = prevBar.close / (firstRaw.close * scale) ;
+        // prevBar.close 已经乘过前一段的 scale；直接用 prevBar.close / firstRaw.close
+        // 才能把新段首根对齐到上一段末根，三段以上连续换月不会重复除 scale 而翻倍。
+        scale = firstRaw.close > 0 ? prevBar.close / firstRaw.close : scale;
       }
     }
 
@@ -110,9 +112,14 @@ export function segmentByDominant(allBars, dominantByDate) {
 }
 
 const PERIOD_OF = {
-  weekly: (d) => { const dt = new Date(d); const day = (dt.getDay() + 6) % 7;
-    dt.setDate(dt.getDate() - day); return dt.toISOString().slice(0, 10); },
-  monthly: (d) => String(d).slice(0, 7)
+  weekly: (d) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ''));
+    if (!m) return String(d || '').slice(0, 10);
+    const utc = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    const day = (new Date(utc).getUTCDay() + 6) % 7;
+    return new Date(utc - day * 86400000).toISOString().slice(0, 10);
+  },
+  monthly: (d) => String(d || '').slice(0, 7)
 };
 
 /**

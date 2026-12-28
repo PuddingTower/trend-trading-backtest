@@ -223,7 +223,7 @@ export function ercWeights(cov, { iters = 2000, tol = 1e-12 } = {}) {
       // b = (Σw)_i − Σ_ii·w_i（去掉自身项的交叉项）
       let cross = 0;
       for (let j = 0; j < n; j++) if (j !== i) cross += cov[i][j] * w[j];
-      const a = cov[i][i];
+      const a = Math.max(cov[i][i], 1e-18);
       // a·w² + cross·w − 1/N = 0 的正根
       const disc = cross * cross + 4 * a / n;
       const wNew = (-cross + Math.sqrt(Math.max(disc, 0))) / (2 * a);
@@ -391,7 +391,9 @@ export function hrpWeights(R, { maxIter = 64 } = {}) {
     const h = Math.floor(sub.length / 2);
     const L = sub.slice(0, h), Rt = sub.slice(h);
     const vL = ivpVar(L), vR = ivpVar(Rt);
-    const alpha = 1 - vR / (vL + vR);
+    // López de Prado (2016) HRP: alpha = 1 - vL / (vL + vR) = vR / (vL + vR)，低方差簇获得更高权重
+    const denom = vL + vR;
+    const alpha = denom > 0 ? 1 - vL / denom : 0.5;
     alloc(L, share * alpha); alloc(Rt, share * (1 - alpha));
   })(order, 1);
   const s = w.reduce((a, b) => a + b, 0);

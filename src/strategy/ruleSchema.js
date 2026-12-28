@@ -19,6 +19,7 @@ const RISK_FIELDS = new Set(['stop', 'target', 'trail', 'trailAtr']);
 const MAX_RULE_NODES = 2048;
 const MAX_RULE_DEPTH = 64;
 const BAR_FIELDS = new Set(['date', 'open', 'high', 'low', 'close', 'volume']);
+const NUMERIC_BAR_FIELDS = new Set(['open', 'high', 'low', 'close', 'volume']);
 const PARAMETER_FIELDS = new Set(['type', 'default', 'min', 'max', 'step', 'enum', 'label', 'description']);
 
 function error(code, path, message) {
@@ -144,10 +145,16 @@ function validateRulesKind(rule, errors) {
       continue;
     }
     if (!SERIES_OPS.has(spec.op)) errors.push(error('UNKNOWN_SERIES_OP', `${itemPath}.op`, `未知指标操作符 ${spec.op}`));
-    if (!isRecord(spec.source) || !BAR_FIELDS.has(spec.source.field)) {
-      if (spec.op !== 'atr') errors.push(error('INVALID_SERIES_SOURCE', `${itemPath}.source`, '首版指标只允许消费已支持的行情字段'));
+    if (!isRecord(spec.source) || !NUMERIC_BAR_FIELDS.has(spec.source.field)) {
+      if (spec.op !== 'atr') errors.push(error('INVALID_SERIES_SOURCE', `${itemPath}.source`, '首版指标只允许消费已支持的数值行情字段'));
     }
     validateValueRef(spec.period, `${itemPath}.period`, parameters, series, errors);
+    if (isRecord(spec.period) && spec.period.const !== undefined) {
+      const n = Number(spec.period.const);
+      if (!Number.isInteger(n) || n < 1) {
+        errors.push(error('INVALID_SERIES_PERIOD', `${itemPath}.period`, '指标周期 const 必须是大于 0 的整数'));
+      }
+    }
   }
 
   if (!Array.isArray(rule.rules) || !rule.rules.length) errors.push(error('INVALID_RULES', '$.rules', 'rules 必须是非空数组'));
@@ -222,11 +229,12 @@ export function normalizeRule(rule) {
   }
 
   if (rule.kind === 'builtin') {
+    const base = getStrategy(rule.id);
     return {
       schemaVersion: rule.schemaVersion === 1.1 ? 1.1 : 1,
       kind: 'builtin',
       id: rule.id,
-      name: rule.name || getStrategy(rule.id).name,
+      name: rule.name || (base ? base.name : rule.id),
       revision: rule.revision,
       params: { ...(rule.params || {}) }
     };

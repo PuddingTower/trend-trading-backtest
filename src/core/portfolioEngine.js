@@ -74,10 +74,15 @@ export class PortfolioEngine {
     return prev.close ?? null;
   }
 
-  _closingAllowed(entry, px, i, dir, sealRef) {
+  _closingAllowed(entry, px, i, dir, sealRef, entryIdx = null) {
     const bar = entry.bars[i];
     if (!bar) return { ok: false, bucket: 'suspendedClose', reason: '当天没有这根 bar（停牌或未上市），出不了' };
     if (bar.suspended) return { ok: false, bucket: 'suspendedClose', reason: '停牌日不可成交' };
+    if (entry.rules?.tPlus1 && Number.isInteger(entryIdx) && entryIdx >= 0 && entryIdx < entry.bars.length) {
+      if (String(bar.date).slice(0, 10) === String(entry.bars[entryIdx].date).slice(0, 10)) {
+        return { ok: false, bucket: 'tPlus1', reason: 'T+1：当日买入不可当日卖出' };
+      }
+    }
     if (!entry.rules || (bar.stalePrevClose && entry.spec?.market !== 'futures')) return { ok: true };
     const side = dir === DIR.LONG ? 'sell' : 'buy';
     const ref = Number.isFinite(sealRef) ? sealRef : (side === 'sell' ? bar.low : bar.high);
@@ -98,32 +103,31 @@ export class PortfolioEngine {
     return Number(p.toFixed(dec));
   }
 
-  /** 与单品种引擎同一条成交约束：不穿出当根 high/low（未开 L2 impact 时），也不穿出涨跌停板。 */
+  /** 与单品种引擎同一条成交约束：不穿出当根 high/low，再叠加因果 L2 平方根冲击，最后按涨跌停板限价。 */
   _fillPrice(entry, raw, i, side, lots = null) {
     const tick = entry.spec.tick || 1;
     let px = this._slip(raw, side, tick);
     const bar = entry.bars?.[i];
     if (!bar) return px;
-    if (this.o.impact && lots > 0 && Number.isFinite(bar.volume) && bar.volume > 0) {
-      const capLots = this.o.impact.maxParticipation > 0
-        ? participationCapLots({
-            barVolume: bar.volume,
-            qtyPerLot: entry.spec.qtyPerLot || 1,
-            maxParticipation: this.o.impact.maxParticipation,
-          })
-        : lots;
-      const effLots = Math.max(0, Math.min(lots, capLots || lots));
-      const participation = (effLots * (entry.spec.qtyPerLot || 1)) / bar.volume;
-      px = sqrtImpactPrice({
-        price: px,
-        dailyVol: entry.volSeries?.[i] ? entry.volSeries[i] / Math.sqrt(252) : 0.02,
-        participation,
-        eta: this.o.impact.eta ?? 1.0,
-        delta: this.o.impact.delta ?? 0.5,
-      });
-      if (side === 'sell') px = raw - Math.abs(px - raw);
-    } else {
-      px = side === 'buy' ? Math.min(px, bar.high) : Math.max(px, bar.low);
+    px = side === 'buy' ? Math.min(px, bar.high) : Math.max(px, bar.low);
+    if (this.o.impact && Number(this.o.impact.eta) > 0 && Number.isFinite(lots) && lots > 0 && Number.isFinite(bar.volume) && bar.volume > 0) {
+      const qtyPerLot = entry.spec.qtyPerLot ?? (entry.rules && typeof entry.rules.lotSize === 'function' ? entry.rules.lotSize() : 1);
+      const participation = (lots * qtyPerLot) / bar.volume;
+      // 严格因果：冲击波动率只看截至 i-1 的历史，绝不偷看当根收盘
+      const prevAnnVol = i > 0 ? entry.volSeries?.[i - 1] : null;
+      const dailyVol = Number.isFinite(prevAnnVol) && prevAnnVol > 0
+        ? prevAnnVol / Math.sqrt(entry.periodsPerYear || 252)
+        : null;
+      if (Number.isFinite(dailyVol) && dailyVol > 0) {
+        const imp = sqrtImpactPrice({
+          price: px,
+          dailyVol,
+          participation,
+          eta: Number(this.o.impact.eta),
+          delta: Number(this.o.impact.delta) > 0 ? Number(this.o.impact.delta) : 0.5,
+        });
+        px = side === 'buy' ? px + imp : px - imp;
+      }
     }
     const base = this._limitBaseFor(entry, i);
     const lim = Number(entry.spec.limitPct);
@@ -136,6 +140,7 @@ export class PortfolioEngine {
   }
 
   _fee(spec, price, lots, { sell = false, closeToday = false } = {}) {
+    if (!spec || !Number.isFinite(price) || !Number.isFinite(lots) || !(price > 0) || !(lots > 0)) return 0;
     if (spec.market === 'futures') {
       const plan = closeToday && spec.closeTodayFee ? spec.closeTodayFee : spec.fee;
       if (!plan) return 0;
@@ -148,8 +153,10 @@ export class PortfolioEngine {
       fee = spec.fee.mode === 'rate' ? notional * spec.fee.value : spec.fee.value * lots;
       if (spec.fee.min) fee = Math.max(fee, spec.fee.min);
     }
-    if (sell && spec.stampTax) fee += notional * spec.stampTax.value;
-    if (spec.transferFee) fee += notional * spec.transferFee.value;
+    const stampRate = typeof spec.stampTax === 'number' ? spec.stampTax : spec.stampTax?.value;
+    if (sell && Number.isFinite(stampRate) && stampRate > 0) fee += notional * stampRate;
+    const transferRate = typeof spec.transferFee === 'number' ? spec.transferFee : spec.transferFee?.value;
+    if (Number.isFinite(transferRate) && transferRate > 0) fee += notional * transferRate;
     return Math.round(fee * 100) / 100;
   }
 
@@ -285,8 +292,8 @@ export class PortfolioEngine {
           const want = sig.dir ?? 0;
           const skipDirClose = want === 0 && sig.closeDir && s.pos && sig.closeDir !== s.pos.dir;
           if (s.pos && want !== s.pos.dir && !skipDirClose) {
-            const px = this._fillPrice(s, bar.open, i, s.pos.dir === DIR.LONG ? 'sell' : 'buy');
-            const gate = this._closingAllowed(s, px, i, s.pos.dir, bar.open);
+            const px = this._fillPrice(s, bar.open, i, s.pos.dir === DIR.LONG ? 'sell' : 'buy', s.pos.lots);
+            const gate = this._closingAllowed(s, px, i, s.pos.dir, bar.open, s.pos.entryIdx);
             if (gate.ok) {
               cash = this._close(s, px, i, want === 0 ? 'signal_close' : 'signal_reverse', cash, date);
             } else {
@@ -319,9 +326,18 @@ export class PortfolioEngine {
                   // 与 atrValue 同一口径：成交发生在本根开盘，能看见的只有上一根收盘为止的信息
                   const volValue = s.volSeries[i - 1] ?? null;
                   let lots = this._desiredLots(s, equity, px, atrValue, volValue);
+                  if (this.o.impact && this.o.impact.maxParticipation > 0) {
+                    const qtyPerLot = spec.qtyPerLot ?? (rules && typeof rules.lotSize === 'function' ? rules.lotSize() : 1);
+                    const capLots = participationCapLots({
+                      barVolume: bar.volume, qtyPerLot, maxParticipation: this.o.impact.maxParticipation
+                    });
+                    if (capLots < lots) this.rejected.participationCapped = (this.rejected.participationCapped || 0) + 1;
+                    lots = Math.min(lots, capLots);
+                  }
+                  const fillPx = (this.o.impact && lots > 0) ? this._fillPrice(s, bar.open, i, side, lots) : px;
                   const marginRate = spec.marginRate ?? 0.1;
-                  const marginPerLot = px * spec.multiplier * marginRate;
-                  const feePerLot = this._fee(spec, px, 1, {});
+                  const marginPerLot = fillPx * spec.multiplier * marginRate;
+                  const feePerLot = this._fee(spec, fillPx, 1, {});
                   // 共享池的约束在这里生效：先按"总敞口上限"卡，再按剩余现金卡
                   const marginCap = Math.max(0, equity * o.maxMarginPct - this._usedMargin(positions));
                   while (lots > 0 && lots * (marginPerLot + feePerLot) > Math.min(marginCap, cash)) lots--;
@@ -329,13 +345,13 @@ export class PortfolioEngine {
                     this.rejected.sizingZero++;
                     this.rejects.push({ date, symbol: s.symbol, kind: 'sizing', reason: `风险预算下算不出整手（权益 ${Math.round(equity)}、ATR ${atrValue ?? '—'}、可用 ${Math.round(cash)}）` });
                   } else {
-                    const fee = this._fee(spec, px, lots, {});
-                    cash -= (px * spec.multiplier * marginRate * lots + fee);
-                    const orders = this._buildOrders(sig, want, px, lots);
+                    const fee = this._fee(spec, fillPx, lots, {});
+                    cash -= (fillPx * spec.multiplier * marginRate * lots + fee);
+                    const orders = this._buildOrders(sig, want, fillPx, lots);
                     const stopOrder = orders.find(x => x.kind === ORDER_KIND.STOP);
                     s.pos = {
-                      dir: want, lots, entryPrice: px, entryIdx: i, entryDate: date, lastSettle: px,
-                      margin: px * spec.multiplier * (spec.marginRate ?? 0.1) * lots, feePaid: fee,
+                      dir: want, lots, entryPrice: fillPx, entryIdx: i, entryDate: date, lastSettle: fillPx,
+                      margin: fillPx * spec.multiplier * (spec.marginRate ?? 0.1) * lots, feePaid: fee,
                       stop: stopOrder ? stopOrder.price : null,
                       orders,
                       peak: -Infinity, trough: Infinity, reason: sig.reason || 'signal'

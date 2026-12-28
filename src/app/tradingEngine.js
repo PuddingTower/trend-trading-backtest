@@ -155,15 +155,19 @@ export class TradingEngine {
 
       getTotalEquity(currentPrice) {
         if (!this.position) return this.cash;
-        const floating = this.calcFloatingPnL(currentPrice);
+        const px = Number.isFinite(Number(currentPrice)) && Number(currentPrice) > 0
+          ? Number(currentPrice) : this.position.entryPrice;
+        const floating = this.calcFloatingPnL(px);
         return this.cash + this.position.margin + floating;
       }
 
       calcFloatingPnL(currentPrice) {
         if (!this.position) return 0;
-        const diff = this.position.direction === 'long' 
-          ? (currentPrice - this.position.entryPrice)
-          : (this.position.entryPrice - currentPrice);
+        const px = Number.isFinite(Number(currentPrice)) && Number(currentPrice) > 0
+          ? Number(currentPrice) : this.position.entryPrice;
+        const diff = this.position.direction === 'long'
+          ? (px - this.position.entryPrice)
+          : (this.position.entryPrice - px);
         return diff * this.multiplier * this.position.lots;
       }
 
@@ -267,6 +271,7 @@ export class TradingEngine {
 
       openLong(symbol, price, lots, time, barIndex) {
         if (!this.tradable) throw new Error('该品种不可直接交易（指数只能看图，请用 ETF 或股指期货）');
+        if (!Number.isFinite(Number(price)) || !(Number(price) > 0)) throw new Error('无效开仓价格');
         lots = Math.max(1, Math.round(Number(lots) || 1));
         if (this.position) {
           if (this.position.direction === 'short') {
@@ -320,6 +325,7 @@ export class TradingEngine {
 
       openShort(symbol, price, lots, time, barIndex) {
         if (!this.tradable) throw new Error('该品种不可直接交易（指数只能看图，请用 ETF 或股指期货）');
+        if (!Number.isFinite(Number(price)) || !(Number(price) > 0)) throw new Error('无效开仓价格');
         lots = Math.max(1, Math.round(Number(lots) || 1));
         if (!this.allowShort) {
           throw new Error('A股默认仅做多（两融做空未开启），不能卖出开空。');
@@ -605,8 +611,8 @@ export class TradingEngine {
         const marginReleased = pos.margin * frac;
         this.cash += marginReleased + netPnL;
         pos.lots -= closing;
-        pos.margin = Math.round(pos.margin - marginReleased);
-        pos.openFee = Math.max(0, (pos.openFee ?? 0) - openFee);
+        pos.margin = Math.round((pos.margin - marginReleased) * 100) / 100;
+        pos.openFee = Math.max(0, Math.round(((pos.openFee ?? 0) - openFee) * 100) / 100);
         const holdingBars = Math.max(1, barIndex - pos.entryIndex);
         const tradeRecord = {
           id: this.tradesHistory.length + 1, symbol: pos.symbol, direction: pos.direction,
@@ -661,6 +667,7 @@ export class TradingEngine {
       addToPosition(symbol, price, lots, time, barIndex) {
         const pos = this.position;
         if (!pos) return { success: false, message: '当前无持仓，先开仓再加仓' };
+        if (!Number.isFinite(Number(price)) || !(Number(price) > 0)) return { success: false, message: '无效加仓价格' };
         if (pos.symbol !== symbol && symbol) return { success: false, message: '持仓品种不同，不能加仓' };
         const addSide = pos.direction === 'long' ? 'buy' : 'sell';
         const fill = this._fillCheck(addSide, price, { closing: false });
@@ -720,8 +727,9 @@ export class TradingEngine {
       getComprehensiveStatistics(currentPrice, totalReplayBars = 260) {
         const totalTrades = this.tradesHistory.length;
         const currentEquity = this.getTotalEquity(currentPrice);
-        const netProfit = currentEquity - this.initialCapital;
-        const returnRate = (netProfit / this.initialCapital) * 100;
+        const initCap = Number.isFinite(this.initialCapital) && this.initialCapital > 0 ? this.initialCapital : 100000;
+        const netProfit = currentEquity - initCap;
+        const returnRate = (netProfit / initCap) * 100;
 
         if (totalTrades === 0) {
           return {

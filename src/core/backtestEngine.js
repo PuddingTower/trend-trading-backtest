@@ -38,11 +38,12 @@ export class BacktestEngine {
    * @param {Object} opts {capital, lots, slippageTicks, allowShort, entryBarOffset}
    */
   constructor(bars, spec, opts = {}) {
-    this.bars = bars;
-    this.spec = spec;
-    this.capital0 = opts.capital ?? 100000;
-    this.lots = Math.max(1, opts.lots ?? 1);
-    this.slippageTicks = opts.slippageTicks ?? 0;
+    this.bars = Array.isArray(bars) ? bars : [];
+    this.spec = spec || { multiplier: 1, tick: 0.01, marginRate: 1 };
+    const rawCap = Number(opts.capital ?? opts.initialCapital ?? 100000);
+    this.capital0 = Number.isFinite(rawCap) && rawCap > 0 ? rawCap : 100000;
+    this.lots = Math.max(1, Math.round(Number(opts.lots ?? 1) || 1));
+    this.slippageTicks = Number.isFinite(Number(opts.slippageTicks)) ? Number(opts.slippageTicks) : 0;
     this.allowShort = opts.allowShort ?? true;
     /**
      * 手数口径。固定 1 手会让不同品种的名义敞差上数量级（510300 一手约 400 元，
@@ -237,7 +238,13 @@ export class BacktestEngine {
    */
   run(signals) {
     const { bars } = this;
+    if (!Array.isArray(bars)) throw new Error('bars 必须是数组');
     if (!signals || signals.length !== bars.length) throw new Error('signals 必须与 bars 等长');
+    if (bars.length === 0) {
+      this._endCash = this.capital0;
+      if (this.fastMode) this.equityValues = new Float64Array(0);
+      return this.result();
+    }
 
     /**
      * 只在真的有 ATR 移动止损时才算这条序列。
@@ -292,7 +299,7 @@ export class BacktestEngine {
         const skipDirectionalClose = wantDir === DIR.FLAT && sig.closeDir && sig.closeDir !== curDir;
         if (pos && wantDir !== curDir && !skipDirectionalClose) {
           const px = this._fillPrice(bar.open, i, pos.dir === DIR.LONG ? 'sell' : 'buy', pos.lots);
-          const gate = this._closingAllowed(px, i, pos.dir, bar.open);
+          const gate = this._closingAllowed(px, i, pos.dir, bar.open, pos.entryIdx);
           if (gate.ok) {
             cash = this._closePosition(pos, px, i, wantDir === DIR.FLAT ? 'signal_close' : 'signal_reverse', cash);
             pos = null;
@@ -452,7 +459,7 @@ export class BacktestEngine {
       // ---- 2. 时间止损：上一根收盘决定"这笔不动了"，本根开盘执行 ----
       if (pos && this._pendingTimeStop === i - 1) {
         const px = this._fillPrice(bar.open, i, pos.dir === DIR.LONG ? 'sell' : 'buy', pos.lots);
-        const gate = this._closingAllowed(px, i, pos.dir, bar.open);
+        const gate = this._closingAllowed(px, i, pos.dir, bar.open, pos.entryIdx);
         if (gate.ok) {
           cash = this._closePosition(pos, px, i, 'time_stop', cash);
           pos = null;
@@ -585,10 +592,16 @@ export class BacktestEngine {
    * 趋势策略的止损恰好大量打在跌停附近，后门一开，回测就在最该痛的地方装作不痛。
    * 被拒不等于没事：委托保留，下一根继续判 —— 真实账户就是这样被闷在板里一天又一天。
    */
-  _closingAllowed(px, idx, dir, sealRef) {
+  _closingAllowed(px, idx, dir, sealRef, entryIdx = null) {
     const bar = this.bars[idx];
     if (!bar) return { ok: true };
     if (bar.suspended) return { ok: false, bucket: 'suspendedClose', reason: '停牌日不可成交' };
+    if (this.rules?.tPlus1 && Number.isInteger(entryIdx) && entryIdx >= 0 && entryIdx < this.bars.length) {
+      const sameDay = this._dayKeys
+        ? this._dayKeys[idx] === this._dayKeys[entryIdx]
+        : String(bar.date).slice(0, 10) === String(this.bars[entryIdx].date).slice(0, 10);
+      if (sameDay) return { ok: false, bucket: 'tPlus1', reason: 'T+1：当日买入不可当日卖出' };
+    }
     // 前收盘失效是 A股复牌口径；期货板幅看上一交易日结算价，长假后照样有板。
     if (!this.rules || (bar.stalePrevClose && !this._leveraged)) return { ok: true };
     const side = dir === DIR.LONG ? 'sell' : 'buy';
@@ -1235,7 +1248,9 @@ export class BacktestEngine {
       fee: Math.round((entryFeeShare + exitFee) * 100) / 100,
       netPnL: Math.round(net * 100) / 100,
       points: Math.round((pos.dir === DIR.LONG ? price - pos.entryPrice : pos.entryPrice - price) * 1e4) / 1e4,
-      pct: Math.round((pos.dir === DIR.LONG ? (price - pos.entryPrice) / pos.entryPrice : (pos.entryPrice - price) / pos.entryPrice) * 1e6) / 1e4,
+      pct: pos.entryPrice > 0
+        ? Math.round((pos.dir === DIR.LONG ? (price - pos.entryPrice) / pos.entryPrice : (pos.entryPrice - price) / pos.entryPrice) * 1e6) / 1e4
+        : 0,
       holdingBars: idx - pos.entryIdx,
       entryReason: pos.reason, exitReason: reason,
       partial: closing < beforeLots ? true : undefined,
@@ -1273,7 +1288,7 @@ export class BacktestEngine {
       let curDay = -1;
       let prevTs = Number.NaN;
       for (let i = 0; i < n; i++) {
-        const t = col.ts[i];
+        const t = col.ts ? col.ts[i] : (col.dates ? col.dates[i] : i);
         if (t !== prevTs) {
           if (i > 0) dayEndAt[i - 1] = 1;
           curDay++;
@@ -1316,7 +1331,12 @@ export class BacktestEngine {
    * 仅在 canRunColumnarFast() 为真（无 L2 impact / 金字塔加仓 / 保本 / 时间止损）时由寻优 Worker 调用。
    */
   runColumnar(col, typedSignals) {
-    const n = col.length;
+    const n = col?.length ?? 0;
+    if (n === 0) {
+      this._endCash = this.capital0;
+      this.equityValues = new Float64Array(0);
+      return this.result();
+    }
     const { open, high, low, close } = col;
     const {
       hasSignal,
@@ -1472,14 +1492,21 @@ export class BacktestEngine {
             pendingLiq = -1;
             posLiqTriggered = false;
           } else {
-            const px = calcSlipFill(bOpen, bHigh, bLow, posDir !== 1);
-            closeAll(px, i);
-            blockedEntryBar = i;
+            const px = calcSlipFill(bOpen, bHigh, bLow, posDir !== 1, i);
+            if (canCloseCol(px, i, posDir, bOpen)) {
+              closeAll(px, i);
+              blockedEntryBar = i;
+            }
           }
         } else if (eqOpen < maintAtOpen) {
-          const px = calcSlipFill(bOpen, bHigh, bLow, posDir !== 1);
-          closeAll(px, i);
-          blockedEntryBar = i;
+          const px = calcSlipFill(bOpen, bHigh, bLow, posDir !== 1, i);
+          if (canCloseCol(px, i, posDir, bOpen)) {
+            closeAll(px, i);
+            blockedEntryBar = i;
+          } else {
+            posLiqTriggered = true;
+            pendingLiq = i;
+          }
         }
       } else if (posDir === 0) {
         pendingLiq = -1;
@@ -1703,11 +1730,18 @@ export class BacktestEngine {
 
 /** 买入持有基准（报表对比用）：首根开盘进场，逐根收盘盯市，不计手续费。 */
 export function buyHold(bars, spec, capital = 100000, lots = 1) {
-  const entry = bars[0].open;
+  if (!Array.isArray(bars) || bars.length === 0) return [];
+  const entry = Number(bars[0]?.open);
+  const mult = Number(spec?.multiplier) || 1;
+  if (!Number.isFinite(entry)) {
+    return bars.map((b, i) => ({
+      idx: i, date: b.date, equity: capital, cash: capital, floating: 0, inPosition: false, dir: 0
+    }));
+  }
   return bars.map((b, i) => ({
     idx: i, date: b.date,
-    equity: capital + (b.close - entry) * spec.multiplier * lots,
-    cash: capital, floating: (b.close - entry) * spec.multiplier * lots,
+    equity: capital + (b.close - entry) * mult * lots,
+    cash: capital, floating: (b.close - entry) * mult * lots,
     inPosition: true, dir: 1
   }));
 }

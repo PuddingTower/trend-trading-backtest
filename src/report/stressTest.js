@@ -105,11 +105,13 @@ export function runScenario({ bars, spec, strategy, params = {}, engineOpts = {}
   // 成交同理只保留窗口内平仓的 —— 跨界持仓的盈亏本来就无法干净切开，算平仓日归属。
   const inWindow = res.equityCurve.filter(p => String(p.date).slice(0, 10) >= scenario.from);
   const firstInWin = res.equityCurve.findIndex(p => String(p.date).slice(0, 10) >= scenario.from);
-  const base = firstInWin >= 0 ? res.equityCurve[firstInWin].equity : res.capital;
+  const rawBase = firstInWin >= 0 ? res.equityCurve[firstInWin].equity : res.capital;
+  const base = Number.isFinite(rawBase) && rawBase > 0 ? rawBase : res.capital;
   const winTrades = res.trades.filter(t => String(t.exitDate).slice(0, 10) >= scenario.from);
+  const winBars = inWindow.length > 1 && firstInWin >= 0 ? slice.slice(firstInWin) : slice;
   const metrics = computeMetrics({
     equityCurve: inWindow.length > 1 ? inWindow : res.equityCurve,
-    trades: winTrades, capital: base, periodsPerYear, bars: slice
+    trades: winTrades, capital: base, periodsPerYear, bars: winBars
   });
   const bhCurve = strategy
     ? new BacktestEngine(slice, spec, { ...engineOpts }).run(slice.map(() => ({ dir: 1 }))).equityCurve

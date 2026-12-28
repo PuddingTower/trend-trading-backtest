@@ -116,14 +116,15 @@ export function tradesToCSV(trades, market = 'futures') {
 
   const rows = [head];
   for (const t of trades) {
+    const pctText = Number.isFinite(Number(t.pct)) ? Number(t.pct).toFixed(2) + '%' : '';
     rows.push(isFutures
       ? [t.id, t.symbol, t.market || 'futures', t.direction === 'long' ? '做多' : '做空',
          t.entryTime, t.exitTime, t.entryPrice, t.exitPrice, t.lots,
-         t.points, t.pct ? t.pct.toFixed(2) + '%' : '', t.fee,
+         t.points, pctText, t.fee,
          t.closeTodayFee ?? '', t.netPnL, t.holdingBars, t.equityAfter]
       : [t.id, t.symbol, t.name || '', t.market || 'ashare', t.direction === 'long' ? '买入' : '卖出',
          t.entryTime, t.exitTime, t.entryPrice, t.exitPrice,
-         t.shares ?? t.lots, t.notional ?? '', t.pct ? t.pct.toFixed(2) + '%' : '',
+         t.shares ?? t.lots, t.notional ?? '', pctText,
          t.commission ?? '', t.stampTax ?? '', t.transferFee ?? '',
          t.netPnL, t.holdingBars, t.equityAfter]);
   }

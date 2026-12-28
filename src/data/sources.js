@@ -48,12 +48,53 @@ export function mightHaveLocalBackend(loc = (typeof location !== 'undefined' ? l
 }
 
 const LOCAL_BACKEND = mightHaveLocalBackend();
+let localApiUnavailable = false;
+let localApiProbePromise = null;
+
+export function resetLocalBackendProbe() {
+  localApiUnavailable = false;
+  localApiProbePromise = null;
+}
+
+/**
+ * 零 404 本地后端指纹探测：向当前同源根路径发一次 HEAD ./（静态预览服务器与 run_local_server.py
+ * 均返回 200 OK，浏览器控制台 0 条 404）。仅当响应带 run_local_server.py 的 `Cache-Control: no-store`
+ * 或显式 `X-Candle-Ledger-Api: 1` 头时才放行 /api/kline（兼容任意 `--port` 端口）。
+ */
+export async function probeLocalApiAvailable(fetchImpl = (typeof fetch === 'function' ? fetch : null), loc = (typeof location !== 'undefined' ? location : null)) {
+  if (!mightHaveLocalBackend(loc)) return false;
+  if (localApiUnavailable) return false;
+  if (typeof fetchImpl !== 'function') return false;
+  if (!localApiProbePromise) {
+    localApiProbePromise = (async () => {
+      try {
+        const res = await withTimeout(fetchImpl('./', { method: 'HEAD', cache: 'no-store' }), 1500, '本地服务探测');
+        if (!res || !res.ok) {
+          localApiUnavailable = true;
+          return false;
+        }
+        const cc = String(res.headers?.get?.('cache-control') || '').toLowerCase();
+        const xApi = String(res.headers?.get?.('x-candle-ledger-api') || '');
+        if (xApi === '1' || cc.includes('no-store')) return true;
+        localApiUnavailable = true;
+        return false;
+      } catch {
+        localApiUnavailable = true;
+        return false;
+      }
+    })();
+  }
+  return localApiProbePromise;
+}
 
 /** 通道 1：本地服务器代理 */
 async function viaServer(params, timeoutMs = 12000) {
   const qs = new URLSearchParams(params).toString();
   const res = await withTimeout(fetch(`/api/kline?${qs}`), timeoutMs, '本地服务器');
   if (!res.ok) {
+    if (res.status === 404 || res.status === 405 || res.status === 501) {
+      localApiUnavailable = true;
+    }
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error || `本地服务器返回 ${res.status}`);
   }
@@ -182,10 +223,10 @@ export function tencentBasisOf(adjust) {
   return (adjust === 'qfq' || adjust === 'hfq') ? 'tx' : '';
 }
 
-/** 本机当天（YYYY-MM-DD）。用本地日历而不是 UTC，否则晚上 8 点后取数会把"今天"算成昨天。 */
+/** 北京时间（UTC+8）当天 YYYY-MM-DD，避免在海外/UTC 环境下把 A 股交易日错移一天。 */
 function localToday() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const bj = new Date(Date.now() + 8 * 3600_000);
+  return `${bj.getUTCFullYear()}-${String(bj.getUTCMonth() + 1).padStart(2, '0')}-${String(bj.getUTCDate()).padStart(2, '0')}`;
 }
 
 export async function viaTencentDirect({ secid, period, adjust, count, end }, timeoutMs = 12000) {
@@ -240,6 +281,10 @@ export async function viaTencentDirect({ secid, period, adjust, count, end }, ti
 /** 通道 4：新浪期货 JSONP（保留旧的对外行为，但修好了解析） */
 export function fetchSinaJSONP(symbol, period = 'daily', timeoutMs = 8000) {
   return new Promise((resolve, reject) => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      reject(new Error('新浪 JSONP 通道仅支持浏览器环境'));
+      return;
+    }
     const cbName = 'sina_cb_' + Math.random().toString(36).slice(2, 8);
     const cleanSymbol = String(symbol).toUpperCase().trim();
     // 新浪只有这两个服务。以前非 60m 一律落到日线服务，于是"取周线"会拿到**日线**
@@ -258,19 +303,21 @@ export function fetchSinaJSONP(symbol, period = 'daily', timeoutMs = 8000) {
     const url = `https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20${cbName}=/${svc}?symbol=${cleanSymbol}`;
     const script = document.createElement('script');
 
-    // 新浪这个接口发的是 `var cb=(数据)` —— 赋值，不是 `cb(数据)` 那种调用。
-    // 原来只把 window[cbName] 挂成函数等它被回调，于是脚本 200 加载完、赋值把函数覆盖掉、
-    // 一次都不会触发，整条通道固定 8 秒超时。实测 RB0 的返回首尾：
-    //   /*<script>location.href='//sina.com';</script>*/\nvar t=([["2009-03-27",...]]);
-    // 两种形态都吃：onload 后先看有没有被当函数调用过，没有就读回那个全局变量。
     let calledWith = null;
+    let settled = false;
     window[cbName] = (raw) => { calledWith = raw; };
 
-    function settle() {
-      const rawData = calledWith !== null ? calledWith : window[cbName];
+    const cleanup = () => {
+      clearTimeout(timer);
       delete window[cbName];
       if (script.parentNode) script.parentNode.removeChild(script);
-      clearTimeout(timer);
+    };
+
+    function settle() {
+      if (settled) return;
+      settled = true;
+      const rawData = calledWith !== null ? calledWith : window[cbName];
+      cleanup();
       if (!Array.isArray(rawData) || rawData.length === 0) {
         reject(new Error(`未获取到 ${cleanSymbol} 行情`));
         return;
@@ -287,16 +334,17 @@ export function fetchSinaJSONP(symbol, period = 'daily', timeoutMs = 8000) {
     }
 
     const timer = setTimeout(() => {
-      if (script.parentNode) script.parentNode.removeChild(script);
-      delete window[cbName];
+      if (settled) return;
+      settled = true;
+      cleanup();
       reject(new Error('新浪在线同步超时'));
     }, timeoutMs);
 
     script.onload = settle;
     script.onerror = () => {
-      clearTimeout(timer);
-      delete window[cbName];
-      if (script.parentNode) script.parentNode.removeChild(script);
+      if (settled) return;
+      settled = true;
+      cleanup();
       reject(new Error('新浪请求受阻'));
     };
     script.src = url;
@@ -392,8 +440,9 @@ async function fetchBarsOnce({ market, symbol, secid, period, adjust, provider, 
     }
   }
 
-  // 1. 本地服务器（静态托管上直接跳过，不发那一发必定 404 的请求）
-  if (LOCAL_BACKEND) {
+  // 1. 本地服务器（先经零 404 HEAD 探测区分 run_local_server.py 与静态预览服务器，兼容任意 --port）
+  const hasLocalApi = LOCAL_BACKEND && !localApiUnavailable ? await probeLocalApiAvailable() : false;
+  if (hasLocalApi) {
     try {
       const params = { secid: targetSecid, market, symbol, period, adjust };
       if (count) params.count = count;
@@ -404,7 +453,10 @@ async function fetchBarsOnce({ market, symbol, secid, period, adjust, provider, 
       attempted.push({ channel: 'local-server', error: String(e.message || e) });
     }
   } else {
-    attempted.push({ channel: 'local-server', error: '静态托管，无本地后端（已跳过，非故障）' });
+    attempted.push({
+      channel: 'local-server',
+      error: localApiUnavailable ? '本地静态预览无 /api/kline（已跳过，非故障）' : '静态托管，无本地后端（已跳过，非故障）'
+    });
   }
 
   // 2. 浏览器直连 eastmoney
@@ -460,7 +512,7 @@ const BACKFILL_MAX_PAGES = 6;
 export async function backfillIntraday({ market = 'futures', symbol, secid, period = '60m',
                                          adjust = 'none', sinaSymbol = null, bars = [],
                                          targetBars = 2000, maxPages = BACKFILL_MAX_PAGES } = {}) {
-  if (!/^\d+m$/.test(period)) return { bars, pages: 0, exhausted: true };
+  if (!/^\d+m$/.test(period) || !Array.isArray(bars) || !bars.length) return { bars: Array.isArray(bars) ? bars : [], pages: 0, exhausted: true };
   let out = bars.slice();
   const seen = new Set(out.map(b => b.date));
   let pages = 0, exhausted = false;
@@ -524,10 +576,16 @@ const toCandidate = (r) => ({
 export function resolveSymbolJSONP(query, { count = 20, timeoutMs = 8000 } = {}) {
   return new Promise((resolve, reject) => {
     if (!query || !String(query).trim()) return resolve([]);
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      return reject(new Error('代码表 JSONP 检索仅支持浏览器环境'));
+    }
     const cbName = 'em_suggest_' + Math.random().toString(36).slice(2, 8);
     const script = document.createElement('script');
     let timer = null;
+    let settled = false;
     const finish = (val, err) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       delete window[cbName];
       if (script.parentNode) script.parentNode.removeChild(script);
@@ -551,7 +609,7 @@ export async function resolveSymbol(query) {
   try {
     return await resolveSymbolJSONP(query);
   } catch (e) {
-    if (!LOCAL_BACKEND) return [];
+    if (!LOCAL_BACKEND || !(await probeLocalApiAvailable())) return [];
     try {
       const res = await withTimeout(fetch(`/api/resolve?q=${encodeURIComponent(query)}`), 10000, 'resolve');
       const json = await res.json();

@@ -155,9 +155,13 @@ export function styleFactorReturns(seriesList, { momLookback = 60, volLookback =
     for (let u = t - lb; u < t; u++) { if (Number.isFinite(amount[u][j])) { s += amount[u][j]; m++; } }
     return m >= lb * 0.6 ? s / m : null;
   };
-  // 三分位排序辅助：返回 [低组, 高组] 的品种索引（按值升序，各 1/bucket）
+  // 三分位排序辅助：返回 [低组, 高组] 的品种索引（按值升序，各 1/bucket）。
+  // 注意 vals 与 validIdx 一一对应（按位置 k 索引），绝不能用资产下标 j 去索引 vals。
   const extremes = (vals, validIdx) => {
-    const rows = validIdx.map(j => ({ j, v: vals[j] })).filter(r => Number.isFinite(r.v)).sort((a, b) => a.v - b.v);
+    const rows = validIdx
+      .map((j, k) => ({ j, v: vals[k] }))
+      .filter(r => Number.isFinite(r.v))
+      .sort((a, b) => a.v - b.v);
     const per = Math.max(1, Math.floor(rows.length / bucket));
     if (rows.length < bucket * 2) return null;
     return { low: rows.slice(0, per).map(r => r.j), high: rows.slice(rows.length - per).map(r => r.j) };

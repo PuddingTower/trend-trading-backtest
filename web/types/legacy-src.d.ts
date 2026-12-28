@@ -173,6 +173,8 @@ declare module '*/src/data/sources.js' {
   }>;
   export function mightHaveLocalBackend(): boolean;
   export function backendHasOcr(): Promise<boolean>;
+  export function resetLocalBackendProbe(): void;
+  export function probeLocalApiAvailable(fetchImpl?: any, loc?: any): Promise<boolean>;
 }
 
 declare module '*/src/markets/instrumentSpec.js' {
@@ -403,13 +405,44 @@ declare module '*/src/report/stressTest.js' {
 }
 
 declare module '*/src/report/bayesOptimizer.js' {
+  export function normalizeSpace(space: any): any[];
+  export function sampleParam(p: any, rng: () => number): any;
+  export function sampleSpace(space: any, rng: () => number): Record<string, any>;
+  export function tpeSuggest(args: Record<string, any>): Record<string, any>;
+  export function rankTpe(trials: any[], obj?: any): {
+    ranked: any[];
+    trials: any[];
+    best: any;
+    pruned: number;
+    evaluated: number;
+    savings: number;
+  };
+  export function plateauRecommendation(ranked: any[], space: any, opts?: { k?: number }): Record<string, any>;
+  export function paretoFront(ranked: any[], opts?: { keys?: string[]; minKeys?: string[] }): {
+    front: any[];
+    knee: any;
+    note?: string;
+  };
   export function tpeRunner(args: Record<string, any>): {
     total: number;
+    space: any[];
     step: (chunk?: number) => any[];
-    finish: () => { best?: any; trials?: any[]; [key: string]: any };
+    finish: () => { ranked: any[]; trials: any[]; best: any; pruned: number; evaluated: number; savings: number; [key: string]: any };
     rank: () => any;
     [key: string]: any;
   };
+}
+
+declare module '*/src/report/institutionalAnalytics.js' {
+  export function computeCalendarReturnsMatrix(args?: Record<string, any>): any;
+  export function analyzeUnderwaterDrawdowns(args?: Record<string, any>): any;
+  export function analyzeTradeMicrostructure(args?: Record<string, any>): any;
+  export function computeRollingAndRegimeAnalytics(args?: Record<string, any>): any;
+  export function runBlockBootstrapMonteCarlo(args?: Record<string, any>): any;
+  export function compute2DSensitivitySurface(rows: readonly any[], opts?: Record<string, any>): any;
+  export function runWalkForwardAndSensitivitySurface(args?: Record<string, any>): any;
+  export function combineStrategyPortfolios(args?: Record<string, any>): any;
+  export function buildInstitutionalAnalyticsBundle(args?: Record<string, any>): any;
 }
 
 declare module '*/src/report/styleExposure.js' {

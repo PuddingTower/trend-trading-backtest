@@ -75,8 +75,22 @@ function openDB() {
   if (dbHandle) return Promise.resolve(dbHandle);
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve) => {
+    let settled = false;
+    const done = (val) => {
+      if (settled) return;
+      settled = true;
+      if (blockedTimer) clearTimeout(blockedTimer);
+      dbPromise = null;
+      resolve(val);
+    };
+    let blockedTimer = null;
     try {
-      if (!window.indexedDB) { dbPromise = null; storageHealth.idb = false; storageHealth.note = '浏览器未提供 IndexedDB'; resolve(null); return; }
+      if (typeof window === 'undefined' || !window.indexedDB) {
+        storageHealth.idb = false;
+        storageHealth.note = '浏览器未提供 IndexedDB';
+        done(null);
+        return;
+      }
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = (e) => {
         const db = e.target.result;
@@ -110,32 +124,24 @@ function openDB() {
           };
         }
       };
-      req.onsuccess = (e) => { dbHandle = e.target.result; dbPromise = null; storageHealth.idb = true; resolve(dbHandle); };
+      req.onsuccess = (e) => { dbHandle = e.target.result; storageHealth.idb = true; done(dbHandle); };
       req.onerror = () => {
-        dbPromise = null; storageHealth.idb = false;
+        storageHealth.idb = false;
         storageHealth.note = 'IndexedDB 打不开（' + ((req.error && req.error.name) || '未知') + '）';
-        resolve(null);
+        done(null);
       };
-      /**
-       * 另一个标签页攥着旧版本（尤其是拆模块之前的那份单文件版，它开的是 v1）时，
-       * open 会一直挂着 —— 没有 onblocked 的话界面只表现为"空"，谁都不知道为什么，
-       * 用户看到的就是"自选股保存不了"。
-       */
       req.onblocked = () => {
         storageHealth.idb = false;
         storageHealth.note = 'IndexedDB 被其他页面占用（onblocked）';
-        console.warn('[barStore] IndexedDB 打开被阻塞：请关掉旧版标签页（尤其 file:// 打开的那份单文件版）后刷新');
+        console.warn('[barStore] IndexedDB 打开被阻塞：请关掉旧版标签页后刷新；本次自动降级至内存/localStorage');
+        // 避免 openDB 永久挂死导致界面卡住加载
+        blockedTimer = setTimeout(() => done(null), 1500);
       };
-      // 版本被别处升级时主动让位，否则新标签页永远打不开
       req.onversionchange = (e) => { try { if (e.target && e.target.result) e.target.result.close(); } catch (_) {} dbHandle = null; };
-      dbHandle && dbHandle.version;
     } catch (err) {
-      dbPromise = null;
-      // 走到这里通常是 file:// 或隐私模式：window/IndexedDB 根本不存在。
-      // 必须把原因记下来，否则界面只能显示"空的"，用户以为保存成功了。
       storageHealth.idb = false;
       storageHealth.note = 'IndexedDB 不可用：' + ((err && err.name) || '') + ' ' + ((err && err.message) || err);
-      resolve(null);
+      done(null);
     }
   });
   return dbPromise;

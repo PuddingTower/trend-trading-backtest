@@ -133,27 +133,32 @@ export function roundTick(v, tick) {
 }
 
 export function futuresCost(spec, price, qty, { closeToday = false } = {}) {
+  if (!spec || !Number.isFinite(price) || !Number.isFinite(qty) || !(price > 0) || !(qty > 0)) return 0;
   const plan = (closeToday && spec.closeTodayFee) ? spec.closeTodayFee : spec.fee;
   if (!plan) return 0;
-  const raw = plan.mode === 'rate' ? price * spec.multiplier * qty * plan.value : plan.value * qty;
-  return Math.round(raw * 100) / 100;
+  const raw = plan.mode === 'rate' ? price * (Number(spec.multiplier) || 1) * qty * plan.value : plan.value * qty;
+  return Number.isFinite(raw) ? Math.round(raw * 100) / 100 : 0;
 }
 
 /** A股成本：佣金万2.5 最低 5 元 + 卖出印花税 0.05% + 过户费 0.001%（双向）。 */
 export function aShareCost(spec, price, qty, { sell = false } = {}) {
-  const notional = price * spec.multiplier * qty;
+  if (!spec || !Number.isFinite(price) || !Number.isFinite(qty) || !(price > 0) || !(qty > 0)) return 0;
+  const notional = price * (Number(spec.multiplier) || 100) * qty;
   let fee = 0;
   if (spec.fee) {
     fee = spec.fee.mode === 'rate' ? notional * spec.fee.value : spec.fee.value * qty;
     if (spec.fee.min) fee = Math.max(fee, spec.fee.min);
   }
-  if (sell && spec.stampTax) fee += notional * spec.stampTax.value;
-  if (spec.transferFee) fee += notional * spec.transferFee.value;
-  return Math.round(fee * 100) / 100;
+  const stampRate = typeof spec.stampTax === 'number' ? spec.stampTax : spec.stampTax?.value;
+  if (sell && Number.isFinite(stampRate) && stampRate > 0) fee += notional * stampRate;
+  const transferRate = typeof spec.transferFee === 'number' ? spec.transferFee : spec.transferFee?.value;
+  if (Number.isFinite(transferRate) && transferRate > 0) fee += notional * transferRate;
+  return Number.isFinite(fee) ? Math.round(fee * 100) / 100 : 0;
 }
 
 /** 按品种选规则。 */
 export function rulesFor(spec) {
+  if (!spec || typeof spec !== 'object') return new MarketRules();
   if (spec.market === 'futures') return new FuturesRules(spec);
   if (spec.market === 'ashare') return new AShareRules(spec);
   return new MarketRules(spec);

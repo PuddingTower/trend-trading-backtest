@@ -73,8 +73,10 @@ function pathStats(pnls, { capital, ruinPct }) {
  * @returns 回撤/期末权益/水下长度的分位分布 + 破产概率 + 实际路径对照。
  */
 export function simulatePaths(trades, o = {}) {
-  const opts = { runs: 500, seed: 20240101, mode: 'sequence', capital: 100000,
-                 ruinPct: 0.5, noisePct: 0.2, keepBands: true, ...o };
+  const rawCap = Number(o?.capital ?? o?.initialCapital ?? 100000);
+  const safeCap = Number.isFinite(rawCap) && rawCap > 0 ? rawCap : 100000;
+  const opts = { runs: 500, seed: 20240101, mode: 'sequence',
+                 ruinPct: 0.5, noisePct: 0.2, keepBands: true, ...o, capital: safeCap };
   const list = (trades || []).filter(t => t && Number.isFinite(t.netPnL));
   const n = list.length;
   // 3 笔交易做重排只能得出 6 种顺序 —— 那不叫分布，叫列举。设个下限比给个假统计诚实。

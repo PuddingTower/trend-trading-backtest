@@ -91,12 +91,14 @@ export const dualThrust = {
   id: 'dualThrust', name: 'Dual Thrust',
   params: { n: 4, k1: 0.5, k2: 0.65, bothWays: true },
   signals(bars, p = {}) {
+    if (!Array.isArray(bars) || !bars.length) return [];
     const q = { ...this.params, ...p };
+    const lookback = Math.max(1, Math.round(Number(p.n ?? p.lookback ?? q.n) || 4));
     let state = DIR.FLAT;
     return bars.map((b, i) => {
-      if (i <= q.n) return null;
+      if (i <= lookback) return null;
       let hh = -Infinity, ll = Infinity, hc = -Infinity, lc = Infinity;
-      for (let j = i - q.n; j < i; j++) {
+      for (let j = i - lookback; j < i; j++) {
         hh = Math.max(hh, bars[j].high); ll = Math.min(ll, bars[j].low);
         hc = Math.max(hc, bars[j].close); lc = Math.min(lc, bars[j].close);
       }
@@ -113,8 +115,9 @@ export const dualThrust = {
 // ---------------- 4. MACD 趋势 ----------------
 export const macdTrend = {
   id: 'macdTrend', name: 'MACD 趋势',
-  params: { fast: 12, slow: 26, signal: 9, atrLen: 14, trailAtr: 3, zeroFilter: true },
+  params: { fast: 12, slow: 26, signal: 9, atrLen: 14, stopAtr: 0, trailAtr: 3, zeroFilter: true },
   signals(bars, p = {}) {
+    if (!Array.isArray(bars) || !bars.length) return [];
     const q = { ...this.params, ...p };
     const closes = bars.map(b => b.close);
     const { dif, dea } = macd(closes, { fast: q.fast, slow: q.slow, signal: q.signal });
@@ -127,6 +130,9 @@ export const macdTrend = {
       if (dn[i]) state = q.zeroFilter && dif[i] > 0 ? state : DIR.SHORT;
       if (state === DIR.FLAT) return null;
       const sig = { i, dir: state, reason: 'MACD 交叉' };
+      if (q.stopAtr && Number.isFinite(a[i]) && a[i] > 0) {
+        sig.stop = state === DIR.LONG ? b.close - q.stopAtr * a[i] : b.close + q.stopAtr * a[i];
+      }
       return applyTrail(bars, a, sig, state, q.trailAtr);
     });
   }

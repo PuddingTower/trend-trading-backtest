@@ -35,6 +35,7 @@ interface WorkerAdapter {
 interface PendingCall {
   resolve: (msg: WorkerResponseMessage) => void;
   reject: (err: Error) => void;
+  workerIdx: number;
 }
 
 export interface RankedOptimizationRow {
@@ -137,12 +138,14 @@ export class BacktestWorkerPool {
     waiter.resolve(msg);
   }
 
-  private handleWorkerError(err: unknown): void {
+  private handleWorkerError(err: unknown, workerIdx?: number): void {
     const error = err instanceof Error ? err : new Error(String(err));
-    for (const [, p] of this.pending) {
-      p.reject(error);
+    for (const [id, p] of this.pending) {
+      if (workerIdx === undefined || p.workerIdx === workerIdx) {
+        p.reject(error);
+        this.pending.delete(id);
+      }
     }
-    this.pending.clear();
     this.syncWorkerRefs();
   }
 
@@ -152,9 +155,10 @@ export class BacktestWorkerPool {
       const count = this.desiredWorkers ?? detectDefaultConcurrency();
       try {
         for (let i = 0; i < count; i++) {
+          const wIdx = i;
           const w = new Worker(new URL('./backtestWorker.ts', import.meta.url), { type: 'module' });
           w.onmessage = (e: MessageEvent<WorkerResponseMessage>) => this.handleWorkerMessage(e.data);
-          w.onerror = (e) => this.handleWorkerError(e.message || 'Web Worker error');
+          w.onerror = (e) => this.handleWorkerError(e.message || 'Web Worker error', wIdx);
           this.workers.push({
             postMessage: (msg, transfer = []) => w.postMessage(msg, transfer),
             terminate: () => w.terminate(),
@@ -182,14 +186,17 @@ export class BacktestWorkerPool {
         // Prefer 8 P-cores on hybrid / high-core-count CPUs to avoid E-core stragglers & IPC contention
         const defaultCount = cpuCount >= 16 ? 8 : Math.max(2, Math.min(8, cpuCount));
         const count = this.desiredWorkers ?? defaultCount;
-        const workerUrl = new URL('./backtestWorker.ts', import.meta.url);
+        // Obfuscate specifier dynamically so Vite does not emit a raw .ts asset into dist/assets/
+        const workerRel = './backtestWorker' + '.ts';
+        const workerUrl = new URL(workerRel, import.meta.url);
         const NodeWorker = wtMod.Worker;
 
         const readyChecks: Array<Promise<void>> = [];
         for (let i = 0; i < count; i++) {
+          const wIdx = i;
           const nw = new NodeWorker(workerUrl);
           nw.on('message', (data: WorkerResponseMessage) => this.handleWorkerMessage(data));
-          nw.on('error', (err: Error) => this.handleWorkerError(err));
+          nw.on('error', (err: Error) => this.handleWorkerError(err, wIdx));
           readyChecks.push(
             new Promise<void>((resolve, reject) => {
               nw.once('online', () => resolve());
@@ -235,9 +242,10 @@ export class BacktestWorkerPool {
       return Promise.resolve(response);
     }
 
-    const worker = this.workers[workerIdx % this.workers.length];
+    const targetIdx = workerIdx % this.workers.length;
+    const worker = this.workers[targetIdx];
     return new Promise<WorkerResponseMessage>((resolve, reject) => {
-      this.pending.set(msg.id, { resolve, reject });
+      this.pending.set(msg.id, { resolve, reject, workerIdx: targetIdx });
       this.syncWorkerRefs();
       worker.postMessage(msg, transfer);
     });
@@ -298,8 +306,20 @@ export class BacktestWorkerPool {
         : sharedPacked.isShared
           ? sharedPacked
           : packInputToSlab(req.bars, true, false);
-      if (workerRef && packed) {
-        workerRef.registeredDatasets.add(activeDatasetId);
+      if (workerRef) {
+        if (packed) {
+          // Keep pool LRU tracking strictly <= worker's 32-entry cache so evicted datasets are re-sent automatically
+          if (workerRef.registeredDatasets.size >= 16 && !workerRef.registeredDatasets.has(activeDatasetId)) {
+            const oldest = workerRef.registeredDatasets.values().next().value;
+            if (oldest !== undefined) workerRef.registeredDatasets.delete(oldest);
+          }
+          workerRef.registeredDatasets.delete(activeDatasetId);
+          workerRef.registeredDatasets.add(activeDatasetId);
+        } else {
+          // Refresh LRU order on hit
+          workerRef.registeredDatasets.delete(activeDatasetId);
+          workerRef.registeredDatasets.add(activeDatasetId);
+        }
       }
 
       const msg: WorkerRequestMessage = {
@@ -325,11 +345,35 @@ export class BacktestWorkerPool {
         packed && !packed.isShared && !this.inlineFallback
           ? [packed.buffer as ArrayBuffer]
           : [];
-      const p = this.callWorker(w, msg, transfer).then((resp) => {
-        completed += count;
-        req.onProgress?.(completed, total);
-        return resp;
-      });
+      const p = this.callWorker(w, msg, transfer)
+        .catch((err) => {
+          // Self-heal if worker cache was evicted under heavy dataset churn
+          if (
+            !packed &&
+            err instanceof Error &&
+            err.message.includes('Worker missing cached dataset')
+          ) {
+            const retryPacked = sharedPacked.isShared
+              ? sharedPacked
+              : packInputToSlab(req.bars, true, false);
+            const retryId = this.nextMsgId++;
+            const retryTransfer =
+              !retryPacked.isShared && !this.inlineFallback
+                ? [retryPacked.buffer as ArrayBuffer]
+                : [];
+            if (workerRef) {
+              workerRef.registeredDatasets.delete(activeDatasetId);
+              workerRef.registeredDatasets.add(activeDatasetId);
+            }
+            return this.callWorker(w, { ...msg, id: retryId, packed: retryPacked }, retryTransfer);
+          }
+          throw err;
+        })
+        .then((resp) => {
+          completed += count;
+          req.onProgress?.(completed, total);
+          return resp;
+        });
       tasks.push(p);
     }
 
@@ -347,13 +391,17 @@ export class BacktestWorkerPool {
     for (const r of responses) {
       if (r.ok && r.type === 'optimizeShard') {
         const slab = r.metricsSlab;
-        const count = slab.length / 14;
+        const count = slab.length / 18;
         for (let k = 0; k < count; k++) {
-          const b = k * 14;
+          const b = k * 18;
           const planIndex = slab[b];
           const ann = slab[b + 6];
           const sh = slab[b + 7];
           const cal = slab[b + 8];
+          const ppSr = slab[b + 14];
+          const sk = slab[b + 15];
+          const kt = slab[b + 16];
+          const st = slab[b + 17];
           merged[writePos++] = {
             planIndex,
             params: plans[planIndex],
@@ -371,6 +419,10 @@ export class BacktestWorkerPool {
               winRate: slab[b + 11],
               payoffRatio: slab[b + 12],
               totalFees: slab[b + 13],
+              perPeriodSr: Number.isNaN(ppSr) ? undefined : ppSr,
+              skew: Number.isNaN(sk) ? undefined : sk,
+              kurt: Number.isNaN(kt) ? undefined : kt,
+              sampleT: st > 0 ? st : undefined,
             },
             dailyReturns: r.dailyReturns?.[k],
           };

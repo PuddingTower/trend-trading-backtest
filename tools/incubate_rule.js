@@ -155,7 +155,7 @@ export function loadRealDatasets({ source = 'auto', only = null, minBars = 90 } 
 
 function runSingleBacktest(bars, spec, compiled, { capital, slippageTicks, ppy, allowShort }) {
   const effectiveShort = spec.market === 'ashare' ? false : allowShort;
-  const signals = compiled.signals(bars, compiled.defaults || {});
+  const signals = compiled.signals(bars, compiled.params || compiled.defaults || {});
   const eng = new BacktestEngine(bars, spec, {
     capital,
     lots: 1,
@@ -198,7 +198,8 @@ function evaluateSplit(bars, spec, compiled, { capital, slippageTicks, ppy, allo
     const rawOos = runSingleBacktest(oosBarsWithWarmup, spec, compiled, { capital, slippageTicks, ppy, allowShort });
     const keptEq = rawOos.out.equityCurve.filter((pt) => String(pt.date || '') >= splitDate);
     const keptTrades = rawOos.out.trades.filter((tr) => String(tr.exitDate || tr.date || '') >= splitDate);
-    const baseEq = keptEq.length > 0 ? keptEq[0].equity : capital;
+    const rawBaseEq = keptEq.length > 0 ? keptEq[0].equity : capital;
+    const baseEq = Number.isFinite(rawBaseEq) && rawBaseEq > 0 ? rawBaseEq : capital;
     oosRes = {
       out: { ...rawOos.out, equityCurve: keptEq, trades: keptTrades },
       metrics: computeMetrics({
@@ -310,7 +311,7 @@ export function evaluateRuleOnDatasets(ruleDoc, datasets, opts = {}) {
     const spec = ds.spec || resolveSpec(symKey, ds.market);
     if (leakProbePassed) {
       try {
-        const probe = signalPrefixProbe(compiled, bars.slice(0, Math.min(bars.length, 120)), compiled.defaults || {}, { count: 16 });
+        const probe = signalPrefixProbe(compiled, bars.slice(0, Math.min(bars.length, 120)), compiled.params || compiled.defaults || {}, { count: 16 });
         if (!probe.ok) leakProbePassed = false;
       } catch {
         leakProbePassed = false;
@@ -321,7 +322,7 @@ export function evaluateRuleOnDatasets(ruleDoc, datasets, opts = {}) {
         bars,
         spec,
         strategy: compiled,
-        params: compiled.defaults || {},
+        params: compiled.params || compiled.defaults || {},
         market: spec.market === 'ashare' ? 'aShare' : 'futures',
       });
       boardLockCloseTotal += Number(stress?.summary?.boardLockCloseTotal || 0);

@@ -19,18 +19,56 @@ import { runOne, OBJECTIVES } from './optimizer.js';
 import { makeRng } from '../core/rng.js';
 
 /**
+ * 统一规范化参数空间：同时支持数组形式 `[{ name, type, options|values, lo|min, hi|max, log }]`
+ * 与字典形式 `{ paramName: { type, options|values, lo|min, hi|max, log } }`（防止前端传对象时触发 TypeError: space is not iterable）。
+ */
+export function normalizeSpace(space) {
+  if (!space) return [];
+  const rawList = Array.isArray(space)
+    ? space
+    : (typeof space === 'object'
+        ? Object.entries(space).map(([name, cfg]) => ({ name, ...(cfg && typeof cfg === 'object' ? cfg : {}) }))
+        : []);
+  const out = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object' || !item.name) continue;
+    const type = item.type || (Array.isArray(item.options) || Array.isArray(item.values) ? 'choice' : 'float');
+    if (type === 'choice') {
+      const opts = Array.isArray(item.options) ? item.options : (Array.isArray(item.values) ? item.values : []);
+      if (!opts.length) continue;
+      out.push({ name: String(item.name), type: 'choice', options: opts });
+    } else {
+      const lo = Number(item.lo ?? item.min);
+      const hi = Number(item.hi ?? item.max);
+      out.push({
+        name: String(item.name),
+        type: type === 'int' || type === 'integer' ? 'int' : 'float',
+        lo: Number.isFinite(lo) ? lo : 0,
+        hi: Number.isFinite(hi) ? hi : (Number.isFinite(lo) ? lo : 1),
+        log: Boolean(item.log),
+      });
+    }
+  }
+  return out;
+}
+
+/**
  * 参数空间定义：{ name, type: 'int'|'float'|'choice', lo, hi, options, log }
  * log=true 时在 [lo,hi] 上对数均匀采样（ATR 倍数这类跨量级参数必须用它）。
  */
 export function sampleParam(p, rng) {
   if (p.type === 'choice') {
-    return p.options[Math.min(p.options.length - 1, Math.floor(rng() * p.options.length))];
+    const opts = Array.isArray(p.options) ? p.options : (Array.isArray(p.values) ? p.values : []);
+    if (!opts.length) return undefined;
+    return opts[Math.min(opts.length - 1, Math.floor(rng() * opts.length))];
   }
   const lo = Number(p.lo), hi = Number(p.hi);
   if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return lo;
   const u = rng();
   if (p.log) {
-    const v = lo * Math.pow(hi / lo, u);
+    const safeLo = Math.max(lo, 1e-12);
+    const safeHi = Math.max(hi, safeLo);
+    const v = safeLo * Math.pow(safeHi / safeLo, u);
     return p.type === 'int' ? Math.max(1, Math.round(v)) : v;
   }
   const v = lo + u * (hi - lo);
@@ -38,8 +76,9 @@ export function sampleParam(p, rng) {
 }
 
 export function sampleSpace(space, rng) {
+  const specs = normalizeSpace(space);
   const out = {};
-  for (const p of space) out[p.name] = sampleParam(p, rng);
+  for (const p of specs) out[p.name] = sampleParam(p, rng);
   return out;
 }
 
@@ -48,14 +87,17 @@ function normalize(space) {
   const fn = {};
   for (const p of space) {
     if (p.type === 'choice') {
-      const opts = p.options;
+      const opts = p.options || [];
       fn[p.name] = (v) => Math.max(0, opts.indexOf(v)) / Math.max(1, opts.length - 1);
     } else if (p.log) {
-      const lo = Math.log(Number(p.lo)), hi = Math.log(Number(p.hi));
-      fn[p.name] = (v) => (Math.log(Math.max(v, 1e-12)) - lo) / (hi - lo);
+      const lo = Math.log(Math.max(Number(p.lo) || 1e-12, 1e-12));
+      const hi = Math.log(Math.max(Number(p.hi) || 1e-12, 1e-12));
+      const span = hi - lo;
+      fn[p.name] = span > 0 ? (v) => (Math.log(Math.max(Number(v) || 1e-12, 1e-12)) - lo) / span : () => 0.5;
     } else {
       const lo = Number(p.lo), hi = Number(p.hi);
-      fn[p.name] = (v) => (v - lo) / (hi - lo);
+      const span = hi - lo;
+      fn[p.name] = Number.isFinite(span) && span > 0 ? (v) => (Number(v) - lo) / span : () => 0.5;
     }
   }
   return fn;
@@ -84,34 +126,38 @@ function kde1d(values, rng) {
  * γ 分位取 min(0.25, 25/n)；候选 24 个来自 l(x)（15% 概率全范围探索防塌缩）。
  */
 export function tpeSuggest({ space, trials, seed = 7, nCandidates = 24, exploreP = 0.15 }) {
+  const specs = normalizeSpace(space);
   const rng = makeRng(seed);
-  const norm = normalize(space);
+  const norm = normalize(specs);
   // 归一化逆映射：候选在 [0,1] 空间生成后再换回原始单位 —— KDE、抖动、打分
   // 必须在同一个坐标系里，混用原始值与归一化值会把比值排序搅乱。
   const denorm = {};
-  for (const p of space) {
+  for (const p of specs) {
     if (p.type === 'choice') continue;
     if (p.log) {
-      const lo = Math.log(Number(p.lo)), hi = Math.log(Number(p.hi));
+      const lo = Math.log(Math.max(Number(p.lo) || 1e-12, 1e-12));
+      const hi = Math.log(Math.max(Number(p.hi) || 1e-12, 1e-12));
+      const span = Math.max(0, hi - lo);
       denorm[p.name] = (u) => {
-        const v = Math.exp(lo + u * (hi - lo));
+        const v = Math.exp(lo + u * span);
         return p.type === 'int' ? Math.max(1, Math.round(v)) : v;
       };
     } else {
       const lo = Number(p.lo), hi = Number(p.hi);
+      const span = Number.isFinite(hi - lo) ? Math.max(0, hi - lo) : 0;
       denorm[p.name] = (u) => {
-        const v = lo + u * (hi - lo);
+        const v = lo + u * span;
         return p.type === 'int' ? Math.round(v) : v;
       };
     }
   }
-  if (trials.length < 2 || space.length === 0) return sampleSpace(space, rng);
+  if (!Array.isArray(trials) || trials.length < 2 || specs.length === 0) return sampleSpace(specs, rng);
   const sorted = [...trials].sort((a, b) => b.score - a.score);
   const nGood = Math.max(1, Math.min(Math.ceil(sorted.length * 0.25), Math.floor(sorted.length / 2)));
   const good = sorted.slice(0, nGood);
   const bad = sorted.slice(nGood);
   const dists = { good: {}, bad: {} };
-  for (const p of space) {
+  for (const p of specs) {
     if (p.type === 'choice') {
       const count = (list) => {
         const m = new Map(p.options.map(o => [o, 1]));   // +1 平滑
@@ -133,8 +179,8 @@ export function tpeSuggest({ space, trials, seed = 7, nCandidates = 24, exploreP
   let best = null, bestRatio = -Infinity;
   for (let c = 0; c < nCandidates; c++) {
     // 15% 全范围探索：TPE 会过早收敛，留一条退路
-    const cand = rng() < exploreP ? sampleSpace(space, rng) : {};
-    for (const p of space) {
+    const cand = rng() < exploreP ? sampleSpace(specs, rng) : {};
+    for (const p of specs) {
       if (cand[p.name] !== undefined) continue;
       const d = dists.good[p.name];
       if (d.type === 'cat') {
@@ -155,7 +201,7 @@ export function tpeSuggest({ space, trials, seed = 7, nCandidates = 24, exploreP
     }
     // 打分：Π l/g（对数域求和防下溢），全部在归一化坐标上
     let logRatio = 0;
-    for (const p of space) {
+    for (const p of specs) {
       const d = dists.good[p.name];
       const v = cand[p.name];
       if (d.type === 'cat') {
@@ -169,7 +215,7 @@ export function tpeSuggest({ space, trials, seed = 7, nCandidates = 24, exploreP
     }
     if (logRatio > bestRatio) { bestRatio = logRatio; best = cand; }
   }
-  return best || sampleSpace(space, rng);
+  return best || sampleSpace(specs, rng);
 }
 
 /**
@@ -179,18 +225,28 @@ export function tpeSuggest({ space, trials, seed = 7, nCandidates = 24, exploreP
 export function tpeRunner({ bars, spec, strategy, space, baseParams = {}, objective = 'sharpe',
                             engineOpts = {}, periodsPerYear = 252, nTrials = 50, startup = 10,
                             seed = 7, preFraction = 0.4, prune = true, evalFn = null, onTrial = null }) {
+  const normSpace = normalizeSpace(space);
   const obj = OBJECTIVES[objective] || OBJECTIVES.sharpe;
-  const evalTrial = evalFn || ((params, barsSlice) => {
+  const barList = Array.isArray(bars) ? bars : [];
+  const rawEval = evalFn || ((params, barsSlice) => {
     const r = runOne({ bars: barsSlice, spec, strategy, params: { ...baseParams, ...params }, engineOpts, periodsPerYear });
     return { score: obj.get(r.metrics), metrics: r.metrics, trades: r.trades.length };
   });
-  const preBars = prune && bars.length > 100 ? bars.slice(0, Math.max(60, Math.floor(bars.length * preFraction))) : null;
+  const evalTrial = (params, barsSlice) => {
+    try {
+      const r = rawEval(params, barsSlice);
+      return r && typeof r === 'object' ? r : { score: -Infinity, metrics: null, trades: 0 };
+    } catch {
+      return { score: -Infinity, metrics: null, trades: 0 };
+    }
+  };
+  const preBars = prune && barList.length > 100 ? barList.slice(0, Math.max(60, Math.floor(barList.length * preFraction))) : null;
   const preScores = [];   // 只存预演分 —— 基线口径必须纯净，混入全量分中位数就失真了
   const trials = [];
   let i = 0;
   return {
     total: nTrials,
-    space,
+    space: normSpace,
     objective,
     get progressed() { return i; },
     done: () => i >= nTrials,
@@ -201,8 +257,8 @@ export function tpeRunner({ bars, spec, strategy, space, baseParams = {}, object
         // 剪枝试验的 score 是预演口径，与全量分不可比 —— 喂回 TPE 会把好坏分界搅乱，
         // 只让全量评估过的试验参与建议分布；剪枝的留在 trials 里作算力账本。
         const params = i < startup || trials.filter(t => !t.pruned).length < 2
-          ? sampleSpace(space, makeRng(seed * 100003 + i))
-          : tpeSuggest({ space, trials: trials.filter(t => !t.pruned), seed: seed * 100003 + i });
+          ? sampleSpace(normSpace, makeRng(seed * 100003 + i))
+          : tpeSuggest({ space: normSpace, trials: trials.filter(t => !t.pruned), seed: seed * 100003 + i });
         // 阶段一：预演（startup 期也跑预演来建立基线，但不据此剪枝 —— 没有可比中位数）
         let preScore = null;
         if (preBars) preScore = evalTrial(params, preBars).score;
@@ -216,7 +272,7 @@ export function tpeRunner({ bars, spec, strategy, space, baseParams = {}, object
         if (pruned) {
           result = { params, score: preScore, metrics: null, trades: 0, pruned: true, trial: i };
         } else {
-          const r = evalTrial(params, bars);
+          const r = evalTrial(params, barList);
           result = { params, score: r.score, metrics: r.metrics ?? null, trades: r.trades ?? 0, pruned: false, trial: i };
           if (preBars && Number.isFinite(preScore)) preScores.push(preScore);
         }
@@ -236,17 +292,19 @@ export function tpeRunner({ bars, spec, strategy, space, baseParams = {}, object
 
 /** 排序：剪枝的沉底但不删除 —— 它们是"省了多少算力"的证据。 */
 export function rankTpe(trials, obj) {
-  const scored = trials
-    .filter(t => Number.isFinite(t.score))
-    .sort((a, b) => b.score - a.score)
+  const list = Array.isArray(trials) ? trials : [];
+  const scored = list
+    .filter(t => t && Number.isFinite(t.score))
+    .sort((a, b) => Number(Boolean(a.pruned)) - Number(Boolean(b.pruned)) || (b.score - a.score))
     .map((t, i) => ({ ...t, rank: i + 1 }));
-  const pruned = trials.filter(t => t.pruned).length;
+  const pruned = list.filter(t => t && t.pruned).length;
   return {
     ranked: scored,
-    best: scored[0] || null,
+    trials: list,
+    best: scored.find(t => !t.pruned) || scored[0] || null,
     pruned,
-    evaluated: trials.length - pruned,
-    savings: trials.length ? Math.round(pruned / trials.length * 100) : 0
+    evaluated: list.length - pruned,
+    savings: list.length ? Math.round(pruned / list.length * 100) : 0
   };
 }
 
@@ -256,12 +314,13 @@ export function rankTpe(trials, obj) {
  * 平原中心的邻居跟它一样好。推荐稳健分最高者，同时报告孤峰风险。
  */
 export function plateauRecommendation(ranked, space, { k = 6 } = {}) {
-  if (!ranked || ranked.length < 4 || !space.length) return { best: ranked?.[0] ?? null, note: '试验数不足，无法评估平原' };
-  const norm = normalize(space);
+  const specs = normalizeSpace(space);
+  if (!ranked || ranked.length < 4 || !specs.length) return { best: ranked?.[0] ?? null, note: '试验数不足，无法评估平原' };
+  const norm = normalize(specs);
   const pts = ranked.filter(r => Number.isFinite(r.score));
   const dist = (a, b) => {
     let s = 0;
-    for (const p of space) s += (norm[p.name](a.params[p.name]) - norm[p.name](b.params[p.name])) ** 2;
+    for (const p of specs) s += (norm[p.name](a.params[p.name]) - norm[p.name](b.params[p.name])) ** 2;
     return Math.sqrt(s);
   };
   let bestIdx = -1, bestPlateau = -Infinity;
