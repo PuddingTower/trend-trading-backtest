@@ -1,24 +1,36 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-28T21:53:39+08:00",
+  "generatedAt": "2026-12-28T22:35:49+08:00",
   "tradeDate": "2026-12-28",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
   "manifestUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/manifest.json",
   "gate": {
     "date": "2026-12-28",
-    "posCap": "总仓位 0%–10%",
-    "regimeTag": "高压线下 · ≤30%快进快出",
+    "posCap": "0%-10% 极弱防守",
+    "regimeTag": "总仓位 0%-10% · 极弱防守",
     "allowNewLong": true,
-    "consensus": "同花顺全A(沪深)盘中实时报 1147.32 (+0.12%)，仍受高压线 1182.99 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
+    "consensus": "同花顺全A(2026-12-28收)跌0.48%报1140.50，量比0.81倍，压在1182.99高压线下方3.59%并有效跌破1145.95二十日箱底(分位-6.4%)，明日总仓锁死0%-10%极弱防守。"
   },
   "allCodes": [
-    "600511",
-    "603233",
-    "301039",
-    "301526",
-    "000526",
-    "600066"
+    "601169",
+    "601166",
+    "600036",
+    "600377",
+    "601333",
+    "601000",
+    "601006",
+    "000828",
+    "601298",
+    "600018",
+    "600717",
+    "600519",
+    "300666",
+    "000088",
+    "600026",
+    "603565",
+    "601816",
+    "600048"
   ],
   "shards": {
     "core": {
@@ -28,113 +40,20 @@
       "batchTag": "auto_core",
       "docTitle": "GengguiObservatoryReview_2026-12-28_uzi_core",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
-      "rawShardCount": 4,
-      "alreadyDoneSkipped": 0,
-      "count": 4,
-      "codesCsv": "600511,603233,301039,301526",
+      "shouldSkip": true,
+      "skipReason": "今日分片 core 全部 5 只标的已完成扫描（幂等短路）",
+      "rawShardCount": 5,
+      "alreadyDoneSkipped": 5,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-28",
-        "posCap": "总仓位 0%–10%",
-        "regimeTag": "高压线下 · ≤30%快进快出",
+        "posCap": "0%-10% 极弱防守",
+        "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A(沪深)盘中实时报 1147.32 (+0.12%)，仍受高压线 1182.99 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
+        "consensus": "同花顺全A(2026-12-28收)跌0.48%报1140.50，量比0.81倍，压在1182.99高压线下方3.59%并有效跌破1145.95二十日箱底(分位-6.4%)，明日总仓锁死0%-10%极弱防守。"
       },
-      "targets": [
-        {
-          "code": "600511",
-          "symbol": "sh600511",
-          "name": "国药股份",
-          "sectorCode": "881143",
-          "sectorName": "医药商业",
-          "sectorCellNo": 1,
-          "cellNo": 6,
-          "signal": "PRE_B",
-          "signalLabel": "Pre-B #5临界",
-          "board": "main",
-          "boardLabel": "主板",
-          "close": 29.35,
-          "chgPct": -0.1,
-          "triggerPrice": 30.16,
-          "stopPrice": 28.1,
-          "stopPct": 4.26,
-          "spaceRR": 4.22,
-          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 0.95），收盘 29.35 距水平突破触发位 30.16 仅 2.76%；坚持右侧原则不提前抢跑，待收盘站上 30.16 后跟进，预设止损 28.10 (-4.3%)，目标 34.63（盈亏比 4.22:1）。",
-          "preRank": 1,
-          "selectReason": "PRE_B · 医药商业(#1) · 盈亏比 4.22:1",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600511.png"
-        },
-        {
-          "code": "603233",
-          "symbol": "sh603233",
-          "name": "大参林",
-          "sectorCode": "881143",
-          "sectorName": "医药商业",
-          "sectorCellNo": 1,
-          "cellNo": 6,
-          "signal": "PRE_B",
-          "signalLabel": "Pre-B #5临界",
-          "board": "main",
-          "boardLabel": "主板",
-          "close": 23.98,
-          "chgPct": -0.54,
-          "triggerPrice": 24.6,
-          "stopPrice": 22.63,
-          "stopPct": 5.63,
-          "spaceRR": 3.2,
-          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 0.98），收盘 23.98 距水平突破触发位 24.60 仅 2.59%；坚持右侧原则不提前抢跑，待收盘站上 24.60 后跟进，预设止损 22.63 (-5.6%)，目标 28.30（盈亏比 3.20:1）。",
-          "preRank": 2,
-          "selectReason": "PRE_B · 医药商业(#1) · 盈亏比 3.20:1",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603233.png"
-        },
-        {
-          "code": "301039",
-          "symbol": "sz301039",
-          "name": "中集车辆",
-          "sectorCode": "881125",
-          "sectorName": "汽车整车",
-          "sectorCellNo": 1,
-          "cellNo": 9,
-          "signal": "B1",
-          "signalLabel": "B1 右侧突破",
-          "board": "gem",
-          "boardLabel": "创业板",
-          "close": 8.33,
-          "chgPct": 1.71,
-          "triggerPrice": 8.3,
-          "stopPrice": 7.72,
-          "stopPct": 7.32,
-          "spaceRR": 2.46,
-          "sysVerdict": "收盘 8.33 (+1.71%，量比 1.56x) 放量突破水平颈线 8.30 触发 B1 右侧买点；物理止损设于 7.72 (-7.3%)，上方目标阻力 9.83（空间盈亏比 2.46:1），受全A阀门约束（0%–10% 极弱防守）仅做轻仓试错。",
-          "preRank": 3,
-          "selectReason": "B1 · 汽车整车(#1) · 盈亏比 2.46:1",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301039.png"
-        },
-        {
-          "code": "301526",
-          "symbol": "sz301526",
-          "name": "国际复材",
-          "sectorCode": "881115",
-          "sectorName": "建筑材料",
-          "sectorCellNo": 1,
-          "cellNo": 1,
-          "signal": "B2",
-          "signalLabel": "B2 破底翻 S→B",
-          "board": "gem",
-          "boardLabel": "创业板",
-          "close": 15.59,
-          "chgPct": 2.77,
-          "triggerPrice": 15.43,
-          "stopPrice": 15.02,
-          "stopPct": 3.66,
-          "spaceRR": 5.61,
-          "sysVerdict": "前期 12-25 下探 15.17 跌破支撑 15.43 完成诱空洗盘，现放量收复 15.43 收于 15.59 触发 S→B 破底翻；硬止损锁死诱空低点下方 15.02 (-3.7%)，上方目标 18.79（盈亏比 5.61:1）。",
-          "preRank": 4,
-          "selectReason": "B2 · 建筑材料(#1) · 盈亏比 5.61:1",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301526.png"
-        }
-      ]
+      "targets": []
     },
     "ext1": {
       "tradeDate": "2026-12-28",
@@ -143,20 +62,31 @@
       "batchTag": "auto_ext1",
       "docTitle": "GengguiObservatoryReview_2026-12-28_uzi_ext1",
       "skipRecommended": false,
-      "shouldSkip": true,
-      "skipReason": "今日分片 ext1 无候选标的（空片短路）",
-      "rawShardCount": 0,
-      "alreadyDoneSkipped": 0,
-      "count": 0,
-      "codesCsv": "",
+      "shouldSkip": false,
+      "skipReason": "",
+      "rawShardCount": 8,
+      "alreadyDoneSkipped": 7,
+      "count": 1,
+      "codesCsv": "600519",
       "gate": {
         "date": "2026-12-28",
-        "posCap": "总仓位 0%–10%",
-        "regimeTag": "高压线下 · ≤30%快进快出",
+        "posCap": "0%-10% 极弱防守",
+        "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A(沪深)盘中实时报 1147.32 (+0.12%)，仍受高压线 1182.99 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
+        "consensus": "同花顺全A(2026-12-28收)跌0.48%报1140.50，量比0.81倍，压在1182.99高压线下方3.59%并有效跌破1145.95二十日箱底(分位-6.4%)，明日总仓锁死0%-10%极弱防守。"
       },
-      "targets": []
+      "targets": [
+        {
+          "code": "600519",
+          "name": "贵州茅台",
+          "signal": "PRE_B",
+          "sectorName": "白酒",
+          "sectorCellNo": 2,
+          "spaceRR": 2.66,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600519.png"
+        }
+      ]
     },
     "ext2": {
       "tradeDate": "2026-12-28",
@@ -173,10 +103,10 @@
       "codesCsv": "",
       "gate": {
         "date": "2026-12-28",
-        "posCap": "总仓位 0%–10%",
-        "regimeTag": "高压线下 · ≤30%快进快出",
+        "posCap": "0%-10% 极弱防守",
+        "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A(沪深)盘中实时报 1147.32 (+0.12%)，仍受高压线 1182.99 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
+        "consensus": "同花顺全A(2026-12-28收)跌0.48%报1140.50，量比0.81倍，压在1182.99高压线下方3.59%并有效跌破1145.95二十日箱底(分位-6.4%)，明日总仓锁死0%-10%极弱防守。"
       },
       "targets": []
     },
@@ -189,37 +119,27 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 2,
-      "alreadyDoneSkipped": 0,
-      "count": 2,
-      "codesCsv": "000526,600066",
+      "rawShardCount": 5,
+      "alreadyDoneSkipped": 4,
+      "count": 1,
+      "codesCsv": "600048",
       "gate": {
         "date": "2026-12-28",
-        "posCap": "总仓位 0%–10%",
-        "regimeTag": "高压线下 · ≤30%快进快出",
+        "posCap": "0%-10% 极弱防守",
+        "regimeTag": "总仓位 0%-10% · 极弱防守",
         "allowNewLong": true,
-        "consensus": "同花顺全A(沪深)盘中实时报 1147.32 (+0.12%)，仍受高压线 1182.99 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
+        "consensus": "同花顺全A(2026-12-28收)跌0.48%报1140.50，量比0.81倍，压在1182.99高压线下方3.59%并有效跌破1145.95二十日箱底(分位-6.4%)，明日总仓锁死0%-10%极弱防守。"
       },
       "targets": [
         {
-          "code": "000526",
-          "name": "学大教育",
+          "code": "600048",
+          "name": "保利发展",
           "signal": "PRE_B",
-          "sectorName": "教育",
+          "sectorName": "房地产",
           "sectorCellNo": 1,
-          "spaceRR": 1.86,
-          "reason": "空间盈亏比 1.86:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000526.png"
-        },
-        {
-          "code": "600066",
-          "name": "宇通客车",
-          "signal": "PRE_B",
-          "sectorName": "汽车整车",
-          "sectorCellNo": 1,
-          "spaceRR": 1.74,
-          "reason": "空间盈亏比 1.74:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600066.png"
+          "spaceRR": 1.49,
+          "reason": "空间盈亏比 1.49:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600048.png"
         }
       ]
     }
