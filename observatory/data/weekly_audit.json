@@ -1,10 +1,10 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-28T16:16:22+08:00",
+  "updatedAt": "2026-12-28T20:46:50+08:00",
   "asOfDate": "2026-12-28",
   "stats": {
     "asOfDate": "2026-12-28",
-    "computedAt": "2026-12-28T16:16:22+08:00",
+    "computedAt": "2026-12-28T20:46:50+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 9,
@@ -32,15 +32,15 @@
         },
         "rest_pass": {
           "count": 139,
-          "matured5d": 11,
-          "winRate5dPct": 63.6,
-          "avgRet5d": 1.77,
-          "avgRet5dPct": 1.77,
-          "avgRet10d": null,
+          "matured5d": 12,
+          "winRate5dPct": 58.3,
+          "avgRet5d": 1.42,
+          "avgRet5dPct": 1.42,
+          "avgRet10d": -0.27,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
           "stopHitRatePct": 0.0,
-          "stopHitRate10d": null
+          "stopHitRate10d": 0.0
         },
         "red_veto": {
           "count": 16,
@@ -56,20 +56,20 @@
         },
         "non_top2_all": {
           "count": 155,
-          "matured5d": 11,
-          "winRate5dPct": 63.6,
-          "avgRet5d": 1.77,
-          "avgRet5dPct": 1.77,
-          "avgRet10d": null,
+          "matured5d": 12,
+          "winRate5dPct": 58.3,
+          "avgRet5d": 1.42,
+          "avgRet5dPct": 1.42,
+          "avgRet10d": -0.27,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
           "stopHitRatePct": 0.0,
-          "stopHitRate10d": null
+          "stopHitRate10d": 0.0
         }
       },
       "counterfactual": {
         "top2MinusRed5dPct": null,
-        "top2MinusNonTop25dPct": -3.04,
+        "top2MinusNonTop25dPct": -2.69,
         "top2MinusRed10dPct": null,
         "redMinusTop2StopHit5dPct": null
       }
