@@ -7,7 +7,18 @@ import { computeMetrics } from '../../../src/report/metrics.js';
 import { donchianBreak, maCross } from '../../../src/strategy/library.js';
 import { cscvPbo } from '../../../src/validation/cscv.js';
 import { signalPrefixProbe } from '../../../src/validation/leakProbe.js';
+import { HardwareLed, Icon } from '../../components/Icons';
+import {
+  KpiMetricCell,
+  SectionHeader,
+  StatusStamp,
+  VernierGauge,
+} from '../../components/InstitutionalPrimitives';
 import { ThreePaneShell } from '../../components/ThreePaneShell';
+import {
+  combineStrategyPortfolios,
+  type PortfolioCombineMode,
+} from '../../engine/analytics/institutionalAnalytics';
 import { resolveChartPalette } from '../../engine/chart/CandleBatcher';
 import { navigateTo, type RouteState } from '../../router/router';
 import type { CockpitState } from '../../store/cockpitStore';
@@ -22,20 +33,21 @@ import {
   type LiveQuote,
 } from '../../utils/liveQuotes';
 import {
-  normalizeArenaTrade,
-  normalizeCounterfactualGroup,
-  shouldShowShortSampleWarning,
-  slicePostWarmupEvaluation,
-} from './arenaOosUtils.ts';
-import {
   InstrumentRow,
   PctBadge,
   pillClass,
+  stripUiEmoji,
   toneClass,
   tupleBarsToRecords,
   useLazyJson,
   type RawTupleBar,
 } from '../shared';
+import {
+  normalizeArenaTrade,
+  normalizeCounterfactualGroup,
+  shouldShowShortSampleWarning,
+  slicePostWarmupEvaluation,
+} from './arenaOosUtils.ts';
 
 interface ArenaCurvePoint {
   date: string;
@@ -266,14 +278,60 @@ interface MarketBundleLite {
 type ArenaTab = 'leaderboard' | 'audit' | 'incubator';
 type ArenaMarketKey = 'cn' | 'futures';
 
-const PLAYER_FALLBACK_COLORS = [
-  '#635BFF',
-  '#C81E28',
-  '#167A40',
-  '#D97706',
-  '#0891B2',
-  '#9333EA',
+// v3.0 6-Series Colorblind-Safe Optical Palettes (hydrated live from --series-1..--series-6)
+const SERIES_PALETTE_DARK = [
+  '#2F81F7',
+  '#E5930B',
+  '#06B6D4',
+  '#F04E54',
+  '#18B87A',
+  '#94A3B8',
 ];
+
+const SERIES_PALETTE_LIGHT = [
+  '#0052CC',
+  '#B45309',
+  '#0E7490',
+  '#C41E28',
+  '#0E7B4E',
+  '#64748B',
+];
+
+function resolveSeriesPalette(theme: 'light' | 'dark'): string[] {
+  const fallback = theme === 'light' ? SERIES_PALETTE_LIGHT : SERIES_PALETTE_DARK;
+  if (typeof window === 'undefined' || typeof document === 'undefined') return fallback;
+  try {
+    const cs = window.getComputedStyle(document.documentElement);
+    return fallback.map((fb, idx) => {
+      const v = cs.getPropertyValue(`--series-${idx + 1}`).trim();
+      return v || fb;
+    });
+  } catch {
+    return fallback;
+  }
+}
+
+const COMBINE_MODE_LABELS: Record<PortfolioCombineMode, string> = {
+  equal: '等权 Equal',
+  inverseVol: '反波动 InvVol',
+  erc: '风险平价 ERC',
+  hrp: '层次平价 HRP',
+};
+
+function distinctStrategyName(p: ArenaPlayerFull): string {
+  const raw = String(p.name || p.shortName || p.id || '').trim();
+  if (raw.length <= 16) return raw;
+  return p.shortName || raw.slice(0, 16);
+}
+
+function corrCellClass(val: number | null, isDiag: boolean): string {
+  if (isDiag || val === null) return 'an-corr-cell an-hm-zero';
+  if (val >= 0.7) return 'an-corr-cell an-hm-pos-hi';
+  if (val >= 0.3) return 'an-corr-cell an-hm-pos-lo';
+  if (val <= -0.3) return 'an-corr-cell an-hm-neg-hi';
+  if (val < 0) return 'an-corr-cell an-hm-neg-lo';
+  return 'an-corr-cell an-hm-zero';
+}
 
 // ---------------------------------------------------------------------------
 // Synchronized Multi-Strategy Equity & Underwater Drawdown Comparison Canvas
@@ -282,6 +340,8 @@ const PLAYER_FALLBACK_COLORS = [
 function MultiStrategyEquityCanvas({
   players,
   benchmarkCurve,
+  combinedCurve,
+  combinedLabel,
   selectedPlayerId,
   theme,
   upDownMode,
@@ -289,6 +349,8 @@ function MultiStrategyEquityCanvas({
 }: {
   players: readonly ArenaPlayerFull[];
   benchmarkCurve: readonly ArenaCurvePoint[];
+  combinedCurve?: readonly ArenaCurvePoint[] | null;
+  combinedLabel?: string;
   selectedPlayerId: string;
   theme: 'light' | 'dark';
   upDownMode: 'cn' | 'intl';
@@ -297,12 +359,15 @@ function MultiStrategyEquityCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
+  const seriesPalette = useMemo(() => resolveSeriesPalette(theme), [theme]);
+
   const seriesList = useMemo(() => {
     const out: Array<{
       id: string;
       name: string;
       color: string;
       isBenchmark?: boolean;
+      isCombined?: boolean;
       dates: string[];
       ret: number[];
       dd: number[];
@@ -325,13 +390,37 @@ function MultiStrategyEquityCanvas({
       }
       out.push({
         id: p.id,
-        name: p.shortName || p.name,
-        color: p.color || PLAYER_FALLBACK_COLORS[idx % PLAYER_FALLBACK_COLORS.length],
+        name: p.shortName || distinctStrategyName(p),
+        color: seriesPalette[idx % seriesPalette.length],
         dates,
         ret,
         dd,
       });
     });
+
+    if (combinedCurve && combinedCurve.length > 0) {
+      const dates: string[] = [];
+      const ret: number[] = [];
+      const dd: number[] = [];
+      let peak = 100;
+      for (const pt of combinedCurve) {
+        const r = Number(pt.retPct) || 0;
+        const nav = 100 * (1 + r / 100);
+        if (nav > peak) peak = nav;
+        dates.push(pt.date);
+        ret.push(r);
+        dd.push(peak > 0 ? ((nav - peak) / peak) * 100 : 0);
+      }
+      out.push({
+        id: '__combined__',
+        name: combinedLabel || '合成组合',
+        color: theme === 'dark' ? '#F7F8FA' : '#0B0C0F',
+        isCombined: true,
+        dates,
+        ret,
+        dd,
+      });
+    }
 
     if (benchmarkCurve.length > 0) {
       const dates: string[] = [];
@@ -349,7 +438,7 @@ function MultiStrategyEquityCanvas({
       out.push({
         id: '__benchmark__',
         name: '基准指数',
-        color: '#8C8C96',
+        color: '#636B7A',
         isBenchmark: true,
         dates,
         ret,
@@ -357,7 +446,7 @@ function MultiStrategyEquityCanvas({
       });
     }
     return out;
-  }, [players, benchmarkCurve]);
+  }, [players, benchmarkCurve, combinedCurve, combinedLabel, theme, seriesPalette]);
 
   const maxPoints = useMemo(
     () => seriesList.reduce((m, s) => Math.max(m, s.ret.length), 0),
@@ -369,7 +458,7 @@ function MultiStrategyEquityCanvas({
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(280, Math.floor(rect.width || 720));
-    const h = Math.max(240, Math.floor(rect.height || 290));
+    const h = Math.max(260, Math.floor(rect.height || 310));
     const dpr = typeof window !== 'undefined' ? Math.min(3, window.devicePixelRatio || 1) : 1;
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
@@ -390,7 +479,7 @@ function MultiStrategyEquityCanvas({
     }
 
     const padL = 12;
-    const padR = 62;
+    const padR = 64;
     const topH = Math.floor(h * 0.64);
     const gapH = 14;
     const botTop = topH + gapH;
@@ -419,7 +508,7 @@ function MultiStrategyEquityCanvas({
     const yRet = (r: number) => 10 + (1 - (r - minRet) / (maxRet - minRet)) * (topH - 18);
     const yDd = (d: number) => botTop + (1 - (d - minDd) / (0 - minDd)) * Math.max(20, botH);
 
-    // Grid & zero lines
+    // Hairline Grid
     ctx.strokeStyle = pal.gridLine;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -434,7 +523,6 @@ function MultiStrategyEquityCanvas({
     ctx.lineTo(padL + plotW, botTop + botH);
     ctx.stroke();
 
-    // 0% return baseline
     if (minRet <= 0 && maxRet >= 0) {
       const y0 = yRet(0);
       ctx.save();
@@ -447,21 +535,24 @@ function MultiStrategyEquityCanvas({
       ctx.restore();
     }
 
-    // Draw each strategy curve (non-selected first, selected last on top)
-    const ordered = [...seriesList].sort((a, b) =>
-      a.id === selectedPlayerId ? 1 : b.id === selectedPlayerId ? -1 : 0,
-    );
+    const ordered = [...seriesList].sort((a, b) => {
+      if (a.isCombined) return 1;
+      if (b.isCombined) return -1;
+      if (a.id === selectedPlayerId) return 1;
+      if (b.id === selectedPlayerId) return -1;
+      return 0;
+    });
 
     for (const s of ordered) {
       if (!s.ret.length) continue;
-      const isSel = s.id === selectedPlayerId;
+      const isSel = s.id === selectedPlayerId || Boolean(s.isCombined);
       ctx.save();
       ctx.strokeStyle = s.color;
-      ctx.lineWidth = isSel ? 2.6 : s.isBenchmark ? 1.3 : 1.5;
-      ctx.globalAlpha = isSel ? 1 : selectedPlayerId ? 0.45 : 0.8;
+      ctx.lineWidth = s.isCombined ? 2.4 : isSel ? 2.4 : s.isBenchmark ? 1.2 : 1.4;
+      ctx.globalAlpha = isSel ? 1 : selectedPlayerId ? 0.44 : 0.8;
       if (s.isBenchmark) ctx.setLineDash([4, 3]);
+      if (s.isCombined) ctx.setLineDash([6, 3]);
 
-      // Top panel: Return %
       ctx.beginPath();
       for (let i = 0; i < s.ret.length; i++) {
         const x = xOf(i, s.ret.length);
@@ -471,7 +562,6 @@ function MultiStrategyEquityCanvas({
       }
       ctx.stroke();
 
-      // Bottom panel: Underwater Drawdown %
       ctx.beginPath();
       for (let i = 0; i < s.dd.length; i++) {
         const x = xOf(i, s.dd.length);
@@ -490,7 +580,6 @@ function MultiStrategyEquityCanvas({
       ctx.restore();
     }
 
-    // Right axis labels
     ctx.fillStyle = pal.textMuted;
     ctx.font = '11px monospace';
     ctx.textAlign = 'left';
@@ -499,7 +588,6 @@ function MultiStrategyEquityCanvas({
     ctx.fillText('0.0%', padL + plotW + 6, botTop + 8);
     ctx.fillText(`${minDd.toFixed(1)}%`, padL + plotW + 6, botTop + botH);
 
-    // Date labels
     const refDates = seriesList[0]?.dates || [];
     if (refDates.length > 0) {
       ctx.fillText(refDates[0], padL, h - 5);
@@ -509,7 +597,6 @@ function MultiStrategyEquityCanvas({
       }
     }
 
-    // Hover crosshair
     if (hoverIdx !== null && maxPoints > 0) {
       const clamped = Math.max(0, Math.min(maxPoints - 1, hoverIdx));
       const hx = xOf(clamped, maxPoints);
@@ -538,7 +625,7 @@ function MultiStrategyEquityCanvas({
               type="button"
               class={`ws-sm-btn ${isSel ? 'is-active' : ''}`}
               onClick={() => {
-                if (!s.isBenchmark) onSelectPlayer(s.id);
+                if (!s.isBenchmark && !s.isCombined) onSelectPlayer(s.id);
               }}
             >
               <span class="ws-legend-dot" style={{ background: s.color }} />
@@ -554,10 +641,11 @@ function MultiStrategyEquityCanvas({
       <canvas
         ref={canvasRef}
         class="ws-canvas-block"
+        style={{ height: '310px' }}
         onPointerMove={(e) => {
           if (maxPoints <= 1) return;
           const r = e.currentTarget.getBoundingClientRect();
-          const plotW = Math.max(60, r.width - 74);
+          const plotW = Math.max(60, r.width - 76);
           const ratio = Math.max(0, Math.min(1, (e.clientX - r.left - 12) / plotW));
           setHoverIdx(Math.round(ratio * (maxPoints - 1)));
         }}
@@ -568,7 +656,7 @@ function MultiStrategyEquityCanvas({
 }
 
 // ---------------------------------------------------------------------------
-// Arena & Strategy Incubator Workspace
+// Arena & Strategy Falsification Workspace
 // ---------------------------------------------------------------------------
 
 export function ArenaWorkspace({
@@ -595,6 +683,11 @@ export function ArenaWorkspace({
   const [liveQuotes, setLiveQuotes] = useState<Map<string, LiveQuote>>(() => new Map());
   const [liveSyncAt, setLiveSyncAt] = useState<string>('');
   const [liveLoading, setLiveLoading] = useState<boolean>(false);
+
+  // Interactive Multi-Strategy Portfolio Combiner State
+  const [combineMode, setCombineMode] = useState<PortfolioCombineMode>('inverseVol');
+  const [combineOverlayOn, setCombineOverlayOn] = useState<boolean>(true);
+  const [selectedBlendIds, setSelectedBlendIds] = useState<string[]>([]);
 
   const cnQuoteCodesKey = useMemo(() => {
     const codes = new Set<string>();
@@ -636,7 +729,7 @@ export function ArenaWorkspace({
     return () => window.clearInterval(id);
   }, [cnQuoteCodesKey]);
 
-  // Live Incubator Falsification Workshop State
+  // 4-Gate Falsification Lab State
   const [incStrategyId, setIncStrategyId] = useState<'maCross' | 'donchianBreak'>('maCross');
   const [incFast, setIncFast] = useState(10);
   const [incSlow, setIncSlow] = useState(30);
@@ -648,7 +741,6 @@ export function ArenaWorkspace({
   const incFlashTimerRef = useRef<number | null>(null);
   const [incResult, setIncResult] = useState<{
     verdict: 'PASS' | 'WATCH' | 'OVERFIT' | 'COST_KILLED';
-    verdictTone: 'down' | 'warn' | 'up';
     sharpeIS: number;
     sharpeOOS: number;
     sharpeFull: number;
@@ -710,10 +802,10 @@ export function ArenaWorkspace({
         if (stopHit) stopHits += 1;
         const statusTxt = stopHit
           ? t1Locked
-            ? `⚠ 盘中破损 ${formatPrice(q.low, h.code)} (T+1锁仓待次开)`
-            : `🚨 盘中最低 ${formatPrice(q.low, h.code)} 已破止损 ${formatPrice(h.stopPrice, h.code)}`
+            ? `盘中破损 ${formatPrice(q.low, h.code)} (T+1 锁仓待次开)`
+            : `盘中最低 ${formatPrice(q.low, h.code)} 已破止损 ${formatPrice(h.stopPrice, h.code)}`
           : q.suspended
-            ? '⏸ 停牌未开盘'
+            ? '停牌未开盘'
             : `持有中 · 距止损 ${(((h.stopPrice / px) - 1) * 100).toFixed(1)}%`;
         return {
           ...h,
@@ -740,26 +832,26 @@ export function ArenaWorkspace({
         let estFill: number | null = null;
         let statusTxt = '';
         if (q.suspended) {
-          statusTxt = '⏸ 停牌未开盘';
+          statusTxt = '停牌未开盘';
         } else if (!isFreshSession) {
           const dist = trig > 0 ? ((trig / q.price) - 1) * 100 : 0;
-          statusTxt = `待开盘挂单（距触发差 ${dist >= 0 ? '+' : ''}${dist.toFixed(2)}%）`;
+          statusTxt = `待开盘挂单（距触发 ${dist >= 0 ? '+' : ''}${dist.toFixed(2)}%）`;
         } else if (otype === 'NEXT_OPEN' || otype === 'CLOSE_EXIT') {
           triggered = q.open > 0;
           estFill = q.open;
-          statusTxt = `⚡ 开盘已触发 @ ${formatPrice(q.open, od.code)} → 现价 ${formatPrice(q.price, od.code)}`;
+          statusTxt = `开盘已触发 @ ${formatPrice(q.open, od.code)} · 现价 ${formatPrice(q.price, od.code)}`;
         } else if (trig > 0 && (q.high > trig || q.open > trig)) {
           const rawFill = Math.max(q.open, trig);
           if (od.maxChasePrice && rawFill > od.maxChasePrice) {
-            statusTxt = `⚠ 跳空超上限 ${formatPrice(od.maxChasePrice, od.code)} 作废`;
+            statusTxt = `跳空超上限 ${formatPrice(od.maxChasePrice, od.code)} 作废`;
           } else {
             triggered = true;
             estFill = rawFill;
-            statusTxt = `⚡ 盘中已触发 @ ${formatPrice(rawFill, od.code)} → 现价 ${formatPrice(q.price, od.code)}`;
+            statusTxt = `盘中已触发 @ ${formatPrice(rawFill, od.code)} · 现价 ${formatPrice(q.price, od.code)}`;
           }
         } else {
           const dist = trig > 0 ? ((trig / q.price) - 1) * 100 : 0;
-          statusTxt = `距触发差 ${dist >= 0 ? '+' : ''}${dist.toFixed(2)}%`;
+          statusTxt = `距触发 ${dist >= 0 ? '+' : ''}${dist.toFixed(2)}%`;
         }
         if (triggered) trigHits += 1;
         return {
@@ -800,12 +892,67 @@ export function ArenaWorkspace({
     }
   }, [players, selectedPlayerId]);
 
+  // Reset portfolio blend selection when switching market
+  useEffect(() => {
+    if (players.length > 0) {
+      setSelectedBlendIds(players.map((p) => p.id));
+    }
+  }, [arenaMarket, players.length]);
+
   const selectedPlayer = useMemo(
     () => players.find((p) => p.id === selectedPlayerId) || players[0] || null,
     [players, selectedPlayerId],
   );
 
-  // Run 4-Gate Strategy Falsification (IS/OOS + 2x Cost Stress + leakProbe + CSCV PBO)
+  const toggleBlendPlayer = (id: string) => {
+    setSelectedBlendIds((prev) => {
+      if (prev.includes(id)) {
+        return prev.length > 2 ? prev.filter((x) => x !== id) : prev;
+      }
+      return [...prev, id];
+    });
+  };
+
+  // Multi-Strategy Portfolio Combiner & Pairwise Correlation (powered by institutionalAnalytics.ts)
+  const portfolioBlend = useMemo(() => {
+    const activeIds = new Set(selectedBlendIds.length >= 2 ? selectedBlendIds : players.map((p) => p.id));
+    const chosen = players.filter((p) => activeIds.has(p.id) && (p.equityCurve?.length || 0) >= 2);
+    if (chosen.length < 2) return null;
+    const strategies = chosen.map((p) => ({
+      id: p.id,
+      name: p.shortName || distinctStrategyName(p),
+      capital: initCap,
+      equityCurve: (p.equityCurve || []).map((pt, idx) => ({
+        idx,
+        date: pt.date,
+        equity:
+          typeof pt.equity === 'number' && Number.isFinite(pt.equity) && pt.equity > 0
+            ? pt.equity
+            : initCap * (1 + (Number(pt.retPct) || 0) / 100),
+      })),
+    }));
+    return combineStrategyPortfolios({
+      strategies,
+      mode: combineMode,
+      capital: initCap,
+      periodsPerYear: 252,
+    });
+  }, [players, selectedBlendIds, combineMode, initCap]);
+
+  const combinedOverlayCurve = useMemo<ArenaCurvePoint[] | null>(() => {
+    if (!combineOverlayOn || !portfolioBlend?.usable || !portfolioBlend.combinedEquity.length) {
+      return null;
+    }
+    return portfolioBlend.combinedEquity.map((pt) => ({
+      date: pt.date,
+      equity: pt.equity,
+      retPct: pt.normalized - 100,
+    }));
+  }, [combineOverlayOn, portfolioBlend]);
+
+  const arenaSeriesPalette = useMemo(() => resolveSeriesPalette(store.theme), [store.theme]);
+
+  // Run 4-Gate Strategy Falsification (IS/OOS + 2.2x Cost Stress + leakProbe + CSCV PBO)
   const runLiveFalsification = (
     override?: {
       strategyId?: 'maCross' | 'donchianBreak';
@@ -827,7 +974,7 @@ export function ArenaWorkspace({
       [];
     const bars = tupleBarsToRecords(rawTuples);
     if (bars.length < 60) {
-      setIncNotice('行情数据正在加载中（需要至少 60 个交易日 K 线），请 1 秒后再点检验。');
+      setIncNotice('行情数据载入中（需至少 60 个交易日 K 线），请稍后重试。');
       return;
     }
 
@@ -883,10 +1030,13 @@ export function ArenaWorkspace({
     const mFull = runOnSlice(bars, 1);
     const mStress = runOnSlice(bars, 2.2);
 
-    // 1) Causal Prefix Leak Probe
-    const leak = signalPrefixProbe(strat, bars.slice(0, Math.min(bars.length, 120)), { ...params, bothWays: false }, { count: 16 });
+    const leak = signalPrefixProbe(
+      strat,
+      bars.slice(0, Math.min(bars.length, 120)),
+      { ...params, bothWays: false },
+      { count: 16 },
+    );
 
-    // 2) 6-Variant CSCV Overfitting PBO Matrix
     const candidateVariants = [
       { fast: 5, slow: 20 },
       { fast: 8, slow: 26 },
@@ -930,16 +1080,12 @@ export function ArenaWorkspace({
     const srStress = mStress.sharpe ?? 0;
 
     let verdict: 'PASS' | 'WATCH' | 'OVERFIT' | 'COST_KILLED' = 'PASS';
-    let verdictTone: 'down' | 'warn' | 'up' = 'down';
     if (!leak.ok || pbo > 0.55 || (srIS > 0.8 && srOOS < -0.2)) {
       verdict = 'OVERFIT';
-      verdictTone = 'up';
     } else if (srFull > 0 && srStress < 0) {
       verdict = 'COST_KILLED';
-      verdictTone = 'up';
     } else if (srOOS < 0.25 || (mFull.trades || 0) < 3) {
       verdict = 'WATCH';
-      verdictTone = 'warn';
     }
 
     const elapsedMs = Math.max(1, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0));
@@ -948,7 +1094,6 @@ export function ArenaWorkspace({
     setIncRunCount(nextCount);
     setIncResult({
       verdict,
-      verdictTone,
       sharpeIS: srIS,
       sharpeOOS: srOOS,
       sharpeFull: srFull,
@@ -957,7 +1102,7 @@ export function ArenaWorkspace({
       trades: mFull.trades || 0,
       pbo,
       leakClean: Boolean(leak.ok),
-      leakNote: leak.note || (leak.ok ? '因果前缀一致性校验 100% 通过' : '检测到未来函数泄漏'),
+      leakNote: leak.note || (leak.ok ? '因果前缀一致性校验 100% 通过' : '检测到未来数据泄漏'),
       barsCount: bars.length,
       splitDate: String(bars[splitIdx]?.date || '').slice(0, 10),
       strategyLabel: useStratId === 'maCross' ? '均线交叉 (maCross)' : '唐奇安突破 (donchianBreak)',
@@ -970,7 +1115,7 @@ export function ArenaWorkspace({
     });
 
     if (fromUser) {
-      setIncFlashMsg(`✓ 已完成第 ${nextCount} 次四重体检（${ranAt} · 用时 ${elapsedMs}ms），下方结果已刷新`);
+      setIncFlashMsg(`第 ${nextCount} 次四门证伪完成（${ranAt} · ${elapsedMs}ms），下方结果已刷新`);
       if (incFlashTimerRef.current !== null && typeof window !== 'undefined') {
         window.clearTimeout(incFlashTimerRef.current);
       }
@@ -991,7 +1136,7 @@ export function ArenaWorkspace({
     }
   }, [activeTab, marketBundle, store.portalSnapshot]);
 
-  // ① Left Pane: A-Share (6) & Futures (5) Players Leaderboard
+  // 01 Left Pane: Distinct Strategy Seat List (Zero Ambiguous Truncation)
   const leftPane = (
     <div class="data-list">
       <div class="ws-filter-bar">
@@ -1013,23 +1158,24 @@ export function ArenaWorkspace({
         </div>
       </div>
 
-      {players.map((p) => {
+      {players.map((p, idx) => {
         const dispEq = p.liveEquity ?? p.equity;
         const dispRet = p.liveTotalReturnPct ?? p.totalReturnPct;
-        const alerts = [];
-        if ((p.intradayStopHitCount || 0) > 0) alerts.push(`🚨损${p.intradayStopHitCount}`);
-        if ((p.intradayTriggeredCount || 0) > 0) alerts.push(`⚡触${p.intradayTriggeredCount}`);
+        const alerts: string[] = [];
+        if ((p.intradayStopHitCount || 0) > 0) alerts.push(`触损 ${p.intradayStopHitCount}`);
+        if ((p.intradayTriggeredCount || 0) > 0) alerts.push(`触发 ${p.intradayTriggeredCount}`);
+        const rankCode = String(idx + 1).padStart(2, '0');
         return (
           <InstrumentRow
             key={p.id}
             selected={p.id === selectedPlayer?.id}
-            name={p.name}
-            code={p.skillRef || p.id}
+            name={distinctStrategyName(p)}
+            code={`#${rankCode}`}
             price={dispEq}
             symbolOrKind="ashare"
             chgPct={dispRet}
-            metaLeft={`回撤 ${p.maxDrawdownPct.toFixed(2)}% · 持仓 ${p.positionCount}`}
-            metaRight={alerts.length ? alerts.join(' ') : `仓位 ${p.exposurePct.toFixed(0)}%`}
+            metaLeft={`回撤 ${p.maxDrawdownPct.toFixed(1)}% · 持仓 ${p.positionCount}`}
+            metaRight={alerts.length ? alerts.join(' · ') : `仓位 ${p.exposurePct.toFixed(0)}%`}
             bufferPct={Math.max(5, Math.min(100, Math.round(p.exposurePct)))}
             bufferTone={(p.intradayStopHitCount || 0) > 0 ? 'down' : dispRet > 0 ? 'up' : dispRet < 0 ? 'down' : 'flat'}
             onClick={() => {
@@ -1042,15 +1188,15 @@ export function ArenaWorkspace({
     </div>
   );
 
-  // ② Center Pane: Multi-Strategy Curve Canvas / Weekly Audit / Strategy Falsification Workshop
+  // 02 Center Pane: Hardware Podium + Multi-Strategy Curve + Portfolio Combiner / Audit / 4-Gate Lab
   const centerPane = (
     <div class="wb-center-shell">
       <div class="tab-strip">
         {(
           [
             ['leaderboard', '赛场净值对决'],
-            ['audit', '周度审计与反事实'],
-            ['incubator', '策略打假与孵化车间'],
+            ['audit', '会计恒等与反事实'],
+            ['incubator', '策略证伪实验室'],
           ] as const
         ).map(([tk, label]) => (
           <button
@@ -1064,297 +1210,528 @@ export function ArenaWorkspace({
         ))}
       </div>
 
-      <div style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto', padding: 'var(--pane-pad)' }} class="ws-col-scroll">
+      <div style={{ flex: '1 1 0%', minHeight: 0, overflowY: 'auto' }}>
         {activeTab === 'leaderboard' && (
           <>
-            <div class="ws-stage-card">
-              <div class="ws-head">
-                <div>
-                  <h3 class="ws-h3">
-                    {marketSection?.label || (arenaMarket === 'cn' ? 'A股 T+1 实盘规则赛场' : '商品期货 T+0 保证金赛场')} ·
-                    同步净值与水下回撤对比
-                  </h3>
-                  <div class="ws-muted">
-                    赛季 {arenaBundle?.seasonId || 'S2'} · 初始资金{' '}
-                    {formatCompactNumber(arenaBundle?.initialCapital || 200000)} · 已结算{' '}
-                    {marketSection?.tradeDate || '—'} → 下时段 {marketSection?.nextTargetSession || '—'}
-                  </div>
-                </div>
-                <div class="ws-wrap">
-                  {arenaMarket === 'cn' && (
-                    <>
-                      <span class={`badge-pill ${liveQuotes.size > 0 ? 'status-pass' : 'status-warn'}`}>
-                        {liveQuotes.size > 0
-                          ? `⚡ 实时盘口已直连 · ${liveSyncAt || '--'} (${liveQuotes.size}标的)`
-                          : arenaBundle?.intradayLive?.updatedAt
-                            ? `快照 ${arenaBundle.intradayLive.updatedAt.slice(11, 16)}`
-                            : '盘口待连'}
+            {/* Hardware-Telemetry Podium Cards */}
+            <div class="arena-podium-grid">
+              {players.map((p, idx) => {
+                const dispEq = p.liveEquity ?? p.equity;
+                const dispRet = p.liveTotalReturnPct ?? p.totalReturnPct;
+                const pct = formatSignedPct(dispRet);
+                const isSel = p.id === selectedPlayer?.id;
+                const seriesColor = arenaSeriesPalette[idx % arenaSeriesPalette.length];
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    class={`arena-card ${isSel ? 'is-selected' : ''}`}
+                    onClick={() => setSelectedPlayerId(p.id)}
+                  >
+                    <div class="arena-card-head">
+                      <span class="ws-wrap" style={{ gap: '5px', flexWrap: 'nowrap', minWidth: 0 }}>
+                        <span class="arena-card-rank">{String(idx + 1).padStart(2, '0')}</span>
+                        <span class="ws-legend-dot" style={{ background: seriesColor }} />
+                        <strong
+                          style={{
+                            fontSize: '12.5px',
+                            color: 'var(--text-display)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {distinctStrategyName(p)}
+                        </strong>
                       </span>
-                      <button
-                        type="button"
-                        class="ws-sm-btn"
-                        disabled={liveLoading}
-                        onClick={() => void refreshLiveQuotes()}
-                      >
-                        {liveLoading ? '刷新中...' : '刷新盘口'}
-                      </button>
-                    </>
-                  )}
-                  <span class="badge-pill">
-                    {arenaMarket === 'cn' ? 'T+1 · 100股整手 · 印花税' : 'T+0 · 保证金逐日盯市'}
-                  </span>
-                  {(() => {
-                    const totalClosed = players.reduce((acc, p) => acc + (p.closedTrades ?? 0), 0);
-                    const totalDays = players.reduce((acc, p) => Math.max(acc, p.equityCurve?.length ?? 0), 0);
-                    if (!shouldShowShortSampleWarning(totalClosed, totalDays)) return null;
-                    return (
-                      <span class="badge-pill tone-warn">
-                        样本沉淀期：已平仓 {totalClosed} 笔 / {totalDays} 交易日，暂不具统计显著性
+                    </div>
+                    <div class="arena-card-equity mono">
+                      {formatPrice(dispEq, '600519')}
+                    </div>
+                    <div class="arena-card-meta mono tabular-nums">
+                      <span class={toneClass(pct.dir)} style={{ fontWeight: 600 }}>
+                        {pct.text}
                       </span>
-                    );
-                  })()}
-                </div>
-              </div>
-
-              <MultiStrategyEquityCanvas
-                players={players}
-                benchmarkCurve={marketSection?.benchmarkCurve || []}
-                selectedPlayerId={selectedPlayer?.id || ''}
-                theme={store.theme}
-                upDownMode={store.upDownMode}
-                onSelectPlayer={(id) => setSelectedPlayerId(id)}
-              />
+                      <span>DD {p.maxDrawdownPct.toFixed(1)}%</span>
+                    </div>
+                    <div class="arena-card-telemetry mono tabular-nums">
+                      <span>仓位 {p.exposurePct.toFixed(0)}%</span>
+                      <span>持仓 {p.positionCount}</span>
+                      {(p.intradayStopHitCount || 0) > 0 && (
+                        <span class="tone-veto" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <HardwareLed tone="veto" /> 触损 {p.intradayStopHitCount}
+                        </span>
+                      )}
+                      {(p.intradayTriggeredCount || 0) > 0 && (
+                        <span class="tone-live" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <HardwareLed tone="live" /> 触发 {p.intradayTriggeredCount}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Selected Player Holdings & Pending Orders */}
-            {selectedPlayer && (
-              <div>
-                <div class="ws-head">
-                  <h3 class="ws-h3">
-                    【{selectedPlayer.name}】实时账本明细（
-                    {selectedPlayer.liveEquity !== undefined ? '实时净值 ' : '净值 '}
-                    {formatPrice(selectedPlayer.liveEquity ?? selectedPlayer.equity, '600519')}
-                    {selectedPlayer.liveDayChangePct !== undefined && (
-                      <span class="mono" style={{ fontSize: '12px', marginLeft: '6px' }}>
-                        (今日 {selectedPlayer.liveDayChangePct >= 0 ? '+' : ''}
-                        {selectedPlayer.liveDayChangePct.toFixed(2)}%)
+            <div style={{ padding: 'var(--pane-pad)' }} class="ws-col-scroll">
+              {/* Synchronized Multi-Strategy Curve + Underwater Drawdown */}
+              <div class="ws-stage-card" style={{ borderTop: 0, paddingTop: 0 }}>
+                <SectionHeader
+                  index="01"
+                  title={
+                    marketSection?.label ||
+                    (arenaMarket === 'cn' ? 'A 股 T+1 模拟盘净值与水下回撤' : '商品期货 T+0 模拟盘净值与水下回撤')
+                  }
+                  subtitle={`赛季 ${arenaBundle?.seasonId || 'S2'} · 初始 ${formatCompactNumber(initCap)} · 已结算 ${marketSection?.tradeDate || '—'}`}
+                  right={
+                    <div class="ws-wrap">
+                      {arenaMarket === 'cn' && (
+                        <>
+                          <span class={`badge-pill ${liveQuotes.size > 0 ? 'status-pass' : 'status-warn'}`}>
+                            <HardwareLed tone={liveQuotes.size > 0 ? 'live' : 'warn'} />
+                            <span>
+                              {liveQuotes.size > 0
+                                ? `LIVE · ${liveSyncAt || '--'} (${liveQuotes.size})`
+                                : arenaBundle?.intradayLive?.updatedAt
+                                  ? `快照 ${arenaBundle.intradayLive.updatedAt.slice(11, 16)}`
+                                  : '盘口待连'}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            class="ws-sm-btn"
+                            disabled={liveLoading}
+                            onClick={() => void refreshLiveQuotes()}
+                          >
+                            <Icon name="refresh" size={12} />
+                            <span>{liveLoading ? '刷新中' : '刷新盘口'}</span>
+                          </button>
+                        </>
+                      )}
+                      <span class="badge-pill mono">
+                        {arenaMarket === 'cn' ? 'T+1 · 100股 · 印花税' : 'T+0 · 保证金'}
                       </span>
-                    )}
-                    {' · '}现金 {formatPrice(selectedPlayer.cash, '600519')}）
-                  </h3>
-                  <span class="badge-pill tabular-nums">
-                    总仓位 {selectedPlayer.exposurePct.toFixed(1)}%
-                  </span>
+                    </div>
+                  }
+                />
+
+                {(() => {
+                  const totalClosed = players.reduce((acc, p) => acc + (p.closedTrades ?? 0), 0);
+                  const totalDays = players.reduce((acc, p) => Math.max(acc, p.equityCurve?.length ?? 0), 0);
+                  if (!shouldShowShortSampleWarning(totalClosed, totalDays)) return null;
+                  return (
+                    <div class="ws-muted" style={{ marginBottom: '8px', fontSize: '11.5px' }}>
+                      样本沉淀期：当前已平仓 {totalClosed} 笔 / {totalDays} 个交易日，统计显著性仍在积累中。
+                    </div>
+                  );
+                })()}
+
+                <MultiStrategyEquityCanvas
+                  players={players}
+                  benchmarkCurve={marketSection?.benchmarkCurve || []}
+                  combinedCurve={combinedOverlayCurve}
+                  combinedLabel={`合成 (${COMBINE_MODE_LABELS[combineMode].split(' ')[0]})`}
+                  selectedPlayerId={selectedPlayer?.id || ''}
+                  theme={store.theme}
+                  upDownMode={store.upDownMode}
+                  onSelectPlayer={(id) => setSelectedPlayerId(id)}
+                />
+              </div>
+
+              {/* Interactive Multi-Strategy Portfolio & Correlation Matrix (combineStrategyPortfolios) */}
+              <div class="an-panel">
+                <SectionHeader
+                  index="02"
+                  title="多策略组合合成与相关性矩阵"
+                  subtitle="按等权 / 反波动 / ERC / HRP 实时评估分散化比率与 Sharpe 提升"
+                  right={
+                    <div class="ws-wrap">
+                      <button
+                        type="button"
+                        class={`ws-sm-btn ${combineOverlayOn ? 'is-active' : ''}`}
+                        onClick={() => setCombineOverlayOn((v) => !v)}
+                      >
+                        <Icon name="portfolio" size={13} />
+                        <span>{combineOverlayOn ? '主图叠加组合 ON' : '主图叠加组合 OFF'}</span>
+                      </button>
+                      {(Object.keys(COMBINE_MODE_LABELS) as PortfolioCombineMode[]).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          class={`ws-sm-btn ${combineMode === m ? 'is-active' : ''}`}
+                          onClick={() => setCombineMode(m)}
+                        >
+                          {COMBINE_MODE_LABELS[m]}
+                        </button>
+                      ))}
+                    </div>
+                  }
+                />
+
+                <div class="an-combiner-picks">
+                  {players.map((p, idx) => {
+                    const active = selectedBlendIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        class={`an-combiner-chip ${active ? 'is-active' : ''}`}
+                        onClick={() => toggleBlendPlayer(p.id)}
+                      >
+                        <span class="ws-legend-dot" style={{ background: arenaSeriesPalette[idx % arenaSeriesPalette.length] }} />
+                        <span>{distinctStrategyName(p)}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {selectedPlayer.holdings?.length ? (
-                  <div class="ws-table-wrap" style={{ marginBottom: '10px' }}>
-                    <table class="ws-table">
-                      <thead>
-                        <tr>
-                          <th>持仓标的</th>
-                          <th>成本 / 现价</th>
-                          <th>物理止损位</th>
-                          <th>浮动盈亏</th>
-                          <th>盘中状态 / 预警</th>
-                          <th>查验</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedPlayer.holdings.map((h) => {
-                          const dispPx = h.livePrice ?? h.price;
-                          const dispPnl = h.livePnlPct ?? h.pnlPct;
-                          return (
-                            <tr
-                              key={h.code}
-                              style={h.intradayStopHit ? { background: 'var(--veto-bg)' } : undefined}
-                            >
-                              <td>
-                                <strong>{h.name}</strong>
-                                <span class="ws-code">{h.code}</span>
-                              </td>
-                              <td class="mono tabular-nums">
-                                {formatPrice(h.cost, h.code)} → {formatPrice(dispPx, h.code)}
-                                {h.liveTodayPct !== undefined && (
-                                  <span
-                                    class={`ws-muted ${h.liveTodayPct > 0 ? 'tone-up' : h.liveTodayPct < 0 ? 'tone-down' : ''}`}
-                                    style={{ marginLeft: '4px', fontSize: '11px' }}
-                                  >
-                                    ({h.liveTodayPct >= 0 ? '+' : ''}
-                                    {h.liveTodayPct.toFixed(2)}%)
-                                  </span>
-                                )}
-                              </td>
-                              <td class="mono tabular-nums tone-down">
-                                {formatPrice(h.stopPrice, h.code)}
-                              </td>
-                              <td>
-                                <PctBadge value={dispPnl} />
-                              </td>
-                              <td>
-                                {h.intradayStopHit ? (
-                                  <span class="badge-pill status-veto" style={{ fontWeight: 700 }}>
-                                    {h.intradayStatus || '🚨 盘中已破止损'}
-                                  </span>
-                                ) : (
-                                  <span class="ws-muted" style={{ fontSize: '11.5px' }}>
-                                    {h.intradayStatus || `权重 ${(h.weightPct ?? 0).toFixed(1)}%`}
-                                  </span>
-                                )}
-                              </td>
-                              <td>
-                                <button
-                                  type="button"
-                                  class="ws-sm-btn"
-                                  onClick={() =>
-                                    navigateTo('workbench', {
-                                      market: arenaMarket === 'futures' ? 'futures' : 'ashare',
-                                      query: { symbol: h.code, stop: String(h.stopPrice) },
-                                    })
-                                  }
-                                >
-                                  复盘 →
-                                </button>
-                              </td>
+                {portfolioBlend?.usable && portfolioBlend.portfolioMetrics ? (
+                  <>
+                    <div class="an-kpi-strip">
+                      <KpiMetricCell
+                        label="合成组合收益"
+                        value={`${portfolioBlend.portfolioMetrics.totalReturn >= 0 ? '+' : ''}${(
+                          portfolioBlend.portfolioMetrics.totalReturn * 100
+                        ).toFixed(2)}%`}
+                        sub={`最大回撤 -${(portfolioBlend.portfolioMetrics.maxDDPct * 100).toFixed(2)}%`}
+                        tone={portfolioBlend.portfolioMetrics.totalReturn >= 0 ? 'up' : 'down'}
+                      />
+                      <KpiMetricCell
+                        label="合成 Sharpe"
+                        value={
+                          portfolioBlend.portfolioMetrics.sharpe !== null
+                            ? portfolioBlend.portfolioMetrics.sharpe.toFixed(2)
+                            : '—'
+                        }
+                        sub={
+                          portfolioBlend.sharpeUplift !== null
+                            ? `较均值 ${portfolioBlend.sharpeUplift >= 0 ? '+' : ''}${portfolioBlend.sharpeUplift.toFixed(2)}`
+                            : undefined
+                        }
+                        tone={
+                          portfolioBlend.sharpeUplift !== null && portfolioBlend.sharpeUplift > 0
+                            ? 'live'
+                            : 'flat'
+                        }
+                      />
+                      <KpiMetricCell
+                        label="分散化比率 (DR)"
+                        value={
+                          portfolioBlend.diversificationRatio !== null
+                            ? portfolioBlend.diversificationRatio.toFixed(2)
+                            : '—'
+                        }
+                        sub={
+                          portfolioBlend.correlation.avgCorrelation !== null
+                            ? `均值相关 ${portfolioBlend.correlation.avgCorrelation.toFixed(2)}`
+                            : undefined
+                        }
+                        tone="accent"
+                      />
+                      <KpiMetricCell
+                        label="波动 / 回撤降幅"
+                        value={
+                          portfolioBlend.volReductionPct !== null
+                            ? `-${(portfolioBlend.volReductionPct * 100).toFixed(1)}%`
+                            : '—'
+                        }
+                        sub={
+                          portfolioBlend.maxDDReductionPct !== null
+                            ? `回撤降幅 ${(portfolioBlend.maxDDReductionPct * 100).toFixed(1)}%`
+                            : undefined
+                        }
+                      />
+                    </div>
+
+                    <div class="an-split-wide">
+                      <div class="ws-table-wrap">
+                        <table class="an-corr-matrix">
+                          <thead>
+                            <tr>
+                              <th>相关性</th>
+                              {portfolioBlend.correlation.labels.map((lb) => (
+                                <th key={lb}>{lb}</th>
+                              ))}
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                          </thead>
+                          <tbody>
+                            {portfolioBlend.correlation.matrix.map((row, rIdx) => (
+                              <tr key={portfolioBlend.correlation.ids[rIdx]}>
+                                <th>{portfolioBlend.correlation.labels[rIdx]}</th>
+                                {row.map((val, cIdx) => (
+                                  <td key={cIdx} class={corrCellClass(val, rIdx === cIdx)}>
+                                    {val !== null ? val.toFixed(2) : '—'}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div class="ws-hair-panel" style={{ marginBottom: 0 }}>
+                        <div class="type-engraved" style={{ marginBottom: '8px' }}>
+                          权重与风险贡献 ({COMBINE_MODE_LABELS[combineMode]})
+                        </div>
+                        {portfolioBlend.constituents.map((c) => (
+                          <div key={c.id} style={{ marginBottom: '6px' }}>
+                            <VernierGauge
+                              label={c.name}
+                              valueText={`${(c.weight * 100).toFixed(1)}% (风险 ${(c.riskContributionPct * 100).toFixed(0)}%)`}
+                              pct={Math.round(c.weight * 100)}
+                              tone="accent"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </>
                 ) : (
-                  <div class="ws-hair-panel ws-muted">
-                    该选手当前空仓待命（严格受大盘总阀门或突破触发条件保护，绝不强行开仓）。
+                  <div class="ws-muted" style={{ fontSize: '12px' }}>
+                    {portfolioBlend?.note || '请至少选择 2 个具备有效净值序列的参赛策略以计算组合相关性与风险平价权重。'}
                   </div>
                 )}
+              </div>
 
-                {selectedPlayer.pendingOrders?.length ? (
-                  <div class="ws-hair">
-                    <div class="ws-kpi-label" style={{ marginBottom: '6px' }}>
-                      预埋条件触发单 ({selectedPlayer.pendingOrders.length})
-                    </div>
-                    {selectedPlayer.pendingOrders.map((ord, i) => (
-                      <div
-                        key={`${ord.code}_${i}`}
-                        class="ws-row"
-                        style={{
-                          padding: '5px 6px',
-                          borderRadius: '4px',
-                          flexWrap: 'wrap',
-                          gap: '6px',
-                          background: ord.intradayTriggered ? 'var(--live-bg)' : undefined,
-                        }}
-                      >
-                        <span>
-                          <strong>{ord.name}</strong>
-                          <span class="ws-code">{ord.code}</span>
-                          {(ord.actionLabel || ord.action) && (
-                            <span class="badge-pill" style={{ marginLeft: '6px' }}>
-                              {ord.actionLabel || ord.action}
-                            </span>
-                          )}
-                          {ord.intradayStatus && (
-                            <span
-                              class={`badge-pill ${
-                                ord.intradayTriggered
-                                  ? 'status-pass'
-                                  : ord.intradayStatus.includes('⚠')
-                                    ? 'status-veto'
-                                    : ord.intradayStatus.includes('⏸')
-                                      ? 'tone-flat'
-                                      : 'status-warn'
-                              }`}
-                              style={{ marginLeft: '6px', fontSize: '11px' }}
-                            >
-                              {ord.intradayStatus}
-                            </span>
-                          )}
-                        </span>
-                        <span class="mono ws-muted tabular-nums">
-                          {ord.livePrice ? `现价 ${formatPrice(ord.livePrice, ord.code)} · ` : ''}
-                          触发 {ord.triggerPrice ? formatPrice(ord.triggerPrice, ord.code) : '—'} / 止损{' '}
-                          {ord.stopPrice ? formatPrice(ord.stopPrice, ord.code) : '—'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
+              {/* Selected Player Ledger */}
+              {selectedPlayer && (
+                <div>
+                  <SectionHeader
+                    index="03"
+                    title={`${distinctStrategyName(selectedPlayer)} · 实时账本明细`}
+                    subtitle={`净值 ${formatPrice(selectedPlayer.liveEquity ?? selectedPlayer.equity, '600519')} · 现金 ${formatPrice(selectedPlayer.cash, '600519')}`}
+                    right={
+                      <span class="badge-pill mono tabular-nums">
+                        总仓位 {selectedPlayer.exposurePct.toFixed(1)}%
+                      </span>
+                    }
+                  />
 
-                {selectedPlayer.trades?.length ? (
-                  <div class="ws-hair" style={{ marginTop: '10px' }}>
-                    <div class="ws-kpi-label" style={{ marginBottom: '6px' }}>
-                      最近成交流水 ({Math.min(selectedPlayer.trades.length, 12)})
-                    </div>
-                    <div class="ws-table-wrap">
+                  {selectedPlayer.holdings?.length ? (
+                    <div class="ws-table-wrap" style={{ marginBottom: '10px' }}>
                       <table class="ws-table">
                         <thead>
                           <tr>
-                            <th>日期</th>
-                            <th>标的</th>
-                            <th>动作</th>
-                            <th>成交价 / 数量</th>
-                            <th>盈亏%</th>
-                            <th>原因</th>
+                            <th>持仓标的</th>
+                            <th>成本 / 现价</th>
+                            <th>止损位</th>
+                            <th>浮动盈亏</th>
+                            <th>盘中状态</th>
+                            <th>查验</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {selectedPlayer.trades.slice(0, 12).map((rawTr, idx) => {
-                            const tr = normalizeArenaTrade(rawTr as unknown as Record<string, unknown>);
+                          {selectedPlayer.holdings.map((h) => {
+                            const dispPx = h.livePrice ?? h.price;
+                            const dispPnl = h.livePnlPct ?? h.pnlPct;
                             return (
-                              <tr key={`${tr.date}_${tr.code}_${idx}`}>
-                                <td class="mono tabular-nums">{tr.date || '—'}</td>
+                              <tr key={h.code} class={h.intradayStopHit ? 'arena-row-alert' : undefined}>
                                 <td>
-                                  <strong>{tr.name}</strong>
-                                  <span class="ws-code">{tr.code}</span>
-                                </td>
-                                <td>
-                                  <span class="badge-pill">{tr.sideLabel || '—'}</span>
+                                  <strong>{h.name}</strong>
+                                  <span class="ws-code">{h.code}</span>
                                 </td>
                                 <td class="mono tabular-nums">
-                                  {tr.price !== null ? formatPrice(tr.price, tr.code) : '—'}
-                                  {tr.shares !== null ? ` × ${tr.shares}` : ''}
+                                  {formatPrice(h.cost, h.code)} → {formatPrice(dispPx, h.code)}
+                                  {h.liveTodayPct !== undefined && (
+                                    <span
+                                      class={`ws-muted ${h.liveTodayPct > 0 ? 'tone-up' : h.liveTodayPct < 0 ? 'tone-down' : ''}`}
+                                      style={{ marginLeft: '4px', fontSize: '11px' }}
+                                    >
+                                      ({h.liveTodayPct >= 0 ? '+' : ''}
+                                      {h.liveTodayPct.toFixed(2)}%)
+                                    </span>
+                                  )}
                                 </td>
-                                <td class="mono tabular-nums">
-                                  {tr.pnlPct !== null ? <PctBadge value={tr.pnlPct} /> : '—'}
+                                <td class="mono tabular-nums tone-down">
+                                  {formatPrice(h.stopPrice, h.code)}
                                 </td>
-                                <td class="ws-muted" style={{ fontSize: '11.5px' }}>{tr.reason || '—'}</td>
+                                <td>
+                                  <PctBadge value={dispPnl} />
+                                </td>
+                                <td>
+                                  {h.intradayStopHit ? (
+                                    <StatusStamp kind="veto" label={stripUiEmoji(h.intradayStatus) || '盘中破损'} />
+                                  ) : (
+                                    <span class="ws-muted" style={{ fontSize: '11.5px' }}>
+                                      {stripUiEmoji(h.intradayStatus) || `权重 ${(h.weightPct ?? 0).toFixed(1)}%`}
+                                    </span>
+                                  )}
+                                </td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    class="ws-sm-btn"
+                                    onClick={() =>
+                                      navigateTo('workbench', {
+                                        market: arenaMarket === 'futures' ? 'futures' : 'ashare',
+                                        query: { symbol: h.code, stop: String(h.stopPrice) },
+                                      })
+                                    }
+                                  >
+                                    复盘
+                                  </button>
+                                </td>
                               </tr>
                             );
                           })}
                         </tbody>
                       </table>
                     </div>
-                  </div>
-                ) : null}
-              </div>
-            )}
+                  ) : (
+                    <div class="ws-hair-panel ws-muted">
+                      当前空仓，等待大盘阀门放开或突破条件触发。
+                    </div>
+                  )}
+
+                  {selectedPlayer.pendingOrders?.length ? (
+                    <div class="ws-hair">
+                      <div class="type-engraved" style={{ marginBottom: '6px' }}>
+                        预埋条件单 ({selectedPlayer.pendingOrders.length})
+                      </div>
+                      {selectedPlayer.pendingOrders.map((ord, i) => (
+                        <div
+                          key={`${ord.code}_${i}`}
+                          class="an-audit-row"
+                          style={{
+                            flexWrap: 'wrap',
+                            background: ord.intradayTriggered ? 'var(--live-bg)' : undefined,
+                            padding: '6px 6px',
+                          }}
+                        >
+                          <span class="ws-wrap">
+                            <strong>{ord.name}</strong>
+                            <span class="ws-code">{ord.code}</span>
+                            {(ord.actionLabel || ord.action) && (
+                              <span class="badge-pill">{stripUiEmoji(ord.actionLabel || ord.action)}</span>
+                            )}
+                            {ord.intradayStatus && (
+                              <span
+                                class={`badge-pill ${
+                                  ord.intradayTriggered ? 'status-pass' : 'status-warn'
+                                }`}
+                              >
+                                <HardwareLed tone={ord.intradayTriggered ? 'live' : 'warn'} />
+                                <span>{stripUiEmoji(ord.intradayStatus)}</span>
+                              </span>
+                            )}
+                          </span>
+                          <span class="mono ws-muted tabular-nums">
+                            {ord.livePrice ? `现价 ${formatPrice(ord.livePrice, ord.code)} · ` : ''}
+                            触发 {ord.triggerPrice ? formatPrice(ord.triggerPrice, ord.code) : '—'} / SL{' '}
+                            {ord.stopPrice ? formatPrice(ord.stopPrice, ord.code) : '—'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {selectedPlayer.trades?.length ? (
+                    <div class="ws-hair" style={{ marginTop: '10px' }}>
+                      <div class="type-engraved" style={{ marginBottom: '6px' }}>
+                        最近成交流水 ({Math.min(selectedPlayer.trades.length, 12)})
+                      </div>
+                      <div class="ws-table-wrap">
+                        <table class="ws-table">
+                          <thead>
+                            <tr>
+                              <th>日期</th>
+                              <th>标的</th>
+                              <th>动作</th>
+                              <th>成交价 / 数量</th>
+                              <th>盈亏%</th>
+                              <th>原因</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {selectedPlayer.trades.slice(0, 12).map((rawTr, idx) => {
+                              const tr = normalizeArenaTrade(rawTr as unknown as Record<string, unknown>);
+                              return (
+                                <tr key={`${tr.date}_${tr.code}_${idx}`}>
+                                  <td class="mono tabular-nums">{tr.date || '—'}</td>
+                                  <td>
+                                    <strong>{tr.name}</strong>
+                                    <span class="ws-code">{tr.code}</span>
+                                  </td>
+                                  <td>
+                                    <span class="badge-pill">{stripUiEmoji(tr.sideLabel) || '—'}</span>
+                                  </td>
+                                  <td class="mono tabular-nums">
+                                    {tr.price !== null ? formatPrice(tr.price, tr.code) : '—'}
+                                    {tr.shares !== null ? ` × ${tr.shares}` : ''}
+                                  </td>
+                                  <td class="mono tabular-nums">
+                                    {tr.pnlPct !== null ? <PctBadge value={tr.pnlPct} /> : '—'}
+                                  </td>
+                                  <td class="ws-muted" style={{ fontSize: '11.5px' }}>
+                                    {stripUiEmoji(tr.reason) || '—'}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </div>
           </>
         )}
 
         {activeTab === 'audit' && (
-          <>
-            <div>
-              <div class="ws-head">
-                <h3 class="ws-h3">11 账户资金恒等式审计（Equity = Cash + MarketValue）</h3>
-                <span
-                  class={pillClass(
-                    weeklyAudit?.stats?.arenaAudit?.accounting?.allPassed ? 'down' : 'warn',
-                  )}
-                >
-                  {weeklyAudit?.stats?.arenaAudit?.accounting?.allPassed
-                    ? `✓ ${weeklyAudit?.stats?.arenaAudit?.accounting?.checkedAccounts || 11} 账户恒等式零误差`
-                    : '待复核'}
-                </span>
+          <div style={{ padding: 'var(--pane-pad)' }} class="ws-col-scroll">
+            {/* Clean Audit Identity Grid */}
+            <div class="audit-identity-grid">
+              <div class="audit-identity-card">
+                <div class="ws-row">
+                  <span class="type-engraved">资金恒等式校验</span>
+                  <StatusStamp
+                    kind={weeklyAudit?.stats?.arenaAudit?.accounting?.allPassed ? 'pass' : 'warn'}
+                    label={
+                      weeklyAudit?.stats?.arenaAudit?.accounting?.allPassed ? '零误差通过' : '待复核'
+                    }
+                  />
+                </div>
+                <div class="type-kpi mono tabular-nums">
+                  {weeklyAudit?.stats?.arenaAudit?.accounting?.checkedAccounts || 11} 账户 · 残差 0.00
+                </div>
+                <div class="ws-muted mono">Equity = Cash + MarketValue · 违规拦截 {weeklyAudit?.stats?.arenaAudit?.rejectedAiOrderCount ?? 0} 笔</div>
               </div>
+
+              <div class="audit-identity-card">
+                <div class="ws-row">
+                  <span class="type-engraved">UZI 反事实样本成熟度</span>
+                  <span class="mono ws-muted tabular-nums">
+                    {weeklyAudit?.stats?.uziCounterfactual?.loggedDays || 0} /{' '}
+                    {weeklyAudit?.stats?.uziCounterfactual?.targetDays || 20} 日
+                  </span>
+                </div>
+                <div class="type-kpi tabular-nums">
+                  {weeklyAudit?.stats?.uziCounterfactual?.totalEntries || 0} 笔对照
+                </div>
+                <VernierGauge
+                  pct={Math.round(
+                    ((weeklyAudit?.stats?.uziCounterfactual?.loggedDays || 0) /
+                      Math.max(1, weeklyAudit?.stats?.uziCounterfactual?.targetDays || 20)) *
+                      100,
+                  )}
+                  tone="accent"
+                />
+              </div>
+            </div>
+
+            <div>
+              <SectionHeader index="01" title="11 账户资金恒等式核验明细" />
               <div class="ws-table-wrap">
                 <table class="ws-table">
                   <thead>
                     <tr>
                       <th>市场</th>
-                      <th>参赛策略账户</th>
+                      <th>策略账户</th>
                       <th>总权益 (Equity)</th>
                       <th>可用现金 (Cash)</th>
-                      <th>持仓市值 / 占用</th>
+                      <th>持仓市值</th>
                       <th>恒等残差</th>
                     </tr>
                   </thead>
@@ -1362,7 +1739,7 @@ export function ArenaWorkspace({
                     {(weeklyAudit?.stats?.arenaAudit?.accounting?.checks || []).map((chk) => (
                       <tr key={`${chk.market}_${chk.playerId}`}>
                         <td>
-                          <span class="badge-pill">{chk.market.toUpperCase()}</span>
+                          <span class="badge-pill mono">{chk.market.toUpperCase()}</span>
                         </td>
                         <td>
                           <strong>{chk.name}</strong>
@@ -1371,9 +1748,10 @@ export function ArenaWorkspace({
                         <td class="mono tabular-nums">{formatPrice(chk.cash, '600519')}</td>
                         <td class="mono tabular-nums">{formatPrice(chk.marketValue, '600519')}</td>
                         <td>
-                          <span class={pillClass(chk.ok ? 'down' : 'up')}>
-                            {chk.identityDiff.toFixed(2)}
-                          </span>
+                          <StatusStamp
+                            kind={chk.ok ? 'pass' : 'veto'}
+                            label={chk.identityDiff.toFixed(2)}
+                          />
                         </td>
                       </tr>
                     ))}
@@ -1383,13 +1761,7 @@ export function ArenaWorkspace({
             </div>
 
             <div>
-              <div class="ws-head">
-                <h3 class="ws-h3">UZI 买前排雷反事实对照账本（绿灯放行 vs 红灯一票否决）</h3>
-                <span class="badge-pill tabular-nums">
-                  已记录 {weeklyAudit?.stats?.uziCounterfactual?.loggedDays || 0} /{' '}
-                  {weeklyAudit?.stats?.uziCounterfactual?.targetDays || 20} 交易日
-                </span>
-              </div>
+              <SectionHeader index="02" title="UZI 反事实对照账本（放行 vs 否决）" />
               <div class="ws-table-wrap">
                 <table class="ws-table">
                   <thead>
@@ -1409,17 +1781,17 @@ export function ArenaWorkspace({
                         return (
                           <tr key={gKey}>
                             <td>
-                              <strong>{norm.label || gKey}</strong>
+                              <strong>{stripUiEmoji(norm.label) || gKey}</strong>
                             </td>
-                            <td class="tabular-nums">{norm.count}</td>
-                            <td class="tabular-nums">{norm.matured5d}</td>
-                            <td class="tabular-nums">
+                            <td class="mono tabular-nums">{norm.count}</td>
+                            <td class="mono tabular-nums">{norm.matured5d}</td>
+                            <td class="mono tabular-nums">
                               {norm.winRate5dPct !== null ? `${norm.winRate5dPct.toFixed(1)}%` : '待成熟'}
                             </td>
-                            <td class="tabular-nums">
+                            <td class="mono tabular-nums">
                               {norm.avgRet5dPct !== null ? `${norm.avgRet5dPct.toFixed(2)}%` : '待成熟'}
                             </td>
-                            <td class="tabular-nums">
+                            <td class="mono tabular-nums">
                               {norm.stopHitRatePct !== null ? `${norm.stopHitRatePct.toFixed(1)}%` : '—'}
                             </td>
                           </tr>
@@ -1430,96 +1802,54 @@ export function ArenaWorkspace({
                 </table>
               </div>
             </div>
-          </>
+          </div>
         )}
 
         {activeTab === 'incubator' && (
-          <>
-            <div class="ws-hair-panel">
-              <div class="ws-row" style={{ marginBottom: '6px', flexWrap: 'wrap' }}>
-                <strong style={{ fontSize: '13.5px' }}>
-                  这是干嘛的？—— 新策略上实盘前的“4 道打假体检门”
+          <div style={{ padding: 'var(--pane-pad)' }} class="falsification-lab">
+            {/* Clinical Falsification Lab Header (De-AI-ified Part E #33-#34) */}
+            <div class="an-audit-banner">
+              <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+                <strong style={{ fontSize: '13.5px', color: 'var(--text-display)' }}>
+                  四门证伪检验：新策略入池前强制审查
                 </strong>
-                <div class="ws-wrap">
-                  <span class="badge-pill tone-down">已入库 {incubatorData?.stats?.pass ?? 0}</span>
-                  <span class="badge-pill tone-warn">观察 {incubatorData?.stats?.watch ?? 0}</span>
-                  <span class="badge-pill tone-up">过拟合淘汰 {incubatorData?.stats?.overfit ?? 0}</span>
-                  <span class="badge-pill tone-up">成本击穿 {incubatorData?.stats?.costKilled ?? 0}</span>
+                <div class="ws-sub" style={{ marginTop: '4px' }}>
+                  策略在历史图上表现亮眼却在实盘亏损，常见于未来数据泄漏、样本外失效、交易成本吞噬利润或参数过拟合。本工具在同花顺全 A 近{' '}
+                  <strong class="mono">{incResult?.barsCount || 165}</strong> 个交易日上用真实撮合逐关排查。
                 </div>
               </div>
-              <div class="ws-sub">
-                很多策略在历史图上看起来很美，但一实盘就亏——往往是因为「偷看了未来K线」、「只对过去有效」、「交易费太高」或「纯属凑参数撞大运」。
-                这里直接用真实历史撮合引擎，把你的策略放到 <strong>同花顺全A (883421) 近 {incResult?.barsCount || 165} 个交易日</strong> 里连过 4 关，替你提前排雷。
+              <div class="ws-wrap">
+                <StatusStamp kind="pass" label={`通过 ${incubatorData?.stats?.pass ?? 0}`} />
+                <StatusStamp kind="watch" label={`观察 ${incubatorData?.stats?.watch ?? 0}`} />
+                <StatusStamp kind="overfit" label={`过拟合 ${incubatorData?.stats?.overfit ?? 0}`} />
+                <StatusStamp kind="veto" label={`成本击穿 ${incubatorData?.stats?.costKilled ?? 0}`} />
               </div>
             </div>
 
-            {/* Interactive Live 4-Gate Falsification Runner */}
-            {(incubatorData?.entries?.length || 0) > 0 && (
-              <div class="ws-stage-card" style={{ marginBottom: '12px' }}>
-                <div class="ws-head">
-                  <h3 class="ws-h3">CI 历史孵化记录 ({incubatorData?.entries?.length})</h3>
-                  <span class="badge-pill">{incubatorData?.latestDate || '—'}</span>
-                </div>
-                <div class="ws-table-wrap">
-                  <table class="ws-table">
-                    <thead>
-                      <tr>
-                        <th>策略名称</th>
-                        <th>结论</th>
-                        <th>IS Sharpe</th>
-                        <th>OOS Sharpe</th>
-                        <th>PBO</th>
-                        <th>判定说明</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(incubatorData?.entries || []).map((e, idx) => {
-                        const label = e.title || e.name || e.id || `#${idx + 1}`;
-                        const v = e.verdict || e.status || 'WATCH';
-                        const isSr = e.summary?.isAvgSharpe ?? e.sharpeIS;
-                        const oosSr = e.summary?.oosAvgSharpe ?? e.sharpeOOS;
-                        return (
-                          <tr key={e.ideaId || e.id || `${label}_${idx}`}>
-                            <td><strong>{label}</strong></td>
-                            <td>
-                              <span class={pillClass(v === 'PASS' ? 'down' : v === 'WATCH' ? 'warn' : 'up')}>
-                                {e.verdictLabel || v}
-                              </span>
-                            </td>
-                            <td class="mono tabular-nums">{typeof isSr === 'number' ? isSr.toFixed(2) : '—'}</td>
-                            <td class="mono tabular-nums">{typeof oosSr === 'number' ? oosSr.toFixed(2) : '—'}</td>
-                            <td class="mono tabular-nums">{typeof e.pbo === 'number' ? `${(e.pbo * 100).toFixed(1)}%` : '—'}</td>
-                            <td class="ws-muted" style={{ fontSize: '11.5px' }}>{e.verdictReason || '—'}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            <div class="ws-stage-card">
-              <div class="ws-head">
-                <div>
-                  <h3 class="ws-h3">在线策略体检台（修改参数或点右侧按钮重新体检）</h3>
-                  <div class="ws-muted">
-                    {incResult
-                      ? `当前规则：${incResult.strategyLabel} · ${incResult.paramSummary}`
-                      : '选择下方策略规则与参数后点击检验'}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  class="action-btn action-btn-primary"
-                  onClick={() => runLiveFalsification({ fromUser: true })}
-                >
-                  立即执行四重证伪检验
-                </button>
-              </div>
+            {/* Interactive 4-Gate Falsification Console */}
+            <div>
+              <SectionHeader
+                index="01"
+                title="策略证伪实验室"
+                subtitle={
+                  incResult
+                    ? `${incResult.strategyLabel} · ${incResult.paramSummary}`
+                    : '调整参数或选取基准预设后运行四门证伪'
+                }
+                right={
+                  <button
+                    type="button"
+                    class="action-btn action-btn-primary"
+                    onClick={() => runLiveFalsification({ fromUser: true })}
+                  >
+                    <Icon name="probe" size={14} />
+                    <span>运行四门证伪</span>
+                  </button>
+                }
+              />
 
               <div class="ws-wrap" style={{ marginBottom: '10px' }}>
-                <span class="ws-muted">快速试用：</span>
+                <span class="type-engraved">基准预设</span>
                 <button
                   type="button"
                   class="ws-sm-btn"
@@ -1563,19 +1893,19 @@ export function ArenaWorkspace({
 
               <div class="field-grid" style={{ marginBottom: '12px' }}>
                 <div>
-                  <label class="field-label" for="inc-strat">待检验交易规则</label>
+                  <label class="field-label" for="inc-strat">待检验规则</label>
                   <select
                     id="inc-strat"
                     class="field-input"
                     value={incStrategyId}
                     onChange={(e) => setIncStrategyId(e.currentTarget.value as 'maCross' | 'donchianBreak')}
                   >
-                    <option value="maCross">均线金叉死叉 (maCross)</option>
+                    <option value="maCross">均线交叉 (maCross)</option>
                     <option value="donchianBreak">唐奇安突破 (donchianBreak)</option>
                   </select>
                 </div>
                 <div>
-                  <label class="field-label" for="inc-stop">波动止损宽度 (ATR 倍数，默认 2N)</label>
+                  <label class="field-label" for="inc-stop">止损宽度 (ATR 倍数，默认 2N)</label>
                   <input
                     id="inc-stop"
                     type="number"
@@ -1589,7 +1919,7 @@ export function ArenaWorkspace({
                 </div>
                 <div>
                   <label class="field-label" for="inc-fast">
-                    {incStrategyId === 'maCross' ? '快线周期 (天)' : '突破基准周期 (×2 即突破天数)'}
+                    {incStrategyId === 'maCross' ? '快线周期 (日)' : '突破基准周期 (×2 即突破天数)'}
                   </label>
                   <input
                     id="inc-fast"
@@ -1603,7 +1933,7 @@ export function ArenaWorkspace({
                 </div>
                 <div>
                   <label class="field-label" for="inc-slow">
-                    {incStrategyId === 'maCross' ? '慢线趋势过滤周期 (天)' : '慢线过滤 (仅均线策略使用)'}
+                    {incStrategyId === 'maCross' ? '慢线趋势周期 (日)' : '慢线周期 (仅均线规则有效)'}
                   </label>
                   <input
                     id="inc-slow"
@@ -1623,132 +1953,218 @@ export function ArenaWorkspace({
 
               {incResult && (
                 <div ref={incResultRef}>
-                  <div class="ws-hair" style={{ marginBottom: '10px' }}>
-                    <div class="ws-row" style={{ flexWrap: 'wrap', marginBottom: '4px' }}>
-                      <span class={`badge-pill ${toneClass(incResult.verdictTone)}`} style={{ fontSize: '12.5px' }}>
-                        体检结论：
-                        {incResult.verdict === 'PASS'
-                          ? 'PASS · 四关全过（逻辑可靠）'
+                  <div class="an-audit-banner" style={{ marginBottom: '10px' }}>
+                    <StatusStamp
+                      kind={
+                        incResult.verdict === 'PASS'
+                          ? 'pass'
                           : incResult.verdict === 'WATCH'
-                            ? 'WATCH · 观察待定（信号或盲测收益偏弱）'
+                            ? 'watch'
                             : incResult.verdict === 'COST_KILLED'
-                              ? 'COST_KILLED · 淘汰（被手续费滑点吃光）'
-                              : 'OVERFIT · 淘汰（疑似过拟合 / 碰运气）'}
-                      </span>
-                      <span class="mono ws-muted tabular-nums">
-                        第 {incRunCount} 次检验 · {incResult.ranAt} · {incResult.elapsedMs}ms
-                      </span>
-                    </div>
-                    <div class="ws-sub">
-                      {incResult.verdict === 'PASS'
-                        ? '该组规则既没偷看未来，也在未见过的后半段行情和 2.2 倍高成本下保持正期望，可进入模拟盘跟踪。'
-                        : incResult.verdict === 'WATCH'
-                          ? `共触发 ${incResult.trades} 笔交易，未见作弊或高过拟合，但盲测段收益夏普 (${incResult.sharpeOOS.toFixed(2)}) 低于 0.25 及格线，建议继续观察或优化过滤条件。`
-                          : incResult.verdict === 'COST_KILLED'
-                            ? '按正常费率勉强赚钱，但把手续费与滑点放大 2.2 倍后立刻转亏，实盘交易摩擦会吃掉利润。'
-                            : `未通过稳健性审查（过拟合概率 PBO ${(incResult.pbo * 100).toFixed(0)}% > 55% 或样本外转负），说明这组参数高度依赖特定历史区间，不建议实盘。`}
-                    </div>
+                              ? 'veto'
+                              : 'overfit'
+                      }
+                      code={incResult.verdict}
+                      label={
+                        incResult.verdict === 'PASS'
+                          ? '四门通过'
+                          : incResult.verdict === 'WATCH'
+                            ? '观察待定'
+                            : incResult.verdict === 'COST_KILLED'
+                              ? '成本击穿淘汰'
+                              : '过拟合淘汰'
+                      }
+                    />
+                    <span class="mono ws-muted tabular-nums">
+                      第 {incRunCount} 次检验 · {incResult.ranAt} · {incResult.elapsedMs}ms
+                    </span>
                   </div>
 
-                  <div class="ws-gate-grid">
-                    <div class="ws-gate-card">
+                  {/* Clinical 4-Gate Board (.gate-board / .gate-tile) */}
+                  <div class="gate-board">
+                    <div class={`gate-tile ${incResult.leakClean ? 'is-pass' : 'is-fail'}`}>
                       <div class="ws-row">
-                        <strong style={{ fontSize: '12.5px' }}>① 防作弊安检（未来函数）</strong>
-                        <span class={pillClass(incResult.leakClean ? 'down' : 'up')}>
-                          {incResult.leakClean ? '✓ 通过' : '✗ 淘汰'}
-                        </span>
+                        <span class="gate-code">GATE 01</span>
+                        <StatusStamp kind={incResult.leakClean ? 'pass' : 'veto'} label={incResult.leakClean ? 'PASS' : 'FAIL'} />
                       </div>
-                      <div class="ws-muted">
-                        检查策略有没有偷偷用到“明天才知道”的价格。实测：{incResult.leakNote}
+                      <div class="gate-title">因果前缀校验 (leakProbe)</div>
+                      <div class="gate-metric">{incResult.leakClean ? '0 LEAK' : 'LEAK DETECTED'}</div>
+                      <div class="gate-note">{incResult.leakNote}</div>
+                    </div>
+
+                    <div
+                      class={`gate-tile ${
+                        incResult.sharpeOOS >= 0.25 ? 'is-pass' : incResult.sharpeOOS >= 0 ? 'is-warn' : 'is-fail'
+                      }`}
+                    >
+                      <div class="ws-row">
+                        <span class="gate-code">GATE 02</span>
+                        <StatusStamp
+                          kind={incResult.sharpeOOS >= 0.25 ? 'pass' : incResult.sharpeOOS >= 0 ? 'warn' : 'veto'}
+                          label={incResult.sharpeOOS >= 0.25 ? 'PASS' : 'FAIL'}
+                        />
+                      </div>
+                      <div class="gate-title">样本外盲测复现 (IS 65% → OOS 35%)</div>
+                      <div class="gate-metric">
+                        {incResult.sharpeIS.toFixed(2)} → {incResult.sharpeOOS.toFixed(2)}
+                      </div>
+                      <div class="gate-note">
+                        分界日 {incResult.splitDate || '65%'} · 要求样本外 Sharpe ≥ 0.25。
                       </div>
                     </div>
 
-                    <div class="ws-gate-card">
+                    <div
+                      class={`gate-tile ${
+                        incResult.sharpeFull > 0 && incResult.sharpe2xCost < 0
+                          ? 'is-fail'
+                          : incResult.sharpe2xCost >= 0
+                            ? 'is-pass'
+                            : 'is-warn'
+                      }`}
+                    >
                       <div class="ws-row">
-                        <strong style={{ fontSize: '12.5px' }}>② 盲测复现（前后段行情对比）</strong>
-                        <span class={pillClass(incResult.sharpeOOS >= 0.25 ? 'down' : incResult.sharpeOOS >= 0 ? 'warn' : 'up')}>
-                          {incResult.sharpeOOS >= 0.25 ? '✓ 通过 (≥0.25)' : '✗ 未达标'}
-                        </span>
+                        <span class="gate-code">GATE 03</span>
+                        <StatusStamp
+                          kind={
+                            incResult.sharpeFull > 0 && incResult.sharpe2xCost < 0
+                              ? 'veto'
+                              : incResult.sharpe2xCost >= 0
+                                ? 'pass'
+                                : 'warn'
+                          }
+                          label={
+                            incResult.sharpeFull > 0 && incResult.sharpe2xCost < 0
+                              ? 'KILLED'
+                              : incResult.sharpe2xCost >= 0
+                                ? 'PASS'
+                                : 'WEAK'
+                          }
+                        />
                       </div>
-                      <div class="mono tabular-nums" style={{ fontSize: '12px' }}>
-                        前65%训练 Sharpe {incResult.sharpeIS.toFixed(2)} → 后35%盲测 {incResult.sharpeOOS.toFixed(2)}
+                      <div class="gate-title">2.2× 极端滑点与税费压力</div>
+                      <div class="gate-metric">
+                        {incResult.sharpeFull.toFixed(2)} → {incResult.sharpe2xCost.toFixed(2)}
                       </div>
-                      <div class="ws-muted">
-                        以 {incResult.splitDate || '65%处'} 为界，检验“过去学到的规律”到后面新行情还灵不灵。
+                      <div class="gate-note">
+                        成交 {incResult.trades} 笔，最大回撤 -{incResult.maxDD.toFixed(1)}%。
                       </div>
                     </div>
 
-                    <div class="ws-gate-card">
+                    <div class={`gate-tile ${incResult.pbo <= 0.55 ? 'is-pass' : 'is-fail'}`}>
                       <div class="ws-row">
-                        <strong style={{ fontSize: '12.5px' }}>③ 恶劣滑点抗压（2.2×成本）</strong>
-                        <span class={pillClass(incResult.sharpe2xCost >= 0 || incResult.sharpeFull <= 0 ? 'warn' : 'up')}>
-                          {incResult.sharpeFull > 0 && incResult.sharpe2xCost < 0 ? '✗ 被成本击穿' : incResult.sharpe2xCost >= 0 ? '✓ 扛住压力' : '— 基准未盈利'}
-                        </span>
+                        <span class="gate-code">GATE 04</span>
+                        <StatusStamp
+                          kind={incResult.pbo <= 0.55 ? 'pass' : 'overfit'}
+                          label={incResult.pbo <= 0.55 ? 'PASS' : 'OVERFIT'}
+                        />
                       </div>
-                      <div class="mono tabular-nums" style={{ fontSize: '12px' }}>
-                        全段 Sharpe {incResult.sharpeFull.toFixed(2)} → 2.2×成本 {incResult.sharpe2xCost.toFixed(2)}
-                      </div>
-                      <div class="ws-muted">
-                        把佣金、印花税与滑点放大 2.2 倍，排查高频无效刷单策略。共成交 {incResult.trades} 笔，最大回撤 -{incResult.maxDD.toFixed(1)}%。
-                      </div>
-                    </div>
-
-                    <div class="ws-gate-card">
-                      <div class="ws-row">
-                        <strong style={{ fontSize: '12.5px' }}>④ 防撞大运检测（CSCV PBO）</strong>
-                        <span class={pillClass(incResult.pbo <= 0.55 ? 'down' : 'up')}>
-                          {incResult.pbo <= 0.55 ? '✓ 通过 (≤55%)' : '✗ 过拟合 (>55%)'}
-                        </span>
-                      </div>
-                      <div class="mono tabular-nums" style={{ fontSize: '12px' }}>
-                        过拟合概率 PBO = {(incResult.pbo * 100).toFixed(1)}%
-                      </div>
-                      <div class="ws-muted">
-                        把周边 6 组相近参数交叉对比，看“最佳参数”掉到中下游的概率，超过 55% 说明多半是碰运气。
+                      <div class="gate-title">过拟合概率 (CSCV PBO ≤ 55%)</div>
+                      <div class="gate-metric">{(incResult.pbo * 100).toFixed(1)}%</div>
+                      <div class="gate-note">
+                        6 组邻域参数组合交叉验证，超过 55% 判定为参数过拟合。
                       </div>
                     </div>
                   </div>
                 </div>
               )}
             </div>
-          </>
+
+            {(incubatorData?.entries?.length || 0) > 0 && (
+              <div>
+                <SectionHeader
+                  index="02"
+                  title="CI 历史证伪档案"
+                  right={<span class="badge-pill mono">{incubatorData?.latestDate || '—'}</span>}
+                />
+                <div class="ws-table-wrap">
+                  <table class="ws-table">
+                    <thead>
+                      <tr>
+                        <th>策略名称</th>
+                        <th>结论</th>
+                        <th>IS Sharpe</th>
+                        <th>OOS Sharpe</th>
+                        <th>PBO</th>
+                        <th>判定说明</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(incubatorData?.entries || []).map((e, idx) => {
+                        const label = e.title || e.name || e.id || `#${idx + 1}`;
+                        const v = e.verdict || e.status || 'WATCH';
+                        const isSr = e.summary?.isAvgSharpe ?? e.sharpeIS;
+                        const oosSr = e.summary?.oosAvgSharpe ?? e.sharpeOOS;
+                        return (
+                          <tr key={e.ideaId || e.id || `${label}_${idx}`}>
+                            <td><strong>{label}</strong></td>
+                            <td>
+                              <StatusStamp
+                                kind={v === 'PASS' ? 'pass' : v === 'WATCH' ? 'watch' : 'overfit'}
+                                label={stripUiEmoji(e.verdictLabel) || v}
+                              />
+                            </td>
+                            <td class="mono tabular-nums">{typeof isSr === 'number' ? isSr.toFixed(2) : '—'}</td>
+                            <td class="mono tabular-nums">{typeof oosSr === 'number' ? oosSr.toFixed(2) : '—'}</td>
+                            <td class="mono tabular-nums">{typeof e.pbo === 'number' ? `${(e.pbo * 100).toFixed(1)}%` : '—'}</td>
+                            <td class="ws-muted" style={{ fontSize: '11.5px' }}>{stripUiEmoji(e.verdictReason) || '—'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>
   );
 
-  // ③ Right Pane: Selected Strategy Rule Spec & Stop Discipline + Audit Summary
+  // 03 Right Pane: Concise Strategy Contract Specs & Risk Audit Summary (No Prose Walls)
   const rightPane = (
     <div>
       {selectedPlayer && (
         <div class="ws-section">
-          <div class="ws-head">
-            <h3 class="ws-h3">{selectedPlayer.name} · 规则契约</h3>
-            <PctBadge value={selectedPlayer.totalReturnPct} />
-          </div>
+          <SectionHeader
+            index="01"
+            title={`${distinctStrategyName(selectedPlayer)} · 规则契约`}
+            right={<PctBadge value={selectedPlayer.liveTotalReturnPct ?? selectedPlayer.totalReturnPct} />}
+          />
           {selectedPlayer.tagline && (
-            <div class="ws-hair-panel" style={{ fontSize: '12.5px' }}>
-              {selectedPlayer.tagline}
+            <div class="ws-hair-panel" style={{ fontSize: '12px' }}>
+              {stripUiEmoji(selectedPlayer.tagline)}
             </div>
           )}
-          <div class="ws-hair">
-            <div class="ws-kpi-label" style={{ marginBottom: '4px' }}>开仓与选股规则 (ruleSpec)</div>
-            <div class="ws-sub">{selectedPlayer.ruleSpec || arenaBundle?.ruleSummary || '遵循既定趋势突破信号'}</div>
-          </div>
-          <div class="ws-hair">
-            <div class="ws-kpi-label" style={{ marginBottom: '4px' }}>硬止损与离场铁律 (stopRule)</div>
-            <div class="ws-sub">{selectedPlayer.stopRule || '触发物理止损位无条件次日市价/触价离场'}</div>
-          </div>
-          {selectedPlayer.note && (
-            <div class="ws-hair l2-only">
-              <div class="ws-kpi-label" style={{ marginBottom: '4px' }}>最新交易日志批注</div>
-              <div class="ws-muted">{selectedPlayer.note}</div>
+          <div class="uzi-spec-list">
+            <div class="uzi-spec-row">
+              <span class="uzi-spec-idx">01</span>
+              <div class="uzi-spec-body">
+                <div class="type-engraved" style={{ marginBottom: '2px' }}>入场与选股规则</div>
+                <div>{stripUiEmoji(selectedPlayer.ruleSpec || arenaBundle?.ruleSummary) || '遵循既定趋势突破信号'}</div>
+              </div>
             </div>
-          )}
+            <div class="uzi-spec-row">
+              <span class="uzi-spec-idx">02</span>
+              <div class="uzi-spec-body">
+                <div class="type-engraved" style={{ marginBottom: '2px' }}>止损与离场纪律</div>
+                <div>{stripUiEmoji(selectedPlayer.stopRule) || '触及止损位无条件执行离场'}</div>
+              </div>
+            </div>
+            {selectedPlayer.note && (
+              <div class="uzi-spec-row l2-only">
+                <span class="uzi-spec-idx">03</span>
+                <div class="uzi-spec-body">
+                  <div class="type-engraved" style={{ marginBottom: '2px' }}>最新交易批注</div>
+                  <div class="ws-muted">{stripUiEmoji(selectedPlayer.note)}</div>
+                </div>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             class="action-btn"
-            style={{ width: '100%' }}
+            style={{ width: '100%', marginTop: '10px' }}
             onClick={() =>
               navigateTo('workbench', {
                 market: arenaMarket === 'futures' ? 'futures' : 'ashare',
@@ -1760,50 +2176,52 @@ export function ArenaWorkspace({
               })
             }
           >
-            在 ② 复盘台实测该市场规则 →
+            <span>在复盘台实测该市场规则</span>
+            <Icon name="chevronRight" size={14} />
           </button>
         </div>
       )}
 
       <div class="ws-section">
-        <div class="ws-head">
-          <h3 class="ws-h3">赛场风控审计摘要</h3>
-          <span class="mono ws-muted">{weeklyAudit?.asOfDate || arenaBundle?.seasonId}</span>
-        </div>
+        <SectionHeader
+          index="02"
+          title="风控审计状态"
+          right={<span class="mono ws-muted">{weeklyAudit?.asOfDate || arenaBundle?.seasonId}</span>}
+        />
         <div class="ws-hair">
-          <div class="ws-row" style={{ marginBottom: '4px' }}>
-            <span class="ws-muted">拦截违规 AI 订单数</span>
+          <div class="an-audit-row" style={{ paddingTop: 0 }}>
+            <span class="ws-muted">拦截违规订单</span>
             <strong class="mono tabular-nums">
               {weeklyAudit?.stats?.arenaAudit?.rejectedAiOrderCount ?? 0} 笔
             </strong>
           </div>
-          <div class="ws-row">
-            <span class="ws-muted">会计恒等核验账户</span>
+          <div class="an-audit-row" style={{ borderBottom: 0, paddingBottom: 0 }}>
+            <span class="ws-muted">会计恒等账户</span>
             <strong class="mono tabular-nums">
               {weeklyAudit?.stats?.arenaAudit?.accounting?.checkedAccounts ?? 11} 个{' '}
               {(weeklyAudit?.stats?.arenaAudit?.accounting?.anomalyCount ?? 0) === 0
-                ? '(零异常)'
-                : `(异常 ${weeklyAudit?.stats?.arenaAudit?.accounting?.anomalyCount} 项)`}
+                ? '(0 异常)'
+                : `(异常 ${weeklyAudit?.stats?.arenaAudit?.accounting?.anomalyCount})`}
             </strong>
           </div>
         </div>
         {arenaBundle?.auditNotes && (
-          <div class="ws-muted" style={{ fontSize: '12px', lineHeight: 1.55 }}>
+          <div class="ws-muted" style={{ fontSize: '11.5px', lineHeight: 1.55 }}>
             {typeof arenaBundle.auditNotes === 'string' ? (
-              arenaBundle.auditNotes
+              stripUiEmoji(arenaBundle.auditNotes)
             ) : (
               <div>
                 {arenaBundle.auditNotes.cnAllowedUniverse && (
-                  <div>· A股范围：{arenaBundle.auditNotes.cnAllowedUniverse}</div>
+                  <div>A 股范围：{arenaBundle.auditNotes.cnAllowedUniverse}</div>
                 )}
                 {arenaBundle.auditNotes.cnCadence && (
-                  <div>· A股节奏：{arenaBundle.auditNotes.cnCadence}</div>
+                  <div>A 股节奏：{arenaBundle.auditNotes.cnCadence}</div>
                 )}
                 {arenaBundle.auditNotes.futuresCadence && (
-                  <div>· 期货节奏：{arenaBundle.auditNotes.futuresCadence}</div>
+                  <div>期货节奏：{arenaBundle.auditNotes.futuresCadence}</div>
                 )}
                 <div>
-                  · 纪律锁：
+                  纪律锁：
                   {arenaBundle.auditNotes.forwardOnlyZeroBackfill ? '纯前瞻零回填 ' : ''}
                   {arenaBundle.auditNotes.t1Enforced ? '· T+1 ' : ''}
                   {arenaBundle.auditNotes.limitLocksEnforced ? '· 涨跌停拦截 ' : ''}
@@ -1820,12 +2238,14 @@ export function ArenaWorkspace({
   return (
     <ThreePaneShell
       route={route}
-      title="④ 赛场与孵化"
-      subtitle="11 席虚拟盘实盘规则对决 × 周度恒等式与反事实审计 × 四重门禁策略打假车间"
-      leftTitle={arenaMarket === 'cn' ? 'A股参赛策略席位' : '期货参赛策略席位'}
+      workspaceCode="04"
+      showRibbon
+      title="策略赛场"
+      subtitle="11 席模拟盘结算与四门证伪"
+      leftTitle={arenaMarket === 'cn' ? 'A 股参赛席位' : '期货参赛席位'}
       leftMeta={`${players.length} 席`}
       rightTitle="策略契约 · 审计状态"
-      rightMeta={selectedPlayer?.shortName || selectedPlayer?.name}
+      rightMeta={selectedPlayer ? distinctStrategyName(selectedPlayer) : undefined}
       leftPane={leftPane}
       centerPane={centerPane}
       rightPane={rightPane}

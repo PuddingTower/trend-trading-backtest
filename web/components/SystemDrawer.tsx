@@ -8,30 +8,31 @@ import {
   type DisclosureLayer,
   type FreshnessStatus,
 } from '../store/cockpitStore';
+import { HardwareLed, Icon, type LedTone } from './Icons';
 
 const LAYER_OPTIONS: ReadonlyArray<{ value: DisclosureLayer; label: string }> = [
   { value: 'L0', label: 'L0 极简' },
   { value: 'L1', label: 'L1 扫描' },
-  { value: 'L2', label: 'L2 全量 (默认)' },
+  { value: 'L2', label: 'L2 全量' },
 ];
 
 const DENSITY_OPTIONS: ReadonlyArray<{ value: DensityMode; label: string }> = [
-  { value: 'spacious', label: '宽松 (默认)' },
+  { value: 'spacious', label: '宽松' },
   { value: 'standard', label: '标准' },
   { value: 'compact', label: '高密' },
 ];
 
-function getFreshnessMeta(status: FreshnessStatus, latencyMs: number): {
-  cls: string;
-  label: string;
-} {
+function getFreshnessMeta(
+  status: FreshnessStatus,
+  latencyMs: number,
+): { cls: string; led: LedTone; label: string } {
   if (status === 'LIVE') {
-    return { cls: 'fresh-live', label: `● LIVE · ${latencyMs}ms` };
+    return { cls: 'fresh-live', led: 'live', label: `LIVE · ${latencyMs}ms` };
   }
   if (status === 'STALE') {
-    return { cls: 'fresh-stale', label: '○ STALE' };
+    return { cls: 'fresh-stale', led: 'veto', label: 'STALE' };
   }
-  return { cls: 'fresh-delayed', label: '◐ DELAYED' };
+  return { cls: 'fresh-delayed', led: 'warn', label: 'DELAYED' };
 }
 
 export function SystemDrawer(): VNode | null {
@@ -58,8 +59,8 @@ export function SystemDrawer(): VNode | null {
 
   const freshMeta = getFreshnessMeta(state.freshness.status, state.freshness.latencyMs);
   const transportText = state.freshness.hasLocalBackend
-    ? '本地代理 127.0.0.1:8080 可用 (含 /api/kline 与 OCR)'
-    : 'GitHub Pages 纯静态三级降级 (东财直连 → 腾讯/新浪，零 /api 404)';
+    ? '本地代理 127.0.0.1:8080 可用（支持 /api/kline 与 OCR）'
+    : '纯静态多源直连模式（东财直连 → 腾讯 / 新浪自动回退）';
 
   return (
     <div
@@ -72,53 +73,58 @@ export function SystemDrawer(): VNode | null {
         class="sys-drawer"
         role="dialog"
         aria-modal="true"
-        aria-label="系统与外链 · Candle Ledger v2.0"
+        aria-label="系统设置与数据链路"
         onClick={(e) => e.stopPropagation()}
       >
         <div class="sys-drawer-head">
-          <span>系统与外链 · Candle Ledger v2.0</span>
+          <div>
+            <div class="sys-head-title">系统设置与数据链路</div>
+            <div class="sys-head-sub type-engraved">CANDLE LEDGER · OPTICAL PRECISION</div>
+          </div>
           <button
             type="button"
-            class="action-btn"
+            class="topbar-icon-btn"
             onClick={closeDrawer}
             aria-label="关闭系统抽屉"
           >
-            ×
+            <Icon name="close" size={16} />
           </button>
         </div>
 
         <section class="sys-section">
-          <div class="sys-section-title">主题与夜盘</div>
-          <div class="sys-seg" role="group" aria-label="主题与夜盘">
-            <button
-              type="button"
-              class={`sys-seg-btn${state.theme === 'light' ? ' is-active' : ''}`}
-              aria-pressed={state.theme === 'light'}
-              onClick={() => cockpitActions.setTheme('light')}
-            >
-              Stripe Light (默认)
-            </button>
+          <div class="sys-section-title">光学主题</div>
+          <div class="sys-seg" role="group" aria-label="光学主题">
             <button
               type="button"
               class={`sys-seg-btn${state.theme === 'dark' ? ' is-active' : ''}`}
               aria-pressed={state.theme === 'dark'}
               onClick={() => cockpitActions.setTheme('dark')}
             >
-              Night Dark (期货夜盘)
+              <Icon name="moon" size={13} />
+              <span>Obsidian 深色</span>
+            </button>
+            <button
+              type="button"
+              class={`sys-seg-btn${state.theme === 'light' ? ' is-active' : ''}`}
+              aria-pressed={state.theme === 'light'}
+              onClick={() => cockpitActions.setTheme('light')}
+            >
+              <Icon name="sun" size={13} />
+              <span>Alabaster 浅色</span>
             </button>
           </div>
         </section>
 
         <section class="sys-section">
-          <div class="sys-section-title">涨跌配色</div>
-          <div class="sys-seg" role="group" aria-label="涨跌配色">
+          <div class="sys-section-title">市场涨跌极性</div>
+          <div class="sys-seg" role="group" aria-label="市场涨跌极性">
             <button
               type="button"
               class={`sys-seg-btn${state.upDownMode === 'cn' ? ' is-active' : ''}`}
               aria-pressed={state.upDownMode === 'cn'}
               onClick={() => cockpitActions.setUpDownMode('cn')}
             >
-              A股红涨绿跌 (▲红/▼绿)
+              红涨绿跌 (▲红 / ▼绿)
             </button>
             <button
               type="button"
@@ -126,14 +132,14 @@ export function SystemDrawer(): VNode | null {
               aria-pressed={state.upDownMode === 'intl'}
               onClick={() => cockpitActions.setUpDownMode('intl')}
             >
-              国际绿涨红跌 (▲绿/▼红)
+              绿涨红跌 (▲绿 / ▼红)
             </button>
           </div>
         </section>
 
         <section class="sys-section">
-          <div class="sys-section-title">信息密度与渐进披露</div>
-          <div class="sys-seg" role="group" aria-label="信息披露层级" style={{ marginBottom: '8px' }}>
+          <div class="sys-section-title">披露层级与界面密度</div>
+          <div class="sys-seg" role="group" aria-label="信息披露层级">
             {LAYER_OPTIONS.map((opt) => {
               const active = state.layer === opt.value;
               return (
@@ -150,7 +156,7 @@ export function SystemDrawer(): VNode | null {
             })}
           </div>
 
-          <div class="sys-seg" role="group" aria-label="界面密度" style={{ marginBottom: '8px' }}>
+          <div class="sys-seg" role="group" aria-label="界面密度">
             {DENSITY_OPTIONS.map((opt) => {
               const active = state.density === opt.value;
               return (
@@ -172,69 +178,54 @@ export function SystemDrawer(): VNode | null {
             class="action-btn tabular-nums"
             onClick={() => cockpitActions.resetPaneWidths()}
           >
-            重置栏宽 (240 / 296)
+            <Icon name="sliders" size={14} />
+            <span>重置三栏默认宽度 (272 / 312)</span>
           </button>
         </section>
 
         <section class="sys-section">
           <div class="sys-section-title">数据链路与新鲜度</div>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '8px',
-              flexWrap: 'wrap',
-              marginBottom: '6px',
-            }}
-          >
-            <span class={`fresh-badge ${freshMeta.cls} tabular-nums`}>{freshMeta.label}</span>
-            <span class="mono tabular-nums" style={{ fontSize: '12px' }}>
+          <div class="sys-fresh-row">
+            <span class={`fresh-badge ${freshMeta.cls} tabular-nums`}>
+              <HardwareLed tone={freshMeta.led} size={6} />
+              <span>{freshMeta.label}</span>
+            </span>
+            <span class="mono tabular-nums sys-meta-line">
               交易日 {state.freshness.tradeDate || '--'}
             </span>
           </div>
-          <div
-            class="mono tabular-nums"
-            style={{ fontSize: '11px', opacity: 0.78, marginBottom: '6px' }}
-          >
-            更新时间: {state.freshness.updatedAt || '--'}
+          <div class="mono tabular-nums sys-meta-line">
+            更新时间：{state.freshness.updatedAt || '--'}
           </div>
-          {state.freshness.staleReason && (
+          {state.freshness.staleReason ? (
             <div
-              style={{
-                fontSize: '12px',
-                lineHeight: 1.45,
-                marginBottom: '8px',
-                color: state.freshness.status === 'STALE' ? 'var(--veto)' : 'var(--warn)',
-                fontWeight: 600,
-              }}
+              class={`sys-stale-box ${
+                state.freshness.status === 'STALE' ? 'tone-veto' : 'tone-warn'
+              }`}
             >
-              {state.freshness.status === 'STALE' ? '⚠ ' : '◐ '}
-              {state.freshness.staleReason}
+              <Icon name="alertTriangle" size={14} />
+              <span>{state.freshness.staleReason}</span>
             </div>
-          )}
-          <div style={{ fontSize: '12px', lineHeight: 1.5, opacity: 0.88, marginBottom: '8px' }}>
-            {transportText}
-          </div>
+          ) : null}
+          <div class="sys-transport-note">{transportText}</div>
           <button
             type="button"
             class="action-btn"
             disabled={state.loadingData}
             onClick={() => void cockpitActions.refreshData()}
           >
-            {state.loadingData ? '正在刷新实时快照...' : '刷新实时快照'}
+            <Icon name="refresh" size={14} />
+            <span>{state.loadingData ? '刷新实时快照中...' : '刷新实时快照'}</span>
           </button>
         </section>
 
         <section class="sys-section">
-          <div class="sys-section-title">外部仓库与独立终端入口</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
-            <a
-              class="ext-link-btn"
-              href="./replay.html"
-              style={{ borderColor: 'var(--accent)', color: 'var(--accent)', fontWeight: 600 }}
-            >
-              ▶ 独立专业回测终端 (Candle Replay Pro) ↗
+          <div class="sys-section-title">独立终端与外部链接</div>
+          <div class="sys-link-stack">
+            <a class="ext-link-btn ext-link-primary" href="./replay.html">
+              <Icon name="replay" size={14} />
+              <span>回放终端 (Replay)</span>
+              <Icon name="arrowUpRight" size={13} />
             </a>
             <a
               class="ext-link-btn"
@@ -242,7 +233,8 @@ export function SystemDrawer(): VNode | null {
               target="_blank"
               rel="noopener noreferrer"
             >
-              GitHub 开源仓库 ↗
+              <Icon name="externalLink" size={13} />
+              <span>GitHub 开源仓库</span>
             </a>
             <a
               class="ext-link-btn"
@@ -250,7 +242,8 @@ export function SystemDrawer(): VNode | null {
               target="_blank"
               rel="noopener noreferrer"
             >
-              B站云端夜巡阅览室 ↗
+              <Icon name="externalLink" size={13} />
+              <span>B 站云端夜巡阅览室</span>
             </a>
           </div>
           <div class="legacy-grid" aria-label="历史 HTML 兼容路由对照">
@@ -258,29 +251,10 @@ export function SystemDrawer(): VNode | null {
               <div
                 key={spec.filename}
                 class="legacy-link"
-                style={{ gap: '6px' }}
-                title={`${spec.title} (${spec.filename} → #${spec.defaultRoute})`}
+                title={`${spec.title} (${spec.filename} -> #${spec.defaultRoute})`}
               >
-                <span
-                  class="mono"
-                  style={{
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {spec.filename}
-                </span>
-                <span
-                  class="mono"
-                  style={{
-                    flexShrink: 0,
-                    fontSize: '10.5px',
-                    opacity: 0.72,
-                  }}
-                >
-                  → #{spec.defaultRoute}
-                </span>
+                <span class="legacy-file mono">{spec.filename}</span>
+                <span class="legacy-target mono">#{spec.defaultRoute}</span>
               </div>
             ))}
           </div>

@@ -1,144 +1,51 @@
-import type { CSSProperties, VNode } from 'preact';
+import type { VNode } from 'preact';
 import { WORKSPACE_META, navigateTo, type RouteState, type WorkspaceId } from '../router/router';
 import {
   cockpitActions,
   useCockpitStore,
   type FreshnessStatus,
-  type ThemeMode,
 } from '../store/cockpitStore';
+import { BrandMark, HardwareLed, Icon, type IconName, type LedTone } from './Icons';
 
 export interface AppRailProps {
   route: RouteState;
 }
 
-const SVG_ATTRS = {
-  width: 18,
-  height: 18,
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  'stroke-width': 1.75,
-  'stroke-linecap': 'round' as const,
-  'stroke-linejoin': 'round' as const,
-  'aria-hidden': 'true' as const,
+const WORKSPACE_INDEX: Record<WorkspaceId, string> = {
+  today: '01',
+  workbench: '02',
+  radar: '03',
+  arena: '04',
+  library: '05',
 };
 
-function WorkspaceIcon({ id }: { id: WorkspaceId }): VNode {
-  switch (id) {
-    case 'today':
-      return (
-        <svg {...SVG_ATTRS}>
-          <rect x="3" y="3" width="8" height="8" rx="1.5" />
-          <rect x="13" y="3" width="8" height="5" rx="1.5" />
-          <rect x="13" y="10" width="8" height="11" rx="1.5" />
-          <rect x="3" y="13" width="8" height="8" rx="1.5" />
-        </svg>
-      );
-    case 'workbench':
-      return (
-        <svg {...SVG_ATTRS}>
-          <path d="M6 4v3M6 14v5" />
-          <rect x="4" y="7" width="4" height="7" rx="0.75" />
-          <path d="M12 3v3M12 16v4" />
-          <rect x="10" y="6" width="4" height="10" rx="0.75" />
-          <path d="M18 6v2M18 15v4" />
-          <rect x="16" y="8" width="4" height="7" rx="0.75" />
-        </svg>
-      );
-    case 'radar':
-      return (
-        <svg {...SVG_ATTRS}>
-          <circle cx="12" cy="12" r="9" />
-          <circle cx="12" cy="12" r="4.5" />
-          <path d="M12 12l5.5-5.5" />
-          <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
-        </svg>
-      );
-    case 'arena':
-      return (
-        <svg {...SVG_ATTRS}>
-          <path d="M6 9H4a2 2 0 0 1-2-2V5h4" />
-          <path d="M18 9h2a2 2 0 0 0 2-2V5h-4" />
-          <path d="M6 4h12v6a6 6 0 0 1-12 0V4Z" />
-          <path d="M12 16v4M8 20h8" />
-        </svg>
-      );
-    case 'library':
-      return (
-        <svg {...SVG_ATTRS}>
-          <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v16H4.5A2.5 2.5 0 0 0 2 21V5.5Z" />
-          <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v16h6.5a2.5 2.5 0 0 1 2.5 2V5.5Z" />
-        </svg>
-      );
-  }
-}
+const WORKSPACE_ICON: Record<WorkspaceId, IconName> = {
+  today: 'today',
+  workbench: 'workbench',
+  radar: 'radar',
+  arena: 'arena',
+  library: 'library',
+};
 
-function CommandIcon(): VNode {
-  return (
-    <svg {...SVG_ATTRS}>
-      <path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3Z" />
-    </svg>
-  );
-}
+const WORKSPACE_TITLE: Record<WorkspaceId, string> = {
+  today: '01 今日中枢 (g t)',
+  workbench: '02 复盘与回测 (g w)',
+  radar: '03 行业与排雷 (g r)',
+  arena: '04 策略赛场 (g a)',
+  library: '05 研究与日志 (g l)',
+};
 
-function ThemeIcon({ theme }: { theme: ThemeMode }): VNode {
-  if (theme === 'dark') {
-    return (
-      <svg {...SVG_ATTRS}>
-        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-      </svg>
-    );
-  }
-
-  return (
-    <svg {...SVG_ATTRS}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-    </svg>
-  );
-}
-
-function freshnessDotColor(status: FreshnessStatus): string {
-  if (status === 'LIVE') return 'var(--live)';
-  if (status === 'DELAYED') return 'var(--warn)';
-  return 'var(--text-muted)';
-}
-
-function SystemGlyph({ theme, status }: { theme: ThemeMode; status: FreshnessStatus }): VNode {
-  return (
-    <span
-      style={{
-        position: 'relative',
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <ThemeIcon theme={theme} />
-      <span
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          top: '-2px',
-          right: '-4px',
-          width: '6px',
-          height: '6px',
-          borderRadius: '999px',
-          background: freshnessDotColor(status),
-          border: '1px solid var(--bg-canvas)',
-        }}
-      />
-    </span>
-  );
+function freshnessLedTone(status: FreshnessStatus): LedTone {
+  if (status === 'LIVE') return 'live';
+  if (status === 'DELAYED') return 'warn';
+  return 'veto';
 }
 
 function WorkspaceButtons({
   activeWorkspace,
-  btnStyle,
   onSelect,
 }: {
   activeWorkspace: WorkspaceId;
-  btnStyle?: CSSProperties;
   onSelect: (id: WorkspaceId) => void;
 }): VNode {
   return (
@@ -149,14 +56,13 @@ function WorkspaceButtons({
           <button
             key={w.id}
             type="button"
-            class={`rail-btn ${active ? 'is-active' : ''}`}
+            class={`rail-btn${active ? ' is-active' : ''}`}
             aria-current={active ? 'page' : undefined}
-            title={`${w.num} ${w.label}`}
-            style={btnStyle}
+            title={WORKSPACE_TITLE[w.id] || `${WORKSPACE_INDEX[w.id]} ${w.label}`}
             onClick={() => onSelect(w.id)}
           >
-            <WorkspaceIcon id={w.id} />
-            <span>{w.shortLabel}</span>
+            <Icon name={WORKSPACE_ICON[w.id]} size={18} />
+            <span class="rail-btn-label">{w.shortLabel}</span>
           </button>
         );
       })}
@@ -164,58 +70,10 @@ function WorkspaceButtons({
   );
 }
 
-function UtilityButtons({
-  paletteOpen,
-  systemDrawerOpen,
-  theme,
-  freshnessStatus,
-  btnStyle,
-  onOpenPalette,
-  onToggleSystemDrawer,
-}: {
-  paletteOpen: boolean;
-  systemDrawerOpen: boolean;
-  theme: ThemeMode;
-  freshnessStatus: FreshnessStatus;
-  btnStyle?: CSSProperties;
-  onOpenPalette: () => void;
-  onToggleSystemDrawer: () => void;
-}): VNode {
-  return (
-    <>
-      <button
-        type="button"
-        class={`rail-btn ${paletteOpen ? 'is-active' : ''}`}
-        title="全局命令面板 (⌘K / /)"
-        aria-label="全局命令面板 (⌘K / /)"
-        aria-expanded={paletteOpen}
-        style={btnStyle}
-        onClick={onOpenPalette}
-      >
-        <CommandIcon />
-        <span class="mono">⌘K</span>
-      </button>
-
-      <button
-        type="button"
-        class={`rail-btn ${systemDrawerOpen ? 'is-active' : ''}`}
-        title="系统设置、夜间模式与外链"
-        aria-label="系统设置、夜间模式与外链"
-        aria-expanded={systemDrawerOpen}
-        style={btnStyle}
-        onClick={onToggleSystemDrawer}
-      >
-        <SystemGlyph theme={theme} status={freshnessStatus} />
-        <span>系统</span>
-      </button>
-    </>
-  );
-}
-
-const MOBILE_BTN_STYLE: CSSProperties = { minWidth: '36px', minHeight: '40px' };
-
 /**
- * Primary navigation rail (56px fixed desktop left rail + mobile bottom bar).
+ * Primary navigation rail:
+ * - Desktop: 52px machined vertical rail (01-06 including Replay Pro) + ⌘K, 1-click Theme, System Drawer.
+ * - Mobile (<=1023px): Clean 6-slot bottom bar including Replay Pro (>=44px touch targets).
  */
 export function AppRail({ route }: AppRailProps): VNode {
   const state = useCockpitStore();
@@ -235,65 +93,94 @@ export function AppRail({ route }: AppRailProps): VNode {
     cockpitActions.setSystemDrawerOpen(!state.systemDrawerOpen);
   };
 
+  const handleToggleTheme = () => {
+    cockpitActions.toggleTheme();
+  };
+
+  const ledTone = freshnessLedTone(state.freshness.status);
+
   return (
     <>
       <aside class="app-rail" aria-label="主导航">
         <button
           type="button"
           class="rail-brand"
-          title="烛台簿 Candle Ledger · 返回今日中枢"
+          title="烛台簿 · Candle Ledger (返回今日中枢)"
           aria-label="返回今日中枢"
           onClick={() => handleWorkspaceClick('today')}
         >
-          CL
+          <BrandMark size={20} />
         </button>
 
-        <div class="rail-nav">
+        <nav class="rail-nav" aria-label="六大工作区">
           <WorkspaceButtons activeWorkspace={route.workspace} onSelect={handleWorkspaceClick} />
           <a
             href="./replay.html"
             class="rail-btn"
-            title="打开独立专业回放终端 (Candle Replay Pro · TradingView级手动回测)"
-            style={{ color: 'var(--accent)', fontWeight: 600 }}
+            title="06 回放终端 (Replay · 独立全屏 K 线回放)"
           >
-            <svg {...SVG_ATTRS}>
-              <polygon points="6 4 20 12 6 20 6 4" />
-            </svg>
-            <span>回放Pro</span>
+            <Icon name="replay" size={18} />
+            <span class="rail-btn-label">回放</span>
           </a>
-        </div>
+        </nav>
 
         <div class="rail-footer">
-          <UtilityButtons
-            paletteOpen={state.paletteOpen}
-            systemDrawerOpen={state.systemDrawerOpen}
-            theme={state.theme}
-            freshnessStatus={state.freshness.status}
-            onOpenPalette={handleOpenPalette}
-            onToggleSystemDrawer={handleToggleSystemDrawer}
-          />
+          <button
+            type="button"
+            class={`rail-btn${state.paletteOpen ? ' is-active' : ''}`}
+            title="全局命令面板 (⌘K / /)"
+            aria-label="全局命令面板"
+            aria-expanded={state.paletteOpen}
+            onClick={handleOpenPalette}
+          >
+            <Icon name="command" size={17} />
+            <span class="rail-btn-label mono">⌘K</span>
+          </button>
+
+          <button
+            type="button"
+            class="rail-btn"
+            title={
+              state.theme === 'dark'
+                ? '切换至 Alabaster 浅色模式'
+                : '切换至 Obsidian 深色模式'
+            }
+            aria-label="切换深浅主题"
+            onClick={handleToggleTheme}
+          >
+            <Icon name={state.theme === 'dark' ? 'sun' : 'moon'} size={17} />
+            <span class="rail-btn-label">{state.theme === 'dark' ? '浅色' : '深色'}</span>
+          </button>
+
+          <button
+            type="button"
+            class={`rail-btn${state.systemDrawerOpen ? ' is-active' : ''}`}
+            title="系统设置与数据链路"
+            aria-label="系统设置与数据链路"
+            aria-expanded={state.systemDrawerOpen}
+            onClick={handleToggleSystemDrawer}
+          >
+            <span class="rail-icon-wrap">
+              <Icon name="settings" size={17} />
+              <span class="rail-led-badge" aria-hidden="true">
+                <HardwareLed tone={ledTone} size={6} />
+              </span>
+            </span>
+            <span class="rail-btn-label">系统</span>
+          </button>
         </div>
       </aside>
 
-      <nav
-        class="mobile-bottom-nav"
-        aria-label="移动端主导航"
-        style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}
-      >
-        <WorkspaceButtons
-          activeWorkspace={route.workspace}
-          btnStyle={MOBILE_BTN_STYLE}
-          onSelect={handleWorkspaceClick}
-        />
-        <UtilityButtons
-          paletteOpen={state.paletteOpen}
-          systemDrawerOpen={state.systemDrawerOpen}
-          theme={state.theme}
-          freshnessStatus={state.freshness.status}
-          btnStyle={MOBILE_BTN_STYLE}
-          onOpenPalette={handleOpenPalette}
-          onToggleSystemDrawer={handleToggleSystemDrawer}
-        />
+      <nav class="mobile-bottom-nav" aria-label="移动端主导航">
+        <WorkspaceButtons activeWorkspace={route.workspace} onSelect={handleWorkspaceClick} />
+        <a
+          href="./replay.html"
+          class="rail-btn"
+          title="06 回放终端 (Replay)"
+        >
+          <Icon name="replay" size={18} />
+          <span class="rail-btn-label">回放</span>
+        </a>
       </nav>
     </>
   );

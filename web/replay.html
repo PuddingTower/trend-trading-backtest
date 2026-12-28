@@ -1,12 +1,35 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="dark" data-updown="cn">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#131722" />
-    <title>烛台回放终端 · Candle Replay Pro</title>
+    <meta name="theme-color" content="#090A0D" />
+    <title>回放终端 · Candle Ledger Replay</title>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('candle_replay_pro_prefs_v1') || localStorage.getItem('cl_v2_prefs');
+          var p = raw ? JSON.parse(raw) : null;
+          var theme = p && (p.theme === 'light' || p.theme === 'dark') ? p.theme : 'dark';
+          var updown = p && (p.upDownMode === 'intl' || p.upDownMode === 'cn') ? p.upDownMode : 'cn';
+          var root = document.documentElement;
+          root.setAttribute('data-theme', theme);
+          root.setAttribute('data-updown', updown);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#F5F5F2' : '#090A0D');
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   </head>
   <body>

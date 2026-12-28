@@ -120,16 +120,35 @@ export const DEFAULT_REPLAY_PREFS: ReplayPersistedPrefs = {
 };
 
 const PREFS_STORAGE_KEY = 'candle_replay_pro_prefs_v1';
+const COCKPIT_PREFS_KEY = 'cl_v2_prefs';
 const DRAWINGS_STORAGE_KEY = 'candle_replay_pro_drawings_v1';
 const WATCHLIST_STORAGE_KEY = 'candle_replay_pro_pins_v1';
 
 export function loadReplayPrefs(): ReplayPersistedPrefs {
   if (typeof localStorage === 'undefined') return { ...DEFAULT_REPLAY_PREFS };
   try {
-    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_REPLAY_PREFS };
-    const parsed = JSON.parse(raw) as Partial<ReplayPersistedPrefs>;
-    return { ...DEFAULT_REPLAY_PREFS, ...parsed };
+    const rawReplay = localStorage.getItem(PREFS_STORAGE_KEY);
+    const rawCockpit = localStorage.getItem(COCKPIT_PREFS_KEY);
+    const parsedReplay = rawReplay ? (JSON.parse(rawReplay) as Partial<ReplayPersistedPrefs>) : {};
+    const parsedCockpit = rawCockpit ? (JSON.parse(rawCockpit) as Record<string, unknown>) : {};
+    const syncedTheme: 'dark' | 'light' =
+      parsedCockpit.theme === 'light' || parsedCockpit.theme === 'dark'
+        ? parsedCockpit.theme
+        : parsedReplay.theme === 'light' || parsedReplay.theme === 'dark'
+          ? parsedReplay.theme
+          : DEFAULT_REPLAY_PREFS.theme;
+    const syncedUpDown: 'cn' | 'intl' =
+      parsedCockpit.upDownMode === 'intl' || parsedCockpit.upDownMode === 'cn'
+        ? parsedCockpit.upDownMode
+        : parsedReplay.upDownMode === 'intl' || parsedReplay.upDownMode === 'cn'
+          ? parsedReplay.upDownMode
+          : DEFAULT_REPLAY_PREFS.upDownMode;
+    return {
+      ...DEFAULT_REPLAY_PREFS,
+      ...parsedReplay,
+      theme: syncedTheme,
+      upDownMode: syncedUpDown,
+    };
   } catch {
     return { ...DEFAULT_REPLAY_PREFS };
   }
@@ -139,6 +158,16 @@ export function saveReplayPrefs(prefs: ReplayPersistedPrefs): void {
   if (typeof localStorage === 'undefined') return;
   try {
     localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    const rawCockpit = localStorage.getItem(COCKPIT_PREFS_KEY);
+    const prevCockpit = rawCockpit ? (JSON.parse(rawCockpit) as Record<string, unknown>) : {};
+    localStorage.setItem(
+      COCKPIT_PREFS_KEY,
+      JSON.stringify({
+        ...prevCockpit,
+        theme: prefs.theme,
+        upDownMode: prefs.upDownMode,
+      }),
+    );
   } catch {
     // ignore
   }
@@ -346,12 +375,20 @@ export function inferReplayAssetKind(code: string, market: ReplayMarket): AssetP
 }
 
 export function resolveReplaySpec(symbol: string, market: ReplayMarket) {
+  const isEtf = market === 'ashare' && /^(?:sh|sz)?(?:51|56|58|159)\d{3,4}$/i.test(symbol);
   const resolved = resolveTradeSpec(symbol);
   if (resolved.ok && resolved.spec) {
     return {
       spec: {
         ...resolved.spec,
         market,
+        tick: isEtf ? 0.001 : Number(resolved.spec.tick) || (market === 'futures' ? 1 : 0.01),
+        limitPct: isEtf
+          ? /^(?:588|159)\d{3}$/.test(symbol)
+            ? 0.2
+            : 0.1
+          : resolved.spec.limitPct,
+        stampTax: isEtf ? null : resolved.spec.stampTax,
         tradable: true,
       },
       warning: resolved.warning || null,
@@ -377,7 +414,6 @@ export function resolveReplaySpec(symbol: string, market: ReplayMarket) {
       parsed: null,
     };
   }
-  const isEtf = /^(?:51|56|58|159)\d{3,4}$/i.test(symbol);
   return {
     spec: {
       ...ASHARE_SPEC,

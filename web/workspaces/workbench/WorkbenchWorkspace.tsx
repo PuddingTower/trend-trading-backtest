@@ -1,11 +1,11 @@
 /**
- * ② 复盘与回测核心工作台 (web/workspaces/workbench/WorkbenchWorkspace.tsx)
+ * 02 复盘与回测核心工作台 (web/workspaces/workbench/WorkbenchWorkspace.tsx)
  *
- * 严格兑现 PLAN_V2_COMPASS.md Phase 2 全部硬核架构约束与 8 条红线：
- *   1. A股 (T+1 · 仅做多 · 100股整手 · 涨跌停 · 佣金+印花税) 与 期货 (T+0 · 保证金 · 多空双向 · 逐日盯市强平) 物理级完全隔离；
+ * Candle Ledger v3.0 · Optical Instrument Precision:
+ *   1. A股 (T+1 · 仅做多 · 100股整手 · 涨跌停 · 佣金+印花税) 与 期货 (T+0 · 保证金 · 多空双向 · 逐日盯市强平) 物理级隔离；
  *   2. 手动逐根复盘 (TradingEngine) 与 规则自动回测 (BacktestEngine) 100% 共用 src/core/orders.js + src/core/backtestEngine.js；
- *   3. 三层 120fps Canvas (ChartEngine)：Layer 0 (4-Batch 蜡烛线) + Layer 1 (交互式 2N 止损走廊 0ms 手数反算 + 同轨因果连线) + Layer 2 (<0.1ms 十字准星)；
- *   4. 内置多核 Web Worker 网格寻优 (BacktestWorkerPool) + CSCV PBO 过拟合概率审计 + leakProbe 未来函数因果探针 + 盲复盘训练模式。
+ *   3. 三层 120fps Canvas (ChartEngine)：4-Batch 蜡烛线 + 交互式 2N 风控走廊 0ms 仓位反算 + 同轨因果连线；
+ *   4. 8 席机构级量化分析抽屉：净值回撤 / 月度热力 / MAE-MFE / 500 路径蒙特卡洛 / 滚动归因 / WFE 与 2D 曲面 (含 TPE 贝叶斯 & 多核 Worker) / 多策略组合器 / 因果审计 (leakProbe + 9 大黑天鹅压力)。
  */
 
 import type { VNode } from 'preact';
@@ -25,16 +25,10 @@ import { atr as computeAtrSeries } from '../../../src/strategy/indicators.js';
 import { getStrategy, STRATEGIES } from '../../../src/strategy/library.js';
 import { cscvPbo } from '../../../src/validation/cscv.js';
 import { futureInvarianceProbe, rewriteBarsAfter, signalPrefixProbe } from '../../../src/validation/leakProbe.js';
-import { tpeRunner } from '../../../src/report/bayesOptimizer.js';
-import { RiskStressDrawerTab } from './RiskStressDrawerTab.tsx';
-import {
-  buildStrategyGrid,
-  computeDataHash,
-  loadPersistentJournal,
-  recordGridAndComputeDsr,
-  savePersistentJournal,
-} from './trialJournalStore.ts';
+import { HardwareLed, Icon } from '../../components/Icons.tsx';
+import { StatusStamp } from '../../components/InstitutionalPrimitives.tsx';
 import { ThreePaneShell } from '../../components/ThreePaneShell.tsx';
+import { runTypedTpeOptimization } from '../../engine/analytics/institutionalAnalytics.ts';
 import { tuplesToBars, type BarRecord } from '../../engine/bridge/columnarBars.ts';
 import type { ThreeSystemOverlay } from '../../engine/chart/CandleBatcher.ts';
 import { ChartEngine, type CrosshairSnapshot } from '../../engine/chart/ChartEngine.ts';
@@ -47,13 +41,33 @@ import {
 } from '../../engine/chart/RiskCorridor.ts';
 import { getSharedWorkerPool, type OptimizeGridResponse } from '../../engine/workers/workerPool.ts';
 import { navigateTo, type RouteState } from '../../router/router.ts';
-import type { CockpitState } from '../../store/cockpitStore.ts';
+import {
+  isSymbolCompatibleWithMarket,
+  resolveMarketSymbol,
+  type CockpitState,
+  type MarketKey,
+} from '../../store/cockpitStore.ts';
 import {
   formatCompactNumber,
   formatPrice,
   formatSignedPct,
+  inferPriceDecimals,
   type AssetPrecisionKind,
 } from '../../utils/format.ts';
+import {
+  InstitutionalAnalyticsDrawer,
+  type AnalyticsDrawerTab,
+  type LeakAuditSummary,
+  type PboSummaryState,
+  type TpeRunState,
+} from './InstitutionalAnalyticsDrawer.tsx';
+import {
+  buildStrategyGrid,
+  computeDataHash,
+  loadPersistentJournal,
+  recordGridAndComputeDsr,
+  savePersistentJournal,
+} from './trialJournalStore.ts';
 
 interface BarChunkJson {
   code?: string;
@@ -97,18 +111,8 @@ interface BlindSessionState {
   label: string;
 }
 
-interface LeakAuditSummary {
-  strategyId: string;
-  prefixOk: boolean;
-  prefixChecked: number;
-  prefixNote: string;
-  futureOk: boolean;
-  futureNote: string;
-}
-
 type PeriodKind = 'daily' | 'weekly' | '60m';
 type AdjustKind = 'qfq' | 'hfq' | 'none';
-type DrawerTabKind = 'compare' | 'trades' | 'optimizer' | 'audit' | 'risk';
 
 const ASHARE_QUICK_PRESETS = [
   { code: '588000', name: '科创50ETF', tag: 'ETF · 3位小数 · 免印花税' },
@@ -146,13 +150,6 @@ async function fetchStaticJson<T>(url: string): Promise<T | null> {
   }
 }
 
-function isFuturesCode(raw = ''): boolean {
-  const clean = raw.trim().toUpperCase();
-  if (!clean || clean === 'COMM_FUT') return false;
-  if (/^(?:SH|SZ|BJ)?\d{6}$/i.test(clean)) return false;
-  return /^[A-Z]{1,3}\d{0,4}$/.test(clean);
-}
-
 function inferAssetKind(code: string, isFutures: boolean): AssetPrecisionKind {
   if (isFutures) return 'futures';
   if (/^(?:sh|sz)?(?:51|56|58|159)\d{3,4}$/i.test(code)) return 'etf';
@@ -160,10 +157,11 @@ function inferAssetKind(code: string, isFutures: boolean): AssetPrecisionKind {
   return 'ashare';
 }
 
-/**
- * 当离线或静态环境中目标品种不在本地分片内时，基于真实市场基准序列 (comm_fut / sh000001) 的真实日度收益率比值，
- * 按目标品种最新收盘价与最小变动价位 (tick) 生成确定性离线基准序列（零随机数）。
- */
+function formatInputPrice(val: number, decimals: number): string {
+  if (!Number.isFinite(val) || val <= 0) return '';
+  return val.toFixed(decimals);
+}
+
 function scaleAnchorBarsToPrice(
   anchorBars: readonly BarRecord[],
   targetClose: number,
@@ -202,26 +200,26 @@ export function WorkbenchWorkspace({
   store: CockpitState;
 }): VNode {
   const isFutures = route.market === 'futures';
+  const marketKey: MarketKey = isFutures ? 'futures' : 'ashare';
   const rawQuerySym = (route.query.symbol || '').trim();
-  const defaultSymbol = isFutures
-    ? isFuturesCode(rawQuerySym)
-      ? rawQuerySym.toUpperCase()
-      : 'RB0'
-    : rawQuerySym && !isFuturesCode(rawQuerySym)
-      ? rawQuerySym
-      : '588000';
+  const routeResolvedSymbol = resolveMarketSymbol(rawQuerySym, marketKey);
 
-  const [symbol, setSymbol] = useState<string>(defaultSymbol);
-  const [symbolInput, setSymbolInput] = useState<string>(defaultSymbol);
+  const [symbol, setSymbol] = useState<string>(routeResolvedSymbol);
+  const [symbolInput, setSymbolInput] = useState<string>(routeResolvedSymbol);
   const [period, setPeriod] = useState<PeriodKind>('daily');
   const [adjust, setAdjust] = useState<AdjustKind>('qfq');
   const [bars, setBars] = useState<BarRecord[]>([]);
-  const [symbolName, setSymbolName] = useState<string>(defaultSymbol);
+  const [barsOwnerKey, setBarsOwnerKey] = useState<string>('');
+  const [symbolName, setSymbolName] = useState<string>(routeResolvedSymbol);
   const [dataSourceLabel, setDataSourceLabel] = useState<string>('本地静态分片');
   const [loadingBars, setLoadingBars] = useState<boolean>(false);
   const [threeSysOverlay, setThreeSysOverlay] = useState<ThreeSystemOverlay | null>(null);
 
-  // Chart tools & overlays
+  // Guard strictly compatible symbol synchronously so cross-market switches never leak stale A-share/Futures codes
+  const activeSymbol = isSymbolCompatibleWithMarket(symbol, marketKey) ? symbol : routeResolvedSymbol;
+  const activeOwnerKey = `${marketKey}:${activeSymbol}:${period}:${isFutures ? 'none' : adjust}`;
+
+  // Chart tools & overlays (mobile <768px defaults 2N corridor off so candles stay uncluttered; 1-click toggleable)
   const [activeTool, setActiveTool] = useState<DrawingToolKind>('cursor');
   const [logScale, setLogScale] = useState<boolean>(true);
   const [magnetSnap, setMagnetSnap] = useState<boolean>(true);
@@ -231,62 +229,55 @@ export function WorkbenchWorkspace({
   const [showSupertrend, setShowSupertrend] = useState<boolean>(false);
   const [showPivots, setShowPivots] = useState<boolean>(false);
   const [showStrategyLinks, setShowStrategyLinks] = useState<boolean>(true);
-  const [corridorEnabled, setCorridorEnabled] = useState<boolean>(true);
+  const [corridorEnabled, setCorridorEnabled] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
+  );
   const [drawings, setDrawings] = useState<ChartDrawingItem[]>([]);
   const [crosshair, setCrosshair] = useState<CrosshairSnapshot | null>(null);
 
-  // Replay & Blind training state
+  // Replay & Blind training state (playSpeedMs=320 matches <option value="320">2x 常速</option> — never blank!)
   const [replayCursor, setReplayCursor] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [playSpeedMs, setPlaySpeedMs] = useState<number>(420);
+  const [playSpeedMs, setPlaySpeedMs] = useState<number>(320);
   const [blindSession, setBlindSession] = useState<BlindSessionState | null>(null);
 
-  // Strictly isolated TradingEngine instances per market (Red Line #1 & #2)
+  // Strictly isolated TradingEngine instances per market
   const ashareEngineRef = useRef<TradingEngine>(new TradingEngine({ id: 'ashare' }));
   const futuresEngineRef = useRef<TradingEngine>(new TradingEngine({ id: 'futures' }));
+  const loadSeqRef = useRef<number>(0);
   const [engineRev, setEngineRev] = useState<number>(0);
   const [orderNotice, setOrderNotice] = useState<string>('');
 
-  // Order & 2N Risk Corridor parameters (separate defaults, zero cross-market pollution)
+  // Order & 2N Risk Corridor parameters
   const [accountCapital, setAccountCapital] = useState<number>(200000);
   const [riskPct, setRiskPct] = useState<number>(0.01);
   const [orderDir, setOrderDir] = useState<'long' | 'short'>('long');
   const [entryPrice, setEntryPrice] = useState<number>(0);
   const [stopPrice, setStopPrice] = useState<number>(0);
   const [targetPrice, setTargetPrice] = useState<number>(0);
+  const [entryInputStr, setEntryInputStr] = useState<string>('');
+  const [stopInputStr, setStopInputStr] = useState<string>('');
+  const [targetInputStr, setTargetInputStr] = useState<string>('');
   const [customLots, setCustomLots] = useState<number | null>(null);
 
-  // Strategy & Multi-Core Worker Optimizer / CSCV / leakProbe
+  // Strategy & 8-Tab Institutional Analytics Drawer
   const [strategyId, setStrategyId] = useState<string>('maCross');
   const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
-  const [drawerTab, setDrawerTab] = useState<DrawerTabKind>('compare');
+  const [drawerExpanded, setDrawerExpanded] = useState<boolean>(false);
+  const [drawerTab, setDrawerTab] = useState<AnalyticsDrawerTab>('overview');
   const [optimizing, setOptimizing] = useState<boolean>(false);
   const [optProgress, setOptProgress] = useState<string>('');
   const [optResult, setOptResult] = useState<OptimizeGridResponse | null>(null);
-  const [pboSummary, setPboSummary] = useState<{
-    pbo: number | null;
-    partitions?: number;
-    note?: string;
-    effectiveTrials?: number;
-    rawTrials?: number;
-    dsr?: number | null;
-    minTrl?: number | null;
-  } | null>(null);
-  const [useTpeSearch, setUseTpeSearch] = useState<boolean>(false);
+  const [tpeState, setTpeState] = useState<TpeRunState | null>(null);
+  const [pboSummary, setPboSummary] = useState<PboSummaryState | null>(null);
   const [leakAudit, setLeakAudit] = useState<LeakAuditSummary | null>(null);
 
   const chartHostRef = useRef<HTMLDivElement | null>(null);
   const chartEngineRef = useRef<ChartEngine | null>(null);
 
-  // Sync URL symbol changes
+  // Synchronize URL symbol / market changes with cross-market compatibility lock
   useEffect(() => {
-    const nextSym = isFutures
-      ? isFuturesCode(rawQuerySym)
-        ? rawQuerySym.toUpperCase()
-        : 'RB0'
-      : rawQuerySym && !isFuturesCode(rawQuerySym)
-        ? rawQuerySym
-        : '588000';
+    const nextSym = resolveMarketSymbol(rawQuerySym, marketKey);
     setSymbol(nextSym);
     setSymbolInput(nextSym);
     setBlindSession(null);
@@ -294,22 +285,32 @@ export function WorkbenchWorkspace({
     if (!isFutures) {
       setOrderDir('long');
     }
-  }, [isFutures, rawQuerySym]);
+  }, [isFutures, marketKey, rawQuerySym]);
+
+  const assetKind = inferAssetKind(activeSymbol, isFutures);
 
   // Resolve contract/market specification from shared src/markets/instrumentSpec.js
+  // Enforces ETF 3-decimal tick (0.001) & stamp-tax exemption cleanly.
   const tradeSpecInfo = useMemo(() => {
-    const resolved = resolveTradeSpec(symbol);
+    const isEtf = !isFutures && assetKind === 'etf';
+    const resolved = resolveTradeSpec(activeSymbol);
     if (resolved.ok && resolved.spec) {
-      // Allow replay training on index symbols by marking tradable in sandbox while keeping warning visible
       const spec = {
         ...resolved.spec,
-        market: isFutures ? 'futures' : 'ashare',
+        market: marketKey,
+        tick: isEtf ? 0.001 : Number(resolved.spec.tick) || (isFutures ? 1 : 0.01),
+        limitPct: isEtf
+          ? /^(?:588|159)\d{3}$/.test(activeSymbol)
+            ? 0.2
+            : 0.1
+          : resolved.spec.limitPct,
+        stampTax: isEtf ? null : resolved.spec.stampTax,
         tradable: true,
       };
       return { spec, warning: resolved.warning || null, parsed: resolved.parsed };
     }
     if (isFutures) {
-      const preset = FUTURES_QUICK_PRESETS.find((p) => p.sym === symbol) || FUTURES_QUICK_PRESETS[0];
+      const preset = FUTURES_QUICK_PRESETS.find((p) => p.sym === activeSymbol) || FUTURES_QUICK_PRESETS[0];
       return {
         spec: {
           name: preset.name,
@@ -327,25 +328,33 @@ export function WorkbenchWorkspace({
         parsed: null,
       };
     }
-    const isEtf = /^(?:51|56|58|159)\d{3,4}$/i.test(symbol);
     return {
       spec: {
         ...ASHARE_SPEC,
-        name: symbol,
+        name: activeSymbol,
         market: 'ashare',
         tick: isEtf ? 0.001 : 0.01,
-        limitPct: /^(?:68|30|588|159)\d{3,4}$/.test(symbol) ? 0.2 : 0.1,
+        limitPct: /^(?:68|30|588|159)\d{3,4}$/.test(activeSymbol) ? 0.2 : 0.1,
         stampTax: isEtf ? null : ASHARE_SPEC.stampTax,
         tradable: true,
       },
       warning: null,
       parsed: null,
     };
-  }, [symbol, isFutures]);
+  }, [activeSymbol, assetKind, isFutures, marketKey]);
 
   const activeEngine = isFutures ? futuresEngineRef.current : ashareEngineRef.current;
-  const assetKind = inferAssetKind(symbol, isFutures);
   const specTick = Number(tradeSpecInfo.spec.tick) || (assetKind === 'etf' ? 0.001 : isFutures ? 1 : 0.01);
+  const priceDecimals = inferPriceDecimals(activeSymbol, assetKind, specTick);
+
+  const syncCorridorPrices = (en: number, st: number, tg: number, dec = priceDecimals): void => {
+    setEntryPrice(en);
+    setStopPrice(st);
+    setTargetPrice(tg);
+    setEntryInputStr(formatInputPrice(en, dec));
+    setStopInputStr(formatInputPrice(st, dec));
+    setTargetInputStr(formatInputPrice(tg, dec));
+  };
 
   // Reset & configure active market's TradingEngine when symbol/spec/capital changes
   useEffect(() => {
@@ -353,139 +362,166 @@ export function WorkbenchWorkspace({
     activeEngine.reset(accountCapital);
     setOrderNotice('');
     setOptResult(null);
+    setTpeState(null);
     setPboSummary(null);
     setLeakAudit(null);
     setEngineRev((r) => r + 1);
   }, [activeEngine, tradeSpecInfo.spec, accountCapital]);
 
-  // Load K-line bars (Static Shards Instant First + Live 3-Tier Fallback)
+  // Load K-line bars with request-id cancellation & strict cross-market symbol guard
   const loadSymbolBars = async (forceLive = false): Promise<void> => {
+    const targetMarket: MarketKey = isFutures ? 'futures' : 'ashare';
+    const targetSym = resolveMarketSymbol(activeSymbol, targetMarket);
+    if (!isSymbolCompatibleWithMarket(targetSym, targetMarket)) return;
+
+    const reqId = ++loadSeqRef.current;
+    const ownerTag = `${targetMarket}:${targetSym}:${period}:${targetMarket === 'futures' ? 'none' : adjust}`;
     setLoadingBars(true);
+
+    const commitLoaded = (
+      nextBars: BarRecord[],
+      nextName: string,
+      sourceLbl: string,
+      overlay: ThreeSystemOverlay | null,
+    ): boolean => {
+      if (loadSeqRef.current !== reqId) return false;
+      setBars(nextBars);
+      setBarsOwnerKey(ownerTag);
+      setSymbolName(nextName);
+      setDataSourceLabel(sourceLbl);
+      setThreeSysOverlay(overlay);
+      setLoadingBars(false);
+      return true;
+    };
+
     try {
       const snap = store.portalSnapshot;
       const idxData = store.sectorsIndex;
 
-      if (!forceLive && period === 'daily') {
-        if (!isFutures && !isFuturesCode(symbol)) {
-          // 1) Check bars_chunks/{code}.json ONLY when symbol belongs to sectors_index (zero 404s on static hosts!)
-          const hasStaticBarChunk = Boolean(
-            idxData &&
-              (idxData.sectors.some((s) => s.code === symbol) ||
-                idxData.stockPool.some((s) => s.code === symbol)),
-          );
-          const chunk = hasStaticBarChunk
-            ? await fetchStaticJson<BarChunkJson>(`./observatory/data/bars_chunks/${symbol}.json`)
-            : null;
-          if (chunk?.bars && chunk.bars.length >= 5) {
-            const loaded = tuplesToBars(chunk.bars);
-            setBars(loaded);
-            setSymbolName(chunk.detail?.name || idxData?.stockPool.find((s) => s.code === symbol)?.name || symbol);
-            setDataSourceLabel(`静态分片 bars_chunks/${symbol}.json`);
-            setThreeSysOverlay({
+      if (!forceLive && period === 'daily' && targetMarket === 'ashare') {
+        const hasStaticBarChunk = Boolean(
+          idxData &&
+            (idxData.sectors.some((s) => s.code === targetSym) ||
+              idxData.stockPool.some((s) => s.code === targetSym)),
+        );
+        const chunk = hasStaticBarChunk
+          ? await fetchStaticJson<BarChunkJson>(`./observatory/data/bars_chunks/${targetSym}.json`)
+          : null;
+        if (loadSeqRef.current !== reqId) return;
+        if (chunk?.bars && chunk.bars.length >= 5) {
+          commitLoaded(
+            tuplesToBars(chunk.bars),
+            chunk.detail?.name || idxData?.stockPool.find((s) => s.code === targetSym)?.name || targetSym,
+            `静态分片 bars_chunks/${targetSym}`,
+            {
               pLine: chunk.detail?.pLine?.proj
-                ? { proj: chunk.detail.pLine.proj, exited: chunk.detail.pLine.exited, label: '1.0对数高压线' }
+                ? { proj: chunk.detail.pLine.proj, exited: chunk.detail.pLine.exited, label: '对数高压线' }
                 : undefined,
               box20: chunk.detail?.box20,
               keyLevels: chunk.detail?.keyLevels,
-            });
-            setLoadingBars(false);
-            return;
-          }
-
-          // 2) Check arena_etf_bars.json
-          const etfJson = await fetchStaticJson<EtfBarsJson>('./observatory/data/arena_etf_bars.json');
-          const etfTuples = etfJson?.etfBars?.[symbol];
-          if (etfTuples && etfTuples.length >= 5) {
-            const loaded = tuplesToBars(etfTuples);
-            const preset = ASHARE_QUICK_PRESETS.find((p) => p.code === symbol);
-            setBars(loaded);
-            setSymbolName(preset?.name || symbol);
-            setDataSourceLabel('静态场内 ETF 库 (arena_etf_bars.json)');
-            setThreeSysOverlay(null);
-            setLoadingBars(false);
-            return;
-          }
-
-          // 3) Check market_bundle.json
-          const mktJson = await fetchStaticJson<MarketBundleJson>('./observatory/data/market_bundle.json');
-          const idxEntry = mktJson?.indices?.[symbol];
-          if (idxEntry?.bars && idxEntry.bars.length >= 5) {
-            setBars(tuplesToBars(idxEntry.bars));
-            setSymbolName(idxEntry.name || symbol);
-            setDataSourceLabel('静态指数包 (market_bundle.json)');
-            setThreeSysOverlay(
-              symbol === '883421' && idxData?.broadGate
-                ? {
-                    pLine: {
-                      proj: idxData.broadGate.pLineProj,
-                      exited: !idxData.broadGate.underPressure,
-                      label: '全A高压线',
-                    },
-                  }
-                : null,
-            );
-            setLoadingBars(false);
-            return;
-          }
+            },
+          );
+          return;
         }
-      }
 
-      // Live 3-Tier fetchBars (Local proxy -> Eastmoney -> Tencent ifzq / Sina JSONP)
-      const parsed = parseSymbol(symbol);
-      if (parsed.ok) {
-        const live = await fetchBars({
-          market: isFutures ? 'futures' : 'ashare',
-          symbol,
-          secid: parsed.secid,
-          sinaSymbol: (parsed as { sinaCode?: string }).sinaCode || null,
-          period,
-          adjust: isFutures ? 'none' : adjust,
-          withSettlement: isFutures && period === 'daily',
-        });
-        if (live.ok && Array.isArray(live.bars) && live.bars.length >= 5) {
-          setBars(live.bars as BarRecord[]);
-          setSymbolName(live.name || (parsed as { name?: string }).name || symbol);
-          setDataSourceLabel(`实时直连 (${live.source})`);
-          setThreeSysOverlay(null);
-          setLoadingBars(false);
+        const etfJson = await fetchStaticJson<EtfBarsJson>('./observatory/data/arena_etf_bars.json');
+        if (loadSeqRef.current !== reqId) return;
+        const etfTuples = etfJson?.etfBars?.[targetSym];
+        if (etfTuples && etfTuples.length >= 5) {
+          const preset = ASHARE_QUICK_PRESETS.find((p) => p.code === targetSym);
+          commitLoaded(tuplesToBars(etfTuples), preset?.name || targetSym, '场内 ETF 快照库', null);
+          return;
+        }
+
+        const mktJson = await fetchStaticJson<MarketBundleJson>('./observatory/data/market_bundle.json');
+        if (loadSeqRef.current !== reqId) return;
+        const idxEntry = mktJson?.indices?.[targetSym];
+        if (idxEntry?.bars && idxEntry.bars.length >= 5) {
+          commitLoaded(
+            tuplesToBars(idxEntry.bars),
+            idxEntry.name || targetSym,
+            '静态指数包',
+            targetSym === '883421' && idxData?.broadGate
+              ? {
+                  pLine: {
+                    proj: idxData.broadGate.pLineProj,
+                    exited: !idxData.broadGate.underPressure,
+                    label: '全A高压线',
+                  },
+                }
+              : null,
+          );
           return;
         }
       }
 
-      // Offline deterministic anchor fallback (never blank on airgapped static preview!)
+      // Live 3-Tier fetchBars (strictly guarded by targetMarket & reqId)
+      const parsed = parseSymbol(targetSym);
+      if (parsed.ok) {
+        const live = await fetchBars({
+          market: targetMarket,
+          symbol: targetSym,
+          secid: parsed.secid,
+          sinaSymbol: (parsed as { sinaCode?: string }).sinaCode || null,
+          period,
+          adjust: targetMarket === 'futures' ? 'none' : adjust,
+          withSettlement: targetMarket === 'futures' && period === 'daily',
+        });
+        if (loadSeqRef.current !== reqId) return;
+        if (live.ok && Array.isArray(live.bars) && live.bars.length >= 5) {
+          commitLoaded(
+            live.bars as BarRecord[],
+            live.name || (parsed as { name?: string }).name || targetSym,
+            `实时直连 (${live.source})`,
+            null,
+          );
+          return;
+        }
+      }
+
+      // Deterministic offline anchor fallback
       const mktJson = await fetchStaticJson<MarketBundleJson>('./observatory/data/market_bundle.json');
-      const anchorKey = isFutures ? 'comm_fut' : 'sh000001';
+      if (loadSeqRef.current !== reqId) return;
+      const anchorKey = targetMarket === 'futures' ? 'comm_fut' : 'sh000001';
       const anchorTuples =
         mktJson?.indices?.[anchorKey]?.bars ||
-        snap?.replayReal?.[anchorKey]?.map((b) => [b[0], b[1], b[2], b[3], b[4], 15000] as [string, number, number, number, number, number?]) ||
+        snap?.replayReal?.[anchorKey]?.map(
+          (b) => [b[0], b[1], b[2], b[3], b[4], 15000] as [string, number, number, number, number, number?],
+        ) ||
         [];
       const anchorBars = tuplesToBars(anchorTuples);
-      if (isFutures) {
-        const liveSnap = snap?.futuresSnap?.find((f) => f.sym === symbol);
-        const preset = FUTURES_QUICK_PRESETS.find((p) => p.sym === symbol);
-        const refClose = liveSnap?.close || preset?.fallbackClose || 3200;
-        setBars(scaleAnchorBarsToPrice(anchorBars, refClose, specTick));
-        setSymbolName(liveSnap?.name || preset?.name || tradeSpecInfo.spec.name || symbol);
-        setDataSourceLabel('静态商品基准对齐序列 (离线可用)');
+      if (targetMarket === 'futures') {
+        const liveSnap = snap?.futuresSnap?.find((f) => f.sym === targetSym);
+        const preset = FUTURES_QUICK_PRESETS.find((p) => p.sym === targetSym);
+        const refClose = liveSnap?.close || preset?.fallbackClose || 3156;
+        commitLoaded(
+          scaleAnchorBarsToPrice(anchorBars, refClose, specTick),
+          liveSnap?.name || preset?.name || tradeSpecInfo.spec.name || targetSym,
+          '静态商品基准对齐序列',
+          null,
+        );
       } else {
-        const preset = ASHARE_QUICK_PRESETS.find((p) => p.code === symbol);
-        const refClose = symbol === '510300' ? 3.948 : symbol === '600519' ? 1528.0 : 24.6;
-        setBars(scaleAnchorBarsToPrice(anchorBars, refClose, specTick));
-        setSymbolName(preset?.name || symbol);
-        setDataSourceLabel('静态大盘基准对齐序列 (离线可用)');
+        const preset = ASHARE_QUICK_PRESETS.find((p) => p.code === targetSym);
+        const refClose = targetSym === '510300' ? 3.948 : targetSym === '600519' ? 1528.0 : 24.6;
+        commitLoaded(
+          scaleAnchorBarsToPrice(anchorBars, refClose, specTick),
+          preset?.name || targetSym,
+          '静态大盘基准对齐序列',
+          null,
+        );
       }
-      setThreeSysOverlay(null);
     } finally {
-      setLoadingBars(false);
+      if (loadSeqRef.current === reqId) setLoadingBars(false);
     }
   };
 
   useEffect(() => {
     void loadSymbolBars(false);
-  }, [symbol, isFutures, period, adjust]);
+  }, [activeSymbol, isFutures, period, adjust]);
 
-  // Active series (normal bars vs blind-training sliced segment where future bars physically do not exist)
-  const activeSeries = blindSession ? blindSession.bars : bars;
+  // Only expose bars belonging to the active market/symbol to prevent stale cross-market 2N anchors
+  const matchedBars = barsOwnerKey === activeOwnerKey ? bars : [];
+  const activeSeries = blindSession ? blindSession.bars : matchedBars;
 
   // Position replay cursor when activeSeries or ?date= changes
   useEffect(() => {
@@ -509,17 +545,15 @@ export function WorkbenchWorkspace({
   }, [activeSeries, blindSession, route.query.date]);
 
   const effectiveCursor = Math.max(1, Math.min(activeSeries.length, replayCursor || activeSeries.length));
-  const currentBar = activeSeries[effectiveCursor - 1] || null;
-  const prevBar = effectiveCursor >= 2 ? activeSeries[effectiveCursor - 2] : null;
+  const currentBar = activeSeries.length > 0 ? activeSeries[effectiveCursor - 1] || null : null;
+  const prevBar = effectiveCursor >= 2 && activeSeries.length > 0 ? activeSeries[effectiveCursor - 2] : null;
 
-  // Keep TradingEngine bar context updated for T+1 & price-limit checks
   useEffect(() => {
     if (currentBar) {
       activeEngine.setBarContext(currentBar, prevBar, prevBar?.close ?? null);
     }
   }, [activeEngine, currentBar, prevBar]);
 
-  // Precompute causal ATR20 up to effectiveCursor & update default 2N Risk Corridor on symbol/bar reset
   const visibleBarsSlice = useMemo(
     () => activeSeries.slice(0, effectiveCursor),
     [activeSeries, effectiveCursor],
@@ -532,10 +566,24 @@ export function WorkbenchWorkspace({
     return typeof lastAtr === 'number' && lastAtr > 0 ? lastAtr : (currentBar?.close || 10) * 0.02;
   }, [visibleBarsSlice, currentBar]);
 
+  // Re-anchor 2N Risk Corridor strictly to the active series' real close & ATR on every market/symbol/bars change
+  // Eliminates the +600pt floating RB0 corridor bug!
   useEffect(() => {
-    if (!currentBar) return;
-    const px = roundTick(currentBar.close, specTick);
-    const twoN = Math.max(specTick * 2, currentAtr20 * 2);
+    if (!activeSeries.length) {
+      syncCorridorPrices(0, 0, 0, priceDecimals);
+      return;
+    }
+    const anchorBar = activeSeries[Math.min(activeSeries.length - 1, Math.max(0, effectiveCursor - 1))];
+    if (!anchorBar || !(anchorBar.close > 0)) return;
+    const atrSeries =
+      activeSeries.length >= 5
+        ? computeAtrSeries(activeSeries, Math.min(20, activeSeries.length - 1))
+        : [];
+    const anchorAtrRaw = atrSeries[Math.min(atrSeries.length - 1, Math.max(0, effectiveCursor - 1))];
+    const anchorAtr =
+      typeof anchorAtrRaw === 'number' && anchorAtrRaw > 0 ? anchorAtrRaw : anchorBar.close * 0.02;
+    const px = roundTick(anchorBar.close, specTick);
+    const twoN = Math.max(specTick * 2, anchorAtr * 2);
     const dir = isFutures ? orderDir : 'long';
     const nextStop =
       dir === 'long'
@@ -545,24 +593,25 @@ export function WorkbenchWorkspace({
       dir === 'long'
         ? roundTick(px + twoN * 2, specTick)
         : roundTick(Math.max(specTick, px - twoN * 2), specTick);
-    setEntryPrice(px);
-    setStopPrice(nextStop);
-    setTargetPrice(nextTarget);
+    syncCorridorPrices(px, nextStop, nextTarget, priceDecimals);
     setCustomLots(null);
-  }, [symbol, isFutures, activeSeries.length]);
+  }, [activeSymbol, isFutures, activeSeries, specTick, priceDecimals]);
 
   const currentEquity = currentBar ? activeEngine.getTotalEquity(currentBar.close) : activeEngine.cash;
 
   const corridorState: RiskCorridorState | null = useMemo(() => {
-    if (!currentBar) return null;
+    if (!currentBar || !(entryPrice > 0) || !(stopPrice > 0)) return null;
+    // Extra safety guard: ensure corridor is within plausible band of currentBar.close (never floating +/-50% off-scale)
+    const ratio = entryPrice / Math.max(1e-6, currentBar.close);
+    if (ratio < 0.4 || ratio > 2.2) return null;
     return {
       enabled: corridorEnabled,
-      market: isFutures ? 'futures' : 'ashare',
-      symbol,
+      market: marketKey,
+      symbol: activeSymbol,
       direction: isFutures ? orderDir : 'long',
-      entryPrice: entryPrice || currentBar.close,
-      stopPrice: stopPrice || currentBar.close * 0.95,
-      targetPrice: targetPrice || currentBar.close * 1.1,
+      entryPrice,
+      stopPrice,
+      targetPrice: targetPrice || currentBar.close * (orderDir === 'short' && isFutures ? 0.9 : 1.1),
       equity: Math.max(1000, currentEquity),
       riskPct,
       atr20: currentAtr20,
@@ -574,8 +623,9 @@ export function WorkbenchWorkspace({
     };
   }, [
     corridorEnabled,
+    marketKey,
+    activeSymbol,
     isFutures,
-    symbol,
     orderDir,
     entryPrice,
     stopPrice,
@@ -595,7 +645,7 @@ export function WorkbenchWorkspace({
     [corridorState],
   );
 
-  // Run shared BacktestEngine on visibleBarsSlice for same-track Strategy vs Manual comparison
+  // Shared BacktestEngine on visibleBarsSlice for same-track Strategy vs Manual comparison
   const strategyBacktest = useMemo(() => {
     if (visibleBarsSlice.length < 15) return null;
     const strat = getStrategy(strategyId) || STRATEGIES[0];
@@ -605,7 +655,7 @@ export function WorkbenchWorkspace({
     };
     const signals = strat.signals(visibleBarsSlice, params);
     const engine = new BacktestEngine(visibleBarsSlice, tradeSpecInfo.spec, {
-      initialCapital: accountCapital,
+      capital: accountCapital,
       rules: rulesFor(tradeSpecInfo.spec),
     });
     const runRes = engine.run(signals);
@@ -617,7 +667,11 @@ export function WorkbenchWorkspace({
     return { strat, params, runRes, metrics };
   }, [visibleBarsSlice, strategyId, isFutures, tradeSpecInfo.spec, accountCapital]);
 
-  // Build same-track CausalTradeLink[] combining Manual trades & Rule Strategy trades
+  const manualEquityCurve = useMemo(() => {
+    if (!visibleBarsSlice.length) return [];
+    return activeEngine.buildFloatingEquitySeries(visibleBarsSlice) as Array<{ date: string; equity: number }>;
+  }, [activeEngine, visibleBarsSlice, engineRev]);
+
   const causalTrades: CausalTradeLink[] = useMemo(() => {
     const out: CausalTradeLink[] = [];
     for (const tr of activeEngine.tradesHistory) {
@@ -651,17 +705,11 @@ export function WorkbenchWorkspace({
     return out;
   }, [activeEngine.tradesHistory, engineRev, showStrategyLinks, strategyBacktest]);
 
-  // Optional causal technical analysis overlays on visibleBarsSlice
   const vpOverlay = useMemo(() => {
     if (!showVP || visibleBarsSlice.length < 10) return null;
     const vp = volumeProfile(visibleBarsSlice.slice(-160), { bins: 36, tick: specTick });
     if (!vp) return null;
-    return {
-      bins: vp.bins,
-      pocPrice: vp.poc.price,
-      vah: vp.vah,
-      val: vp.val,
-    };
+    return { bins: vp.bins, pocPrice: vp.poc.price, vah: vp.vah, val: vp.val };
   }, [showVP, visibleBarsSlice, specTick]);
 
   const stOverlay = useMemo(() => {
@@ -689,12 +737,7 @@ export function WorkbenchWorkspace({
       logScale,
       magnetSnap,
       activeTool,
-      symbol,
-      onCorridorChange: (next) => {
-        setEntryPrice(roundTick(next.entryPrice, specTick));
-        setStopPrice(roundTick(next.stopPrice, specTick));
-        setTargetPrice(roundTick(next.targetPrice, specTick));
-      },
+      symbol: activeSymbol,
       onCrosshairChange: (snap) => setCrosshair(snap),
       onDrawingsChange: (nextDrawings) => setDrawings(nextDrawings),
     });
@@ -706,7 +749,6 @@ export function WorkbenchWorkspace({
     };
   }, []);
 
-  // Push series data into ChartEngine
   useEffect(() => {
     const ce = chartEngineRef.current;
     if (!ce) return;
@@ -717,12 +759,10 @@ export function WorkbenchWorkspace({
     });
   }, [activeSeries]);
 
-  // Sync replay cursor without resetting zoom
   useEffect(() => {
     chartEngineRef.current?.setReplayCursor(effectiveCursor, false);
   }, [effectiveCursor]);
 
-  // Sync ChartEngine visual config, 2N Risk Corridor & Causal Trade Links
   useEffect(() => {
     chartEngineRef.current?.applyConfig({
       theme: store.theme,
@@ -730,12 +770,18 @@ export function WorkbenchWorkspace({
       logScale,
       magnetSnap,
       activeTool,
-      symbol,
+      symbol: activeSymbol,
       corridor: corridorState,
       causalTrades,
       drawings,
+      onCorridorChange: (next) => {
+        const en = roundTick(next.entryPrice, specTick);
+        const st = roundTick(next.stopPrice, specTick);
+        const tg = roundTick(next.targetPrice, specTick);
+        syncCorridorPrices(en, st, tg, priceDecimals);
+      },
       layer0Options: {
-        symbol,
+        symbol: activeSymbol,
         showMA,
         showMA60,
         volumeProfile: vpOverlay,
@@ -750,7 +796,9 @@ export function WorkbenchWorkspace({
     logScale,
     magnetSnap,
     activeTool,
-    symbol,
+    activeSymbol,
+    specTick,
+    priceDecimals,
     corridorState,
     causalTrades,
     drawings,
@@ -763,7 +811,6 @@ export function WorkbenchWorkspace({
     blindSession,
   ]);
 
-  // Step forward 1 bar with full shared TradingEngine + orders.js lifecycle!
   const stepForwardOneBar = (): void => {
     if (effectiveCursor >= activeSeries.length) {
       setIsPlaying(false);
@@ -781,29 +828,28 @@ export function WorkbenchWorkspace({
 
     const resolvedPending = activeEngine.resolvePendingExit(nextBar, nextIdx);
     if (resolvedPending) {
-      notes.push(`隔日开盘成交待平仓单：${resolvedPending.lots} 手 @ ${formatPrice(resolvedPending.exitPrice, symbol, assetKind, specTick)}`);
+      notes.push(
+        `隔日开盘成交待平仓单：${resolvedPending.lots} 手 @ ${formatPrice(resolvedPending.exitPrice, activeSymbol, assetKind, specTick)}`,
+      );
     }
 
     const cond = activeEngine.evaluateConditional(nextBar, nextIdx);
     if (cond.closed?.length) {
       const c0 = cond.closed[0];
-      notes.push(`触发条件单 (${c0.exitTag || c0.exitReason})：平仓 @ ${formatPrice(c0.exitPrice, symbol, assetKind, specTick)}`);
+      notes.push(
+        `触发条件单 (${c0.exitTag || c0.exitReason})：平仓 @ ${formatPrice(c0.exitPrice, activeSymbol, assetKind, specTick)}`,
+      );
     }
-    if (cond.deferred?.message) {
-      notes.push(cond.deferred.message);
-    }
+    if (cond.deferred?.message) notes.push(cond.deferred.message);
 
     const marginEvt = activeEngine.queueMarginExtreme(nextBar, nextIdx);
     if (marginEvt?.message) notes.push(marginEvt.message);
 
-    if (notes.length > 0) {
-      setOrderNotice(notes.join(' ｜ '));
-    }
+    if (notes.length > 0) setOrderNotice(notes.join(' | '));
     setReplayCursor(nextCursor);
     setEngineRev((r) => r + 1);
   };
 
-  // Autoplay timer
   useEffect(() => {
     if (!isPlaying) return;
     if (effectiveCursor >= activeSeries.length) {
@@ -816,31 +862,31 @@ export function WorkbenchWorkspace({
     return () => window.clearTimeout(timer);
   }, [isPlaying, effectiveCursor, activeSeries.length, playSpeedMs]);
 
-  // Start Blind Replay Training (src/replay/blind.js)
+  // Start Blind Training
   const startBlindTraining = (): void => {
-    if (bars.length < 50) {
-      setOrderNotice('当前历史 K 线不足 50 根，无法抽取盲复盘区间');
+    if (matchedBars.length < 50) {
+      setOrderNotice('当前历史 K 线不足 50 根，无法抽取盲测区间');
       return;
     }
-    const rangeLen = Math.min(110, Math.max(45, Math.floor(bars.length * 0.6)));
+    const rangeLen = Math.min(110, Math.max(45, Math.floor(matchedBars.length * 0.6)));
     const picked = pickBlindSegment(
-      [{ name: `${symbolName} (${symbol})`, symbol: { symbol }, bars }],
+      [{ name: `${symbolName} (${activeSymbol})`, symbol: { symbol: activeSymbol }, bars: matchedBars }],
       { rangeLen, seed: Date.now() },
     ) as BlindSessionState | null;
     if (!picked) return;
     activeEngine.reset(accountCapital);
     setBlindSession(picked);
     setIsPlaying(false);
-    setOrderNotice('🎲 已进入盲复盘训练：后续 K 线已从内存物理截断，推进至最后一根自动揭晓答案');
+    setOrderNotice('已进入盲测训练：后续 K 线已物理截断，推进至最后一根自动结算。');
     setEngineRev((r) => r + 1);
   };
 
-  // Multi-Core Web Worker Parameter Grid Optimization + CSCV PBO
+  // Multi-Core Web Worker Parameter Grid Optimization + Purged CSCV PBO + DSR/MinTRL
   const handleRunWorkerOptimizer = async (): Promise<void> => {
     if (visibleBarsSlice.length < 40 || optimizing) return;
     setOptimizing(true);
     setDrawerOpen(true);
-    setDrawerTab('optimizer');
+    setDrawerTab('wfe');
     setOptProgress('正在分发 Float64Array 列式内存至多核 Worker...');
     try {
       const pool = getSharedWorkerPool();
@@ -858,9 +904,8 @@ export function WorkbenchWorkspace({
       });
       setOptResult(res);
 
-      // Persist trials in localStorage trialJournal & compute DSR / MinTRL across full grid
       const dataHash = computeDataHash(
-        symbol,
+        activeSymbol,
         period,
         String(visibleBarsSlice[0]?.date || ''),
         String(visibleBarsSlice[visibleBarsSlice.length - 1]?.date || ''),
@@ -875,7 +920,6 @@ export function WorkbenchWorkspace({
       });
       savePersistentJournal(typeof localStorage !== 'undefined' ? localStorage : null, journal);
 
-      // Compute Purged & Embargoed CSCV Overfitting Probability (PBO) across ALL valid rows (no Top-24 prefilter)
       const allWithRets = res.rows.filter((r) => r.dailyReturns && r.dailyReturns.length >= 32);
       if (allWithRets.length >= 4) {
         const len = allWithRets[0].dailyReturns!.length;
@@ -908,6 +952,56 @@ export function WorkbenchWorkspace({
       setOptProgress(`寻优异常：${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setOptimizing(false);
+    }
+  };
+
+  // Typed Non-Throwing TPE Bayes Optimization (fixes P0 TypeError: e is not iterable!)
+  const handleRunTpeOptimizer = (): void => {
+    if (visibleBarsSlice.length < 40 || optimizing) return;
+    setDrawerOpen(true);
+    setDrawerTab('wfe');
+    try {
+      const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const strat = getStrategy(strategyId) || STRATEGIES[0];
+      const rawGrid = buildStrategyGrid(strategyId);
+      const space = Object.entries(rawGrid).map(([name, options]) => ({
+        name,
+        type: 'choice' as const,
+        options,
+      }));
+      const res = runTypedTpeOptimization({
+        bars: visibleBarsSlice,
+        spec: tradeSpecInfo.spec as unknown as Record<string, unknown>,
+        strategy: strat,
+        space,
+        baseParams: isFutures ? { bothWays: true } : { bothWays: false },
+        objective: 'sharpe',
+        engineOpts: { capital: accountCapital, rules: rulesFor(tradeSpecInfo.spec) },
+        nTrials: 18,
+        startup: 6,
+        seed: 7,
+      });
+      const elapsedMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+      setTpeState({
+        summary: {
+          ranked: res.ranked,
+          trials: res.trials,
+          best: res.best,
+          pruned: res.pruned,
+          evaluated: res.evaluated,
+          savings: res.savings,
+        },
+        plateau: res.plateau,
+        pareto: res.pareto,
+        elapsedMs,
+      });
+      setOptProgress(
+        res.best
+          ? `TPE 贝叶斯完成 ${res.trials.length} 组 · 最优参数 ${JSON.stringify(res.best.params)}`
+          : 'TPE 贝叶斯寻优已完成',
+      );
+    } catch (err) {
+      setOptProgress(`TPE 异常：${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
@@ -945,7 +1039,7 @@ export function WorkbenchWorkspace({
     });
   };
 
-  // Order Execution Helpers (calling shared TradingEngine + orders.js)
+  // Order Execution Helpers
   const effectiveLots = Math.max(1, customLots ?? corridorSizing?.suggestedLots ?? 1);
 
   const execOpenOrder = (dir: 'long' | 'short'): void => {
@@ -954,10 +1048,9 @@ export function WorkbenchWorkspace({
       const fillPx = roundTick(currentBar.close, specTick);
       const res =
         dir === 'long'
-          ? activeEngine.openLong(symbol, fillPx, effectiveLots, currentBar.date, effectiveCursor - 1)
-          : activeEngine.openShort(symbol, fillPx, effectiveLots, currentBar.date, effectiveCursor - 1);
-      // Automatically attach 2N stop & target bracket via shared orders.js makeBracket!
-      if (corridorEnabled && stopPrice > 0) {
+          ? activeEngine.openLong(activeSymbol, fillPx, effectiveLots, currentBar.date, effectiveCursor - 1)
+          : activeEngine.openShort(activeSymbol, fillPx, effectiveLots, currentBar.date, effectiveCursor - 1);
+      if (stopPrice > 0) {
         const validBracket = dir === 'long' ? stopPrice < fillPx : stopPrice > fillPx;
         if (validBracket) {
           activeEngine.attachConditional({
@@ -980,7 +1073,7 @@ export function WorkbenchWorkspace({
     if (!currentBar) return;
     const addLots = Math.max(1, Math.floor(effectiveLots * 0.5));
     const res = activeEngine.addToPosition(
-      symbol,
+      activeSymbol,
       roundTick(currentBar.close, specTick),
       addLots,
       currentBar.date,
@@ -1003,7 +1096,7 @@ export function WorkbenchWorkspace({
       res.deferred
         ? res.message
         : res.trade
-          ? `已平仓 ${res.trade.lots} 手 @ ${formatPrice(res.trade.exitPrice, symbol, assetKind, specTick)}，净盈亏 ¥${formatCompactNumber(res.trade.netPnL, 2)}`
+          ? `已平仓 ${res.trade.lots} 手 @ ${formatPrice(res.trade.exitPrice, activeSymbol, assetKind, specTick)}，净盈亏 ¥${formatCompactNumber(res.trade.netPnL, 2)}`
           : res.message || '平仓已提交',
     );
     setEngineRev((r) => r + 1);
@@ -1029,16 +1122,12 @@ export function WorkbenchWorkspace({
   const identityMasked = Boolean(blindSession && !canReveal(blindSession, effectiveCursor));
   const displayTitle = identityMasked
     ? `${blindInfo?.symbolText} (${blindInfo?.dateText})`
-    : `${symbolName} (${symbol})`;
+    : `${symbolName} (${activeSymbol})`;
 
-  const manualStats = activeEngine.getComprehensiveStatistics(
-    currentBar?.close || 0,
-    effectiveCursor,
-  );
+  const manualStats = activeEngine.getComprehensiveStatistics(currentBar?.close || 0, effectiveCursor);
   const pos = activeEngine.position;
   const futuresMargin = isFutures && currentBar ? activeEngine.marginState(currentBar.close) : null;
 
-  // A-share T+1 & Limit Board derived indicators
   const tPlus1Locked =
     !isFutures &&
     Boolean(
@@ -1054,23 +1143,16 @@ export function WorkbenchWorkspace({
     !isFutures && prevBar && ashareLimitPct ? roundTick(prevBar.close * (1 - ashareLimitPct), specTick) : null;
 
   // -------------------------------------------------------------------------
-  // Left Pane: Symbol Search, Timeframe/Adjust, Watchlist & Strategy Selector
+  // Left Pane: Symbol Search, Timeframe/Adjust, Strategy Engine & Pool
   // -------------------------------------------------------------------------
   const submitCustomSymbol = (e: Event): void => {
     e.preventDefault();
     const clean = symbolInput.trim();
     if (!clean) return;
-    if (isFuturesCode(clean) && !isFutures) {
-      navigateTo('workbench', { market: 'futures', query: { symbol: clean.toUpperCase() } });
-      return;
-    }
-    if (!isFuturesCode(clean) && isFutures) {
-      navigateTo('workbench', { market: 'ashare', query: { symbol: clean } });
-      return;
-    }
+    const nextMarket: MarketKey = isSymbolCompatibleWithMarket(clean, 'futures') ? 'futures' : 'ashare';
     navigateTo('workbench', {
-      market: isFutures ? 'futures' : 'ashare',
-      query: { symbol: isFutures ? clean.toUpperCase() : clean },
+      market: nextMarket,
+      query: { symbol: resolveMarketSymbol(clean, nextMarket) },
     });
   };
 
@@ -1081,7 +1163,7 @@ export function WorkbenchWorkspace({
           <input
             class="field-input mono"
             value={symbolInput}
-            placeholder={isFutures ? '输入合约如 RB0 / AU0' : '输入代码如 600519 / 588000'}
+            placeholder={isFutures ? '合约代码如 RB0 / AU0' : '代码如 600519 / 588000'}
             aria-label="输入标的代码"
             onInput={(e) => setSymbolInput(e.currentTarget.value)}
           />
@@ -1095,7 +1177,7 @@ export function WorkbenchWorkspace({
             <button
               key={p}
               type="button"
-              class={`ws-sm-btn ${period === p ? 'is-active' : ''}`}
+              class={`ws-sm-btn${period === p ? ' is-active' : ''}`}
               onClick={() => setPeriod(p)}
             >
               {p === 'daily' ? '日线' : p === 'weekly' ? '周线' : '60m'}
@@ -1107,7 +1189,8 @@ export function WorkbenchWorkspace({
             onClick={() => void loadSymbolBars(true)}
             title="调用三层降级行情源拉取最新 K 线"
           >
-            {loadingBars ? '拉取中...' : '↻ 实时源'}
+            <Icon name="refresh" size={13} />
+            <span>{loadingBars ? '拉取中' : '实时源'}</span>
           </button>
         </div>
 
@@ -1121,7 +1204,7 @@ export function WorkbenchWorkspace({
               <button
                 key={k}
                 type="button"
-                class={`ws-sm-btn ${adjust === k ? 'is-active' : ''}`}
+                class={`ws-sm-btn${adjust === k ? ' is-active' : ''}`}
                 onClick={() => setAdjust(k)}
               >
                 {label}
@@ -1133,8 +1216,8 @@ export function WorkbenchWorkspace({
 
       <div class="ws-section">
         <div class="ws-head">
-          <h3 class="ws-h3">同轨策略对照引擎</h3>
-          <span class="ws-muted">共用 orders.js</span>
+          <h3 class="ws-h3">同轨策略引擎</h3>
+          <span class="ws-muted mono">orders.js</span>
         </div>
         <select
           class="field-input"
@@ -1145,7 +1228,7 @@ export function WorkbenchWorkspace({
         >
           {STRATEGIES.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name} ({s.id})
+              {s.name}
             </option>
           ))}
         </select>
@@ -1156,43 +1239,17 @@ export function WorkbenchWorkspace({
             disabled={optimizing || visibleBarsSlice.length < 40}
             onClick={() => void handleRunWorkerOptimizer()}
           >
-            {optimizing ? '寻优中...' : '⚡ 多核寻优 + CSCV'}
+            <Icon name="bolt" size={13} />
+            <span>{optimizing ? '寻优中...' : '多核寻优'}</span>
           </button>
           <button
             type="button"
-            class={`ws-sm-btn ${useTpeSearch ? 'is-active' : ''}`}
+            class="ws-sm-btn"
             disabled={optimizing || visibleBarsSlice.length < 40}
-            onClick={() => {
-              setUseTpeSearch((v) => !v);
-              if (visibleBarsSlice.length >= 40) {
-                const strat = getStrategy(strategyId) || STRATEGIES[0];
-                const rawGrid = buildStrategyGrid(strategyId);
-                const space = Object.fromEntries(
-                  Object.entries(rawGrid).map(([k, vals]) => [k, { type: 'choice', values: vals }]),
-                );
-                const runner = tpeRunner({
-                  bars: visibleBarsSlice,
-                  spec: tradeSpecInfo.spec,
-                  strategy: strat,
-                  space,
-                  baseParams: isFutures ? { bothWays: true } : { bothWays: false },
-                  nTrials: 18,
-                  startup: 6,
-                  seed: 7,
-                });
-                const ranked = runner.finish();
-                const best = ranked.best;
-                setOptProgress(
-                  best
-                    ? `贝叶斯 TPE 完成 ${ranked.trials?.length || 18} 组 · 最优参数 ${JSON.stringify(best.params)}`
-                    : '贝叶斯 TPE 已完成',
-                );
-                setDrawerOpen(true);
-                setDrawerTab('optimizer');
-              }
-            }}
+            onClick={handleRunTpeOptimizer}
           >
-            TPE 贝叶斯
+            <Icon name="target" size={13} />
+            <span>TPE 贝叶斯</span>
           </button>
           <button
             type="button"
@@ -1200,7 +1257,8 @@ export function WorkbenchWorkspace({
             disabled={visibleBarsSlice.length < 30}
             onClick={handleRunLeakProbe}
           >
-            🔍 因果探针
+            <Icon name="probe" size={13} />
+            <span>因果审计</span>
           </button>
         </div>
       </div>
@@ -1209,7 +1267,9 @@ export function WorkbenchWorkspace({
         <div class="ws-head">
           <h3 class="ws-h3">{isFutures ? '主力期货合约池' : 'A股信号与 ETF 池'}</h3>
           <span class="ws-muted tabular-nums">
-            {isFutures ? FUTURES_QUICK_PRESETS.length : ASHARE_QUICK_PRESETS.length + (store.sectorsIndex?.stockPool.length || 0)}
+            {isFutures
+              ? FUTURES_QUICK_PRESETS.length
+              : ASHARE_QUICK_PRESETS.length + (store.sectorsIndex?.stockPool.length || 0)}
           </span>
         </div>
 
@@ -1221,7 +1281,7 @@ export function WorkbenchWorkspace({
                 <button
                   key={fut.sym}
                   type="button"
-                  class={`data-row ws-row-btn ${symbol === fut.sym ? 'is-selected' : ''}`}
+                  class={`data-row ws-row-btn${activeSymbol === fut.sym ? ' is-selected' : ''}`}
                   onClick={() => navigateTo('workbench', { market: 'futures', query: { symbol: fut.sym } })}
                 >
                   <div class="data-row-main">
@@ -1257,13 +1317,13 @@ export function WorkbenchWorkspace({
                   name: s.name,
                   close: s.close,
                   chg: s.chg,
-                  sub: `${s.sig} · 止损 ${formatPrice(s.stop, s.code, 'ashare')}`,
+                  sub: `${s.sig} · 止损位 ${formatPrice(s.stop, s.code, inferAssetKind(s.code, false))}`,
                 })),
             ].map((item) => (
               <button
                 key={item.code}
                 type="button"
-                class={`data-row ws-row-btn ${symbol === item.code ? 'is-selected' : ''}`}
+                class={`data-row ws-row-btn${activeSymbol === item.code ? ' is-selected' : ''}`}
                 onClick={() => navigateTo('workbench', { market: 'ashare', query: { symbol: item.code } })}
               >
                 <div class="data-row-main">
@@ -1288,51 +1348,49 @@ export function WorkbenchWorkspace({
   );
 
   // -------------------------------------------------------------------------
-  // Center Pane: Toolbar + 3-Layer 120fps Canvas + Replay Bar + Attribution Drawer
+  // Center Pane: Single-Row Toolbar + 3-Layer 120fps Canvas + Transport + 8-Tab Drawer
   // -------------------------------------------------------------------------
-  const hudBar = crosshair || (currentBar
-    ? {
-        date: currentBar.date,
-        open: currentBar.open,
-        high: currentBar.high,
-        low: currentBar.low,
-        close: currentBar.close,
-        chgPct: prevBar && prevBar.close > 0 ? ((currentBar.close - prevBar.close) / prevBar.close) * 100 : 0,
-      }
-    : null);
+  const hudBar =
+    crosshair ||
+    (currentBar
+      ? {
+          date: currentBar.date,
+          open: currentBar.open,
+          high: currentBar.high,
+          low: currentBar.low,
+          close: currentBar.close,
+          chgPct: prevBar && prevBar.close > 0 ? ((currentBar.close - prevBar.close) / prevBar.close) * 100 : 0,
+        }
+      : null);
 
   const centerPane = (
     <div class="wb-center-shell">
-      {/* Top Drawing & Indicator Strip */}
       <div class="wb-toolbar">
-        <div class="ws-wrap">
+        <div class="ws-wrap" style={{ flexWrap: 'nowrap' }}>
           {([
             ['cursor', '指针'],
             ['corridor', '2N走廊'],
             ['hline', '水平线'],
-            ['segment', '趋势线段'],
+            ['segment', '线段'],
             ['ray', '射线'],
-            ['ruler', '测量尺'],
+            ['ruler', '尺'],
             ['rrbox', '盈亏框'],
           ] as const).map(([toolKey, label]) => (
             <button
               key={toolKey}
               type="button"
-              class={`ws-sm-btn ${
+              class={`ws-sm-btn${
                 toolKey === 'corridor'
                   ? corridorEnabled
-                    ? 'is-active'
+                    ? ' is-active'
                     : ''
                   : activeTool === toolKey
-                    ? 'is-active'
+                    ? ' is-active'
                     : ''
               }`}
               onClick={() => {
-                if (toolKey === 'corridor') {
-                  setCorridorEnabled((v) => !v);
-                } else {
-                  setActiveTool(toolKey);
-                }
+                if (toolKey === 'corridor') setCorridorEnabled((v) => !v);
+                else setActiveTool(toolKey);
               }}
             >
               {label}
@@ -1344,33 +1402,34 @@ export function WorkbenchWorkspace({
               class="ws-sm-btn"
               onClick={() => chartEngineRef.current?.clearDrawings()}
             >
-              清空({drawings.length})
+              <Icon name="trash" size={12} />
+              <span>{drawings.length}</span>
             </button>
           )}
         </div>
 
-        <div class="ws-wrap">
-          <button type="button" class={`ws-sm-btn ${logScale ? 'is-active' : ''}`} onClick={() => setLogScale((v) => !v)}>
-            对数轴
+        <div class="ws-wrap" style={{ flexWrap: 'nowrap' }}>
+          <button type="button" class={`ws-sm-btn${logScale ? ' is-active' : ''}`} onClick={() => setLogScale((v) => !v)}>
+            LOG
           </button>
-          <button type="button" class={`ws-sm-btn ${magnetSnap ? 'is-active' : ''}`} onClick={() => setMagnetSnap((v) => !v)}>
+          <button type="button" class={`ws-sm-btn${magnetSnap ? ' is-active' : ''}`} onClick={() => setMagnetSnap((v) => !v)}>
             磁吸
           </button>
-          <button type="button" class={`ws-sm-btn ${showMA ? 'is-active' : ''}`} onClick={() => setShowMA((v) => !v)}>
-            MA均线
+          <button type="button" class={`ws-sm-btn${showMA ? ' is-active' : ''}`} onClick={() => setShowMA((v) => !v)}>
+            MA
           </button>
-          <button type="button" class={`ws-sm-btn ${showVP ? 'is-active' : ''}`} onClick={() => setShowVP((v) => !v)}>
-            筹码VP
+          <button type="button" class={`ws-sm-btn${showVP ? ' is-active' : ''}`} onClick={() => setShowVP((v) => !v)}>
+            VP
           </button>
-          <button type="button" class={`ws-sm-btn ${showSupertrend ? 'is-active' : ''}`} onClick={() => setShowSupertrend((v) => !v)}>
-            Supertrend
+          <button type="button" class={`ws-sm-btn${showSupertrend ? ' is-active' : ''}`} onClick={() => setShowSupertrend((v) => !v)}>
+            ST
           </button>
-          <button type="button" class={`ws-sm-btn ${showPivots ? 'is-active' : ''}`} onClick={() => setShowPivots((v) => !v)}>
-            Pivot位
+          <button type="button" class={`ws-sm-btn${showPivots ? ' is-active' : ''}`} onClick={() => setShowPivots((v) => !v)}>
+            Pivot
           </button>
           <button
             type="button"
-            class={`ws-sm-btn ${showStrategyLinks ? 'is-active' : ''}`}
+            class={`ws-sm-btn${showStrategyLinks ? ' is-active' : ''}`}
             onClick={() => setShowStrategyLinks((v) => !v)}
           >
             同轨规则
@@ -1378,36 +1437,35 @@ export function WorkbenchWorkspace({
         </div>
       </div>
 
-      {/* 3-Layer 120fps Canvas Stage */}
       <div class="wb-canvas-stage">
         <div class="wb-hud tabular-nums">
           <strong>{displayTitle}</strong>
           {hudBar && (
             <>
-              <span class="ws-muted">
-                {identityMasked ? `第 ${(crosshair?.barIdx ?? effectiveCursor - 1) + 1} 根` : hudBar.date}
+              <span class="ws-muted mono">
+                {identityMasked ? `T+${(crosshair?.barIdx ?? effectiveCursor - 1) + 1}` : hudBar.date}
               </span>
-              <span>开 {formatPrice(hudBar.open, symbol, assetKind, specTick)}</span>
-              <span>高 {formatPrice(hudBar.high, symbol, assetKind, specTick)}</span>
-              <span>低 {formatPrice(hudBar.low, symbol, assetKind, specTick)}</span>
-              <span>收 {formatPrice(hudBar.close, symbol, assetKind, specTick)}</span>
+              <span>开 {formatPrice(hudBar.open, activeSymbol, assetKind, specTick)}</span>
+              <span>高 {formatPrice(hudBar.high, activeSymbol, assetKind, specTick)}</span>
+              <span>低 {formatPrice(hudBar.low, activeSymbol, assetKind, specTick)}</span>
+              <span>收 {formatPrice(hudBar.close, activeSymbol, assetKind, specTick)}</span>
               <PctText pct={hudBar.chgPct} />
             </>
           )}
-          {!identityMasked && <span class="ws-muted">· {dataSourceLabel}</span>}
+          {!identityMasked && <span class="ws-muted">{dataSourceLabel}</span>}
           {blindInfo?.answer && (
-            <span class="badge-pill tone-up">🎉 盲复盘揭晓：{blindInfo.answer}</span>
+            <StatusStamp kind="pass" code="盲测结算" label={blindInfo.answer} />
           )}
         </div>
         <div class="wb-canvas-host" ref={chartHostRef} />
       </div>
 
-      {/* Replay Stepper & Blind Mode Control Strip */}
       <div class="wb-replay-bar">
-        <div class="ws-wrap">
+        <div class="ws-wrap" style={{ flexWrap: 'nowrap' }}>
           <button
             type="button"
             class="ws-sm-btn"
+            title="回到区间起点"
             onClick={() => {
               setIsPlaying(false);
               activeEngine.reset(accountCapital);
@@ -1416,7 +1474,8 @@ export function WorkbenchWorkspace({
               setEngineRev((r) => r + 1);
             }}
           >
-            ⏮ 起点
+            <Icon name="skipStart" size={13} />
+            <span>起点</span>
           </button>
           <button
             type="button"
@@ -1427,7 +1486,8 @@ export function WorkbenchWorkspace({
               setReplayCursor(Math.max(5, effectiveCursor - 1));
             }}
           >
-            ◀ 上一根
+            <Icon name="stepBack" size={13} />
+            <span>上根</span>
           </button>
           <button
             type="button"
@@ -1435,15 +1495,17 @@ export function WorkbenchWorkspace({
             disabled={effectiveCursor >= activeSeries.length}
             onClick={stepForwardOneBar}
           >
-            下一根 ▶
+            <span>下根</span>
+            <Icon name="stepForward" size={13} />
           </button>
           <button
             type="button"
-            class={`ws-sm-btn ${isPlaying ? 'is-active' : ''}`}
+            class={`ws-sm-btn${isPlaying ? ' is-active' : ''}`}
             disabled={effectiveCursor >= activeSeries.length}
             onClick={() => setIsPlaying((p) => !p)}
           >
-            {isPlaying ? '⏸ 暂停' : '⏯ 连播'}
+            <Icon name={isPlaying ? 'pause' : 'play'} size={13} />
+            <span>{isPlaying ? '暂停' : '连播'}</span>
           </button>
           <select
             class="ws-sm-btn"
@@ -1463,7 +1525,8 @@ export function WorkbenchWorkspace({
               setReplayCursor(activeSeries.length);
             }}
           >
-            🔚 全量
+            <Icon name="skipEnd" size={13} />
+            <span>全量</span>
           </button>
           {blindSession ? (
             <button
@@ -1471,288 +1534,88 @@ export function WorkbenchWorkspace({
               class="ws-sm-btn is-active"
               onClick={() => {
                 setBlindSession(null);
-                setOrderNotice('已退出盲复盘，恢复完整历史序列');
+                setOrderNotice('已退出盲测训练，恢复完整历史序列');
               }}
             >
-              退出盲复盘
+              退出盲测
             </button>
           ) : (
             <button type="button" class="ws-sm-btn" onClick={startBlindTraining}>
-              🎲 盲复盘抽题
+              <Icon name="shuffle" size={13} />
+              <span>盲测训练</span>
             </button>
           )}
         </div>
 
-        <div class="ws-wrap tabular-nums">
-          <span class="ws-muted">
-            进度 {effectiveCursor} / {activeSeries.length} 根 · 2N ={' '}
-            {formatPrice(currentAtr20 * 2, symbol, assetKind, specTick)}
+        <div class="ws-wrap tabular-nums" style={{ flexWrap: 'nowrap' }}>
+          <span class="ws-muted mono">
+            {effectiveCursor}/{activeSeries.length} · 2N {formatPrice(currentAtr20 * 2, activeSymbol, assetKind, specTick)}
           </span>
           <button
             type="button"
-            class={`ws-sm-btn ${drawerOpen ? 'is-active' : ''}`}
+            class={`ws-sm-btn${drawerOpen ? ' is-active' : ''}`}
             onClick={() => setDrawerOpen((v) => !v)}
           >
-            {drawerOpen ? '▾ 收起归因抽屉' : '▴ 展开归因抽屉'}
+            <Icon name={drawerOpen ? 'chevronDown' : 'chevronRight'} size={13} />
+            <span>{drawerOpen ? '收起分析' : '机构分析'}</span>
           </button>
         </div>
       </div>
 
-      {/* Collapsible Performance, Multi-Core Optimizer & LeakProbe Drawer */}
       {drawerOpen && (
-        <div class="wb-drawer">
-          <div class="tab-strip">
-            {([
-              ['compare', '同轨对照 (手动 vs 规则)'],
-              ['trades', `成交明细 (${activeEngine.tradesHistory.length} / ${strategyBacktest?.runRes.trades.length ?? 0})`],
-              ['optimizer', '多核 Worker 寻优 & CSCV'],
-              ['audit', '因果探针 (leakProbe)'],
-              ['risk', 'VaR · 压力 · 风格'],
-            ] as const).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                class={`tab-btn ${drawerTab === k ? 'is-active' : ''}`}
-                onClick={() => setDrawerTab(k)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div class="wb-drawer-body tabular-nums">
-            {drawerTab === 'compare' && (
-              <div class="wb-kpi-grid">
-                <div class="wb-kpi-box">
-                  <div class="ws-kpi-label">手动复盘净值</div>
-                  <div class="ws-kpi-val">¥{formatCompactNumber(manualStats.currentEquity, 0)}</div>
-                  <div class="ws-muted">
-                    <PctText pct={manualStats.returnRate} /> · {manualStats.totalTrades} 笔
-                  </div>
-                </div>
-                <div class="wb-kpi-box">
-                  <div class="ws-kpi-label">手动胜率 / 盈亏比</div>
-                  <div class="ws-kpi-val">{formatCompactNumber(manualStats.winRate, 1)}%</div>
-                  <div class="ws-muted">
-                    RR {formatCompactNumber(manualStats.avgProfitRatio, 2)} · 费 ¥{formatCompactNumber(manualStats.totalFees, 1)}
-                  </div>
-                </div>
-                <div class="wb-kpi-box">
-                  <div class="ws-kpi-label">同轨策略 ({strategyBacktest?.strat.name || '--'})</div>
-                  <div class="ws-kpi-val">
-                    ¥{formatCompactNumber(strategyBacktest?.metrics.finalEquity ?? accountCapital, 0)}
-                  </div>
-                  <div class="ws-muted">
-                    <PctText pct={(strategyBacktest?.metrics.totalReturn ?? 0) * 100} /> ·{' '}
-                    {strategyBacktest?.metrics.trades ?? 0} 笔
-                  </div>
-                </div>
-                <div class="wb-kpi-box">
-                  <div class="ws-kpi-label">规则 Sharpe / Calmar</div>
-                  <div class="ws-kpi-val">
-                    {formatCompactNumber(strategyBacktest?.metrics.sharpe ?? 0, 2)} /{' '}
-                    {formatCompactNumber(strategyBacktest?.metrics.calmar ?? 0, 2)}
-                  </div>
-                  <div class="ws-muted">
-                    最大回撤 -{formatCompactNumber((strategyBacktest?.metrics.maxDDPct ?? 0) * 100, 2)}%
-                  </div>
-                </div>
-                <div class="wb-kpi-box">
-                  <div class="ws-kpi-label">执行摩擦审计</div>
-                  <div class="ws-kpi-val">
-                    ¥{formatCompactNumber(strategyBacktest?.metrics.totalFees ?? 0, 0)}
-                  </div>
-                  <div class="ws-muted">
-                    {isFutures
-                      ? `强平 ${strategyBacktest?.runRes.liquidations?.length ?? 0} 次`
-                      : `板锁拒单 ${strategyBacktest?.runRes.rejectedOrders?.length ?? 0} 次`}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {drawerTab === 'trades' && (
-              <div class="ws-table-wrap">
-                <table class="ws-table">
-                  <thead>
-                    <tr>
-                      <th>来源</th>
-                      <th>方向</th>
-                      <th>开仓</th>
-                      <th>平仓</th>
-                      <th>手数</th>
-                      <th>手续费</th>
-                      <th>净盈亏</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {activeEngine.tradesHistory.map((t) => (
-                      <tr key={`m_${t.id}`}>
-                        <td><span class="badge-pill ws-chip-accent">手动复盘</span></td>
-                        <td>{t.direction === 'long' ? '多' : '空'}</td>
-                        <td>{identityMasked ? `#${t.entryIndex + 1}` : t.entryTime} @ {formatPrice(t.entryPrice, symbol, assetKind, specTick)}</td>
-                        <td>{identityMasked ? `#${t.exitIndex + 1}` : t.exitTime} @ {formatPrice(t.exitPrice, symbol, assetKind, specTick)}</td>
-                        <td>{t.lots}</td>
-                        <td>¥{formatCompactNumber(t.fee, 2)}</td>
-                        <td class={t.netPnL >= 0 ? 'tone-up' : 'tone-down'}>
-                          {t.netPnL >= 0 ? '+' : ''}¥{formatCompactNumber(t.netPnL, 2)}
-                        </td>
-                      </tr>
-                    ))}
-                    {(strategyBacktest?.runRes.trades || []).slice(-12).map((st, idx) => (
-                      <tr key={`s_${idx}`}>
-                        <td><span class="badge-pill">规则同轨</span></td>
-                        <td>{st.dir === 1 ? '多' : '空'}</td>
-                        <td>{identityMasked ? `#${st.entryIdx + 1}` : st.entryDate} @ {formatPrice(st.entryPrice, symbol, assetKind, specTick)}</td>
-                        <td>{identityMasked ? `#${st.exitIdx + 1}` : st.exitDate} @ {formatPrice(st.exitPrice, symbol, assetKind, specTick)}</td>
-                        <td>{st.lots}</td>
-                        <td>¥{formatCompactNumber(st.fee, 2)}</td>
-                        <td class={st.netPnL >= 0 ? 'tone-up' : 'tone-down'}>
-                          {st.netPnL >= 0 ? '+' : ''}¥{formatCompactNumber(st.netPnL, 2)}
-                        </td>
-                      </tr>
-                    ))}
-                    {activeEngine.tradesHistory.length === 0 && (strategyBacktest?.runRes.trades.length ?? 0) === 0 && (
-                      <tr><td colSpan={7} class="ws-muted">暂无已平仓成交记录</td></tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {drawerTab === 'optimizer' && (
-              <div>
-                <div class="ws-row" style={{ marginBottom: '8px', flexWrap: 'wrap' }}>
-                  <div class="ws-wrap">
-                    <span class="badge-pill ws-chip-accent">
-                      {optResult
-                        ? `${optResult.total} 组完成 · ${optResult.workersUsed} 核并行 · ${formatCompactNumber(optResult.elapsedMs, 1)} ms`
-                        : optProgress || '点击左侧「⚡ 多核寻优 + CSCV」启动多线程寻优'}
-                    </span>
-                    {optResult && (
-                      <span class="badge-pill">
-                        指标 LRU 命中 {optResult.cacheHits} / 计算 {optResult.cacheMisses}
-                      </span>
-                    )}
-                    {pboSummary && (
-                      <>
-                        <span
-                          class={`badge-pill ${
-                            pboSummary.pbo !== null && pboSummary.pbo > 0.5 ? 'tone-up' : 'tone-down'
-                          }`}
-                        >
-                          净化 CSCV PBO:{' '}
-                          {pboSummary.pbo !== null ? `${(pboSummary.pbo * 100).toFixed(1)}%` : 'N/A'}
-                        </span>
-                        {typeof pboSummary.effectiveTrials === 'number' && (
-                          <span class="badge-pill tabular-nums">
-                            N_eff {pboSummary.effectiveTrials} / Raw {pboSummary.rawTrials ?? pboSummary.effectiveTrials}
-                          </span>
-                        )}
-                        {pboSummary.dsr !== undefined && pboSummary.dsr !== null && (
-                          <span class={`badge-pill tabular-nums ${pboSummary.dsr >= 0.95 ? 'tone-down' : 'tone-warn'}`}>
-                            DSR {(pboSummary.dsr * 100).toFixed(1)}%
-                          </span>
-                        )}
-                        {pboSummary.minTrl !== undefined && pboSummary.minTrl !== null && (
-                          <span class="badge-pill tabular-nums">
-                            MinTRL {pboSummary.minTrl} 根
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-                {optResult && optResult.rows.length > 0 && (
-                  <div class="ws-table-wrap">
-                    <table class="ws-table">
-                      <thead>
-                        <tr>
-                          <th>排名</th>
-                          <th>参数组合</th>
-                          <th>Sharpe</th>
-                          <th>总收益</th>
-                          <th>最大回撤</th>
-                          <th>笔数</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {optResult.rows.slice(0, 6).map((r) => (
-                          <tr key={r.rank}>
-                            <td>#{r.rank}</td>
-                            <td class="mono">{JSON.stringify(r.params)}</td>
-                            <td>{formatCompactNumber(r.metrics.sharpe, 3)}</td>
-                            <td><PctText pct={r.metrics.totalReturn * 100} /></td>
-                            <td>-{formatCompactNumber(r.metrics.maxDDPct * 100, 2)}%</td>
-                            <td>{r.metrics.trades}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {drawerTab === 'risk' && (
-              <RiskStressDrawerTab
-                equityCurve={(strategyBacktest?.runRes.equityCurve || []).map((p: { date?: string; equity?: number }) => ({
-                  date: String(p.date || ''),
-                  equity: Number(p.equity ?? accountCapital),
-                }))}
-                bars={visibleBarsSlice as unknown as Array<Record<string, unknown>>}
-                spec={tradeSpecInfo.spec as unknown as Record<string, unknown>}
-                strategy={(strategyBacktest?.strat || getStrategy(strategyId) || STRATEGIES[0]) as unknown as Record<string, unknown>}
-                params={{ ...(getStrategy(strategyId)?.params || {}), ...(isFutures ? {} : { bothWays: false }) }}
-                market={isFutures ? 'futures' : 'ashare'}
-              />
-            )}
-
-            {drawerTab === 'audit' && (
-              <div>
-                {leakAudit ? (
-                  <div class="wb-kpi-grid">
-                    <div class="wb-kpi-box">
-                      <div class="ws-kpi-label">前缀一致性 (signalPrefixProbe)</div>
-                      <div class={`ws-kpi-val ${leakAudit.prefixOk ? 'tone-down' : 'tone-up'}`}>
-                        {leakAudit.prefixOk ? '✓ 零未来泄漏' : '✗ 发现前视偏差'}
-                      </div>
-                      <div class="ws-muted">{leakAudit.prefixNote}</div>
-                    </div>
-                    <div class="wb-kpi-box">
-                      <div class="ws-kpi-label">未来不变性 (futureInvarianceProbe)</div>
-                      <div class={`ws-kpi-val ${leakAudit.futureOk ? 'tone-down' : 'tone-up'}`}>
-                        {leakAudit.futureOk ? '✓ 历史净值恒定' : '✗ 引擎未来污染'}
-                      </div>
-                      <div class="ws-muted">{leakAudit.futureNote}</div>
-                    </div>
-                  </div>
-                ) : (
-                  <div class="ws-muted">
-                    点击左侧「🔍 因果探针」对当前策略与回测引擎执行双轨未来函数机器断言。
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <InstitutionalAnalyticsDrawer
+          activeTab={drawerTab}
+          onSelectTab={setDrawerTab}
+          expanded={drawerExpanded}
+          onToggleExpanded={() => setDrawerExpanded((v) => !v)}
+          onClose={() => setDrawerOpen(false)}
+          theme={store.theme}
+          upDownMode={store.upDownMode}
+          isFutures={isFutures}
+          symbol={activeSymbol}
+          assetKind={assetKind}
+          specTick={specTick}
+          spec={tradeSpecInfo.spec as unknown as Record<string, unknown>}
+          accountCapital={accountCapital}
+          visibleBars={visibleBarsSlice}
+          strategyId={strategyId}
+          strategyBacktest={strategyBacktest}
+          manualStats={manualStats}
+          manualTrades={activeEngine.tradesHistory}
+          manualEquityCurve={manualEquityCurve}
+          identityMasked={identityMasked}
+          optimizing={optimizing}
+          optProgress={optProgress}
+          optResult={optResult}
+          tpeState={tpeState}
+          pboSummary={pboSummary}
+          leakAudit={leakAudit}
+          onRunWorkerOptimizer={() => void handleRunWorkerOptimizer()}
+          onRunTpeOptimizer={handleRunTpeOptimizer}
+          onRunLeakProbe={handleRunLeakProbe}
+          onFocusBarRange={(s, e) => chartEngineRef.current?.focusBarRange(s, e)}
+        />
       )}
     </div>
   );
 
   // -------------------------------------------------------------------------
-  // Right Pane: Strictly Isolated A-Share vs Futures Order & 2N Risk Panel
+  // Right Pane: Strictly Isolated A-Share (T+1) vs Futures (T+0) Risk Panel
   // -------------------------------------------------------------------------
   const rightPane = !isFutures ? (
-    /* ==================== A-SHARE STRICTLY ISOLATED PANEL ==================== */
     <div>
       <div class="ws-section">
-        <div class="ws-hair-panel" style={{ borderColor: 'var(--up)', marginBottom: '8px' }}>
-          <div style={{ fontWeight: 600, fontSize: '12px', color: 'var(--up)' }}>
-            A股现货合规锁 · T+1 · 仅做多 · 100股整手
+        <div class="ws-hair-panel" style={{ borderLeft: '2px solid var(--up)', marginBottom: '8px' }}>
+          <div class="ws-row" style={{ marginBottom: '2px' }}>
+            <span style={{ fontWeight: 600, fontSize: '12px', color: 'var(--up)' }}>
+              A 股现货 · T+1 · 仅做多 · 100股整手
+            </span>
+            <HardwareLed tone="live" />
           </div>
           <div class="ws-muted">
-            {assetKind === 'etf' ? '场内 ETF (3位小数 · 免印花税)' : 'A股股票 (卖出 0.05% 印花税 + 万2.5佣金最低¥5)'}
+            {assetKind === 'etf'
+              ? '场内 ETF（3位小数 · 免印花税）'
+              : 'A 股股票（卖出 0.05% 印花税 + 万2.5佣金最低¥5）'}
             {tradeSpecInfo.warning ? ` · ${tradeSpecInfo.warning}` : ''}
           </div>
         </div>
@@ -1767,10 +1630,8 @@ export function WorkbenchWorkspace({
             <div class="ws-kpi-val">¥{formatCompactNumber(activeEngine.cash, 0)}</div>
           </div>
           <div class="wb-kpi-box">
-            <div class="ws-kpi-label">持仓市值 / 股数</div>
-            <div class="ws-kpi-val">
-              {pos ? `${pos.lots * 100} 股` : '空仓'}
-            </div>
+            <div class="ws-kpi-label">持仓股数</div>
+            <div class="ws-kpi-val">{pos ? `${pos.lots * 100} 股` : '空仓'}</div>
             <div class="ws-muted">
               {pos && currentBar
                 ? `浮盈 ¥${formatCompactNumber(activeEngine.calcFloatingPnL(currentBar.close), 0)}`
@@ -1778,14 +1639,14 @@ export function WorkbenchWorkspace({
             </div>
           </div>
           <div class="wb-kpi-box">
-            <div class="ws-kpi-label">T+1 &amp; 涨跌停板</div>
+            <div class="ws-kpi-label">T+1 与涨跌停</div>
             <div class={`ws-kpi-val ${tPlus1Locked ? 'tone-warn' : ''}`} style={{ fontSize: '13px' }}>
-              {pos ? (tPlus1Locked ? '🔒 T+1 锁仓中' : '✓ 可卖出平仓') : '未持仓'}
+              {pos ? (tPlus1Locked ? 'T+1 锁仓' : '可卖出平仓') : '未持仓'}
             </div>
             {ashareUpLimit && ashareDnLimit && (
-              <div class="ws-muted">
-                涨 {formatPrice(ashareUpLimit, symbol, assetKind, specTick)} / 跌{' '}
-                {formatPrice(ashareDnLimit, symbol, assetKind, specTick)}
+              <div class="ws-muted mono" style={{ whiteSpace: 'nowrap', fontSize: '10.5px' }}>
+                涨{formatPrice(ashareUpLimit, activeSymbol, assetKind, specTick)} / 跌
+                {formatPrice(ashareDnLimit, activeSymbol, assetKind, specTick)}
               </div>
             )}
           </div>
@@ -1794,8 +1655,8 @@ export function WorkbenchWorkspace({
 
       <div class="ws-section">
         <div class="ws-head">
-          <h3 class="ws-h3">2N 止损走廊与整手反算</h3>
-          <span class="ws-muted">拖拽主图手柄 0ms 联动</span>
+          <h3 class="ws-h3">2N 风控走廊与整手反算</h3>
+          <span class="ws-muted mono">0ms 联动</span>
         </div>
 
         <div class="ws-wrap" style={{ marginBottom: '8px' }}>
@@ -1803,13 +1664,13 @@ export function WorkbenchWorkspace({
             <button
               key={r}
               type="button"
-              class={`ws-sm-btn ${Math.abs(riskPct - r) < 1e-6 ? 'is-active' : ''}`}
+              class={`ws-sm-btn${Math.abs(riskPct - r) < 1e-6 ? ' is-active' : ''}`}
               onClick={() => {
                 setRiskPct(r);
                 setCustomLots(null);
               }}
             >
-              风控 {(r * 100).toFixed(1)}%
+              {(r * 100).toFixed(1)}%
             </button>
           ))}
         </div>
@@ -1819,46 +1680,54 @@ export function WorkbenchWorkspace({
             <label class="field-label" for="wb-as-entry">买入价</label>
             <input
               id="wb-as-entry"
-              class="field-input"
+              class="field-input mono"
               type="number"
               step={String(specTick)}
-              value={entryPrice}
+              value={entryInputStr}
               onInput={(e) => {
-                setEntryPrice(Number(e.currentTarget.value) || 0);
+                const raw = e.currentTarget.value;
+                setEntryInputStr(raw);
+                setEntryPrice(Number(raw) || 0);
                 setCustomLots(null);
               }}
             />
           </div>
           <div>
-            <label class="field-label" for="wb-as-stop">2N 止损价 (&lt;买价)</label>
+            <label class="field-label" for="wb-as-stop">止损位 (2N)</label>
             <input
               id="wb-as-stop"
-              class="field-input"
+              class="field-input mono"
               type="number"
               step={String(specTick)}
-              value={stopPrice}
+              value={stopInputStr}
               onInput={(e) => {
-                setStopPrice(Number(e.currentTarget.value) || 0);
+                const raw = e.currentTarget.value;
+                setStopInputStr(raw);
+                setStopPrice(Number(raw) || 0);
                 setCustomLots(null);
               }}
             />
           </div>
           <div>
-            <label class="field-label" for="wb-as-target">目标止盈价</label>
+            <label class="field-label" for="wb-as-target">目标止盈位</label>
             <input
               id="wb-as-target"
-              class="field-input"
+              class="field-input mono"
               type="number"
               step={String(specTick)}
-              value={targetPrice}
-              onInput={(e) => setTargetPrice(Number(e.currentTarget.value) || 0)}
+              value={targetInputStr}
+              onInput={(e) => {
+                const raw = e.currentTarget.value;
+                setTargetInputStr(raw);
+                setTargetPrice(Number(raw) || 0);
+              }}
             />
           </div>
           <div>
             <label class="field-label" for="wb-as-lots">委托手数 (×100股)</label>
             <input
               id="wb-as-lots"
-              class="field-input"
+              class="field-input mono"
               type="number"
               min="1"
               step="1"
@@ -1872,17 +1741,17 @@ export function WorkbenchWorkspace({
           <div class="ws-hair tabular-nums" style={{ fontSize: '12px' }}>
             <div class="ws-row" style={{ marginBottom: '4px' }}>
               <span class="ws-muted">2N 建议整手</span>
-              <strong style={{ color: 'var(--accent)', fontSize: '14px' }}>{corridorSizing.unitLabel}</strong>
+              <strong style={{ color: 'var(--accent)', fontSize: '13.5px' }}>{corridorSizing.unitLabel}</strong>
             </div>
             <div class="ws-row" style={{ marginBottom: '4px' }}>
               <span class="ws-muted">预计锁亏 / 盈亏比</span>
-              <span>
+              <span class="mono">
                 ¥{formatCompactNumber(corridorSizing.actualRiskCash, 0)} · {corridorSizing.rrRatio.toFixed(2)}R
               </span>
             </div>
             <div class="ws-row">
               <span class="ws-muted">全额市值 / 双边税费</span>
-              <span>
+              <span class="mono">
                 ¥{formatCompactNumber(corridorSizing.notionalValue, 0)} / ¥
                 {formatCompactNumber(corridorSizing.estimatedRoundTripFee, 2)}
               </span>
@@ -1909,19 +1778,14 @@ export function WorkbenchWorkspace({
           >
             ▲ 买入开多 ({effectiveLots * 100}股)
           </button>
-          <button
-            type="button"
-            class="action-btn"
-            disabled={!pos}
-            onClick={execClosePosition}
-          >
-            卖出平仓 {tPlus1Locked ? '(挂隔日)' : ''}
+          <button type="button" class="action-btn" disabled={!pos} onClick={execClosePosition}>
+            卖出平仓 {tPlus1Locked ? '(隔日)' : ''}
           </button>
           <button type="button" class="action-btn" disabled={!pos} onClick={execAddPosition}>
             金字塔加仓
           </button>
           <button type="button" class="action-btn" disabled={!pos} onClick={execAttachBracket}>
-            更新止损止盈单
+            更新止损位
           </button>
         </div>
         <button
@@ -1931,21 +1795,24 @@ export function WorkbenchWorkspace({
           disabled={activeEngine.actionHistory.length === 0}
           onClick={execUndo}
         >
-          ↶ 撤销上一步 ({activeEngine.actionHistory.length})
+          <Icon name="undo" size={14} />
+          <span>撤销上一步 ({activeEngine.actionHistory.length})</span>
         </button>
         {orderNotice && <div class="wb-toast" style={{ marginTop: '8px' }}>{orderNotice}</div>}
       </div>
     </div>
   ) : (
-    /* ==================== FUTURES STRICTLY ISOLATED PANEL ==================== */
     <div>
       <div class="ws-section">
-        <div class="ws-hair-panel" style={{ borderColor: 'var(--accent)', marginBottom: '8px' }}>
-          <div style={{ fontWeight: 600, fontSize: '12px', color: 'var(--accent)' }}>
-            商品期货保证金锁 · T+0 多空双向 · 逐日盯市
+        <div class="ws-hair-panel" style={{ borderLeft: '2px solid var(--accent)', marginBottom: '8px' }}>
+          <div class="ws-row" style={{ marginBottom: '2px' }}>
+            <span style={{ fontWeight: 600, fontSize: '12px', color: 'var(--accent)' }}>
+              商品期货 · T+0 双向保证金 · 逐日盯市
+            </span>
+            <HardwareLed tone="accent" />
           </div>
-          <div class="ws-muted tabular-nums">
-            合约乘数 {String(tradeSpecInfo.spec.multiplier)} · 最小跳价 {specTick} · 保证金率{' '}
+          <div class="ws-muted tabular-nums mono">
+            乘数 {String(tradeSpecInfo.spec.multiplier)} · 跳价 {specTick} · 保证金{' '}
             {Math.round((Number(tradeSpecInfo.spec.marginRate) || 0.1) * 100)}%
           </div>
         </div>
@@ -1960,19 +1827,19 @@ export function WorkbenchWorkspace({
             <div class="ws-kpi-val">¥{formatCompactNumber(activeEngine.cash, 0)}</div>
           </div>
           <div class="wb-kpi-box">
-            <div class="ws-kpi-label">持仓 / 风险度</div>
+            <div class="ws-kpi-label">持仓与风险度</div>
             <div class="ws-kpi-val" style={{ fontSize: '13.5px' }}>
               {pos ? `${pos.direction === 'long' ? '多' : '空'} ${pos.lots}手` : '空仓'}
             </div>
-            <div class="ws-muted">
+            <div class="ws-muted mono">
               {futuresMargin ? `风险度 ${(futuresMargin.riskRatio * 100).toFixed(1)}%` : '占用 0%'}
             </div>
           </div>
           <div class="wb-kpi-box">
-            <div class="ws-kpi-label">维持强平阈值</div>
-            <div class="ws-kpi-val tone-warn" style={{ fontSize: '13.5px' }}>
+            <div class="ws-kpi-label">维持强平线</div>
+            <div class="ws-kpi-val tone-warn mono" style={{ fontSize: '13.5px' }}>
               {futuresMargin?.liqPrice
-                ? formatPrice(futuresMargin.liqPrice, symbol, 'futures', specTick)
+                ? formatPrice(futuresMargin.liqPrice, activeSymbol, 'futures', specTick)
                 : '--'}
             </div>
             <div class="ws-muted">
@@ -1986,38 +1853,44 @@ export function WorkbenchWorkspace({
 
       <div class="ws-section">
         <div class="ws-head">
-          <h3 class="ws-h3">双向 2N 走廊与保证金反算</h3>
-          <span class="ws-muted">拖拽手柄 0ms 联动</span>
+          <h3 class="ws-h3">2N 风控走廊与保证金反算</h3>
+          <span class="ws-muted mono">0ms 联动</span>
         </div>
 
         <div class="wb-order-grid" style={{ marginBottom: '8px' }}>
           <button
             type="button"
-            class={`action-btn ${orderDir === 'long' ? 'wb-btn-up' : ''}`}
+            class={`action-btn${orderDir === 'long' ? ' wb-btn-up' : ''}`}
             onClick={() => {
               setOrderDir('long');
               if (currentBar) {
                 const dist = Math.abs(entryPrice - stopPrice) || currentAtr20 * 2;
-                setStopPrice(roundTick(Math.max(specTick, entryPrice - dist), specTick));
-                setTargetPrice(roundTick(entryPrice + dist * 2, specTick));
+                syncCorridorPrices(
+                  entryPrice || roundTick(currentBar.close, specTick),
+                  roundTick(Math.max(specTick, (entryPrice || currentBar.close) - dist), specTick),
+                  roundTick((entryPrice || currentBar.close) + dist * 2, specTick),
+                );
               }
             }}
           >
-            ▲ 做多走廊 (Long)
+            ▲ 做多走廊
           </button>
           <button
             type="button"
-            class={`action-btn ${orderDir === 'short' ? 'wb-btn-down' : ''}`}
+            class={`action-btn${orderDir === 'short' ? ' wb-btn-down' : ''}`}
             onClick={() => {
               setOrderDir('short');
               if (currentBar) {
                 const dist = Math.abs(entryPrice - stopPrice) || currentAtr20 * 2;
-                setStopPrice(roundTick(entryPrice + dist, specTick));
-                setTargetPrice(roundTick(Math.max(specTick, entryPrice - dist * 2), specTick));
+                syncCorridorPrices(
+                  entryPrice || roundTick(currentBar.close, specTick),
+                  roundTick((entryPrice || currentBar.close) + dist, specTick),
+                  roundTick(Math.max(specTick, (entryPrice || currentBar.close) - dist * 2), specTick),
+                );
               }
             }}
           >
-            ▼ 做空走廊 (Short)
+            ▼ 做空走廊
           </button>
         </div>
 
@@ -2026,13 +1899,13 @@ export function WorkbenchWorkspace({
             <button
               key={r}
               type="button"
-              class={`ws-sm-btn ${Math.abs(riskPct - r) < 1e-6 ? 'is-active' : ''}`}
+              class={`ws-sm-btn${Math.abs(riskPct - r) < 1e-6 ? ' is-active' : ''}`}
               onClick={() => {
                 setRiskPct(r);
                 setCustomLots(null);
               }}
             >
-              风控 {(r * 100).toFixed(1)}%
+              {(r * 100).toFixed(1)}%
             </button>
           ))}
         </div>
@@ -2042,48 +1915,54 @@ export function WorkbenchWorkspace({
             <label class="field-label" for="wb-fu-entry">开仓价</label>
             <input
               id="wb-fu-entry"
-              class="field-input"
+              class="field-input mono"
               type="number"
               step={String(specTick)}
-              value={entryPrice}
+              value={entryInputStr}
               onInput={(e) => {
-                setEntryPrice(Number(e.currentTarget.value) || 0);
+                const raw = e.currentTarget.value;
+                setEntryInputStr(raw);
+                setEntryPrice(Number(raw) || 0);
                 setCustomLots(null);
               }}
             />
           </div>
           <div>
-            <label class="field-label" for="wb-fu-stop">
-              2N 止损 ({orderDir === 'long' ? '<开仓' : '>开仓'})
-            </label>
+            <label class="field-label" for="wb-fu-stop">止损位 (2N)</label>
             <input
               id="wb-fu-stop"
-              class="field-input"
+              class="field-input mono"
               type="number"
               step={String(specTick)}
-              value={stopPrice}
+              value={stopInputStr}
               onInput={(e) => {
-                setStopPrice(Number(e.currentTarget.value) || 0);
+                const raw = e.currentTarget.value;
+                setStopInputStr(raw);
+                setStopPrice(Number(raw) || 0);
                 setCustomLots(null);
               }}
             />
           </div>
           <div>
-            <label class="field-label" for="wb-fu-target">目标止盈价</label>
+            <label class="field-label" for="wb-fu-target">目标止盈位</label>
             <input
               id="wb-fu-target"
-              class="field-input"
+              class="field-input mono"
               type="number"
               step={String(specTick)}
-              value={targetPrice}
-              onInput={(e) => setTargetPrice(Number(e.currentTarget.value) || 0)}
+              value={targetInputStr}
+              onInput={(e) => {
+                const raw = e.currentTarget.value;
+                setTargetInputStr(raw);
+                setTargetPrice(Number(raw) || 0);
+              }}
             />
           </div>
           <div>
             <label class="field-label" for="wb-fu-lots">委托手数</label>
             <input
               id="wb-fu-lots"
-              class="field-input"
+              class="field-input mono"
               type="number"
               min="1"
               step="1"
@@ -2097,17 +1976,17 @@ export function WorkbenchWorkspace({
           <div class="ws-hair tabular-nums" style={{ fontSize: '12px' }}>
             <div class="ws-row" style={{ marginBottom: '4px' }}>
               <span class="ws-muted">2N 建议手数</span>
-              <strong style={{ color: 'var(--accent)', fontSize: '14px' }}>{corridorSizing.suggestedLots} 手</strong>
+              <strong style={{ color: 'var(--accent)', fontSize: '13.5px' }}>{corridorSizing.suggestedLots} 手</strong>
             </div>
             <div class="ws-row" style={{ marginBottom: '4px' }}>
               <span class="ws-muted">预计锁亏 / 盈亏比</span>
-              <span>
+              <span class="mono">
                 ¥{formatCompactNumber(corridorSizing.actualRiskCash, 0)} · {corridorSizing.rrRatio.toFixed(2)}R
               </span>
             </div>
             <div class="ws-row">
-              <span class="ws-muted">保证金占用 / 占比</span>
-              <span>
+              <span class="ws-muted">保证金占用</span>
+              <span class="mono">
                 ¥{formatCompactNumber(corridorSizing.marginRequired, 0)} (
                 {formatCompactNumber(corridorSizing.marginOccupancyPct, 1)}%)
               </span>
@@ -2127,7 +2006,7 @@ export function WorkbenchWorkspace({
             disabled={Boolean(pos)}
             onClick={() => execOpenOrder('long')}
           >
-            ▲ 买多开仓 ({effectiveLots}手)
+            ▲ 买多 ({effectiveLots}手)
           </button>
           <button
             type="button"
@@ -2135,7 +2014,7 @@ export function WorkbenchWorkspace({
             disabled={Boolean(pos)}
             onClick={() => execOpenOrder('short')}
           >
-            ▼ 卖空开仓 ({effectiveLots}手)
+            ▼ 卖空 ({effectiveLots}手)
           </button>
           <button type="button" class="action-btn" disabled={!pos} onClick={execAddPosition}>
             金字塔加仓
@@ -2151,7 +2030,7 @@ export function WorkbenchWorkspace({
         </div>
         <div class="wb-order-grid" style={{ marginTop: '6px' }}>
           <button type="button" class="action-btn" disabled={!pos} onClick={execAttachBracket}>
-            挂括号止损止盈
+            更新止损位
           </button>
           <button
             type="button"
@@ -2159,7 +2038,8 @@ export function WorkbenchWorkspace({
             disabled={activeEngine.actionHistory.length === 0}
             onClick={execUndo}
           >
-            ↶ 撤销 ({activeEngine.actionHistory.length})
+            <Icon name="undo" size={14} />
+            <span>撤销 ({activeEngine.actionHistory.length})</span>
           </button>
         </div>
         {orderNotice && <div class="wb-toast" style={{ marginTop: '8px' }}>{orderNotice}</div>}
@@ -2170,56 +2050,55 @@ export function WorkbenchWorkspace({
   return (
     <ThreePaneShell
       route={route}
-      title="② 复盘与回测"
-      subtitle={
-        isFutures
-          ? '商品期货独立模式 · T+0 双向保证金 · 逐日盯市强平 × 多核回测'
-          : 'A股现货独立模式 · T+1 仅做多 · 100股整手 × 涨跌停与印花税'
-      }
+      workspaceCode="02"
+      title="复盘与回测"
+      subtitle={isFutures ? '商品期货 · T+0 双向保证金' : 'A 股现货 · T+1 仅做多'}
       topActions={
         <div class="ws-wrap">
-          <a
-            href={`./replay.html?market=${isFutures ? 'futures' : 'ashare'}&symbol=${encodeURIComponent(symbol)}&period=${period}`}
-            class="ws-sm-btn is-primary"
-            title="进入全新重构的独立全屏 TradingView 级手动回测与 K 线回放终端"
-          >
-            ▶ 独立专业回测终端 ↗
-          </a>
           <div class="market-lock-bar" role="group" aria-label="市场账户物理隔离切换">
             <button
               type="button"
-              class={`market-lock-btn ${!isFutures ? 'is-active' : ''}`}
+              class={`market-lock-btn${!isFutures ? ' is-active' : ''}`}
               title="A股账户 (T+1 · 仅做多 · 100股整手 · 印花税)"
               onClick={() =>
                 navigateTo('workbench', {
                   market: 'ashare',
-                  query: { symbol: isFuturesCode(symbol) ? '588000' : symbol },
+                  query: { symbol: resolveMarketSymbol(activeSymbol, 'ashare') },
                 })
               }
             >
+              <HardwareLed tone={!isFutures ? 'live' : 'idle'} />
               <span>A股 T+1</span>
-              <span class="lock-detail"> · 仅做多 · 100股整手 · 印花税</span>
             </button>
             <button
               type="button"
-              class={`market-lock-btn ${isFutures ? 'is-active' : ''}`}
+              class={`market-lock-btn${isFutures ? ' is-active' : ''}`}
               title="期货账户 (T+0 · 保证金 · 多空双向 · 强平)"
               onClick={() =>
                 navigateTo('workbench', {
                   market: 'futures',
-                  query: { symbol: isFuturesCode(symbol) ? symbol : 'RB0' },
+                  query: { symbol: resolveMarketSymbol(activeSymbol, 'futures') },
                 })
               }
             >
+              <HardwareLed tone={isFutures ? 'accent' : 'idle'} />
               <span>期货 T+0</span>
-              <span class="lock-detail"> · 保证金 · 多空双向 · 强平</span>
             </button>
           </div>
+          <a
+            href={`./replay.html?market=${marketKey}&symbol=${encodeURIComponent(activeSymbol)}&period=${period}`}
+            class="ws-sm-btn is-primary"
+            title="打开独立全屏回放终端"
+          >
+            <Icon name="replay" size={13} />
+            <span>打开回放终端</span>
+            <Icon name="arrowUpRight" size={12} />
+          </a>
         </div>
       }
       leftTitle={isFutures ? '期货合约与策略' : 'A股标的与策略'}
       leftMeta={period === 'daily' ? '日线' : period === 'weekly' ? '周线' : '60m'}
-      rightTitle={isFutures ? '期货双向风控与下单' : 'A股做多风控与下单'}
+      rightTitle={isFutures ? '期货双向风控' : 'A股做多风控'}
       rightMeta={isFutures ? 'T+0 保证金' : 'T+1 仅做多'}
       leftPane={leftPane}
       centerPane={centerPane}

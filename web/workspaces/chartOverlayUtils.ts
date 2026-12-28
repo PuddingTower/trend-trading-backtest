@@ -112,6 +112,97 @@ function buildAnchorLine(
   };
 }
 
+/**
+ * Compacts verbose key-level labels (stripping embedded duplicate price ranges and long dates)
+ * so left-aligned Canvas callouts stay tight and never collide with candles.
+ */
+function compactKeyLevelLabel(rawLabel: string): string {
+  const cleaned = String(rawLabel || '')
+    .replace(/\s+\d+(?:\.\d+)?(?:\s*[-–—~]\s*\d+(?:\.\d+)?)?$/g, '')
+    .replace(/^(?:\d{1,2}\.\d{1,2}|\d{6})\s+/, '')
+    .trim();
+  return cleaned.length > 10 ? cleaned.slice(0, 10) : cleaned || rawLabel;
+}
+
+function keyLevelPriority(type?: string): number {
+  if (type === 'gap') return 0;
+  if (type === 'major_sup') return 1;
+  if (type === 'res') return 2;
+  if (type === 'sup') return 3;
+  return 4;
+}
+
+/**
+ * Deduplicates and vertically spaces price-level annotations against pLine, box20, and each other
+ * so labels never collide vertically or obscure active candles.
+ */
+function sanitizeKeyLevels(
+  bars: readonly BarRecord[],
+  rawLevels: ReadonlyArray<{ type?: string; price: number; label: string }> | null | undefined,
+  box20: readonly [number, number] | null | undefined,
+  pLineProj: number | undefined,
+): Array<{ type?: string; price: number; label: string }> | undefined {
+  if (!rawLevels || rawLevels.length === 0) return undefined;
+  const valid = rawLevels.filter((lv) => Number.isFinite(lv.price) && lv.price > 0);
+  if (valid.length === 0) return undefined;
+
+  // Compute recent visible price envelope (last 120 bars) for proportional vertical collision spacing
+  const tail = bars.slice(-120);
+  let minP = Infinity;
+  let maxP = -Infinity;
+  for (const b of tail) {
+    if (b.low > 0 && b.low < minP) minP = b.low;
+    if (b.high > maxP) maxP = b.high;
+  }
+  if (!Number.isFinite(minP) || !Number.isFinite(maxP) || maxP <= minP) {
+    return valid.slice(0, 3).map((lv) => ({ ...lv, label: compactKeyLevelLabel(lv.label) }));
+  }
+
+  const logSpan = Math.max(0.05, Math.log(maxP) - Math.log(minP));
+  // Reserve ~11% of plot height between left-aligned callouts (~28px on a 250px kline pane)
+  const minLogGap = Math.max(0.018, logSpan * 0.11);
+  // Reference levels already drawn as dedicated overlays (box20 edges / pLine projection)
+  const reservedPrices: number[] = [];
+  if (box20 && box20[0] > 0 && box20[1] > box20[0]) {
+    reservedPrices.push(box20[0], box20[1]);
+  }
+  if (typeof pLineProj === 'number' && pLineProj > 0) {
+    reservedPrices.push(pLineProj);
+  }
+
+  const ranked = [...valid].sort((a, b) => keyLevelPriority(a.type) - keyLevelPriority(b.type));
+  const picked: Array<{ type?: string; price: number; label: string }> = [];
+
+  for (const lv of ranked) {
+    if (picked.length >= 3) break;
+    // Skip levels far outside recent visible canvas range so they don't crowd top/bottom borders
+    if (lv.price < minP * 0.88 || lv.price > maxP * 1.16) continue;
+    const lp = Math.log(lv.price);
+    // Avoid duplicating box20 / pLine labels when multiple keyLevels exist
+    if (valid.length > 1 && reservedPrices.some((rp) => Math.abs(Math.log(rp) - lp) < minLogGap * 0.55)) {
+      continue;
+    }
+    if (picked.some((p) => Math.abs(Math.log(p.price) - lp) < minLogGap)) {
+      continue;
+    }
+    picked.push({
+      type: lv.type,
+      price: lv.price,
+      label: compactKeyLevelLabel(lv.label),
+    });
+  }
+
+  if (picked.length === 0 && valid.length === 1) {
+    picked.push({
+      type: valid[0].type,
+      price: valid[0].price,
+      label: compactKeyLevelLabel(valid[0].label),
+    });
+  }
+
+  return picked.length > 0 ? picked : undefined;
+}
+
 export function buildThreeSystemOverlay(
   bars: readonly BarRecord[],
   meta: RawThreeSystemMeta | null | undefined,
@@ -124,6 +215,7 @@ export function buildThreeSystemOverlay(
 
   const pLine = buildAnchorLine(bars, dateToIdx, meta.pLine, '对数高压线');
   const macroLine = buildAnchorLine(bars, dateToIdx, meta.macroLine, '上层压力线');
+  const keyLevels = sanitizeKeyLevels(bars, meta.keyLevels, meta.box20, pLine?.proj);
 
   const signals: Array<{ barIdx: number; price: number; kind: 'B1' | 'B2' | 'PRE_B' | 'S'; label: string }> = [];
   if (meta.markers) {
@@ -142,7 +234,7 @@ export function buildThreeSystemOverlay(
     pLine,
     macroLine,
     box20: meta.box20 ?? undefined,
-    keyLevels: meta.keyLevels ?? undefined,
+    keyLevels,
     signals: signals.length ? signals : undefined,
   };
 }

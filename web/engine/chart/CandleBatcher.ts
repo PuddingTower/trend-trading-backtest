@@ -1,13 +1,14 @@
 /**
  * Layer 0 底图批量渲染器 (web/engine/chart/CandleBatcher.ts)
+ * Candle Ledger v3.0 · Optical Instrument Precision
  *
- * 关键性能突破：
+ * 关键性能与视觉特性：
  *   1. 按涨跌色合并 Path Batching：无论视口内有 120 根还是 5,000 根 K 线，
  *      全部蜡烛影线与实体仅需 4 次 Draw Call（upWicks stroke / downWicks stroke / upBodies fill / downBodies fill）；
  *   2. 成交量柱同样按涨跌色合并为 2 次 fill() Draw Call；
- *   3. 当单根像素间距 < 0.9px（如 5,000 根 K 线缩进 1,120px 宽画布）时，自动执行像素列级 OHLC 聚合（Pixel-Column Decimation），
- *      在保留 100% 真实最高/最低极值尖峰的前提下消除亚像素冗余路径；
- *   4. 原生支持 MA5/10/20/60 均线带、Volume Profile 筹码剖面、Supertrend、Pivot 关键位及三系统几何划线（对数左包高压线 pLine / 20 日水平箱体 box20 / B1·B2·PRE_B·S 信号点）。
+ *   3. 动态同步 `tokens.css` 实时 CSS 变量（Obsidian Studio Dark / Alabaster Precision Light / CN & INTL 极性），零历史硬编码；
+ *   4. 确定性纵向防碰撞通道求解器 (`resolveLabelLanes`)：水平价位标注、对数高压线标签与信号徽标自动分层排布并附 1px 引出线，杜绝文字堆叠遮挡；
+ *   5. 动态小数精度价格刻度（ETF 3 位 / A 股 2 位 / 整数期货 0 位 / 可选 tick 覆盖）。
  */
 
 import { formatPrice } from '../../utils/format.ts';
@@ -22,6 +23,7 @@ import {
 } from './Scales.ts';
 
 export interface ChartThemePalette {
+  bgWell: string;
   bgSurface: string;
   bgPanel: string;
   gridLine: string;
@@ -30,60 +32,109 @@ export interface ChartThemePalette {
   textSecondary: string;
   textMuted: string;
   accent: string;
+  accentSoft: string;
   up: string;
   upSoft: string;
   down: string;
   downSoft: string;
   warn: string;
+  veto: string;
+  glassBg: string;
   ma5: string;
   ma10: string;
   ma20: string;
   ma60: string;
+  fontMono: string;
+  fontSans: string;
 }
 
-export const STRIPE_LIGHT_PALETTE: ChartThemePalette = {
+const MONO_FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const SANS_FONT = '"IBM Plex Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+
+export const ALABASTER_LIGHT_PALETTE: ChartThemePalette = {
+  bgWell: '#EAEAE5',
   bgSurface: '#FFFFFF',
-  bgPanel: '#F2F3F7',
-  gridLine: 'rgba(15, 23, 42, 0.06)',
-  axisBorder: 'rgba(15, 23, 42, 0.12)',
-  textPrimary: '#141416',
-  textSecondary: '#505058',
-  textMuted: '#8C8C96',
-  accent: '#635BFF',
-  up: '#C81E28',
-  upSoft: 'rgba(200, 30, 40, 0.20)',
-  down: '#167A40',
-  downSoft: 'rgba(22, 122, 64, 0.20)',
+  bgPanel: '#EFEFEB',
+  gridLine: 'rgba(17, 19, 24, 0.065)',
+  axisBorder: 'rgba(17, 19, 24, 0.14)',
+  textPrimary: '#181A1F',
+  textSecondary: '#525660',
+  textMuted: '#7B808C',
+  accent: '#0052CC',
+  accentSoft: 'rgba(0, 82, 204, 0.09)',
+  up: '#C41E28',
+  upSoft: 'rgba(196, 30, 40, 0.16)',
+  down: '#0E7B4E',
+  downSoft: 'rgba(14, 123, 78, 0.16)',
   warn: '#B45309',
-  ma5: '#635BFF',
-  ma10: '#D97706',
-  ma20: '#0891B2',
-  ma60: '#7C3AED',
+  veto: '#C81E28',
+  glassBg: 'rgba(255, 255, 255, 0.94)',
+  ma5: '#0052CC',
+  ma10: '#B45309',
+  ma20: '#0E7490',
+  ma60: '#64748B',
+  fontMono: MONO_FONT,
+  fontSans: SANS_FONT,
 };
 
-export const NIGHT_DARK_PALETTE: ChartThemePalette = {
-  bgSurface: '#161A22',
-  bgPanel: '#1E232E',
-  gridLine: 'rgba(255, 255, 255, 0.06)',
-  axisBorder: 'rgba(255, 255, 255, 0.14)',
-  textPrimary: '#F0F2F5',
-  textSecondary: '#A4AEBE',
-  textMuted: '#6F7A8C',
-  accent: '#7C74FF',
-  up: '#F16359',
-  upSoft: 'rgba(241, 99, 89, 0.24)',
-  down: '#22C55E',
-  downSoft: 'rgba(34, 197, 94, 0.24)',
-  warn: '#F59E0B',
-  ma5: '#7C74FF',
-  ma10: '#F59E0B',
-  ma20: '#22D3EE',
-  ma60: '#C084FC',
+export const OBSIDIAN_DARK_PALETTE: ChartThemePalette = {
+  bgWell: '#050608',
+  bgSurface: '#101217',
+  bgPanel: '#161921',
+  gridLine: 'rgba(255, 255, 255, 0.055)',
+  axisBorder: 'rgba(255, 255, 255, 0.12)',
+  textPrimary: '#E3E6EC',
+  textSecondary: '#969EAE',
+  textMuted: '#636B7A',
+  accent: '#2F81F7',
+  accentSoft: 'rgba(47, 129, 247, 0.14)',
+  up: '#F04E54',
+  upSoft: 'rgba(240, 78, 84, 0.22)',
+  down: '#18B87A',
+  downSoft: 'rgba(24, 184, 122, 0.22)',
+  warn: '#E5930B',
+  veto: '#E5484D',
+  glassBg: 'rgba(16, 18, 23, 0.90)',
+  ma5: '#2F81F7',
+  ma10: '#E5930B',
+  ma20: '#06B6D4',
+  ma60: '#94A3B8',
+  fontMono: MONO_FONT,
+  fontSans: SANS_FONT,
 };
 
-export function resolveChartPalette(theme: 'light' | 'dark' = 'light', upDownMode: 'cn' | 'intl' = 'cn'): ChartThemePalette {
-  const base = theme === 'dark' ? { ...NIGHT_DARK_PALETTE } : { ...STRIPE_LIGHT_PALETTE };
-  if (upDownMode === 'intl') {
+/** Backward-compatible palette aliases pointing to v3.0 Optical Instrument Precision tokens. */
+export const STRIPE_LIGHT_PALETTE: ChartThemePalette = ALABASTER_LIGHT_PALETTE;
+export const NIGHT_DARK_PALETTE: ChartThemePalette = OBSIDIAN_DARK_PALETTE;
+
+function readCssToken(style: CSSStyleDeclaration, name: string, fallback: string): string {
+  const v = style.getPropertyValue(name)?.trim();
+  return v || fallback;
+}
+
+/**
+ * Resolves canvas palette from v3.0 Optical Instrument Precision defaults, dynamically syncing
+ * live CSS custom properties from `tokens.css` whenever running in a matching DOM environment.
+ */
+export function resolveChartPalette(
+  theme?: 'light' | 'dark',
+  upDownMode?: 'cn' | 'intl',
+  rootEl?: Element | null,
+): ChartThemePalette {
+  const domRoot =
+    rootEl ?? (typeof document !== 'undefined' ? document.documentElement : null);
+  const domThemeRaw = domRoot?.getAttribute('data-theme');
+  const domUpDownRaw = domRoot?.getAttribute('data-updown');
+  const domTheme: 'light' | 'dark' = domThemeRaw === 'light' ? 'light' : 'dark';
+  const domUpDown: 'cn' | 'intl' = domUpDownRaw === 'intl' ? 'intl' : 'cn';
+
+  const resolvedTheme: 'light' | 'dark' = theme ?? domTheme;
+  const resolvedUpDown: 'cn' | 'intl' = upDownMode ?? domUpDown;
+
+  const base: ChartThemePalette =
+    resolvedTheme === 'dark' ? { ...OBSIDIAN_DARK_PALETTE } : { ...ALABASTER_LIGHT_PALETTE };
+
+  if (resolvedUpDown === 'intl') {
     const tmp = base.up;
     const tmpSoft = base.upSoft;
     base.up = base.down;
@@ -91,7 +142,140 @@ export function resolveChartPalette(theme: 'light' | 'dark' = 'light', upDownMod
     base.down = tmp;
     base.downSoft = tmpSoft;
   }
+
+  // Dynamically hydrate from live tokens.css custom properties when DOM theme & polarity align
+  if (
+    domRoot &&
+    typeof window !== 'undefined' &&
+    typeof window.getComputedStyle === 'function' &&
+    domTheme === resolvedTheme &&
+    domUpDown === resolvedUpDown
+  ) {
+    try {
+      const cs = window.getComputedStyle(domRoot);
+      const hasTokens = Boolean(cs.getPropertyValue('--bg-surface')?.trim());
+      if (hasTokens) {
+        base.bgWell = readCssToken(cs, '--bg-well', base.bgWell);
+        base.bgSurface = readCssToken(cs, '--bg-surface', base.bgSurface);
+        base.bgPanel = readCssToken(cs, '--bg-panel', base.bgPanel);
+        base.gridLine = readCssToken(cs, '--border-hair', base.gridLine);
+        base.axisBorder = readCssToken(cs, '--border-strong', base.axisBorder);
+        base.textPrimary = readCssToken(cs, '--text-primary', base.textPrimary);
+        base.textSecondary = readCssToken(cs, '--text-secondary', base.textSecondary);
+        base.textMuted = readCssToken(cs, '--text-muted', base.textMuted);
+        base.accent = readCssToken(cs, '--accent', base.accent);
+        base.accentSoft = readCssToken(cs, '--accent-soft', base.accentSoft);
+        base.up = readCssToken(cs, '--up', base.up);
+        base.upSoft = readCssToken(cs, '--up-bg', base.upSoft);
+        base.down = readCssToken(cs, '--down', base.down);
+        base.downSoft = readCssToken(cs, '--down-bg', base.downSoft);
+        base.warn = readCssToken(cs, '--warn', base.warn);
+        base.veto = readCssToken(cs, '--veto', base.veto);
+        base.glassBg = readCssToken(cs, '--glass-bg', base.glassBg);
+        base.ma5 = readCssToken(cs, '--series-1', base.ma5);
+        base.ma10 = readCssToken(cs, '--series-2', base.ma10);
+        base.ma20 = readCssToken(cs, '--series-3', base.ma20);
+        base.ma60 = readCssToken(cs, '--series-6', base.ma60);
+      }
+    } catch {
+      // Headless / synthetic DOM fallback to static v3.0 palette
+    }
+  }
+
   return base;
+}
+
+export interface LabelLaneItem<T = unknown> {
+  y: number;
+  priority?: number;
+  payload: T;
+}
+
+export interface ResolvedLabelLane<T = unknown> {
+  anchorY: number;
+  resolvedY: number;
+  displaced: boolean;
+  payload: T;
+}
+
+/**
+ * Deterministic vertical collision-avoidance solver for horizontal price callouts & order badges.
+ * Guarantees every adjacent label is separated by >= minGap px and clamped strictly within [minY, maxY].
+ */
+export function resolveLabelLanes<T>(
+  items: ReadonlyArray<LabelLaneItem<T>>,
+  minGap: number,
+  minY: number,
+  maxY: number,
+): Array<ResolvedLabelLane<T>> {
+  if (!items.length) return [];
+  const gap = Math.max(8, minGap);
+  const lo = Math.min(minY, maxY);
+  const hi = Math.max(minY, maxY);
+
+  const sorted = items
+    .map((it, idx) => ({
+      idx,
+      anchorY: it.y,
+      y: Math.max(lo, Math.min(hi, it.y)),
+      priority: it.priority ?? 0,
+      payload: it.payload,
+    }))
+    .sort((a, b) => a.y - b.y || b.priority - a.priority || a.idx - b.idx);
+
+  // Forward pass: push downward whenever two labels overlap
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1];
+    if (sorted[i].y < prev.y + gap) {
+      sorted[i].y = prev.y + gap;
+    }
+  }
+
+  // Backward clamp pass: keep last item <= hi and propagate upward
+  const last = sorted[sorted.length - 1];
+  if (last.y > hi) {
+    last.y = hi;
+    for (let i = sorted.length - 2; i >= 0; i--) {
+      if (sorted[i].y > sorted[i + 1].y - gap) {
+        sorted[i].y = sorted[i + 1].y - gap;
+      }
+    }
+  }
+
+  // Final floor guard (when extreme zoom squeezes more labels than plot height allows)
+  if (sorted[0].y < lo) {
+    sorted[0].y = lo;
+    const availStep = sorted.length > 1 ? Math.min(gap, (hi - lo) / (sorted.length - 1)) : gap;
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i].y < sorted[i - 1].y + availStep) {
+        sorted[i].y = Math.min(hi, sorted[i - 1].y + availStep);
+      }
+    }
+  }
+
+  return sorted.map((s) => ({
+    anchorY: s.anchorY,
+    resolvedY: s.y,
+    displaced: Math.abs(s.y - s.anchorY) >= 2,
+    payload: s.payload,
+  }));
+}
+
+/**
+ * CJK-aware text pixel width estimator (uses real ctx.measureText in browser, deterministic fallback in headless).
+ */
+export function estimateLabelWidth(ctx: Canvas2DLike, text: string, asciiWidth = 6.6): number {
+  if (typeof ctx.measureText === 'function') {
+    const measured = ctx.measureText(text)?.width;
+    if (typeof measured === 'number' && Number.isFinite(measured) && measured > 0) {
+      return measured;
+    }
+  }
+  let w = 0;
+  for (let i = 0; i < text.length; i++) {
+    w += text.charCodeAt(i) > 0xff ? asciiWidth * 1.65 : asciiWidth;
+  }
+  return w;
 }
 
 export interface VolumeProfileOverlay {
@@ -146,6 +330,7 @@ export interface ThreeSystemOverlay {
 
 export interface Layer0RenderOptions {
   symbol?: string;
+  tick?: number;
   showMA?: boolean;
   showMA60?: boolean;
   maskDates?: boolean;
@@ -176,6 +361,7 @@ export interface Canvas2DLike {
   fill(): void;
   fillRect(x: number, y: number, w: number, h: number): void;
   fillText(text: string, x: number, y: number): void;
+  measureText?(text: string): { width: number };
 }
 
 function appendRectPath(ctx: Canvas2DLike, x: number, y: number, w: number, h: number): void {
@@ -188,6 +374,12 @@ function appendRectPath(ctx: Canvas2DLike, x: number, y: number, w: number, h: n
   ctx.lineTo(x + w, y + h);
   ctx.lineTo(x, y + h);
   ctx.closePath();
+}
+
+function drawOutlinedRect(ctx: Canvas2DLike, x: number, y: number, w: number, h: number): void {
+  ctx.beginPath();
+  appendRectPath(ctx, x, y, w, h);
+  ctx.stroke();
 }
 
 function fastBarY(
@@ -269,6 +461,13 @@ function evalAnchorPriceAt(
   return pl.y1Price + (pl.y2Price - pl.y1Price) * t;
 }
 
+interface RightRailCallout {
+  text: string;
+  color: string;
+  anchorX: number;
+  bold?: boolean;
+}
+
 function renderAnchorTrendLine(
   ctx: Canvas2DLike,
   pl: ThreeSystemAnchorLine,
@@ -277,20 +476,20 @@ function renderAnchorTrendLine(
   layout: ChartLayoutMetrics,
   palette: ChartThemePalette,
   symbol: string | undefined,
+  tick: number | undefined,
   isMacro: boolean,
-  avoidLabelY?: number | null,
-): number | null {
+): LabelLaneItem<RightRailCallout> | null {
   const { startIdx, endIdx } = vp;
   const { high } = col;
   ctx.save();
-  ctx.strokeStyle = isMacro ? palette.textMuted : pl.exited ? palette.up : palette.warn;
+  const strokeColor = isMacro ? palette.textMuted : pl.exited ? palette.up : palette.warn;
+  ctx.strokeStyle = strokeColor;
   ctx.lineWidth = isMacro ? 1.2 : 1.7;
   ctx.setLineDash(isMacro ? [5, 4] : []);
 
   let endPrice: number | null = null;
   let endX = barIndexToX(endIdx, vp);
   let endY = 0;
-  let drawnLabelY: number | null = null;
 
   if (
     typeof pl.x1Idx === 'number' &&
@@ -318,7 +517,7 @@ function renderAnchorTrendLine(
         // Anchor dots for primary line when inside visible plot
         if (!isMacro) {
           ctx.setLineDash([]);
-          ctx.fillStyle = ctx.strokeStyle;
+          ctx.fillStyle = strokeColor;
           for (const [axIdx, ayPrice] of [
             [pl.x1Idx, pl.y1Price],
             [pl.x2Idx, pl.y2Price],
@@ -349,7 +548,6 @@ function renderAnchorTrendLine(
       }
     }
   } else if (!isMacro && typeof pl.proj === 'number' && pl.proj > 0) {
-    // Fallback when only current projected pLine value is available
     let peakIdx = startIdx;
     for (let i = startIdx; i <= Math.max(startIdx, endIdx - 5); i++) {
       if (high[i] > high[peakIdx]) peakIdx = i;
@@ -369,24 +567,21 @@ function renderAnchorTrendLine(
       endY = clipped[3];
     }
   }
+  ctx.restore();
 
   if (endPrice !== null && endPrice > 0) {
-    ctx.setLineDash([]);
-    ctx.fillStyle = isMacro ? palette.textSecondary : pl.exited ? palette.up : palette.warn;
-    ctx.font = isMacro ? '10.5px monospace' : 'bold 11px monospace';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'bottom';
-    const labelText = `${pl.label || (isMacro ? '上层压力线' : '对数高压线')} ${formatPrice(endPrice, symbol)}`;
-    const labelX = Math.min(layout.mainWidth - 8, Math.max(88, endX));
-    let labelY = Math.min(layout.klineBottom - 4, Math.max(layout.klineInnerTop + 12, endY - 4));
-    if (typeof avoidLabelY === 'number' && Math.abs(labelY - avoidLabelY) < 14) {
-      labelY = Math.max(layout.klineInnerTop + 12, avoidLabelY - 14);
-    }
-    ctx.fillText(labelText, labelX, labelY);
-    drawnLabelY = labelY;
+    return {
+      y: endY,
+      priority: isMacro ? 2 : 3,
+      payload: {
+        text: `${pl.label || (isMacro ? '上层压力线' : '对数高压线')} ${formatPrice(endPrice, symbol, undefined, tick)}`,
+        color: isMacro ? palette.textSecondary : pl.exited ? palette.up : palette.warn,
+        anchorX: endX,
+        bold: !isMacro,
+      },
+    };
   }
-  ctx.restore();
-  return drawnLabelY;
+  return null;
 }
 
 /**
@@ -429,7 +624,7 @@ export function renderBaseLayer0(
   ctx.stroke();
   ctx.restore();
 
-  // 2. Optional 3-System 20-Day Box & Volume Profile Background
+  // 2. Optional 3-System 20-Day Box & Volume Profile Background (using live accentSoft token)
   if (opts.threeSystem?.box20) {
     const [boxLo, boxHi] = opts.threeSystem.box20;
     if (boxHi > boxLo && boxLo > 0) {
@@ -439,7 +634,7 @@ export function renderBaseLayer0(
       const x0 = Math.max(0, barIndexToX(boxStart, vp) - halfW);
       const x1 = Math.min(layout.mainWidth, barIndexToX(endIdx, vp) + halfW + 8);
       ctx.save();
-      ctx.fillStyle = 'rgba(99, 91, 255, 0.06)';
+      ctx.fillStyle = palette.accentSoft;
       ctx.fillRect(x0, yHi, Math.max(4, x1 - x0), Math.max(2, yLo - yHi));
       ctx.strokeStyle = palette.accent;
       ctx.lineWidth = 1;
@@ -458,7 +653,7 @@ export function renderBaseLayer0(
   if (opts.volumeProfile && opts.volumeProfile.bins.length > 0) {
     const maxBarPx = Math.min(140, layout.mainWidth * 0.22);
     ctx.save();
-    ctx.fillStyle = 'rgba(99, 91, 255, 0.13)';
+    ctx.fillStyle = palette.accentSoft;
     ctx.beginPath();
     for (const bin of opts.volumeProfile.bins) {
       if (bin.isPOC) continue;
@@ -681,23 +876,43 @@ export function renderBaseLayer0(
     ctx.restore();
   }
 
-  // 7. Optional 3-System Geometric High-Pressure Line (pLine / macroLine) & Key Levels & Signal Markers
-  const pLineLabelY = opts.threeSystem?.pLine
-    ? renderAnchorTrendLine(ctx, opts.threeSystem.pLine, col, vp, layout, palette, opts.symbol, false)
-    : null;
+  // 7. Optional 3-System Geometric High-Pressure Lines & Horizontal Key Levels (collision-free rail stacking!)
+  const rightCallouts: Array<LabelLaneItem<RightRailCallout>> = [];
+
+  if (opts.threeSystem?.pLine) {
+    const item = renderAnchorTrendLine(
+      ctx,
+      opts.threeSystem.pLine,
+      col,
+      vp,
+      layout,
+      palette,
+      opts.symbol,
+      opts.tick,
+      false,
+    );
+    if (item) rightCallouts.push(item);
+  }
   if (opts.threeSystem?.macroLine) {
-    renderAnchorTrendLine(ctx, opts.threeSystem.macroLine, col, vp, layout, palette, opts.symbol, true, pLineLabelY);
+    const item = renderAnchorTrendLine(
+      ctx,
+      opts.threeSystem.macroLine,
+      col,
+      vp,
+      layout,
+      palette,
+      opts.symbol,
+      opts.tick,
+      true,
+    );
+    if (item) rightCallouts.push(item);
   }
 
   if (opts.threeSystem?.keyLevels && opts.threeSystem.keyLevels.length > 0) {
     ctx.save();
     ctx.lineWidth = 1;
-    ctx.setLineDash([2, 3]);
-    ctx.font = '10.5px monospace';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'bottom';
-    const drawnLabelYs: number[] = [];
-    for (const kl of opts.threeSystem.keyLevels.slice(0, 5)) {
+    ctx.setLineDash([3, 3]);
+    for (const kl of opts.threeSystem.keyLevels.slice(0, 6)) {
       if (!(kl.price > 0)) continue;
       const y = priceToY(kl.price, vp, layout);
       if (y < layout.klineTop || y > layout.klineBottom) continue;
@@ -706,45 +921,132 @@ export function renderBaseLayer0(
           ? palette.warn
           : kl.type === 'sup' || kl.type === 'major_sup'
             ? palette.down
-            : palette.textMuted;
+            : kl.type === 'res' || kl.type === 'high'
+              ? palette.up
+              : palette.textSecondary;
       ctx.strokeStyle = lvlColor;
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(layout.mainWidth, y);
       ctx.stroke();
-      const labelY = Math.max(12, y - 2);
-      if (!drawnLabelYs.some((py) => Math.abs(py - labelY) < 13)) {
-        drawnLabelYs.push(labelY);
-        ctx.fillStyle = kl.type === 'gap' ? palette.warn : palette.textSecondary;
-        ctx.fillText(`${kl.label} ${formatPrice(kl.price, opts.symbol)}`, 8, labelY);
-      }
+
+      rightCallouts.push({
+        y,
+        priority: kl.type === 'gap' ? 2 : 1,
+        payload: {
+          text: `${kl.label} ${formatPrice(kl.price, opts.symbol, undefined, opts.tick)}`,
+          color: lvlColor,
+          anchorX: layout.mainWidth - 4,
+          bold: false,
+        },
+      });
     }
     ctx.setLineDash([]);
     ctx.restore();
   }
 
-  if (opts.threeSystem?.signals && opts.threeSystem.signals.length > 0) {
+  // Render all horizontal price-level & trend-line callouts in non-overlapping lanes on the right plot edge
+  if (rightCallouts.length > 0) {
+    const lanes = resolveLabelLanes(
+      rightCallouts,
+      19,
+      layout.klineInnerTop + 8,
+      layout.klineBottom - 10,
+    );
     ctx.save();
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const sig of opts.threeSystem.signals) {
-      if (sig.barIdx < startIdx || sig.barIdx > endIdx) continue;
-      const x = barIndexToX(sig.barIdx, vp);
-      const isSell = sig.kind === 'S';
-      const y = isSell
-        ? priceToY(high[sig.barIdx], vp, layout) - 14
-        : priceToY(low[sig.barIdx], vp, layout) + 14;
-      const bg = isSell ? palette.down : sig.kind === 'PRE_B' ? palette.warn : palette.up;
-      ctx.fillStyle = bg;
-      ctx.fillRect(x - 18, y - 8, 36, 16);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(sig.label || sig.kind, x, y);
+    for (const lane of lanes) {
+      const { text, color, bold } = lane.payload;
+      ctx.font = `${bold ? '600 ' : ''}10.5px ${palette.fontMono}`;
+      const textW = estimateLabelWidth(ctx, text, 6.4);
+      const pillW = Math.min(layout.mainWidth - 20, Math.ceil(textW + 14));
+      const pillH = 16;
+      const pillX = Math.max(6, layout.mainWidth - pillW - 6);
+      const pillTop = lane.resolvedY - pillH * 0.5;
+
+      // Crisp 1px stepped leader line back to exact price line when vertically staggered
+      if (lane.displaced) {
+        const elbowX = Math.max(2, pillX - 10);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(pillX, lane.resolvedY);
+        ctx.lineTo(elbowX, lane.resolvedY);
+        ctx.lineTo(elbowX, lane.anchorY);
+        ctx.lineTo(layout.mainWidth, lane.anchorY);
+        ctx.stroke();
+      }
+
+      // Machined instrument badge
+      ctx.fillStyle = palette.glassBg;
+      ctx.fillRect(pillX, pillTop, pillW, pillH);
+      ctx.fillStyle = color;
+      ctx.fillRect(pillX, pillTop, 2.5, pillH);
+      ctx.strokeStyle = palette.axisBorder;
+      ctx.lineWidth = 1;
+      drawOutlinedRect(ctx, pillX, pillTop, pillW, pillH);
+
+      ctx.fillStyle = color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, pillX + 6, lane.resolvedY);
     }
     ctx.restore();
   }
 
-  // 8. Latest-Bar Price Tag on Right Axis (TradingView-style live close pill, 0 Math.log via cached logClose!)
+  // 7b. 3-System Signal Badges (B1 / B2 / PRE_B / S) with 2D bounding-box stagger & 1px leader stems
+  if (opts.threeSystem?.signals && opts.threeSystem.signals.length > 0) {
+    ctx.save();
+    ctx.font = `600 10.5px ${palette.fontMono}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const placedBadges: Array<{ x: number; y: number; w: number; h: number }> = [];
+
+    for (const sig of opts.threeSystem.signals) {
+      if (sig.barIdx < startIdx || sig.barIdx > endIdx) continue;
+      const x = barIndexToX(sig.barIdx, vp);
+      const isSell = sig.kind === 'S';
+      const anchorY = isSell
+        ? priceToY(high[sig.barIdx], vp, layout)
+        : priceToY(low[sig.barIdx], vp, layout);
+      const label = sig.label || sig.kind;
+      const badgeW = Math.max(30, Math.ceil(estimateLabelWidth(ctx, label, 6.4) + 10));
+      const badgeH = 16;
+      const clampedX = Math.max(badgeW * 0.5 + 3, Math.min(layout.mainWidth - badgeW * 0.5 - 3, x));
+
+      let badgeY = isSell ? anchorY - 15 : anchorY + 15;
+      const step = isSell ? -18 : 18;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const collides = placedBadges.some(
+          (b) =>
+            Math.abs(b.x - clampedX) < (b.w + badgeW) * 0.5 + 3 &&
+            Math.abs(b.y - badgeY) < (b.h + badgeH) * 0.5 + 2,
+        );
+        if (!collides) break;
+        badgeY += step;
+      }
+      badgeY = Math.max(layout.klineInnerTop + 8, Math.min(layout.klineBottom - 10, badgeY));
+      placedBadges.push({ x: clampedX, y: badgeY, w: badgeW, h: badgeH });
+
+      const bg = isSell ? palette.down : sig.kind === 'PRE_B' ? palette.warn : palette.up;
+
+      // Crisp 1px leader stem connecting candle wick to signal badge
+      ctx.strokeStyle = bg;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, anchorY);
+      ctx.lineTo(clampedX, isSell ? badgeY + badgeH * 0.5 : badgeY - badgeH * 0.5);
+      ctx.stroke();
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(clampedX - badgeW * 0.5, badgeY - badgeH * 0.5, badgeW, badgeH);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(label, clampedX, badgeY);
+    }
+    ctx.restore();
+  }
+
+  // 8. Latest-Bar Price Tag on Right Axis (0 Math.log via cached logClose!)
   if (col.length > 0 && endIdx >= 0 && endIdx < col.length) {
     const lastC = close[endIdx];
     const lastO = open[endIdx];
@@ -763,10 +1065,10 @@ export function renderBaseLayer0(
       ctx.fillStyle = pillColor;
       ctx.fillRect(layout.mainWidth + 1, lastY - 9, layout.priceAxisWidth - 2, 18);
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 11px monospace';
+      ctx.font = `600 11px ${palette.fontMono}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(formatPrice(lastC, opts.symbol), layout.mainWidth + 5, lastY);
+      ctx.fillText(formatPrice(lastC, opts.symbol, undefined, opts.tick), layout.mainWidth + 5, lastY);
       ctx.restore();
     }
   }
@@ -784,14 +1086,14 @@ export function renderBaseLayer0(
   ctx.stroke();
 
   ctx.fillStyle = palette.textMuted;
-  ctx.font = '11px sans-serif';
+  ctx.font = `10.5px ${palette.fontMono}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   for (let t = 0; t <= 5; t++) {
     const u = t / 5;
     const px = axisTickPrice(u, vp);
     const y = layout.klineInnerTop + (1 - u) * layout.klineInnerHeight;
-    ctx.fillText(formatPrice(px, opts.symbol), layout.mainWidth + 6, y);
+    ctx.fillText(formatPrice(px, opts.symbol, undefined, opts.tick), layout.mainWidth + 6, y);
   }
 
   ctx.textAlign = 'center';
@@ -799,9 +1101,10 @@ export function renderBaseLayer0(
   const dateY = layout.volumeBottom + layout.timeAxisHeight * 0.5;
   for (let i = firstTick; i <= endIdx; i += timeStep) {
     const x = barIndexToX(i, vp);
-    if (x > 36 && x < layout.mainWidth - 36) {
-      ctx.fillText(opts.maskDates ? `T+${i + 1}` : (col.dates[i]?.slice(0, 10) || ''), x, dateY);
-    }
+    const dateLabel = opts.maskDates ? `T+${i + 1}` : (col.dates[i]?.slice(0, 10) || '');
+    const halfLabelW = estimateLabelWidth(ctx, dateLabel, 6.4) * 0.5;
+    if (x < halfLabelW + 4 || x > layout.mainWidth - halfLabelW - 4) continue;
+    ctx.fillText(dateLabel, x, dateY);
   }
 
   return { candleDrawCalls: 4 };

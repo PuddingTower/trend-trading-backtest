@@ -290,7 +290,7 @@ function loadSavedPrefs(): Partial<CockpitState> {
 const saved = loadSavedPrefs();
 
 let state: CockpitState = {
-  theme: saved.theme ?? 'light',
+  theme: saved.theme ?? 'dark',
   upDownMode: saved.upDownMode ?? 'cn',
   density: saved.density ?? 'spacious',
   layer: saved.layer ?? 'L2',
@@ -356,6 +356,19 @@ applyDomAttributes(state);
 let bootstrapPromise: Promise<void> | null = null;
 let videosPromise: Promise<VideosDigestData | null> | null = null;
 
+function parseSnapshotTimestampMs(ts: string): number {
+  const s = String(ts || '').trim();
+  if (!s) return NaN;
+  // Safari 对 'YYYY-MM-DD HH:mm:ss' 返回 NaN，统一转为 ISO 并为无时区后缀的时间戳补 +08:00
+  const normalized = s.includes('T') ? s : s.replace(' ', 'T');
+  const withTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)
+    ? normalized
+    : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(normalized)
+      ? `${normalized}+08:00`
+      : normalized;
+  return Date.parse(withTz);
+}
+
 function isCnTradingHoursNowClient(): boolean {
   const now = new Date();
   const utcMs = now.getTime() + now.getTimezoneOffset() * 60_000;
@@ -388,7 +401,7 @@ function computeRealFreshness(
   }
 
   const updatedAt = snap?.updatedAt || idx?.updatedAt || '';
-  const parsedMs = updatedAt ? Date.parse(updatedAt) : NaN;
+  const parsedMs = updatedAt ? parseSnapshotTimestampMs(updatedAt) : NaN;
   if (!Number.isFinite(parsedMs)) {
     return { status: 'DELAYED', staleReason: '快照缺少有效更新时间戳', ageMinutes: -1 };
   }
@@ -428,9 +441,13 @@ function computeRealFreshness(
 
 async function fetchJsonSafely<T>(url: string): Promise<T | null> {
   if (typeof fetch !== 'function') return null;
-  const resp = await fetch(url, { cache: 'no-cache' });
-  if (!resp.ok) return null;
-  return (await resp.json()) as T;
+  try {
+    const resp = await fetch(url, { cache: 'no-cache' });
+    if (!resp.ok) return null;
+    return (await resp.json()) as T;
+  } catch {
+    return null;
+  }
 }
 
 export const cockpitActions = {
@@ -530,9 +547,13 @@ export const cockpitActions = {
       videosPromise = fetchJsonSafely<VideosDigestData>('./observatory/data/videos_digest.json')
         .then((data) => {
           if (data) setState({ videosDigest: data });
+          else videosPromise = null; // 失败时不锁死缓存，允许后续重试
           return data;
         })
-        .catch(() => null);
+        .catch(() => {
+          videosPromise = null;
+          return null;
+        });
     }
     return videosPromise;
   },
@@ -540,6 +561,108 @@ export const cockpitActions = {
 
 export function getCockpitState(): CockpitState {
   return state;
+}
+
+export type MarketKey = 'ashare' | 'futures';
+
+export const DEFAULT_SYMBOL_BY_MARKET: Record<MarketKey, string> = {
+  ashare: '588000',
+  futures: 'RB0',
+};
+
+const ASHARE_CODE_RE = /^(?:(?:sh|sz|bj|ss)\.?)?\d{6}(?:\.(?:sh|sz|bj|ss))?$/i;
+const FUTURES_CODE_RE = /^[A-Za-z]{1,3}\d{0,4}$/;
+
+/**
+ * Cross-market symbol compatibility guard: prevents stale A-share codes (e.g. 588000 / 159915)
+ * from firing invalid futures requests during ashare <-> futures workspace switches, and vice versa.
+ */
+export function isSymbolCompatibleWithMarket(symbol: string | null | undefined, market: MarketKey): boolean {
+  const s = String(symbol || '').trim();
+  if (!s) return false;
+  if (market === 'ashare') return ASHARE_CODE_RE.test(s);
+  return !ASHARE_CODE_RE.test(s) && FUTURES_CODE_RE.test(s);
+}
+
+export function resolveMarketSymbol(symbol: string | null | undefined, market: MarketKey): string {
+  const s = String(symbol || '').trim();
+  if (isSymbolCompatibleWithMarket(s, market)) {
+    return market === 'futures' ? s.toUpperCase() : s;
+  }
+  return DEFAULT_SYMBOL_BY_MARKET[market];
+}
+
+export interface SafeBarChunkPayload {
+  code: string;
+  bars: Array<[string, number, number, number, number, number?]>;
+  detail?: Record<string, unknown> | null;
+  source: 'chunk' | 'replayReal' | 'fallback';
+  missingChunk?: boolean;
+}
+
+/**
+ * Checks whether a code is known to have a staged bars_chunks/<code>.json file in sectorsIndex.
+ */
+export function hasIndexedBarChunk(code: string, idx: SectorsIndexData | null = state.sectorsIndex): boolean {
+  const clean = String(code || '').trim();
+  if (!clean || !idx) return false;
+  return (
+    idx.sectors.some((s) => s.code === clean) ||
+    idx.stockPool.some((s) => s.code === clean)
+  );
+}
+
+/**
+ * Resolves bar chunk directory consistently under `./observatory/data/` when given a bare relative
+ * path (e.g. `"bars_chunks"` from `sectors_index.json`), while preserving explicit paths that already
+ * reference `observatory/data` or absolute `/...` / `http(s)://...` prefixes.
+ */
+export function resolveBarChunkDir(chunkDir?: string | null): string {
+  const raw = String(chunkDir || '').trim().replace(/\/+$/, '');
+  if (!raw) return './observatory/data/bars_chunks';
+  if (/^https?:\/\//i.test(raw) || raw.startsWith('/')) return raw;
+  const withoutDot = raw.replace(/^\.\//, '');
+  if (withoutDot.startsWith('observatory/data/') || withoutDot === 'observatory/data') {
+    return `./${withoutDot}`;
+  }
+  return `./observatory/data/${withoutDot}`;
+}
+
+/**
+ * Safely fetches an optional observatory bars_chunks/<code>.json without throwing 503/404 crashes
+ * when an UZI symbol (e.g. 601169) is not present in the staged bars_chunks directory.
+ * Falls back cleanly to portalSnapshot.replayReal[code] or benchmark 883421 when missing.
+ */
+export async function fetchBarChunkSafely(
+  code: string,
+  opts: { allowUnindexedFetch?: boolean; fallbackCode?: string } = {},
+): Promise<SafeBarChunkPayload | null> {
+  const clean = String(code || '').trim();
+  if (!clean) return null;
+
+  const idx = state.sectorsIndex;
+  const indexed = hasIndexedBarChunk(clean, idx);
+  const normalizedDir = resolveBarChunkDir(idx?.chunkDir);
+
+  if (indexed || opts.allowUnindexedFetch || !idx) {
+    const raw = await fetchJsonSafely<{ bars?: Array<[string, number, number, number, number, number?]>; detail?: Record<string, unknown> }>(
+      `${normalizedDir.replace(/\/$/, '')}/${encodeURIComponent(clean)}.json`,
+    );
+    if (raw && Array.isArray(raw.bars) && raw.bars.length > 0) {
+      return { code: clean, bars: raw.bars, detail: raw.detail ?? null, source: 'chunk' };
+    }
+  }
+
+  const replayReal = state.portalSnapshot?.replayReal;
+  if (replayReal && Array.isArray(replayReal[clean]) && replayReal[clean].length > 0) {
+    return { code: clean, bars: replayReal[clean], detail: null, source: 'replayReal', missingChunk: true };
+  }
+
+  const fb = opts.fallbackCode ?? '883421';
+  if (fb && replayReal && Array.isArray(replayReal[fb]) && replayReal[fb].length > 0) {
+    return { code: fb, bars: replayReal[fb], detail: null, source: 'fallback', missingChunk: true };
+  }
+  return null;
 }
 
 export function useCockpitStore(): CockpitState {

@@ -1,11 +1,11 @@
 /**
- * Candle Replay Pro — Dedicated TradingView-Class Backtest & Manual Replay Terminal
+ * Candle Ledger Replay v3.0 — Unified Optical Instrument Precision Terminal
  *
- * Independent standalone page (`/replay.html`), separated from the multi-pane cockpit.
- * 100% shares the core engines:
- *   - ChartEngine (3-layer 120fps Canvas + Bar Replay cut-point + draggable SL/TP/Pending lines + focusBarRange + PNG export)
- *   - TradingEngine (strict A-share T+1/100-share/limit/stamp-tax vs Futures T+0/margin/mark-to-market isolation)
- *   - BacktestEngine + BacktestWorkerPool (all 9 strategies) + CSCV PBO + leakProbe + Multi-Symbol Blind Training
+ * Independent standalone page (`/replay.html`), visually & functionally unified with Candle Ledger v3.0:
+ *   - Unified Obsidian Studio Dark / Alabaster Precision Light & CN/INTL polarity synced with `cl_v2_prefs`
+ *   - Responsive 390x844 mobile drawer (`rightOpen` auto-collapsed <=960px + `.tv-mobile-drawer-backdrop`)
+ *   - Institutional Tearsheet in bottom dock (Equity+Underwater, Monthly Matrix, MAE/MFE, Monte Carlo Cone, 2D Surface & TPE)
+ *   - 100% shared core engines: ChartEngine + TradingEngine + BacktestEngine + WorkerPool + institutionalAnalytics
  */
 
 import type { VNode } from 'preact';
@@ -20,6 +20,15 @@ import { atr as computeAtrSeries } from '../../src/strategy/indicators.js';
 import { getStrategy, STRATEGIES } from '../../src/strategy/library.js';
 import { cscvPbo } from '../../src/validation/cscv.js';
 import { futureInvarianceProbe, rewriteBarsAfter, signalPrefixProbe } from '../../src/validation/leakProbe.js';
+import { BrandMark, HardwareLed, Icon } from '../components/Icons.tsx';
+import {
+  buildInstitutionalAnalyticsBundle,
+  compute2DSensitivitySurface,
+  runTypedTpeOptimization,
+  runWalkForwardAndSensitivitySurface,
+  type TradeRecordLike,
+  type WalkForwardAndSurfaceResult,
+} from '../engine/analytics/institutionalAnalytics.ts';
 import type { BarRecord } from '../engine/bridge/columnarBars.ts';
 import type { ThreeSystemOverlay } from '../engine/chart/CandleBatcher.ts';
 import { ChartEngine, type CrosshairSnapshot } from '../engine/chart/ChartEngine.ts';
@@ -34,13 +43,20 @@ import {
   type RiskCorridorState,
 } from '../engine/chart/RiskCorridor.ts';
 import { getSharedWorkerPool, type OptimizeGridResponse } from '../engine/workers/workerPool.ts';
-import { formatCompactNumber, formatPrice, formatSignedPct } from '../utils/format.ts';
+import { formatCompactNumber, formatPrice, formatSignedPct, inferPriceDecimals } from '../utils/format.ts';
+import {
+  EquityUnderwaterCanvas,
+  MaeMfeScatterCanvas,
+  MonteCarloConeCanvas,
+  MonthlyReturnsHeatmap,
+  RMultipleHistogramSvg,
+  SensitivitySurfaceHeatmap,
+} from '../workspaces/workbench/AnalyticsCharts.tsx';
 import {
   ASHARE_REPLAY_PRESETS,
   buildBlindTrainingSession,
   buildReplayReviewMarkdown,
   computeCausalOverlays,
-  EquityCurveSvg,
   evaluatePendingEntryOnBar,
   FUTURES_REPLAY_PRESETS,
   inferReplayAssetKind,
@@ -67,6 +83,7 @@ import { IndicatorsModal, ShortcutsModal, SymbolSearchModal, TextAnnotationModal
 
 type RightTabKind = 'trade' | 'watchlist' | 'strategy';
 type BottomTabKind = 'positions' | 'trades' | 'equity' | 'tester' | 'journal';
+type TearsheetSubTab = 'underwater' | 'calendar' | 'maemfe' | 'montecarlo';
 
 interface LeakAuditSummary {
   strategyId: string;
@@ -132,11 +149,16 @@ function restoreEngineSnapshot(engine: TradingEngine, snap: Record<string, unkno
   engine.pendingExit = snap.pendingExit ? JSON.parse(JSON.stringify(snap.pendingExit)) : null;
 }
 
+function formatNumInput(v: number, dec: number): string {
+  if (!Number.isFinite(v) || v <= 0) return '';
+  return v.toFixed(dec);
+}
+
 export function ReplayTerminalApp(): VNode {
   const init = useMemo(() => readInitialParams(), []);
   const initPrefs = useMemo(() => loadReplayPrefs(), []);
 
-  // Theme & Persisted Preferences
+  // Theme & Persisted Preferences (synced with main SPA `cl_v2_prefs`)
   const [theme, setTheme] = useState<'dark' | 'light'>(initPrefs.theme);
   const [upDownMode, setUpDownMode] = useState<'cn' | 'intl'>(initPrefs.upDownMode);
   const [logScale, setLogScale] = useState<boolean>(initPrefs.logScale);
@@ -167,9 +189,9 @@ export function ReplayTerminalApp(): VNode {
   const [pinnedCodes, setPinnedCodes] = useState<string[]>(() => loadPinnedSymbols());
   const [csvDragOver, setCsvDragOver] = useState<boolean>(false);
 
-  // Chart Engine & Drawing Tools State
+  // Chart Engine & Drawing Tools State (v3.0 Optical Blue `#2F81F7`)
   const [activeTool, setActiveTool] = useState<DrawingToolKind>('cursor');
-  const [drawColor, setDrawColor] = useState<string>('#2962FF');
+  const [drawColor, setDrawColor] = useState<string>('#2F81F7');
   const [showStrategyLinks, setShowStrategyLinks] = useState<boolean>(false);
   const [corridorEnabled, setCorridorEnabled] = useState<boolean>(false);
   const [corridorPinned, setCorridorPinned] = useState<boolean>(false);
@@ -178,22 +200,23 @@ export function ReplayTerminalApp(): VNode {
   const [crosshair, setCrosshair] = useState<CrosshairSnapshot | null>(null);
   const [pendingTextAnchor, setPendingTextAnchor] = useState<{ barIdx: number; price: number } | null>(null);
 
-  // TradingView Bar Replay & Blind Session State
+  // Bar Replay & Blind Session State
   const [replayCursor, setReplayCursor] = useState<number>(0);
   const [replayCutMode, setReplayCutMode] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [blindSession, setBlindSession] = useState<BlindSessionEnhanced | null>(null);
   const [blindRevealedEarly, setBlindRevealedEarly] = useState<boolean>(false);
 
-  // Isolated Trading Engines (A-Share vs Futures) + Atomic Rewind Stack + Pending Entry Order
+  // Isolated Trading Engines + Atomic Rewind Stack + Pending Entry Order
   const ashareEngineRef = useRef<TradingEngine>(new TradingEngine({ id: 'ashare' }));
   const futuresEngineRef = useRef<TradingEngine>(new TradingEngine({ id: 'futures' }));
   const stepSnapshotsRef = useRef<ReplayStepSnapshot[]>([]);
+  const loadSeqRef = useRef<number>(0);
   const [engineRev, setEngineRev] = useState<number>(0);
   const [toastMsg, setToastMsg] = useState<string>('');
   const [pendingEntry, setPendingEntry] = useState<PendingEntryOrder | null>(null);
 
-  // Order & Risk Corridor Controls
+  // Order & 2N Risk Corridor Controls
   const [orderDir, setOrderDir] = useState<'long' | 'short'>('long');
   const [entryPrice, setEntryPrice] = useState<number>(0);
   const [stopPrice, setStopPrice] = useState<number>(0);
@@ -203,25 +226,32 @@ export function ReplayTerminalApp(): VNode {
   const [pendingTriggerInput, setPendingTriggerInput] = useState<number>(0);
   const [pendingOrderType, setPendingOrderType] = useState<'stop' | 'limit'>('stop');
 
-  // Strategy Tester, Editable Params, Optimizer & Journal
+  // Strategy Tester, Editable Params, Optimizer, WFE & Institutional Tearsheet
   const [strategyId, setStrategyId] = useState<string>('maCross');
   const [customStrategyParams, setCustomStrategyParams] = useState<Record<string, number>>({});
   const [optimizing, setOptimizing] = useState<boolean>(false);
   const [optProgress, setOptProgress] = useState<string>('');
   const [optResult, setOptResult] = useState<OptimizeGridResponse | null>(null);
+  const [wfResult, setWfResult] = useState<WalkForwardAndSurfaceResult | null>(null);
   const [pboSummary, setPboSummary] = useState<{ pbo: number | null; note?: string } | null>(null);
   const [leakAudit, setLeakAudit] = useState<LeakAuditSummary | null>(null);
+  const [tearsheetSubTab, setTearsheetSubTab] = useState<TearsheetSubTab>('underwater');
+  const [tearsheetSource, setTearsheetSource] = useState<'auto' | 'manual' | 'strategy'>('auto');
   const [journalMap, setJournalMap] = useState<Record<string, ReplayJournalNote>>(() => loadJournalNotes());
   const [editingNoteKey, setEditingNoteKey] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState<string>('');
   const [tagDraft, setTagDraft] = useState<string>('趋势突破');
 
-  // Layout Panels, Zen Mode & Modals
-  const [rightOpen, setRightOpen] = useState<boolean>(true);
+  // Layout Panels: Mobile `<=960px` defaults `rightOpen = false` so K-line canvas keeps full viewport width!
+  const [rightOpen, setRightOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 960 : true,
+  );
   const [rightTab, setRightTab] = useState<RightTabKind>('trade');
-  const [bottomOpen, setBottomOpen] = useState<boolean>(true);
+  const [bottomOpen, setBottomOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 640 : true,
+  );
   const [bottomTab, setBottomTab] = useState<BottomTabKind>('positions');
-  const [bottomHeight, setBottomHeight] = useState<number>(224);
+  const [bottomHeight, setBottomHeight] = useState<number>(240);
   const [zenMode, setZenMode] = useState<boolean>(false);
   const [symbolModalOpen, setSymbolModalOpen] = useState<boolean>(false);
   const [indicatorsModalOpen, setIndicatorsModalOpen] = useState<boolean>(false);
@@ -248,6 +278,7 @@ export function ReplayTerminalApp(): VNode {
     return baseSpecInfo.spec;
   }, [baseSpecInfo.spec, blindSession, isFutures]);
   const specTick = Number(activeSpec.tick) || (assetKind === 'etf' ? 0.001 : isFutures ? 1 : 0.01);
+  const priceDecimals = inferPriceDecimals(symbol, assetKind, specTick);
 
   const allPresets = useMemo(() => {
     const merged = [...FUTURES_REPLAY_PRESETS, ...ASHARE_REPLAY_PRESETS, ...extraStocks];
@@ -261,7 +292,7 @@ export function ReplayTerminalApp(): VNode {
           name: `自定义 ${code}`,
           market: fut ? 'futures' : 'ashare',
           exchange: fut ? 'FUT' : code.startsWith('6') || code.startsWith('5') ? 'SH' : 'SZ',
-          tag: '★ 自选收藏',
+          tag: '自选收藏',
           tick: fut ? 1 : /^(?:51|56|58|159)/.test(code) ? 0.001 : 0.01,
           mult: fut ? 10 : 100,
         };
@@ -271,7 +302,7 @@ export function ReplayTerminalApp(): VNode {
 
   const drawingBucketKey = blindSession ? '' : `${market}:${symbol}:${period}`;
 
-  // Persist user preferences automatically
+  // Persist user preferences (syncing theme & polarity to both Replay and main SPA `cl_v2_prefs`)
   useEffect(() => {
     saveReplayPrefs({
       theme,
@@ -313,6 +344,23 @@ export function ReplayTerminalApp(): VNode {
     document.documentElement.setAttribute('data-updown', upDownMode);
   }, [theme, upDownMode]);
 
+  // Cross-tab synchronization with main SPA `cl_v2_prefs`
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'cl_v2_prefs' || !e.newValue) return;
+      try {
+        const p = JSON.parse(e.newValue) as Record<string, unknown>;
+        if (p.theme === 'dark' || p.theme === 'light') setTheme(p.theme);
+        if (p.upDownMode === 'cn' || p.upDownMode === 'intl') setUpDownMode(p.upDownMode);
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
@@ -328,7 +376,6 @@ export function ReplayTerminalApp(): VNode {
     });
   }, []);
 
-  // Load persisted drawings per (market, symbol, period) so switching instruments never leaks or loses lines
   useEffect(() => {
     if (blindSession) {
       setDrawings([]);
@@ -347,7 +394,6 @@ export function ReplayTerminalApp(): VNode {
     [drawingBucketKey],
   );
 
-  // Sync editable strategy parameters when switching strategy
   useEffect(() => {
     const strat = getStrategy(strategyId) || STRATEGIES[0];
     const spec = STRATEGY_OPTIMIZER_SPECS[strat.id];
@@ -360,17 +406,18 @@ export function ReplayTerminalApp(): VNode {
     }
     setCustomStrategyParams(next);
     setOptResult(null);
+    setWfResult(null);
     setPboSummary(null);
     setLeakAudit(null);
   }, [strategyId]);
 
-  // Reconfigure isolated TradingEngine when spec/capital changes
   useEffect(() => {
     activeEngine.useSpec(activeSpec);
     activeEngine.reset(accountCapital);
     stepSnapshotsRef.current = [];
     setPendingEntry(null);
     setOptResult(null);
+    setWfResult(null);
     setPboSummary(null);
     setLeakAudit(null);
     setEngineRev((r) => r + 1);
@@ -392,7 +439,7 @@ export function ReplayTerminalApp(): VNode {
         const exists = prev.includes(code);
         const next = exists ? prev.filter((c) => c !== code) : [code, ...prev];
         savePinnedSymbols(next);
-        showToast(exists ? `已从自选收藏移除 ${code}` : `★ 已收藏 ${code} 至自选池顶部`);
+        showToast(exists ? `已从自选移除 ${code}` : `已收藏 ${code} 至自选池顶部`);
         return next;
       });
     },
@@ -401,6 +448,7 @@ export function ReplayTerminalApp(): VNode {
 
   const fetchCurrentSymbol = useCallback(
     async (forceLive = false) => {
+      const reqId = ++loadSeqRef.current;
       setLoadingBars(true);
       try {
         const res = await loadReplayBars({
@@ -411,15 +459,20 @@ export function ReplayTerminalApp(): VNode {
           tick: specTick,
           forceLive,
         });
+        if (loadSeqRef.current !== reqId) return;
         setBars(res.bars);
         setSymbolName(res.name);
         setDataSourceLabel(res.caveat ? `${res.sourceLabel} · ${res.caveat}` : res.sourceLabel);
         setThreeSysOverlay(res.threeSystem);
         if (forceLive) {
-          showToast(res.bars.length ? `已同步 ${res.name} (${res.bars.length} 根 · ${res.sourceLabel})` : '行情同步失败，请检查网络');
+          showToast(
+            res.bars.length
+              ? `已同步 ${res.name} (${res.bars.length} 根 · ${res.sourceLabel})`
+              : '行情同步失败，请检查网络',
+          );
         }
       } finally {
-        setLoadingBars(false);
+        if (loadSeqRef.current === reqId) setLoadingBars(false);
       }
     },
     [symbol, market, period, adjust, specTick, showToast],
@@ -480,14 +533,18 @@ export function ReplayTerminalApp(): VNode {
       setTargetPrice(
         dir === 'long' ? roundTick(px + twoN * 2, specTick) : roundTick(Math.max(specTick, px - twoN * 2), specTick),
       );
-      setPendingTriggerInput(dir === 'long' ? roundTick(px + currentAtr20 * 0.6, specTick) : roundTick(Math.max(specTick, px - currentAtr20 * 0.6), specTick));
+      setPendingTriggerInput(
+        dir === 'long'
+          ? roundTick(px + currentAtr20 * 0.6, specTick)
+          : roundTick(Math.max(specTick, px - currentAtr20 * 0.6), specTick),
+      );
       setCustomLots(null);
       if (unpin) setCorridorPinned(false);
     },
     [currentBar, specTick, currentAtr20, isFutures, orderDir],
   );
 
-  // Auto-follow latest bar price & live 2N when flat and user hasn't manually pinned SL/TP
+  // Auto-follow latest bar price & live 2N whenever flat and unpinned
   useEffect(() => {
     if (!currentBar || activeEngine.position || corridorPinned) return;
     const px = roundTick(currentBar.close, specTick);
@@ -498,7 +555,7 @@ export function ReplayTerminalApp(): VNode {
     setTargetPrice(
       dir === 'long' ? roundTick(px + twoN * 2, specTick) : roundTick(Math.max(specTick, px - twoN * 2), specTick),
     );
-  }, [effectiveCursor, currentBar?.close, currentAtr20, specTick, isFutures, orderDir, corridorPinned, activeEngine.position]);
+  }, [activeSeries, effectiveCursor, currentBar?.close, currentAtr20, specTick, isFutures, orderDir, corridorPinned, activeEngine.position]);
 
   const currentEquity = currentBar ? activeEngine.getTotalEquity(currentBar.close) : activeEngine.cash;
   const pos = activeEngine.position;
@@ -579,7 +636,7 @@ export function ReplayTerminalApp(): VNode {
     };
   }, [pendingEntry, pos, isFutures]);
 
-  // Same-track Strategy Backtest (strictly on visibleBarsSlice, respecting editable/optimized params)
+  // Same-track Strategy Backtest
   const strategyBacktest = useMemo(() => {
     if (visibleBarsSlice.length < 15) return null;
     const strat = getStrategy(strategyId) || STRATEGIES[0];
@@ -590,7 +647,7 @@ export function ReplayTerminalApp(): VNode {
     };
     const signals = strat.signals(visibleBarsSlice, params);
     const engine = new BacktestEngine(visibleBarsSlice, activeSpec, {
-      initialCapital: accountCapital,
+      capital: accountCapital,
       rules: rulesFor(activeSpec),
     });
     const runRes = engine.run(signals);
@@ -645,10 +702,8 @@ export function ReplayTerminalApp(): VNode {
     [visibleBarsSlice, activeSeries.length, specTick, showVP, showSupertrend, showPivots],
   );
 
-  // Derived Blind Mask State (also passed to Canvas so bottom time axis & crosshair never leak dates!)
   const blindInfo = blindSession ? blindBadge(blindSession, effectiveCursor) : null;
   const identityMasked = Boolean(blindSession && !blindRevealedEarly && !canReveal(blindSession, effectiveCursor));
-  const blindRevealed = Boolean(blindSession && !identityMasked);
 
   // On-chart Drag Handler for Live Position SL/TP & Pending Entry Order Line
   const handleOrderLineDrag = useCallback(
@@ -657,7 +712,7 @@ export function ReplayTerminalApp(): VNode {
       if (kind === 'pending_entry') {
         setPendingEntry((prev) => (prev ? { ...prev, triggerPrice: px } : null));
         setPendingTriggerInput(px);
-        if (committed) showToast(`已拖拽调整预埋挂单价至 ${formatPrice(px, symbol, assetKind, specTick)}`);
+        if (committed) showToast(`已调整预埋挂单价至 ${formatPrice(px, symbol, assetKind, specTick)}`);
         return;
       }
       if (!activeEngine.position) return;
@@ -667,7 +722,7 @@ export function ReplayTerminalApp(): VNode {
         setStopPrice(px);
         if (committed) {
           if ((isLongPos && px >= curPos.entryPrice * 1.5) || (!isLongPos && px <= curPos.entryPrice * 0.5)) {
-            showToast('拖拽止损价偏离异常，已放弃修改');
+            showToast('止损位偏离异常，已放弃修改');
             setEngineRev((r) => r + 1);
             return;
           }
@@ -677,7 +732,7 @@ export function ReplayTerminalApp(): VNode {
             targetPrice: tpOrder?.price,
             trailPct: trailPct > 0 ? trailPct / 100 : undefined,
           });
-          showToast(res.success ? `⇅ 已拖改止损 SL → ${formatPrice(px, symbol, assetKind, specTick)}` : res.message);
+          showToast(res.success ? `已更新止损位 SL → ${formatPrice(px, symbol, assetKind, specTick)}` : res.message);
           setEngineRev((r) => r + 1);
         }
       } else if (kind === 'pos_target') {
@@ -689,7 +744,7 @@ export function ReplayTerminalApp(): VNode {
             targetPrice: px,
             trailPct: trailPct > 0 ? trailPct / 100 : undefined,
           });
-          showToast(res.success ? `⇅ 已拖改止盈 TP → ${formatPrice(px, symbol, assetKind, specTick)}` : res.message);
+          showToast(res.success ? `已更新止盈位 TP → ${formatPrice(px, symbol, assetKind, specTick)}` : res.message);
           setEngineRev((r) => r + 1);
         }
       }
@@ -748,7 +803,7 @@ export function ReplayTerminalApp(): VNode {
       setReplayCursor(targetCursor);
       setEngineRev((r) => r + 1);
       const cutDate = identityMasked ? `T+${targetCursor}` : activeSeries[targetCursor - 1]?.date || `#${targetCursor}`;
-      showToast(`✂ 已从 ${cutDate} 开始回放（账户已重置，按 Space 逐根推进）`);
+      showToast(`已从 ${cutDate} 切入回放（账户已重置，按 Space 逐根推进）`);
     },
     [activeSeries, activeEngine, accountCapital, identityMasked, showToast],
   );
@@ -819,7 +874,6 @@ export function ReplayTerminalApp(): VNode {
     blindSession,
   ]);
 
-  // Helper: attach bracket using valid user-specified SL/TP (even if corridor overlay is hidden!) or 2N fallback
   const attachBracketForEntry = useCallback(
     (dir: 'long' | 'short', fillPx: number, overrideSl?: number, overrideTp?: number, overrideTrail?: number) => {
       const twoN = Math.max(specTick * 2, currentAtr20 * 2);
@@ -849,7 +903,6 @@ export function ReplayTerminalApp(): VNode {
     [specTick, currentAtr20, stopPrice, targetPrice, trailPct, activeEngine],
   );
 
-  // Step forward N bars with Atomic Rewind Snapshots + Pending Entry Orders + Shared TradingEngine Lifecycle
   const stepForwardBars = useCallback(
     (steps = 1, stopOnEvent = false) => {
       let cur = effectiveCursor;
@@ -862,15 +915,12 @@ export function ReplayTerminalApp(): VNode {
           setIsPlaying(false);
           break;
         }
-        // Push atomic rewind snapshot before mutating engine/cursor
         stepSnapshotsRef.current.push({
           cursor: cur,
           engineState: activeEngine.captureState(),
           pendingEntry: curPending ? { ...curPending } : null,
         });
-        if (stepSnapshotsRef.current.length > 240) {
-          stepSnapshotsRef.current.shift();
-        }
+        if (stepSnapshotsRef.current.length > 240) stepSnapshotsRef.current.shift();
 
         const nextCursor = cur + 1;
         const nextIdx = nextCursor - 1;
@@ -879,7 +929,6 @@ export function ReplayTerminalApp(): VNode {
 
         activeEngine.setBarContext(nextBar, prev, prev?.close ?? null);
 
-        // 1) Pre-armed Pending Entry Order check (Stop Breakout / Limit Pullback)
         if (!activeEngine.position && curPending) {
           const trig = evaluatePendingEntryOnBar(curPending, nextBar, nextIdx, specTick);
           if (trig.triggered) {
@@ -897,24 +946,22 @@ export function ReplayTerminalApp(): VNode {
                   curPending.trailPct,
                 );
               }
-              notes.push(`🎯 挂单触发成交：${res.message}`);
+              notes.push(`挂单触发成交：${res.message}`);
               curPending = null;
               hitEvent = true;
             } catch (err) {
-              notes.push(`⚠ 挂单触发受阻：${err instanceof Error ? err.message : String(err)}`);
+              notes.push(`挂单触发受阻：${err instanceof Error ? err.message : String(err)}`);
               hitEvent = true;
             }
           }
         }
 
-        // 2) Forced Liquidation at Open
         const liq = activeEngine.liquidateAtOpen(nextBar, nextIdx);
         if (liq?.message) {
           notes.push(liq.message);
           hitEvent = true;
         }
 
-        // 3) Deferred T+1 / Limit-locked Exit at Open
         const resolvedPending = activeEngine.resolvePendingExit(nextBar, nextIdx);
         if (resolvedPending) {
           notes.push(
@@ -923,12 +970,11 @@ export function ReplayTerminalApp(): VNode {
           hitEvent = true;
         }
 
-        // 4) Conditional SL / TP / Trailing Stop
         const cond = activeEngine.evaluateConditional(nextBar, nextIdx);
         if (cond.closed?.length) {
           const c0 = cond.closed[0];
           notes.push(
-            `触发${c0.exitTag || c0.exitReason}：平仓 @ ${formatPrice(c0.exitPrice, symbol, assetKind, specTick)} (${c0.netPnL >= 0 ? '+' : ''}¥${Math.round(c0.netPnL)})`,
+            `触发 ${c0.exitTag || c0.exitReason}：平仓 @ ${formatPrice(c0.exitPrice, symbol, assetKind, specTick)} (${c0.netPnL >= 0 ? '+' : ''}¥${Math.round(c0.netPnL)})`,
           );
           hitEvent = true;
         }
@@ -937,7 +983,6 @@ export function ReplayTerminalApp(): VNode {
           hitEvent = true;
         }
 
-        // 5) Futures Intraday Margin Call / Maintenance Check
         const marginEvt = activeEngine.queueMarginExtreme(nextBar, nextIdx);
         if (marginEvt?.message) {
           notes.push(marginEvt.message);
@@ -950,9 +995,9 @@ export function ReplayTerminalApp(): VNode {
 
       setPendingEntry(curPending);
       if (notes.length > 0) {
-        showToast(notes.join(' ｜ '));
+        showToast(notes.join(' | '));
       } else if (stopOnEvent) {
-        showToast(`⚡ 已快进 ${cur - effectiveCursor} 根 K 线，暂未触发挂单或止损止盈事件`);
+        showToast(`已快进 ${cur - effectiveCursor} 根 K 线，暂未触发挂单或止损位事件`);
       }
       setReplayCursor(cur);
       setEngineRev((r) => r + 1);
@@ -971,7 +1016,6 @@ export function ReplayTerminalApp(): VNode {
     ],
   );
 
-  // Atomic Time-Machine Step Backward (rewinds BOTH K-line cursor AND TradingEngine state cleanly!)
   const stepBackwardBars = useCallback(
     (steps = 1) => {
       setIsPlaying(false);
@@ -990,20 +1034,19 @@ export function ReplayTerminalApp(): VNode {
           restored = true;
         }
       } else if (activeEngine.position && activeEngine.position.entryIndex >= targetCursor) {
-        showToast('⚠ 已到达持仓开仓点之前且无更早快照，请先平仓或点「重置」后再大幅回退');
+        showToast('已到达开仓点之前且无更早快照，请先平仓或重置后再大幅回退');
         return;
       }
 
       setReplayCursor(targetCursor);
       setEngineRev((r) => r + 1);
       if (restored && steps > 1) {
-        showToast(`⏪ 时光机已同步回退至第 ${targetCursor} 根（持仓与资金已恢复）`);
+        showToast(`已原子回退至第 ${targetCursor} 根（持仓与资金同步恢复）`);
       }
     },
     [effectiveCursor, activeEngine, showToast],
   );
 
-  // Jump to Date or Scrubber Bar
   const jumpToCursorSafe = useCallback(
     (nextCursor: number, reasonLabel?: string) => {
       const clamped = Math.max(10, Math.min(activeSeries.length, Math.round(nextCursor)));
@@ -1019,7 +1062,7 @@ export function ReplayTerminalApp(): VNode {
         stepSnapshotsRef.current = [];
         setReplayCursor(clamped);
         setEngineRev((r) => r + 1);
-        showToast(`${reasonLabel || `已跳转至第 ${clamped} 根`}（为保证因果严谨，模拟账户已重置）`);
+        showToast(`${reasonLabel || `已跳转至第 ${clamped} 根`}（为保持因果严谨，模拟账户已重置）`);
         return;
       }
       stepSnapshotsRef.current = [];
@@ -1039,12 +1082,11 @@ export function ReplayTerminalApp(): VNode {
     return () => window.clearTimeout(timer);
   }, [isPlaying, effectiveCursor, activeSeries.length, playSpeedMs, stepForwardBars]);
 
-  // Trading Execution Helpers
   const execOpenOrder = useCallback(
     (dir: 'long' | 'short') => {
       if (!currentBar) return;
       if (dir === 'short' && !isFutures) {
-        showToast('A股现货模式禁止裸卖空，请切换至「期货 T+0」账户做空');
+        showToast('A股现货模式禁止卖空，请切换至期货 T+0 账户');
         return;
       }
       try {
@@ -1054,9 +1096,7 @@ export function ReplayTerminalApp(): VNode {
             ? activeEngine.openLong(symbol, fillPx, effectiveLots, currentBar.date, effectiveCursor - 1)
             : activeEngine.openShort(symbol, fillPx, effectiveLots, currentBar.date, effectiveCursor - 1);
         setPendingEntry(null);
-        if (autoAttachBracket) {
-          attachBracketForEntry(dir, fillPx);
-        }
+        if (autoAttachBracket) attachBracketForEntry(dir, fillPx);
         showToast(res.message);
         setEngineRev((r) => r + 1);
       } catch (err) {
@@ -1070,7 +1110,7 @@ export function ReplayTerminalApp(): VNode {
     (dir: 'long' | 'short', orderType: 'stop' | 'limit', triggerPx: number) => {
       if (!currentBar) return;
       if (activeEngine.position) {
-        showToast('已有持仓，请先平仓再预埋新开仓挂单');
+        showToast('已有持仓，请先平仓再预埋新进场单');
         return;
       }
       if (dir === 'short' && !isFutures) {
@@ -1079,7 +1119,7 @@ export function ReplayTerminalApp(): VNode {
       }
       const px = roundTick(triggerPx, specTick);
       if (!(px > 0)) {
-        showToast('请先输入有效的挂单触发价');
+        showToast('请输入有效的挂单触发价');
         return;
       }
       const twoN = Math.max(specTick * 2, currentAtr20 * 2);
@@ -1099,7 +1139,7 @@ export function ReplayTerminalApp(): VNode {
       });
       setPendingTriggerInput(px);
       showToast(
-        `📌 已预埋${orderType === 'stop' ? '突破' : '限价'}${dir === 'long' ? '买多' : '卖空'}挂单 @ ${formatPrice(px, symbol, assetKind, specTick)}（可在主图直接上下拖拽调价）`,
+        `已预埋${orderType === 'stop' ? '突破' : '限价'}${dir === 'long' ? '买多' : '卖空'}单 @ ${formatPrice(px, symbol, assetKind, specTick)}`,
       );
     },
     [currentBar, activeEngine.position, isFutures, specTick, currentAtr20, effectiveLots, autoAttachBracket, trailPct, effectiveCursor, symbol, assetKind, showToast],
@@ -1143,14 +1183,13 @@ export function ReplayTerminalApp(): VNode {
     [currentBar, pos, activeEngine, specTick, effectiveCursor, symbol, assetKind, showToast],
   );
 
-  // Move Stop-Loss to Breakeven (保本损: entryPrice ± 1 tick)
   const execMoveStopToBreakeven = useCallback(() => {
     if (!currentBar || !pos) return;
     const isLongPos = pos.direction === 'long';
     const bePrice = roundTick(isLongPos ? pos.entryPrice + specTick : Math.max(specTick, pos.entryPrice - specTick), specTick);
     const favorable = isLongPos ? currentBar.close > bePrice : currentBar.close < bePrice;
     if (!favorable) {
-      showToast('当前价尚未脱离成本区，暂不适合推至保本损');
+      showToast('当前价尚未脱离成本区，暂不适合推至保本位');
       return;
     }
     const tpOrder = (pos.orders || []).find((o: { kind?: string; price?: number }) => o.kind === 'take_profit');
@@ -1160,15 +1199,14 @@ export function ReplayTerminalApp(): VNode {
       trailPct: trailPct > 0 ? trailPct / 100 : undefined,
     });
     setStopPrice(bePrice);
-    showToast(res.success ? `🛡 已将止损移至保本位 ${formatPrice(bePrice, symbol, assetKind, specTick)}` : res.message);
+    showToast(res.success ? `止损位已推至保本位 ${formatPrice(bePrice, symbol, assetKind, specTick)}` : res.message);
     setEngineRev((r) => r + 1);
   }, [currentBar, pos, specTick, activeEngine, trailPct, symbol, assetKind, showToast]);
 
-  // Futures T+0 One-Click Reverse Position (一键反手)
   const execReversePosition = useCallback(() => {
     if (!currentBar || !pos) return;
     if (!isFutures) {
-      showToast('A股 T+1 现货模式不支持一键反手做空');
+      showToast('A股 T+1 现货模式不支持一键反手');
       return;
     }
     const prevDir = pos.direction === 'long' ? 'long' : 'short';
@@ -1186,10 +1224,8 @@ export function ReplayTerminalApp(): VNode {
           ? activeEngine.openLong(symbol, px, lotsToFlip, currentBar.date, effectiveCursor - 1)
           : activeEngine.openShort(symbol, px, lotsToFlip, currentBar.date, effectiveCursor - 1);
       setOrderDir(nextDir);
-      if (autoAttachBracket) {
-        attachBracketForEntry(nextDir, px, 0, 0);
-      }
-      showToast(`⇄ 已一键反手${nextDir === 'long' ? '做多' : '做空'}：${openRes.message}`);
+      if (autoAttachBracket) attachBracketForEntry(nextDir, px, 0, 0);
+      showToast(`已反手${nextDir === 'long' ? '做多' : '做空'}：${openRes.message}`);
       setEngineRev((r) => r + 1);
     } catch (err) {
       showToast(`已平旧仓，但反向开仓失败：${err instanceof Error ? err.message : String(err)}`);
@@ -1199,11 +1235,10 @@ export function ReplayTerminalApp(): VNode {
 
   const execUndo = useCallback(() => {
     const ok = activeEngine.undo();
-    showToast(ok ? '已撤销上一步委托' : '无可撤销的操作记录');
+    showToast(ok ? '已撤销上一步委托' : '无可撤销记录');
     setEngineRev((r) => r + 1);
   }, [activeEngine, showToast]);
 
-  // Local CSV Import (Button or Drag-and-Drop)
   const importCsvText = useCallback(
     (text: string, filename = 'custom.csv') => {
       try {
@@ -1217,11 +1252,11 @@ export function ReplayTerminalApp(): VNode {
         stepSnapshotsRef.current = [];
         setBars(importedBars);
         setSymbolName(`CSV · ${cleanName}`);
-        setDataSourceLabel(`本地CSV导入 (${filename} · ${importedBars.length} 根)`);
+        setDataSourceLabel(`本地 CSV (${filename} · ${importedBars.length} 根)`);
         setThreeSysOverlay(null);
         activeEngine.reset(accountCapital);
         setEngineRev((r) => r + 1);
-        showToast(`📂 已导入 ${filename}（${importedBars.length} 根 K 线），可直接点 ✂ K线回放开始练习`);
+        showToast(`已导入 ${filename}（${importedBars.length} 根 K 线），可点击截点回放开始练习`);
       } catch (err) {
         showToast(`CSV 导入失败：${err instanceof Error ? err.message : String(err)}`);
       }
@@ -1239,7 +1274,6 @@ export function ReplayTerminalApp(): VNode {
     [importCsvText],
   );
 
-  // Start Multi-Symbol True Blind Training
   const startBlindTraining = useCallback(async () => {
     setIsPlaying(false);
     setReplayCutMode(false);
@@ -1256,7 +1290,7 @@ export function ReplayTerminalApp(): VNode {
       seed: Date.now(),
     });
     if (!session) {
-      showToast('当前历史 K 线不足 50 根，无法抽取盲复盘题');
+      showToast('当前历史 K 线不足 50 根，无法抽取盲测区间');
       return;
     }
     activeEngine.reset(accountCapital);
@@ -1267,11 +1301,11 @@ export function ReplayTerminalApp(): VNode {
     setBlindSession(session);
     setEngineRev((r) => r + 1);
     showToast(
-      `🎲 真盲测开始（${blindPoolMode === 'pool' ? '多标的随机题库' : '当前标的波段'}${blindNormalizePrice ? ' · 价格已脱敏至100基准' : ''} · 日期已全脱敏）`,
+      `盲测训练开始（${blindPoolMode === 'pool' ? '多标的题库' : '当前标的波段'}${blindNormalizePrice ? ' · 价格基准 100 脱敏' : ''}）`,
     );
   }, [market, period, adjust, symbol, symbolName, bars, specTick, blindPoolMode, blindNormalizePrice, activeEngine, accountCapital, showToast]);
 
-  // Full 9-Strategy Multi-Core Worker Optimizer + CSCV PBO
+  // Multi-Core Worker Optimizer + CSCV PBO
   const handleRunOptimizer = async () => {
     if (visibleBarsSlice.length < 40 || optimizing) return;
     setOptimizing(true);
@@ -1279,7 +1313,7 @@ export function ReplayTerminalApp(): VNode {
     setBottomTab('tester');
     const strat = getStrategy(strategyId) || STRATEGIES[0];
     const optSpec = STRATEGY_OPTIMIZER_SPECS[strat.id] || STRATEGY_OPTIMIZER_SPECS.maCross;
-    setOptProgress(`分发列式 Float64Array 至多核 Web Worker (${strat.name})...`);
+    setOptProgress(`分发列式 Float64Array 至多核 Worker (${strat.name})...`);
     try {
       const pool = getSharedWorkerPool();
       const res = await pool.optimizeGrid({
@@ -1294,17 +1328,17 @@ export function ReplayTerminalApp(): VNode {
         onProgress: (done, total) => setOptProgress(`多核网格寻优 ${done} / ${total}`),
       });
       setOptResult(res);
-      const topRets = res.rows.slice(0, 24).filter((r) => r.dailyReturns && r.dailyReturns.length >= 32);
+      const topRets = res.rows.filter((r) => r.dailyReturns && r.dailyReturns.length >= 32);
       if (topRets.length >= 4) {
         const len = topRets[0].dailyReturns!.length;
         const blocks = len >= 160 ? 8 : 4;
         const pbo = cscvPbo(
           topRets.map((r) => Array.from(r.dailyReturns!)),
-          { blocks, minBlockLen: Math.max(6, Math.floor(len / (blocks * 2))), maxPartitions: 70 },
+          { blocks, minBlockLen: Math.max(6, Math.floor(len / (blocks * 2))), maxPartitions: 70, purgeBars: 2, embargoBars: 5 },
         );
         setPboSummary({
           pbo: pbo.pbo,
-          note: pbo.reason || `CSCV ${pbo.blocks} 分块 × ${pbo.partitions} 组合`,
+          note: pbo.reason || `净化 CSCV ${pbo.blocks} 分块 × ${pbo.partitions} 组合`,
         });
       } else {
         setPboSummary({ pbo: null, note: '样本偏短，未计算 PBO' });
@@ -1314,6 +1348,73 @@ export function ReplayTerminalApp(): VNode {
     } finally {
       setOptimizing(false);
     }
+  };
+
+  // Typed TPE Bayes + Walk-Forward WFE
+  const handleRunTpe = () => {
+    if (visibleBarsSlice.length < 40 || optimizing) return;
+    setBottomOpen(true);
+    setBottomTab('tester');
+    const strat = getStrategy(strategyId) || STRATEGIES[0];
+    const optSpec = STRATEGY_OPTIMIZER_SPECS[strat.id] || STRATEGY_OPTIMIZER_SPECS.maCross;
+    const space = Object.entries(optSpec.grids).map(([name, options]) => ({
+      name,
+      type: 'choice' as const,
+      options,
+    }));
+    const res = runTypedTpeOptimization({
+      bars: visibleBarsSlice,
+      spec: activeSpec as unknown as Record<string, unknown>,
+      strategy: strat,
+      space,
+      baseParams: isFutures ? { bothWays: true } : { bothWays: false },
+      objective: 'sharpe',
+      engineOpts: { capital: accountCapital, rules: rulesFor(activeSpec) },
+      nTrials: 18,
+      startup: 6,
+      seed: 7,
+    });
+    if (res.best?.params) {
+      const nextNums: Record<string, number> = {};
+      for (const [k, v] of Object.entries(res.best.params)) {
+        if (typeof v === 'number' && Number.isFinite(v)) nextNums[k] = v;
+      }
+      setCustomStrategyParams((prev) => ({ ...prev, ...nextNums }));
+      setShowStrategyLinks(true);
+      setOptProgress(`TPE 贝叶斯完成 ${res.evaluated} 组评估（剪枝 ${res.pruned}）· 已套用最优参数`);
+      showToast(`TPE 贝叶斯完成，最优参数已套用至主图`);
+    }
+  };
+
+  const handleRunWalkForward = () => {
+    if (visibleBarsSlice.length < 60) return;
+    setBottomOpen(true);
+    setBottomTab('tester');
+    const strat = getStrategy(strategyId) || STRATEGIES[0];
+    const optSpec = STRATEGY_OPTIMIZER_SPECS[strat.id] || STRATEGY_OPTIMIZER_SPECS.maCross;
+    const compactGrid: Record<string, unknown[]> = {};
+    const entries = Object.entries(optSpec.grids);
+    for (let i = 0; i < entries.length; i++) {
+      const [k, vals] = entries[i];
+      compactGrid[k] = i < 2 ? vals.slice(0, 5) : vals.slice(0, 2);
+    }
+    const res = runWalkForwardAndSensitivitySurface({
+      bars: visibleBarsSlice,
+      spec: activeSpec as unknown as Record<string, unknown>,
+      strategy: strat,
+      baseParams: isFutures ? { bothWays: true } : { bothWays: false },
+      grids: compactGrid,
+      objective: 'sharpe',
+      embargoBars: 'auto',
+      engineOpts: { capital: accountCapital, rules: rulesFor(activeSpec) },
+      periodsPerYear: 252,
+    });
+    setWfResult(res);
+    showToast(
+      res.usable && res.wfe !== null
+        ? `Walk-Forward 完成 · WFE ${(res.wfe * 100).toFixed(0)}%`
+        : 'Walk-Forward 计算完成',
+    );
   };
 
   const handleRunLeakProbe = () => {
@@ -1345,10 +1446,9 @@ export function ReplayTerminalApp(): VNode {
       futureOk: Boolean(inv.ok),
       futureNote: inv.note,
     });
-    showToast(prefix.ok && inv.ok ? '✓ 因果审计通过：零未来泄漏 & 历史净值恒定' : '⚠ 因果审计检出异常，请查看底栏报告');
+    showToast(prefix.ok && inv.ok ? '因果审计通过：零未来泄漏与历史恒定' : '因果审计检出偏差，请查看底栏');
   };
 
-  // Export Chart Snapshot PNG
   const handleExportChartPng = useCallback(() => {
     const label = identityMasked
       ? `盲测复盘 T+${effectiveCursor} · 收益 ${(((currentEquity - accountCapital) / Math.max(1, accountCapital)) * 100).toFixed(2)}%`
@@ -1362,7 +1462,7 @@ export function ReplayTerminalApp(): VNode {
     a.href = url;
     a.download = `candle-replay-${identityMasked ? 'blind' : symbol}-${Date.now()}.png`;
     a.click();
-    showToast('📷 已导出高清复盘快照 PNG');
+    showToast('已导出复盘快照 PNG');
   }, [identityMasked, effectiveCursor, currentEquity, accountCapital, symbolName, symbol, period, showToast]);
 
   // Global Keyboard Shortcuts
@@ -1474,7 +1574,7 @@ export function ReplayTerminalApp(): VNode {
     const onMove = (e: PointerEvent) => {
       if (!dockDragRef.current) return;
       const dy = dockDragRef.current.startY - e.clientY;
-      setBottomHeight(Math.max(130, Math.min(460, dockDragRef.current.startH + dy)));
+      setBottomHeight(Math.max(140, Math.min(480, dockDragRef.current.startH + dy)));
     };
     const onUp = () => {
       dockDragRef.current = null;
@@ -1499,25 +1599,104 @@ export function ReplayTerminalApp(): VNode {
     return activeEngine.buildFloatingEquitySeries(visibleBarsSlice) as Array<{ date: string; equity: number }>;
   }, [activeEngine, visibleBarsSlice, engineRev]);
 
-  const benchmarkCloses = useMemo(() => visibleBarsSlice.map((b) => b.close), [visibleBarsSlice]);
-  const strategyEquityNumbers = useMemo(() => {
-    const curve = strategyBacktest?.runRes?.equityCurve;
-    if (!Array.isArray(curve) || !curve.length) return undefined;
-    return curve.map((pt: { equity?: number } | number) => (typeof pt === 'number' ? pt : Number(pt.equity) || accountCapital));
-  }, [strategyBacktest, accountCapital]);
+  // Pro Institutional Tearsheet Bundle inside Replay bottom dock (active when `equity` tab open)
+  const effectiveTearsheetSrc: 'manual' | 'strategy' =
+    tearsheetSource === 'auto'
+      ? activeEngine.tradesHistory.length > 0
+        ? 'manual'
+        : 'strategy'
+      : tearsheetSource;
 
-  const hudBar = crosshair || (currentBar
-    ? {
-        barIdx: effectiveCursor - 1,
-        date: currentBar.date,
-        open: currentBar.open,
-        high: currentBar.high,
-        low: currentBar.low,
-        close: currentBar.close,
-        volume: currentBar.volume || 0,
-        chgPct: prevBar && prevBar.close > 0 ? ((currentBar.close - prevBar.close) / prevBar.close) * 100 : 0,
-      }
-    : null);
+  const replayInstitutionalBundle = useMemo(() => {
+    if (!bottomOpen || bottomTab !== 'equity' || visibleBarsSlice.length < 10) return null;
+    const useManual = effectiveTearsheetSrc === 'manual';
+    const eqCurve = useManual
+      ? manualEquitySeries
+      : (strategyBacktest?.runRes.equityCurve || manualEquitySeries);
+    if (eqCurve.length < 5) return null;
+    const tradeList: TradeRecordLike[] = useManual
+      ? activeEngine.tradesHistory.map((t) => ({
+          id: t.id,
+          symbol,
+          dir: t.direction === 'short' ? 'short' : 'long',
+          entryIdx: t.entryIndex,
+          exitIdx: t.exitIndex,
+          entryDate: t.entryTime,
+          exitDate: t.exitTime,
+          entryPrice: t.entryPrice,
+          exitPrice: t.exitPrice,
+          lots: t.lots,
+          netPnL: t.netPnL,
+          fee: t.fee,
+          exitReason: t.exitTag || t.exitReason,
+        }))
+      : (strategyBacktest?.runRes.trades || []).map((t, i) => ({
+          id: i + 1,
+          symbol,
+          dir: t.dir === -1 ? 'short' : 'long',
+          entryIdx: t.entryIdx,
+          exitIdx: t.exitIdx,
+          entryDate: t.entryDate,
+          exitDate: t.exitDate,
+          entryPrice: t.entryPrice,
+          exitPrice: t.exitPrice,
+          lots: t.lots,
+          netPnL: t.netPnL,
+          fee: t.fee,
+          exitReason: t.reason,
+        }));
+    return buildInstitutionalAnalyticsBundle({
+      equityCurve: eqCurve,
+      trades: tradeList,
+      bars: visibleBarsSlice,
+      benchmarkCurve: visibleBarsSlice,
+      capital: accountCapital,
+      periodsPerYear: 252,
+      topDrawdowns: 5,
+      rollingWindows: [20, 60],
+      mcPaths: 500,
+      mcBlockSize: 10,
+      mcSeed: 20261228,
+    });
+  }, [
+    bottomOpen,
+    bottomTab,
+    visibleBarsSlice,
+    effectiveTearsheetSrc,
+    manualEquitySeries,
+    strategyBacktest,
+    activeEngine.tradesHistory,
+    symbol,
+    accountCapital,
+    engineRev,
+  ]);
+
+  const testerSurface = useMemo(() => {
+    if (wfResult?.surface?.usable) return wfResult.surface;
+    if (!optResult || optResult.rows.length < 2) return null;
+    return compute2DSensitivitySurface(
+      optResult.rows.map((r) => ({
+        params: r.params,
+        score: r.metrics.sharpe,
+        metrics: r.metrics as unknown as Record<string, unknown>,
+      })),
+    );
+  }, [wfResult, optResult]);
+
+  const hudBar =
+    crosshair ||
+    (currentBar
+      ? {
+          barIdx: effectiveCursor - 1,
+          date: currentBar.date,
+          open: currentBar.open,
+          high: currentBar.high,
+          low: currentBar.low,
+          close: currentBar.close,
+          volume: currentBar.volume || 0,
+          chgPct: prevBar && prevBar.close > 0 ? ((currentBar.close - prevBar.close) / prevBar.close) * 100 : 0,
+        }
+      : null);
 
   const hudPct = formatSignedPct(hudBar?.chgPct);
   const netReturnPct = ((currentEquity - accountCapital) / Math.max(1, accountCapital)) * 100;
@@ -1532,7 +1711,6 @@ export function ReplayTerminalApp(): VNode {
           (pos.lastAddTime && String(pos.lastAddTime).slice(0, 10) === String(currentBar.date).slice(0, 10))),
     );
 
-  // Quick 20-bar High/Low for 1-click breakout pending orders
   const recent20Extremes = useMemo(() => {
     const win = visibleBarsSlice.slice(-20);
     if (!win.length) return { hi: 0, lo: 0 };
@@ -1555,10 +1733,10 @@ export function ReplayTerminalApp(): VNode {
     try {
       localStorage.setItem(JOURNAL_STORAGE_KEY, JSON.stringify(next));
     } catch {
-      // ignore storage quota
+      // ignore
     }
     setEditingNoteKey(null);
-    showToast('复盘笔记已保存至本地浏览器');
+    showToast('复盘笔记已保存');
   };
 
   const DRAWING_TOOLS: Array<{ kind: DrawingToolKind; title: string; keyHint: string }> = [
@@ -1567,9 +1745,9 @@ export function ReplayTerminalApp(): VNode {
     { kind: 'ray', title: '向右射线', keyHint: 'Q' },
     { kind: 'hline', title: '水平支撑/阻力线', keyHint: 'W' },
     { kind: 'channel', title: '平行趋势通道', keyHint: 'C' },
-    { kind: 'fib', title: '斐波那契回撤 (0.382/0.5/0.618)', keyHint: 'F' },
+    { kind: 'fib', title: '斐波那契回撤', keyHint: 'F' },
     { kind: 'rect', title: '箱体 / 供需矩形区', keyHint: '' },
-    { kind: 'ruler', title: '涨跌幅 & K线周期测量尺', keyHint: 'D' },
+    { kind: 'ruler', title: '涨跌幅 & 周期测量尺', keyHint: 'D' },
     { kind: 'text', title: '图表文字标注', keyHint: '' },
   ];
 
@@ -1581,9 +1759,7 @@ export function ReplayTerminalApp(): VNode {
   const watchlistItems = useMemo(() => {
     const pinSet = new Set(pinnedCodes);
     const pool = allPresets.filter((item) => item.market === market || pinSet.has(item.code));
-    return pool
-      .sort((a, b) => Number(pinSet.has(b.code)) - Number(pinSet.has(a.code)))
-      .slice(0, 48);
+    return pool.sort((a, b) => Number(pinSet.has(b.code)) - Number(pinSet.has(a.code))).slice(0, 48);
   }, [allPresets, market, pinnedCodes]);
 
   const activeStratFields = STRATEGY_OPTIMIZER_SPECS[strategyId]?.fields || [];
@@ -1601,11 +1777,13 @@ export function ReplayTerminalApp(): VNode {
         }}
       />
 
-      {/* ==================== TOP HEADER BAR (Hidden in Zen Mode) ==================== */}
+      {/* ==================== 40px OPTICAL TOPBAR ==================== */}
       {!zenMode && (
         <header class="tv-topbar">
-          <a class="tv-brand-link" href="./index.html#/today" title="返回烛台簿总驾驶舱">
-            <span class="tv-brand-dot">烛</span>
+          <a class="tv-brand-link" href="./index.html#/today" title="返回烛台簿">
+            <span class="tv-brand-dot">
+              <BrandMark size={15} />
+            </span>
             <span>回放终端</span>
           </a>
 
@@ -1614,9 +1792,10 @@ export function ReplayTerminalApp(): VNode {
           <button
             type="button"
             class="tv-symbol-btn"
-            title="点击搜索或输入任意股票/ETF/期货代码 (快捷键 / 或 Ctrl+K)"
+            title="搜索或输入代码 (快捷键 / 或 Ctrl+K)"
             onClick={() => setSymbolModalOpen(true)}
           >
+            <Icon name="search" size={13} />
             <span class="tv-mono">{identityMasked ? 'BLIND' : symbol}</span>
             <span style={{ fontWeight: 500, fontSize: '12px', color: 'var(--tv-muted)' }}>
               {identityMasked ? '盲测中' : symbolName}
@@ -1627,7 +1806,7 @@ export function ReplayTerminalApp(): VNode {
           <div class="tv-market-seg" role="group" aria-label="市场规则物理隔离">
             <button
               type="button"
-              class={`tv-seg-btn ${isFutures ? 'is-active' : ''}`}
+              class={`tv-seg-btn${isFutures ? ' is-active' : ''}`}
               onClick={() => {
                 setMarket('futures');
                 if (!isFuturesSymbol(symbol)) setSymbol('RB0');
@@ -1637,7 +1816,7 @@ export function ReplayTerminalApp(): VNode {
             </button>
             <button
               type="button"
-              class={`tv-seg-btn ${!isFutures ? 'is-active' : ''}`}
+              class={`tv-seg-btn${!isFutures ? ' is-active' : ''}`}
               onClick={() => {
                 setMarket('ashare');
                 if (isFuturesSymbol(symbol)) setSymbol('588000');
@@ -1649,59 +1828,60 @@ export function ReplayTerminalApp(): VNode {
 
           <span class="tv-sep" />
 
-          {([
-            ['daily', '日'],
-            ['weekly', '周'],
-            ['monthly', '月'],
-            ['4h', '4H'],
-            ['60m', '60m'],
-          ] as const).map(([p, lbl]) => (
-            <button
-              key={p}
-              type="button"
-              class={`tv-top-btn ${period === p ? 'is-active' : ''}`}
-              onClick={() => setPeriod(p)}
-            >
-              {lbl}
-            </button>
-          ))}
+          <div class="tv-market-seg" role="group" aria-label="周期切换">
+            {([
+              ['daily', '日'],
+              ['weekly', '周'],
+              ['monthly', '月'],
+              ['4h', '4H'],
+              ['60m', '60m'],
+            ] as const).map(([p, lbl]) => (
+              <button
+                key={p}
+                type="button"
+                class={`tv-seg-btn${period === p ? ' is-active' : ''}`}
+                onClick={() => setPeriod(p)}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
 
           {!isFutures && (
-            <>
-              <span class="tv-sep" />
-              <select
-                class="tv-rp-select"
-                value={adjust}
-                aria-label="复权方式"
-                onChange={(e) => setAdjust(e.currentTarget.value as ReplayAdjust)}
-              >
-                <option value="qfq">前复权</option>
-                <option value="hfq">后复权</option>
-                <option value="none">不复权</option>
-              </select>
-            </>
+            <select
+              class="tv-rp-select"
+              value={adjust}
+              aria-label="复权方式"
+              onChange={(e) => setAdjust(e.currentTarget.value as ReplayAdjust)}
+            >
+              <option value="qfq">前复权</option>
+              <option value="hfq">后复权</option>
+              <option value="none">不复权</option>
+            </select>
           )}
 
           <span class="tv-sep" />
 
           <button type="button" class="tv-top-btn" onClick={() => setIndicatorsModalOpen(true)}>
-            <span>fx 指标</span>
+            <Icon name="layers" size={14} />
+            <span>指标</span>
           </button>
 
           <button
             type="button"
-            class={`tv-top-btn ${replayCutMode ? 'is-replay-cut' : ''}`}
-            title="TradingView 式 K 线回放截点：点击后在图上任意 K 线处单击即可从该处开始逐根回放"
+            class={`tv-top-btn${replayCutMode ? ' is-replay-cut' : ''}`}
+            title="截点回放：点击图表上任意 K 线设为回放起点"
             onClick={() => {
               setIsPlaying(false);
               setReplayCutMode((v) => !v);
               if (!replayCutMode) {
                 setReplayCursor(activeSeries.length);
-                showToast('✂ 请在图表上点击任意一根 K 线，设为回放起点');
+                showToast('请在主图上点击任意一根 K 线设为回放起点');
               }
             }}
           >
-            <span>✂ K线回放</span>
+            <Icon name="scissors" size={14} />
+            <span>截点回放</span>
           </button>
 
           {blindSession ? (
@@ -1711,69 +1891,75 @@ export function ReplayTerminalApp(): VNode {
               onClick={() => {
                 setBlindSession(null);
                 setBlindRevealedEarly(false);
-                showToast('已退出盲复盘，恢复完整历史序列');
+                showToast('已退出盲测训练，恢复完整历史序列');
               }}
             >
-              ⏏ 退出盲测
+              <Icon name="unlock" size={14} />
+              <span>退出盲测</span>
             </button>
           ) : (
             <button
               type="button"
               class="tv-top-btn"
-              title="多标的真盲测特训：随机抽取未知品种、脱敏日期与价格，物理截断未来行情"
+              title="盲测训练：随机抽取未知品种并脱敏日期与价格"
               onClick={() => void startBlindTraining()}
             >
-              🎲 真盲测
+              <Icon name="shuffle" size={14} />
+              <span>盲测训练</span>
             </button>
           )}
 
           <button
             type="button"
-            class={`tv-top-btn ${corridorEnabled ? 'is-active' : ''}`}
-            title="开启主图可拖拽 2N 止损走廊与手数反算 (快捷键 R)"
+            class={`tv-top-btn${corridorEnabled ? ' is-active' : ''}`}
+            title="主图拖拽 2N 风控走廊 (快捷键 R)"
             onClick={() => {
               if (!corridorEnabled && !corridorPinned) recenterCorridor();
               setCorridorEnabled((v) => !v);
             }}
           >
-            ⚖ 2N走廊
+            <Icon name="target" size={14} />
+            <span>2N 走廊</span>
           </button>
 
           <button
             type="button"
             class="tv-top-btn"
-            title="导入通达信/文华/自定义历史 CSV（也可直接拖入图表）"
+            title="导入本地 CSV 历史行情"
             onClick={() => csvFileInputRef.current?.click()}
           >
-            📂 CSV
+            <Icon name="upload" size={14} />
+            <span>导入 CSV</span>
           </button>
 
           <div class="tv-topbar-spacer" />
 
           <button
             type="button"
-            class={`tv-top-btn ${logScale ? 'is-active' : ''}`}
+            class={`tv-top-btn${logScale ? ' is-active' : ''}`}
             onClick={() => setLogScale((v) => !v)}
-            title="对数坐标轴：等百分比涨跌对应等像素高度"
+            title="对数坐标轴开关"
           >
             LOG
           </button>
-          <button type="button" class="tv-top-btn" onClick={handleExportChartPng} title="一键导出高清复盘快照 PNG">
-            📷
+          <button type="button" class="tv-top-btn" onClick={handleExportChartPng} title="导出高清复盘快照 PNG" aria-label="导出截图">
+            <Icon name="camera" size={14} />
           </button>
           <button
             type="button"
             class="tv-top-btn"
             onClick={() => void fetchCurrentSymbol(true)}
-            title="强制拉取最新实时行情"
+            title="拉取最新实时行情"
+            aria-label="刷新实时行情"
           >
-            {loadingBars ? '同步中' : '↻ 同步'}
+            <Icon name="refresh" size={14} />
+            <span>{loadingBars ? '同步中' : '同步'}</span>
           </button>
           <button
             type="button"
             class="tv-top-btn"
             onClick={() => setUpDownMode((m) => (m === 'cn' ? 'intl' : 'cn'))}
-            title="切换红涨绿跌 / 国际绿涨红跌"
+            title="切换红涨绿跌 / 国际绿涨红跌（与主驾驶舱同步）"
           >
             {upDownMode === 'cn' ? '红涨' : '绿涨'}
           </button>
@@ -1781,33 +1967,41 @@ export function ReplayTerminalApp(): VNode {
             type="button"
             class="tv-top-btn"
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            title="切换深色专业盘面 / 浅色日间盘面"
+            title={theme === 'dark' ? '切换 Alabaster 浅色主题' : '切换 Obsidian 深色主题'}
+            aria-label="切换明暗主题"
           >
-            {theme === 'dark' ? '☾' : '☀'}
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />
           </button>
           <button
             type="button"
             class="tv-top-btn"
             onClick={() => setZenMode(true)}
-            title="沉浸全屏看盘模式 (快捷键 O)"
+            title="沉浸全屏模式 (快捷键 O)"
+            aria-label="沉浸全屏"
           >
-            ⛶
+            <Icon name="maximize" size={14} />
           </button>
-          <button type="button" class="tv-top-btn" onClick={() => setShortcutsModalOpen(true)} title="快捷键说明">
-            ⌨
+          <button
+            type="button"
+            class="tv-top-btn"
+            onClick={() => setShortcutsModalOpen(true)}
+            title="快捷键说明"
+            aria-label="快捷键说明"
+          >
+            <Icon name="keyboard" size={14} />
           </button>
         </header>
       )}
 
       {/* ==================== MAIN WORKSPACE BODY ==================== */}
       <div class="tv-body">
-        {/* Left TradingView Drawing Tool Rail */}
+        {/* Left 44px Drawing Tool Rail */}
         <aside class="tv-left-rail" aria-label="画线工具栏">
           {DRAWING_TOOLS.map((t) => (
             <button
               key={t.kind}
               type="button"
-              class={`tv-tool-btn ${activeTool === t.kind ? 'is-active' : ''}`}
+              class={`tv-tool-btn${activeTool === t.kind ? ' is-active' : ''}`}
               title={`${t.title}${t.keyHint ? ` (${t.keyHint})` : ''}`}
               onClick={() => setActiveTool(t.kind)}
             >
@@ -1819,8 +2013,8 @@ export function ReplayTerminalApp(): VNode {
 
           <button
             type="button"
-            class={`tv-tool-btn ${corridorEnabled ? 'is-active' : ''}`}
-            title="交互式 2N 止损盈亏走廊 (R)"
+            class={`tv-tool-btn${corridorEnabled ? ' is-active' : ''}`}
+            title="2N 风控走廊 (R)"
             onClick={() => {
               if (!corridorEnabled && !corridorPinned) recenterCorridor();
               setCorridorEnabled((v) => !v);
@@ -1831,7 +2025,7 @@ export function ReplayTerminalApp(): VNode {
 
           <button
             type="button"
-            class={`tv-tool-btn ${magnetSnap ? 'is-active' : ''}`}
+            class={`tv-tool-btn${magnetSnap ? ' is-active' : ''}`}
             title="OHLC 强磁吸 (M)"
             onClick={() => setMagnetSnap((v) => !v)}
           >
@@ -1871,7 +2065,7 @@ export function ReplayTerminalApp(): VNode {
           </button>
         </aside>
 
-        {/* Center Stage: Full-Bleed Chart + Unified Top-Left HUD + Replay Dock + Bottom Dock */}
+        {/* Center Stage: Full-Bleed Chart + HUD + Transport Pill + Institutional Bottom Dock */}
         <main class="tv-center-col">
           <div
             class="tv-chart-wrap"
@@ -1889,7 +2083,7 @@ export function ReplayTerminalApp(): VNode {
           >
             <div class="tv-canvas-host" ref={chartHostRef} />
 
-            {csvDragOver && <div class="tv-drop-mask">📂 松开鼠标即可导入本地 CSV 历史行情并开始逐根回放</div>}
+            {csvDragOver && <div class="tv-drop-mask">松开鼠标即可导入本地 CSV 历史行情</div>}
 
             {zenMode && (
               <button
@@ -1898,11 +2092,12 @@ export function ReplayTerminalApp(): VNode {
                 onClick={() => setZenMode(false)}
                 title="退出沉浸全屏 (ESC / O)"
               >
-                ⛶ 退出沉浸 (O)
+                <Icon name="minimize" size={14} />
+                <span>退出沉浸 (O)</span>
               </button>
             )}
 
-            {/* Unified Top-Left HUD: Legend + Blind Scorecard + Quick Trade (never overlaps!) */}
+            {/* Unified Top-Left HUD */}
             <div class="tv-top-left-hud tv-tnum">
               <div class="tv-chart-legend">
                 <div class="tv-legend-row">
@@ -1912,11 +2107,16 @@ export function ReplayTerminalApp(): VNode {
                   </span>
                   {hudBar && (
                     <>
-                      <span class="tv-muted">{identityMasked ? `T+${hudBar.barIdx + 1}` : hudBar.date}</span>
+                      <span class="tv-muted tv-mono">{identityMasked ? `T+${hudBar.barIdx + 1}` : hudBar.date}</span>
                       <span>开 <b>{formatPrice(hudBar.open, symbol, assetKind, specTick)}</b></span>
                       <span>高 <b>{formatPrice(hudBar.high, symbol, assetKind, specTick)}</b></span>
                       <span>低 <b>{formatPrice(hudBar.low, symbol, assetKind, specTick)}</b></span>
-                      <span>收 <b class={hudPct.dir === 'up' ? 'tv-up' : hudPct.dir === 'down' ? 'tv-down' : ''}>{formatPrice(hudBar.close, symbol, assetKind, specTick)}</b></span>
+                      <span>
+                        收{' '}
+                        <b class={hudPct.dir === 'up' ? 'tv-up' : hudPct.dir === 'down' ? 'tv-down' : ''}>
+                          {formatPrice(hudBar.close, symbol, assetKind, specTick)}
+                        </b>
+                      </span>
                       <span class={hudPct.dir === 'up' ? 'tv-up' : hudPct.dir === 'down' ? 'tv-down' : 'tv-muted'}>
                         {hudPct.text}
                       </span>
@@ -1927,16 +2127,16 @@ export function ReplayTerminalApp(): VNode {
                 <div class="tv-legend-row">
                   {showMA && (
                     <>
-                      <span style={{ color: '#635BFF' }}>MA5</span>
-                      <span style={{ color: '#F59E0B' }}>MA10</span>
-                      <span style={{ color: '#22D3EE' }}>MA20</span>
-                      {showMA60 && <span style={{ color: '#C084FC' }}>MA60</span>}
+                      <span style={{ color: 'var(--text-primary)' }}>MA5</span>
+                      <span style={{ color: 'var(--warn)' }}>MA10</span>
+                      <span style={{ color: 'var(--accent)' }}>MA20</span>
+                      {showMA60 && <span style={{ color: 'var(--series-3)' }}>MA60</span>}
                     </>
                   )}
                   <span class="tv-muted">2N = {formatPrice(currentAtr20 * 2, symbol, assetKind, specTick)}</span>
                   {!identityMasked && <span class="tv-muted">· {dataSourceLabel}</span>}
                   {replayCutMode && (
-                    <span class="tv-legend-pill is-warn">✂ 截点选择模式：点击任意 K 线设定回放起点 (ESC 取消)</span>
+                    <span class="tv-legend-pill is-warn">截点模式：点击任意 K 线设为起点 (ESC 取消)</span>
                   )}
                 </div>
               </div>
@@ -1945,9 +2145,10 @@ export function ReplayTerminalApp(): VNode {
                 <div class="tv-blind-banner">
                   {identityMasked ? (
                     <>
+                      <HardwareLed tone="warn" />
                       <span class="tv-warn">
-                        🔒 盲测进行中 · 第 {effectiveCursor}/{blindSession.bars.length} 根
-                        {blindSession.priceNormalized ? ' · 价格基准100脱敏' : ''}
+                        盲测训练 · 第 {effectiveCursor}/{blindSession.bars.length} 根
+                        {blindSession.priceNormalized ? ' · 价格基准 100 脱敏' : ''}
                       </span>
                       <button
                         type="button"
@@ -1958,16 +2159,17 @@ export function ReplayTerminalApp(): VNode {
                           setReplayCursor(blindSession.bars.length);
                         }}
                       >
-                        🏁 交卷揭晓答案
+                        提前结算
                       </button>
                     </>
                   ) : (
                     <>
+                      <HardwareLed tone="pass" />
                       <span>
-                        🎉 盲测揭晓：<b>{blindSession.realName} ({blindSession.realSymbol})</b> [{blindSession.realStartDate} ~ {blindSession.realEndDate}]
+                        盲测结算：<b>{blindSession.realName} ({blindSession.realSymbol})</b> [{blindSession.realStartDate} ~ {blindSession.realEndDate}]
                       </span>
                       <span>
-                        你的收益 <b class={netReturnPct >= 0 ? 'tv-up' : 'tv-down'}>{netReturnPct >= 0 ? '+' : ''}{netReturnPct.toFixed(2)}%</b>
+                        收益 <b class={netReturnPct >= 0 ? 'tv-up' : 'tv-down'}>{netReturnPct >= 0 ? '+' : ''}{netReturnPct.toFixed(2)}%</b>
                         {' vs 标的 '}
                         <b>{blindSession.realBenchReturnPct >= 0 ? '+' : ''}{blindSession.realBenchReturnPct.toFixed(2)}%</b>
                         {' · 超额 '}
@@ -1977,7 +2179,7 @@ export function ReplayTerminalApp(): VNode {
                         </b>
                       </span>
                       <button type="button" class="tv-btn tv-btn-sm tv-btn-primary" onClick={() => void startBlindTraining()}>
-                        🎲 再来一题
+                        下一组盲测
                       </button>
                     </>
                   )}
@@ -1997,7 +2199,7 @@ export function ReplayTerminalApp(): VNode {
                   <span class="tv-qt-sub">{currentBar ? formatPrice(currentBar.close, symbol, assetKind, specTick) : '--'}</span>
                 </button>
 
-                <div class="tv-qt-lots" title="快捷委托手数（自动按 2N 建议手数同步，可手动覆盖）">
+                <div class="tv-qt-lots" title="快捷委托手数（自动按 2N 建议手数同步）">
                   <input
                     type="number"
                     min="1"
@@ -2025,7 +2227,7 @@ export function ReplayTerminalApp(): VNode {
                   <button
                     type="button"
                     class="tv-qt-btn tv-qt-pending"
-                    title="点击撤销当前预埋进场挂单（也可直接在主图上下拖拽调整触发价）"
+                    title="点击撤销当前预埋进场单"
                     onClick={() => {
                       setPendingEntry(null);
                       showToast('已撤销预埋进场挂单');
@@ -2033,7 +2235,7 @@ export function ReplayTerminalApp(): VNode {
                   >
                     <span>
                       {pendingEntry.orderType === 'stop' ? '突破' : '限价'}
-                      {pendingEntry.direction === 'long' ? '多' : '空'} ✕
+                      {pendingEntry.direction === 'long' ? '多' : '空'} 撤
                     </span>
                     <span class="tv-qt-sub">@ {formatPrice(pendingEntry.triggerPrice, symbol, assetKind, specTick)}</span>
                   </button>
@@ -2044,7 +2246,7 @@ export function ReplayTerminalApp(): VNode {
                     <button
                       type="button"
                       class="tv-qt-btn tv-qt-mini"
-                      title="快捷键 G：将止损线一键推至成本保本位"
+                      title="快捷键 G：移至保本位"
                       onClick={execMoveStopToBreakeven}
                     >
                       <span>保本 G</span>
@@ -2054,7 +2256,7 @@ export function ReplayTerminalApp(): VNode {
                       type="button"
                       class="tv-qt-btn tv-qt-mini"
                       disabled={tPlus1Locked}
-                      title="快捷键 H：一键减仓 50%"
+                      title="快捷键 H：减仓 50%"
                       onClick={() => execClosePosition(0.5)}
                     >
                       <span>平半 H</span>
@@ -2091,32 +2293,36 @@ export function ReplayTerminalApp(): VNode {
             {toastMsg && (
               <div class="tv-toast">
                 <span>{toastMsg}</span>
-                <button type="button" class="tv-muted" onClick={() => setToastMsg('')}>✕</button>
+                <button type="button" class="tv-muted" aria-label="关闭提示" onClick={() => setToastMsg('')}>
+                  <Icon name="close" size={13} />
+                </button>
               </div>
             )}
 
-            {/* Floating TradingView Bar Replay Transport Pill with Scrubber, Date Jump & Jump-to-Event */}
+            {/* Floating Cinema Bar Replay Transport Pill */}
             <div class="tv-replay-dock tv-tnum" role="toolbar" aria-label="K线回放控制条">
               <button
                 type="button"
-                class={`tv-rp-btn ${replayCutMode ? 'is-primary' : ''}`}
+                class={`tv-rp-btn${replayCutMode ? ' is-primary' : ''}`}
                 title="点击图上任意 K 线切入回放起点"
                 onClick={() => {
                   setIsPlaying(false);
                   setReplayCutMode((v) => !v);
                   if (!replayCutMode) {
                     setReplayCursor(activeSeries.length);
-                    showToast('✂ 请在图上点击任意 K 线作为回放起点');
+                    showToast('请在图上点击任意 K 线作为回放起点');
                   }
                 }}
               >
-                ✂ 选起点
+                <Icon name="scissors" size={13} />
+                <span>截点</span>
               </button>
 
               <button
                 type="button"
                 class="tv-rp-btn"
-                title="回到区间 35% 处重新开始复盘"
+                title="回到区间 35% 处重新复盘"
+                aria-label="重置至起点"
                 onClick={() => {
                   setIsPlaying(false);
                   activeEngine.reset(accountCapital);
@@ -2128,44 +2334,47 @@ export function ReplayTerminalApp(): VNode {
                   showToast('已重置至区间起点并清空模拟持仓');
                 }}
               >
-                ⏮
+                <Icon name="skipStart" size={14} />
               </button>
 
               <button
                 type="button"
                 class="tv-rp-btn"
                 disabled={effectiveCursor <= 5}
-                title="时光机原子回退 1 根 (←)：同步回滚持仓与资金状态"
+                title="原子回退 1 根 (Left)"
+                aria-label="回退一根"
                 onClick={() => stepBackwardBars(1)}
               >
-                ◀
+                <Icon name="stepBack" size={14} />
               </button>
 
               <button
                 type="button"
-                class={`tv-rp-btn ${isPlaying ? 'is-active' : ''}`}
+                class={`tv-rp-btn${isPlaying ? ' is-active' : ''}`}
                 disabled={effectiveCursor >= activeSeries.length}
                 title="播放 / 暂停 (P)"
+                aria-label={isPlaying ? '暂停播放' : '开始播放'}
                 onClick={() => setIsPlaying((p) => !p)}
               >
-                {isPlaying ? '⏸' : '▶'}
+                <Icon name={isPlaying ? 'pause' : 'play'} size={14} />
               </button>
 
               <button
                 type="button"
                 class="tv-rp-btn is-primary"
                 disabled={effectiveCursor >= activeSeries.length}
-                title="单步前进 1 根 K 线 (Space / →)"
+                title="单步前进 1 根 (Space / Right)"
                 onClick={() => stepForwardBars(1)}
               >
-                +1 ⏭
+                <span>+1</span>
+                <Icon name="stepForward" size={13} />
               </button>
 
               <button
                 type="button"
                 class="tv-rp-btn"
                 disabled={effectiveCursor >= activeSeries.length}
-                title="快进 5 根 (Shift+→)"
+                title="快进 5 根 (Shift+Right)"
                 onClick={() => stepForwardBars(5)}
               >
                 +5
@@ -2175,10 +2384,11 @@ export function ReplayTerminalApp(): VNode {
                 type="button"
                 class="tv-rp-btn"
                 disabled={effectiveCursor >= activeSeries.length}
-                title="快捷键 N：快进直到预埋挂单成交 / 触发止损止盈 / T+1开盘（最多连续 35 根）"
+                title="快捷键 N：快进至下一挂单或止损位事件"
                 onClick={() => stepForwardBars(35, true)}
               >
-                ⚡ 事件
+                <Icon name="fastForward" size={13} />
+                <span>事件</span>
               </button>
 
               {activeSeries.length > 20 && (
@@ -2188,7 +2398,7 @@ export function ReplayTerminalApp(): VNode {
                   min={10}
                   max={activeSeries.length}
                   value={effectiveCursor}
-                  title="拖拽快速定位 K 线进度"
+                  title="拖拽定位 K 线进度"
                   onInput={(e) => jumpToCursorSafe(Number(e.currentTarget.value))}
                 />
               )}
@@ -2200,13 +2410,13 @@ export function ReplayTerminalApp(): VNode {
                   value={String(currentBar?.date || '').slice(0, 10)}
                   min={String(activeSeries[0]?.date || '').slice(0, 10)}
                   max={String(activeSeries[activeSeries.length - 1]?.date || '').slice(0, 10)}
-                  title="按指定日期秒跳至该交易日开始复盘"
+                  title="按日期跳转至该交易日"
                   onChange={(e) => {
                     const targetDate = e.currentTarget.value;
                     if (!targetDate) return;
                     const idx = activeSeries.findIndex((b) => String(b.date).slice(0, 10) >= targetDate);
                     if (idx >= 0) {
-                      jumpToCursorSafe(Math.max(15, idx + 1), `📅 已跳转至 ${String(activeSeries[idx].date).slice(0, 10)}`);
+                      jumpToCursorSafe(Math.max(15, idx + 1), `已跳转至 ${String(activeSeries[idx].date).slice(0, 10)}`);
                     }
                   }}
                 />
@@ -2243,7 +2453,7 @@ export function ReplayTerminalApp(): VNode {
             </div>
           </div>
 
-          {/* ==================== BOTTOM DOCK ==================== */}
+          {/* ==================== BOTTOM INSTITUTIONAL ANALYTICS DOCK ==================== */}
           {!zenMode && (
             <section class="tv-bottom-dock">
               {bottomOpen && (
@@ -2258,20 +2468,19 @@ export function ReplayTerminalApp(): VNode {
               <div class="tv-dock-header">
                 <div class="tv-dock-tabs">
                   {([
-                    ['positions', `模拟持仓 (${pos ? 1 : 0}${pendingEntry ? '+1挂' : ''})`],
-                    ['trades', `成交记录 (${activeEngine.tradesHistory.length})`],
-                    ['equity', '绩效与净值曲线'],
-                    ['tester', '策略回测 & 多核寻优'],
+                    ['positions', `持仓 (${pos ? 1 : 0}${pendingEntry ? '+1挂' : ''})`],
+                    ['trades', `成交 (${activeEngine.tradesHistory.length})`],
+                    ['equity', '机构绩效报告'],
+                    ['tester', '策略寻优与曲面'],
                     ['journal', '复盘笔记'],
                   ] as const).map(([k, label]) => (
                     <button
                       key={k}
                       type="button"
-                      class={`tv-dock-tab ${bottomTab === k && bottomOpen ? 'is-active' : ''}`}
+                      class={`tv-dock-tab${bottomTab === k && bottomOpen ? ' is-active' : ''}`}
                       onClick={() => {
-                        if (bottomTab === k && bottomOpen) {
-                          setBottomOpen(false);
-                        } else {
+                        if (bottomTab === k && bottomOpen) setBottomOpen(false);
+                        else {
                           setBottomTab(k);
                           setBottomOpen(true);
                         }
@@ -2290,7 +2499,7 @@ export function ReplayTerminalApp(): VNode {
                   <span>
                     <span class="tv-muted">收益率 </span>
                     <b class={netReturnPct >= 0 ? 'tv-up' : 'tv-down'}>
-                      {netReturnPct >= 0 ? '▲+' : '▼'}{netReturnPct.toFixed(2)}%
+                      {netReturnPct >= 0 ? '▲ +' : '▼ '}{netReturnPct.toFixed(2)}%
                     </b>
                   </span>
                   <span>
@@ -2304,7 +2513,8 @@ export function ReplayTerminalApp(): VNode {
                     </b>
                   </span>
                   <button type="button" class="tv-btn tv-btn-sm" onClick={() => setBottomOpen((v) => !v)}>
-                    {bottomOpen ? '▾ 折叠' : '▴ 展开'}
+                    <Icon name={bottomOpen ? 'chevronDown' : 'chevronRight'} size={13} />
+                    <span>{bottomOpen ? '折叠' : '展开'}</span>
                   </button>
                 </div>
               </div>
@@ -2317,13 +2527,13 @@ export function ReplayTerminalApp(): VNode {
                         <thead>
                           <tr>
                             <th>标的</th>
-                            <th>状态 / 方向</th>
+                            <th>方向 / 状态</th>
                             <th>数量</th>
                             <th>开仓 / 触发价</th>
                             <th>最新价</th>
                             <th>浮动盈亏</th>
                             <th>保证金/市值</th>
-                            <th>止损 / 止盈挂单（图上可直接拖拽）</th>
+                            <th>止损位 / 止盈单（图上可拖拽）</th>
                             <th>操作</th>
                           </tr>
                         </thead>
@@ -2337,15 +2547,17 @@ export function ReplayTerminalApp(): VNode {
                                 </span>
                               </td>
                               <td>{isFutures ? `${pos.lots} 手` : `${pos.lots * 100} 股 (${pos.lots}手)`}</td>
-                              <td>{formatPrice(pos.entryPrice, symbol, assetKind, specTick)}</td>
-                              <td>{formatPrice(currentBar.close, symbol, assetKind, specTick)}</td>
+                              <td class="tv-mono">{formatPrice(pos.entryPrice, symbol, assetKind, specTick)}</td>
+                              <td class="tv-mono">{formatPrice(currentBar.close, symbol, assetKind, specTick)}</td>
                               <td class={floatingPnL >= 0 ? 'tv-up' : 'tv-down'}>
                                 <b>{floatingPnL >= 0 ? '+' : ''}¥{formatCompactNumber(floatingPnL, 2)}</b>
                               </td>
-                              <td>¥{formatCompactNumber(pos.margin, 0)}</td>
+                              <td class="tv-mono">¥{formatCompactNumber(pos.margin, 0)}</td>
                               <td class="tv-mono">
                                 {(pos.orders || []).length > 0
-                                  ? pos.orders.map((o: { label?: string; price: number }) => `${o.label || '单'} ${formatPrice(o.price, symbol, assetKind, specTick)}`).join(' / ')
+                                  ? pos.orders
+                                      .map((o: { label?: string; price: number }) => `${o.label || '单'} ${formatPrice(o.price, symbol, assetKind, specTick)}`)
+                                      .join(' / ')
                                   : '未挂条件单'}
                               </td>
                               <td>
@@ -2371,7 +2583,7 @@ export function ReplayTerminalApp(): VNode {
                               </td>
                               <td>{isFutures ? `${pendingEntry.lots} 手` : `${pendingEntry.lots * 100} 股`}</td>
                               <td class="tv-mono">{formatPrice(pendingEntry.triggerPrice, symbol, assetKind, specTick)}</td>
-                              <td>{formatPrice(currentBar.close, symbol, assetKind, specTick)}</td>
+                              <td class="tv-mono">{formatPrice(currentBar.close, symbol, assetKind, specTick)}</td>
                               <td class="tv-muted">等待触及</td>
                               <td class="tv-muted">未占用</td>
                               <td class="tv-mono">
@@ -2381,7 +2593,7 @@ export function ReplayTerminalApp(): VNode {
                               </td>
                               <td>
                                 <div class="tv-wrap">
-                                  <button type="button" class="tv-btn tv-btn-sm" onClick={() => stepForwardBars(35, true)}>⚡ 快进触发</button>
+                                  <button type="button" class="tv-btn tv-btn-sm" onClick={() => stepForwardBars(35, true)}>快进触发</button>
                                   <button type="button" class="tv-btn tv-btn-sm" onClick={() => setPendingEntry(null)}>撤单</button>
                                 </div>
                               </td>
@@ -2390,7 +2602,7 @@ export function ReplayTerminalApp(): VNode {
                           {!pos && !pendingEntry && (
                             <tr>
                               <td colSpan={9} class="tv-muted" style={{ textAlign: 'center', padding: '22px' }}>
-                                当前空仓 · 按 <span class="tv-kbd">B</span> 买多{isFutures ? <> / <span class="tv-kbd">S</span> 卖空</> : null}，或右侧预埋突破/回调挂单；按 <span class="tv-kbd">Space</span> 逐根推进，<span class="tv-kbd">←</span> 时光机原子回退
+                                当前空仓 · 按 <span class="tv-kbd">B</span> 买多{isFutures ? <> / <span class="tv-kbd">S</span> 卖空</> : null}，按 <span class="tv-kbd">Space</span> 逐根推进，<span class="tv-kbd">Left</span> 原子回退
                               </td>
                             </tr>
                           )}
@@ -2403,7 +2615,7 @@ export function ReplayTerminalApp(): VNode {
                     <div>
                       <div class="tv-row" style={{ marginBottom: '6px' }}>
                         <span class="tv-muted" style={{ fontSize: '11.5px' }}>
-                          点击任意一行成交记录，主图自动缩放聚焦至该笔开平仓 K 线区间
+                          点击任意成交行，主图自动定位并缩放至该笔开平仓区间
                         </span>
                         <div class="tv-wrap">
                           <button
@@ -2411,14 +2623,12 @@ export function ReplayTerminalApp(): VNode {
                             class="tv-btn tv-btn-sm"
                             disabled={activeEngine.tradesHistory.length === 0}
                             onClick={() => {
-                              downloadText(
-                                `trades-${symbol}-${Date.now()}.csv`,
-                                tradesToCSV(activeEngine.tradesHistory, market),
-                              );
-                              showToast('📥 已导出交割单 CSV（UTF-8 BOM Excel 直开）');
+                              downloadText(`trades-${symbol}-${Date.now()}.csv`, tradesToCSV(activeEngine.tradesHistory, market));
+                              showToast('已导出交割单 CSV');
                             }}
                           >
-                            📥 导出交割单 CSV
+                            <Icon name="download" size={13} />
+                            <span>导出交割单 CSV</span>
                           </button>
                           <button
                             type="button"
@@ -2426,10 +2636,10 @@ export function ReplayTerminalApp(): VNode {
                             disabled={visibleBarsSlice.length === 0}
                             onClick={() => {
                               downloadText(`bars-${symbol}-${period}.csv`, barsToCSV(visibleBarsSlice));
-                              showToast('📥 已导出当前 K 线数据 CSV');
+                              showToast('已导出 K 线 CSV');
                             }}
                           >
-                            导出K线 CSV
+                            <span>导出 K 线 CSV</span>
                           </button>
                         </div>
                       </div>
@@ -2439,8 +2649,8 @@ export function ReplayTerminalApp(): VNode {
                             <tr>
                               <th>#</th>
                               <th>方向</th>
-                              <th>开仓时间 &amp; 价</th>
-                              <th>平仓时间 &amp; 价</th>
+                              <th>开仓时间与价格</th>
+                              <th>平仓时间与价格</th>
                               <th>数量</th>
                               <th>持仓周期</th>
                               <th>出场原因</th>
@@ -2454,10 +2664,10 @@ export function ReplayTerminalApp(): VNode {
                                 <tr
                                   key={t.id}
                                   class="tv-clickable-row"
-                                  title="点击在主图定位并放大该笔交易区间"
+                                  title="点击在主图定位该笔交易"
                                   onClick={() => {
                                     chartEngineRef.current?.focusBarRange(t.entryIndex, t.exitIndex);
-                                    showToast(`🎯 已定位主图至第 #${t.id} 笔交易区间`);
+                                    showToast(`已定位至第 #${t.id} 笔成交区间`);
                                   }}
                                 >
                                   <td>#{t.id}</td>
@@ -2492,52 +2702,154 @@ export function ReplayTerminalApp(): VNode {
                     </div>
                   )}
 
+                  {/* ==================== PRO INSTITUTIONAL TEARSHEET IN REPLAY ==================== */}
                   {bottomTab === 'equity' && (
-                    <div>
-                      <div class="tv-kpi-strip">
-                        <div class="tv-kpi">
-                          <div class="tv-kpi-label">总净值 / 收益率</div>
-                          <div class="tv-kpi-val">¥{formatCompactNumber(manualStats.currentEquity, 0)}</div>
-                          <div class={manualStats.returnRate >= 0 ? 'tv-up' : 'tv-down'}>
-                            {manualStats.returnRate >= 0 ? '▲+' : '▼'}{formatCompactNumber(manualStats.returnRate, 2)}%
-                          </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div class="tv-row" style={{ flexWrap: 'wrap' }}>
+                        <div class="tv-market-seg">
+                          {([
+                            ['underwater', '净值与水下回撤'],
+                            ['calendar', '月度收益矩阵'],
+                            ['maemfe', 'MAE/MFE 微结构'],
+                            ['montecarlo', '蒙特卡洛锥'],
+                          ] as const).map(([sub, lbl]) => (
+                            <button
+                              key={sub}
+                              type="button"
+                              class={`tv-seg-btn${tearsheetSubTab === sub ? ' is-active' : ''}`}
+                              onClick={() => setTearsheetSubTab(sub)}
+                            >
+                              {lbl}
+                            </button>
+                          ))}
                         </div>
-                        <div class="tv-kpi">
-                          <div class="tv-kpi-label">胜率 / 笔数 / 期望R</div>
-                          <div class="tv-kpi-val">{formatCompactNumber(manualStats.winRate, 1)}% · {formatCompactNumber(manualStats.expectancyR || 0, 2)}R</div>
-                          <div class="tv-muted">{manualStats.winCount}胜 / {manualStats.lossCount}负 (连胜{manualStats.maxConsecutiveWins}/连亏{manualStats.maxConsecutiveLosses})</div>
-                        </div>
-                        <div class="tv-kpi">
-                          <div class="tv-kpi-label">盈亏比 / 盈亏因子</div>
-                          <div class="tv-kpi-val">{formatCompactNumber(manualStats.avgProfitRatio, 2)} / {formatCompactNumber(manualStats.profitFactor || 0, 2)}</div>
-                          <div class="tv-muted">均赚 ¥{formatCompactNumber(manualStats.avgWin, 0)} · 均亏 ¥{formatCompactNumber(manualStats.avgLoss, 0)}</div>
-                        </div>
-                        <div class="tv-kpi">
-                          <div class="tv-kpi-label">最大回撤 (修复精度)</div>
-                          <div class="tv-kpi-val tv-down">-{formatCompactNumber(manualStats.maxDrawdownPercent || 0, 2)}%</div>
-                          <div class="tv-muted">回撤额 ¥{formatCompactNumber(manualStats.maxDrawdownAmount || 0, 0)} · 费 ¥{formatCompactNumber(manualStats.totalFees, 1)}</div>
-                        </div>
-                        <div class="tv-kpi">
-                          <div class="tv-kpi-label">同轨策略对照</div>
-                          <div class="tv-kpi-val">
-                            {strategyBacktest ? `${(strategyBacktest.metrics.totalReturn * 100).toFixed(2)}%` : '--'}
-                          </div>
-                          <div class="tv-muted">{strategyBacktest?.strat.name || '--'} ({strategyBacktest?.metrics.trades ?? 0}笔)</div>
+                        <div class="tv-market-seg">
+                          {([
+                            ['manual', `手动复盘 (${activeEngine.tradesHistory.length}笔)`],
+                            ['strategy', `同轨策略 (${strategyBacktest?.metrics.trades ?? 0}笔)`],
+                          ] as const).map(([src, lbl]) => (
+                            <button
+                              key={src}
+                              type="button"
+                              class={`tv-seg-btn${effectiveTearsheetSrc === src ? ' is-active' : ''}`}
+                              onClick={() => setTearsheetSource(src)}
+                            >
+                              {lbl}
+                            </button>
+                          ))}
                         </div>
                       </div>
-                      <EquityCurveSvg
-                        points={manualEquitySeries}
-                        initialCapital={accountCapital}
-                        benchmarkCloses={benchmarkCloses}
-                        strategyCurve={strategyEquityNumbers}
-                        maskDates={identityMasked}
-                      />
+
+                      <div class="tv-kpi-strip" style={{ marginBottom: 0 }}>
+                        <div class="tv-kpi">
+                          <div class="tv-kpi-label">总净值 / 收益率</div>
+                          <div class="tv-kpi-val">
+                            ¥{formatCompactNumber(
+                              effectiveTearsheetSrc === 'manual'
+                                ? manualStats.currentEquity
+                                : (strategyBacktest?.metrics.finalEquity ?? accountCapital),
+                              0,
+                            )}
+                          </div>
+                          <div class={
+                            (effectiveTearsheetSrc === 'manual' ? manualStats.returnRate : (strategyBacktest?.metrics.totalReturn ?? 0) * 100) >= 0
+                              ? 'tv-up'
+                              : 'tv-down'
+                          }>
+                            {(() => {
+                              const r = effectiveTearsheetSrc === 'manual' ? manualStats.returnRate : (strategyBacktest?.metrics.totalReturn ?? 0) * 100;
+                              return `${r >= 0 ? '▲ +' : '▼ '}${formatCompactNumber(r, 2)}%`;
+                            })()}
+                          </div>
+                        </div>
+                        <div class="tv-kpi">
+                          <div class="tv-kpi-label">最大回撤 / ULCER</div>
+                          <div class="tv-kpi-val tv-down">
+                            -{((replayInstitutionalBundle?.underwater.summary.maxDrawdownPct ?? (manualStats.maxDrawdownPercent || 0) / 100) * 100).toFixed(2)}%
+                          </div>
+                          <div class="tv-muted">
+                            Ulcer {((replayInstitutionalBundle?.underwater.summary.ulcerIndex ?? 0) * 100).toFixed(2)}%
+                          </div>
+                        </div>
+                        <div class="tv-kpi">
+                          <div class="tv-kpi-label">SQN / EDGE RATIO</div>
+                          <div class="tv-kpi-val">
+                            {replayInstitutionalBundle?.microstructure.summary.sqn?.toFixed(2) ?? '--'} /{' '}
+                            {replayInstitutionalBundle?.microstructure.summary.edgeRatio?.toFixed(2) ?? '--'}
+                          </div>
+                          <div class="tv-muted">
+                            期望 {replayInstitutionalBundle ? `${replayInstitutionalBundle.microstructure.summary.expectancyR >= 0 ? '+' : ''}${replayInstitutionalBundle.microstructure.summary.expectancyR.toFixed(2)}R` : '--'}
+                          </div>
+                        </div>
+                        <div class="tv-kpi">
+                          <div class="tv-kpi-label">KELLY / HALF-KELLY</div>
+                          <div class="tv-kpi-val">
+                            {replayInstitutionalBundle
+                              ? `${(replayInstitutionalBundle.microstructure.summary.kellyFraction * 100).toFixed(1)}% / ${(replayInstitutionalBundle.microstructure.summary.halfKellyFraction * 100).toFixed(1)}%`
+                              : '--'}
+                          </div>
+                          <div class="tv-muted">
+                            PF {replayInstitutionalBundle?.microstructure.summary.profitFactor?.toFixed(2) ?? formatCompactNumber(manualStats.profitFactor || 0, 2)}
+                          </div>
+                        </div>
+                      </div>
+
+                      {replayInstitutionalBundle && tearsheetSubTab === 'underwater' && (
+                        <EquityUnderwaterCanvas
+                          equityCurve={
+                            effectiveTearsheetSrc === 'manual'
+                              ? manualEquitySeries
+                              : (strategyBacktest?.runRes.equityCurve || manualEquitySeries)
+                          }
+                          underwater={replayInstitutionalBundle.underwater}
+                          manualCurve={effectiveTearsheetSrc === 'strategy' ? manualEquitySeries : null}
+                          benchmarkCurve={visibleBarsSlice}
+                          capital={accountCapital}
+                          theme={theme}
+                          upDownMode={upDownMode}
+                          maskDates={identityMasked}
+                          compact
+                        />
+                      )}
+
+                      {replayInstitutionalBundle && tearsheetSubTab === 'calendar' && (
+                        <MonthlyReturnsHeatmap calendar={replayInstitutionalBundle.calendar} />
+                      )}
+
+                      {replayInstitutionalBundle && tearsheetSubTab === 'maemfe' && (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px' }}>
+                          <MaeMfeScatterCanvas
+                            trades={replayInstitutionalBundle.microstructure.trades}
+                            theme={theme}
+                            upDownMode={upDownMode}
+                            maskDates={identityMasked}
+                            onSelectTrade={(tr) => {
+                              if (tr.entryIdx !== null && tr.exitIdx !== null) {
+                                chartEngineRef.current?.focusBarRange(tr.entryIdx, tr.exitIdx);
+                              }
+                            }}
+                          />
+                          <RMultipleHistogramSvg
+                            buckets={replayInstitutionalBundle.microstructure.rHistogram}
+                            expectancyR={replayInstitutionalBundle.microstructure.summary.expectancyR}
+                          />
+                        </div>
+                      )}
+
+                      {replayInstitutionalBundle && tearsheetSubTab === 'montecarlo' && (
+                        <MonteCarloConeCanvas
+                          mc={replayInstitutionalBundle.monteCarlo}
+                          theme={theme}
+                          upDownMode={upDownMode}
+                          maskDates={identityMasked}
+                        />
+                      )}
                     </div>
                   )}
 
                   {bottomTab === 'tester' && (
-                    <div>
-                      <div class="tv-row" style={{ marginBottom: '8px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div class="tv-row" style={{ flexWrap: 'wrap' }}>
                         <div class="tv-wrap">
                           <select
                             class="tv-rp-select"
@@ -2545,15 +2857,15 @@ export function ReplayTerminalApp(): VNode {
                             onChange={(e) => setStrategyId(e.currentTarget.value)}
                           >
                             {STRATEGIES.map((s) => (
-                              <option key={s.id} value={s.id}>{s.name} ({s.id})</option>
+                              <option key={s.id} value={s.id}>{s.name}</option>
                             ))}
                           </select>
                           <button
                             type="button"
-                            class={`tv-btn tv-btn-sm ${showStrategyLinks ? 'is-active' : ''}`}
+                            class={`tv-btn tv-btn-sm${showStrategyLinks ? ' is-active' : ''}`}
                             onClick={() => setShowStrategyLinks((v) => !v)}
                           >
-                            {showStrategyLinks ? '✓ 主图已叠加策略信号' : '在主图叠加策略买卖点'}
+                            {showStrategyLinks ? '主图已叠加策略' : '叠加策略信号'}
                           </button>
                           <button
                             type="button"
@@ -2561,7 +2873,26 @@ export function ReplayTerminalApp(): VNode {
                             disabled={optimizing || visibleBarsSlice.length < 40}
                             onClick={() => void handleRunOptimizer()}
                           >
-                            {optimizing ? '寻优中...' : '⚡ 全策略多核寻优 + CSCV'}
+                            <Icon name="bolt" size={13} />
+                            <span>{optimizing ? '寻优中...' : '多核寻优'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="tv-btn tv-btn-sm"
+                            disabled={optimizing || visibleBarsSlice.length < 40}
+                            onClick={handleRunTpe}
+                          >
+                            <Icon name="target" size={13} />
+                            <span>TPE 贝叶斯</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="tv-btn tv-btn-sm"
+                            disabled={visibleBarsSlice.length < 60}
+                            onClick={handleRunWalkForward}
+                          >
+                            <Icon name="activity" size={13} />
+                            <span>Walk-Forward</span>
                           </button>
                           <button
                             type="button"
@@ -2569,13 +2900,19 @@ export function ReplayTerminalApp(): VNode {
                             disabled={visibleBarsSlice.length < 30}
                             onClick={handleRunLeakProbe}
                           >
-                            🔍 因果探针
+                            <Icon name="probe" size={13} />
+                            <span>因果审计</span>
                           </button>
                         </div>
                         <div class="tv-wrap">
                           {optResult && (
                             <span class="tv-legend-pill">
                               {optResult.total} 组 · {optResult.workersUsed} 核 · {formatCompactNumber(optResult.elapsedMs, 1)}ms
+                            </span>
+                          )}
+                          {wfResult?.usable && wfResult.wfe !== null && (
+                            <span class={`tv-legend-pill ${wfResult.wfe >= 0.5 ? 'is-down' : 'is-warn'}`}>
+                              WFE {(wfResult.wfe * 100).toFixed(0)}%
                             </span>
                           )}
                           {pboSummary && (
@@ -2585,16 +2922,15 @@ export function ReplayTerminalApp(): VNode {
                           )}
                           {leakAudit && (
                             <span class={`tv-legend-pill ${leakAudit.prefixOk && leakAudit.futureOk ? 'is-down' : 'is-up'}`}>
-                              {leakAudit.prefixOk && leakAudit.futureOk ? '✓ 因果审计全绿' : '⚠ 发现未来偏差'}
+                              {leakAudit.prefixOk && leakAudit.futureOk ? '因果审计通过' : '检出未来偏差'}
                             </span>
                           )}
                         </div>
                       </div>
 
-                      {/* Live Strategy Parameter Tweaker */}
                       {activeStratFields.length > 0 && (
-                        <div class="tv-param-bar">
-                          <span class="tv-muted" style={{ fontSize: '11.5px', fontWeight: 600 }}>实时调参：</span>
+                        <div class="tv-param-bar" style={{ marginBottom: 0 }}>
+                          <span class="tv-muted" style={{ fontSize: '11.5px', fontWeight: 600 }}>实时调参</span>
                           {activeStratFields.map((f) => (
                             <label key={f.key} class="tv-param-chip">
                               <span class="tv-muted">{f.label}</span>
@@ -2616,6 +2952,21 @@ export function ReplayTerminalApp(): VNode {
                         </div>
                       )}
 
+                      {testerSurface && (
+                        <SensitivitySurfaceHeatmap
+                          surface={testerSurface}
+                          onPickParams={(p) => {
+                            const nextNums: Record<string, number> = {};
+                            for (const [k, v] of Object.entries(p)) {
+                              if (typeof v === 'number' && Number.isFinite(v)) nextNums[k] = v;
+                            }
+                            setCustomStrategyParams((prev) => ({ ...prev, ...nextNums }));
+                            setShowStrategyLinks(true);
+                            showToast(`已从 2D 参数曲面套用参数 ${JSON.stringify(nextNums)}`);
+                          }}
+                        />
+                      )}
+
                       {optResult && optResult.rows.length > 0 ? (
                         <div class="tv-table-wrap">
                           <table class="tv-table">
@@ -2628,7 +2979,7 @@ export function ReplayTerminalApp(): VNode {
                                 <th>最大回撤</th>
                                 <th>胜率</th>
                                 <th>笔数</th>
-                                <th>一键应用</th>
+                                <th>操作</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -2654,10 +3005,10 @@ export function ReplayTerminalApp(): VNode {
                                         }
                                         setCustomStrategyParams((prev) => ({ ...prev, ...numericParams }));
                                         setShowStrategyLinks(true);
-                                        showToast(`✓ 已应用第 #${r.rank} 组最优参数并在主图叠加策略信号`);
+                                        showToast(`已套用第 #${r.rank} 组参数`);
                                       }}
                                     >
-                                      套用上主图
+                                      套用
                                     </button>
                                   </td>
                                 </tr>
@@ -2666,7 +3017,7 @@ export function ReplayTerminalApp(): VNode {
                           </table>
                         </div>
                       ) : (
-                        <div class="tv-kpi-strip">
+                        <div class="tv-kpi-strip" style={{ marginBottom: 0 }}>
                           <div class="tv-kpi">
                             <div class="tv-kpi-label">规则总收益</div>
                             <div class={`tv-kpi-val ${(strategyBacktest?.metrics.totalReturn ?? 0) >= 0 ? 'tv-up' : 'tv-down'}`}>
@@ -2674,9 +3025,10 @@ export function ReplayTerminalApp(): VNode {
                             </div>
                           </div>
                           <div class="tv-kpi">
-                            <div class="tv-kpi-label">Sharpe / Calmar</div>
+                            <div class="tv-kpi-label">SHARPE / CALMAR</div>
                             <div class="tv-kpi-val">
-                              {formatCompactNumber(strategyBacktest?.metrics.sharpe ?? 0, 2)} / {formatCompactNumber(strategyBacktest?.metrics.calmar ?? 0, 2)}
+                              {formatCompactNumber(strategyBacktest?.metrics.sharpe ?? 0, 2)} /{' '}
+                              {formatCompactNumber(strategyBacktest?.metrics.calmar ?? 0, 2)}
                             </div>
                           </div>
                           <div class="tv-kpi">
@@ -2687,7 +3039,9 @@ export function ReplayTerminalApp(): VNode {
                           </div>
                           <div class="tv-kpi">
                             <div class="tv-kpi-label">寻优状态</div>
-                            <div class="tv-muted" style={{ fontSize: '12px' }}>{optProgress || '支持全部 9 大内置策略多核并行网格寻优'}</div>
+                            <div class="tv-muted" style={{ fontSize: '12px' }}>
+                              {optProgress || '支持 9 策略多核网格、TPE 贝叶斯与 Walk-Forward 2D 曲面'}
+                            </div>
                           </div>
                         </div>
                       )}
@@ -2698,7 +3052,7 @@ export function ReplayTerminalApp(): VNode {
                     <div>
                       <div class="tv-row" style={{ marginBottom: '6px' }}>
                         <span class="tv-muted" style={{ fontSize: '11.5px' }}>
-                          点击任意记录可定位主图 K 线；笔记按标的保存在本地浏览器
+                          点击任意记录定位主图 K 线；笔记按标的保存于本地浏览器
                         </span>
                         <button
                           type="button"
@@ -2719,15 +3073,16 @@ export function ReplayTerminalApp(): VNode {
                               journalMap,
                             });
                             downloadText(`replay-review-${symbol}-${Date.now()}.md`, md, 'text/markdown;charset=utf-8;');
-                            showToast('📝 已导出 Markdown 复盘总结报告');
+                            showToast('已导出 Markdown 复盘报告');
                           }}
                         >
-                          📝 导出复盘报告 (.md)
+                          <Icon name="note" size={13} />
+                          <span>导出复盘报告 (.md)</span>
                         </button>
                       </div>
                       {activeEngine.tradesHistory.length === 0 ? (
                         <div class="tv-card tv-muted" style={{ textAlign: 'center', padding: '20px' }}>
-                          完成至少 1 笔模拟交易后，可在此逐笔打标（突破/回踩/追高/扛单）并导出完整复盘报告。
+                          完成至少 1 笔模拟交易后，可在此逐笔打标并导出完整复盘报告。
                         </div>
                       ) : (
                         <div class="tv-table-wrap">
@@ -2776,7 +3131,7 @@ export function ReplayTerminalApp(): VNode {
                                         <input
                                           class="tv-input"
                                           value={noteDraft}
-                                          placeholder="记录进场逻辑、情绪状态与改进点..."
+                                          placeholder="记录进场逻辑与改进点..."
                                           onInput={(e) => setNoteDraft(e.currentTarget.value)}
                                         />
                                       ) : (
@@ -2815,6 +3170,14 @@ export function ReplayTerminalApp(): VNode {
           )}
         </main>
 
+        {/* Mobile Overlay Backdrop for Right Drawer (<= 960px) */}
+        {!zenMode && (
+          <div
+            class={`tv-mobile-drawer-backdrop${rightOpen ? ' is-open' : ''}`}
+            onClick={() => setRightOpen(false)}
+          />
+        )}
+
         {/* ==================== RIGHT PANEL (Order Ticket / Watchlist / Settings) ==================== */}
         {!zenMode && rightOpen && (
           <aside class="tv-right-panel">
@@ -2827,7 +3190,7 @@ export function ReplayTerminalApp(): VNode {
                 <button
                   key={k}
                   type="button"
-                  class={`tv-right-tab ${rightTab === k ? 'is-active' : ''}`}
+                  class={`tv-right-tab${rightTab === k ? ' is-active' : ''}`}
                   onClick={() => setRightTab(k)}
                 >
                   {label}
@@ -2841,7 +3204,7 @@ export function ReplayTerminalApp(): VNode {
                   <div class="tv-card">
                     <div class="tv-card-head">
                       <span>{isFutures ? '期货双向保证金账户' : 'A股现货 T+1 账户'}</span>
-                      <span class={`tv-legend-pill ${isFutures ? 'is-warn' : ''}`}>
+                      <span class={`tv-legend-pill${isFutures ? ' is-warn' : ''}`}>
                         {isFutures ? `乘数 ${activeSpec.multiplier}` : '100股/手'}
                       </span>
                     </div>
@@ -2869,24 +3232,25 @@ export function ReplayTerminalApp(): VNode {
                     )}
                   </div>
 
-                  {/* Direction + Risk % + Live 2N Sizing */}
+                  {/* 2N Risk Corridor & Live Sizing */}
                   <div class="tv-card">
                     <div class="tv-card-head">
-                      <span>2N 仓位反算与括号单</span>
+                      <span>2N 风控走廊与仓位反算</span>
                       <div class="tv-wrap">
                         {corridorPinned && (
                           <button
                             type="button"
                             class="tv-btn tv-btn-sm"
-                            title="当前止损止盈已手动锁定，点击恢复随现价2N自动跟随"
+                            title="恢复随现价 2N 自动跟随"
                             onClick={() => recenterCorridor(undefined, true)}
                           >
-                            ↻ 跟随2N
+                            <Icon name="refresh" size={12} />
+                            <span>跟随2N</span>
                           </button>
                         )}
                         <button
                           type="button"
-                          class={`tv-btn tv-btn-sm ${corridorEnabled ? 'is-active' : ''}`}
+                          class={`tv-btn tv-btn-sm${corridorEnabled ? ' is-active' : ''}`}
                           onClick={() => {
                             if (!corridorEnabled && !corridorPinned) recenterCorridor();
                             setCorridorEnabled((v) => !v);
@@ -2901,7 +3265,7 @@ export function ReplayTerminalApp(): VNode {
                       <div class="tv-grid-2" style={{ marginBottom: '7px' }}>
                         <button
                           type="button"
-                          class={`tv-btn tv-btn-sm ${orderDir === 'long' ? 'tv-btn-buy' : ''}`}
+                          class={`tv-btn tv-btn-sm${orderDir === 'long' ? ' tv-btn-buy' : ''}`}
                           onClick={() => {
                             setOrderDir('long');
                             recenterCorridor('long', true);
@@ -2911,7 +3275,7 @@ export function ReplayTerminalApp(): VNode {
                         </button>
                         <button
                           type="button"
-                          class={`tv-btn tv-btn-sm ${orderDir === 'short' ? 'tv-btn-sell' : ''}`}
+                          class={`tv-btn tv-btn-sm${orderDir === 'short' ? ' tv-btn-sell' : ''}`}
                           onClick={() => {
                             setOrderDir('short');
                             recenterCorridor('short', true);
@@ -2927,7 +3291,7 @@ export function ReplayTerminalApp(): VNode {
                         <button
                           key={r}
                           type="button"
-                          class={`tv-btn tv-btn-sm ${Math.abs(riskPct - r) < 1e-6 ? 'is-active' : ''}`}
+                          class={`tv-btn tv-btn-sm${Math.abs(riskPct - r) < 1e-6 ? ' is-active' : ''}`}
                           onClick={() => {
                             setRiskPct(r);
                             setCustomLots(null);
@@ -2940,12 +3304,12 @@ export function ReplayTerminalApp(): VNode {
 
                     <div class="tv-grid-2" style={{ marginBottom: '7px' }}>
                       <div>
-                        <label class="tv-label">止损价 (SL)</label>
+                        <label class="tv-label">止损位 (SL)</label>
                         <input
                           class="tv-input tv-mono"
                           type="number"
                           step={String(specTick)}
-                          value={stopPrice}
+                          value={formatNumInput(stopPrice, priceDecimals)}
                           onInput={(e) => {
                             setCorridorPinned(true);
                             setStopPrice(Number(e.currentTarget.value) || 0);
@@ -2954,12 +3318,12 @@ export function ReplayTerminalApp(): VNode {
                         />
                       </div>
                       <div>
-                        <label class="tv-label">止盈价 (TP)</label>
+                        <label class="tv-label">止盈位 (TP)</label>
                         <input
                           class="tv-input tv-mono"
                           type="number"
                           step={String(specTick)}
-                          value={targetPrice}
+                          value={formatNumInput(targetPrice, priceDecimals)}
                           onInput={(e) => {
                             setCorridorPinned(true);
                             setTargetPrice(Number(e.currentTarget.value) || 0);
@@ -2992,7 +3356,7 @@ export function ReplayTerminalApp(): VNode {
                     </div>
 
                     <label class="tv-row" style={{ fontSize: '11.5px', cursor: 'pointer', marginBottom: '6px' }}>
-                      <span>开仓自动挂止损 / 止盈括号单</span>
+                      <span>开仓自动挂止损位与止盈单</span>
                       <input
                         type="checkbox"
                         checked={autoAttachBracket}
@@ -3007,7 +3371,7 @@ export function ReplayTerminalApp(): VNode {
                           <b style={{ color: 'var(--tv-accent)' }}>{corridorSizing.unitLabel}</b>
                         </div>
                         <div class="tv-row">
-                          <span class="tv-muted">锁定单笔亏损 / 盈亏比</span>
+                          <span class="tv-muted">单笔锁亏 / 盈亏比</span>
                           <span>¥{formatCompactNumber(corridorSizing.actualRiskCash, 0)} · <b>{corridorSizing.rrRatio.toFixed(2)}R</b></span>
                         </div>
                         <div class="tv-row">
@@ -3046,14 +3410,15 @@ export function ReplayTerminalApp(): VNode {
                           disabled={!pos || tPlus1Locked}
                           onClick={() => execClosePosition(1)}
                         >
-                          {tPlus1Locked ? '🔒 T+1 锁仓' : '卖出平仓 (X)'}
+                          {tPlus1Locked ? 'T+1 锁仓' : '卖出平仓 (X)'}
                         </button>
                       )}
                     </div>
 
                     <div class="tv-grid-2" style={{ marginBottom: '6px' }}>
                       <button type="button" class="tv-btn tv-btn-sm" disabled={!pos} onClick={execMoveStopToBreakeven}>
-                        🛡 移至保本 (G)
+                        <Icon name="shieldCheck" size={13} />
+                        <span>保本 (G)</span>
                       </button>
                       <button type="button" class="tv-btn tv-btn-sm" disabled={!pos} onClick={execAddPosition}>
                         + 金字塔加仓
@@ -3071,7 +3436,8 @@ export function ReplayTerminalApp(): VNode {
                       </button>
                       {isFutures ? (
                         <button type="button" class="tv-btn tv-btn-sm" disabled={!pos} onClick={execReversePosition}>
-                          ⇄ 一键反手 (U)
+                          <Icon name="refresh" size={13} />
+                          <span>反手 (U)</span>
                         </button>
                       ) : (
                         <button
@@ -3080,7 +3446,8 @@ export function ReplayTerminalApp(): VNode {
                           disabled={activeEngine.actionHistory.length === 0}
                           onClick={execUndo}
                         >
-                          ↶ 撤销 ({activeEngine.actionHistory.length})
+                          <Icon name="undo" size={13} />
+                          <span>撤销 ({activeEngine.actionHistory.length})</span>
                         </button>
                       )}
                     </div>
@@ -3112,7 +3479,7 @@ export function ReplayTerminalApp(): VNode {
                           setEngineRev((r) => r + 1);
                         }}
                       >
-                        更新止损止盈
+                        更新止损位
                       </button>
                       <button
                         type="button"
@@ -3120,15 +3487,16 @@ export function ReplayTerminalApp(): VNode {
                         disabled={activeEngine.actionHistory.length === 0}
                         onClick={execUndo}
                       >
-                        ↶ 撤销 ({activeEngine.actionHistory.length})
+                        <Icon name="undo" size={13} />
+                        <span>撤销 ({activeEngine.actionHistory.length})</span>
                       </button>
                     </div>
                   </div>
 
-                  {/* Pre-armed Pending Entry Order Card (Breakout Stop / Pullback Limit) */}
+                  {/* Pre-armed Pending Entry Order Card */}
                   <div class="tv-card">
                     <div class="tv-card-head">
-                      <span>预埋条件进场单 (可图上拖价)</span>
+                      <span>预埋条件进场单</span>
                       {pendingEntry && (
                         <button type="button" class="tv-btn tv-btn-sm" onClick={() => setPendingEntry(null)}>
                           撤单
@@ -3138,14 +3506,14 @@ export function ReplayTerminalApp(): VNode {
                     <div class="tv-grid-2" style={{ marginBottom: '6px' }}>
                       <button
                         type="button"
-                        class={`tv-btn tv-btn-sm ${pendingOrderType === 'stop' ? 'is-active' : ''}`}
+                        class={`tv-btn tv-btn-sm${pendingOrderType === 'stop' ? ' is-active' : ''}`}
                         onClick={() => setPendingOrderType('stop')}
                       >
                         突破单 (Stop)
                       </button>
                       <button
                         type="button"
-                        class={`tv-btn tv-btn-sm ${pendingOrderType === 'limit' ? 'is-active' : ''}`}
+                        class={`tv-btn tv-btn-sm${pendingOrderType === 'limit' ? ' is-active' : ''}`}
                         onClick={() => setPendingOrderType('limit')}
                       >
                         限价单 (Limit)
@@ -3156,7 +3524,7 @@ export function ReplayTerminalApp(): VNode {
                         class="tv-input tv-mono"
                         type="number"
                         step={String(specTick)}
-                        value={pendingTriggerInput || (currentBar ? roundTick(currentBar.close, specTick) : 0)}
+                        value={formatNumInput(pendingTriggerInput || (currentBar ? roundTick(currentBar.close, specTick) : 0), priceDecimals)}
                         onInput={(e) => setPendingTriggerInput(Number(e.currentTarget.value) || 0)}
                       />
                       <button
@@ -3214,24 +3582,28 @@ export function ReplayTerminalApp(): VNode {
                     style={{ width: '100%', marginBottom: '8px' }}
                     onClick={() => setSymbolModalOpen(true)}
                   >
-                    🔍 搜索 / 收藏任意代码 (/)
+                    <Icon name="search" size={14} />
+                    <span>搜索 / 收藏代码 (/)</span>
                   </button>
                   {watchlistItems.map((item) => {
                     const isPinned = pinnedCodes.includes(item.code);
                     return (
-                      <div key={`${item.market}_${item.code}`} class={`tv-watch-row ${symbol === item.code ? 'is-selected' : ''}`}>
+                      <div key={`${item.market}_${item.code}`} class={`tv-watch-row${symbol === item.code ? ' is-selected' : ''}`}>
                         <button
                           type="button"
-                          class={`tv-pin-star ${isPinned ? 'is-pinned' : ''}`}
+                          class={`tv-pin-star${isPinned ? ' is-pinned' : ''}`}
                           title={isPinned ? '取消自选置顶' : '收藏置顶'}
                           onClick={() => togglePinSymbol(item.code)}
                         >
-                          {isPinned ? '★' : '☆'}
+                          <Icon name={isPinned ? 'starFilled' : 'star'} size={13} />
                         </button>
                         <button
                           type="button"
                           class="tv-watch-main"
-                          onClick={() => handleSelectInstrument(item.code, item.market)}
+                          onClick={() => {
+                            handleSelectInstrument(item.code, item.market);
+                            if (typeof window !== 'undefined' && window.innerWidth <= 960) setRightOpen(false);
+                          }}
                         >
                           <div>
                             <div style={{ fontWeight: 700, color: 'var(--tv-text-strong)' }}>{item.name}</div>
@@ -3254,7 +3626,7 @@ export function ReplayTerminalApp(): VNode {
                     <div class="tv-card-head">
                       <span>初始资金与账户重置</span>
                     </div>
-                    <label class="tv-label">初始资金 (元 · 自动记忆)</label>
+                    <label class="tv-label">初始资金 (元 · 自动持久化)</label>
                     <input
                       class="tv-input tv-mono"
                       type="number"
@@ -3268,7 +3640,7 @@ export function ReplayTerminalApp(): VNode {
                         <button
                           key={cap}
                           type="button"
-                          class={`tv-btn tv-btn-sm ${accountCapital === cap ? 'is-active' : ''}`}
+                          class={`tv-btn tv-btn-sm${accountCapital === cap ? ' is-active' : ''}`}
                           onClick={() => setAccountCapital(cap)}
                         >
                           {cap / 10000}万
@@ -3279,26 +3651,26 @@ export function ReplayTerminalApp(): VNode {
 
                   <div class="tv-card">
                     <div class="tv-card-head">
-                      <span>真盲测特训设置</span>
+                      <span>盲测训练设置</span>
                     </div>
                     <div class="tv-grid-2" style={{ marginBottom: '8px' }}>
                       <button
                         type="button"
-                        class={`tv-btn tv-btn-sm ${blindPoolMode === 'pool' ? 'is-active' : ''}`}
+                        class={`tv-btn tv-btn-sm${blindPoolMode === 'pool' ? ' is-active' : ''}`}
                         onClick={() => setBlindPoolMode('pool')}
                       >
-                        多品种随机题库
+                        多品种题库
                       </button>
                       <button
                         type="button"
-                        class={`tv-btn tv-btn-sm ${blindPoolMode === 'current' ? 'is-active' : ''}`}
+                        class={`tv-btn tv-btn-sm${blindPoolMode === 'current' ? ' is-active' : ''}`}
                         onClick={() => setBlindPoolMode('current')}
                       >
-                        仅当前品种抽段
+                        当前品种抽段
                       </button>
                     </div>
                     <label class="tv-row" style={{ fontSize: '12px', cursor: 'pointer', marginBottom: '8px' }}>
-                      <span>价格脱敏归一化 (基准 100.00，防认出股价)</span>
+                      <span>价格归一化至基准 100.00</span>
                       <input
                         type="checkbox"
                         checked={blindNormalizePrice}
@@ -3311,20 +3683,21 @@ export function ReplayTerminalApp(): VNode {
                       style={{ width: '100%' }}
                       onClick={() => void startBlindTraining()}
                     >
-                      🎲 立即抽取一题真盲测
+                      <Icon name="shuffle" size={13} />
+                      <span>立即抽取盲测</span>
                     </button>
                   </div>
 
                   <div class="tv-card">
                     <div class="tv-card-head">
-                      <span>当前合约规格（自动解析）</span>
+                      <span>当前合约规格</span>
                     </div>
                     <div style={{ fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <div class="tv-row"><span class="tv-muted">市场口径</span><b>{isFutures ? '国内商品/股指期货' : 'A股 / 场内ETF'}</b></div>
-                      <div class="tv-row"><span class="tv-muted">最小变动价位 (Tick)</span><b class="tv-mono">{specTick}</b></div>
+                      <div class="tv-row"><span class="tv-muted">最小跳价 (Tick)</span><b class="tv-mono">{specTick}</b></div>
                       <div class="tv-row"><span class="tv-muted">合约乘数</span><b class="tv-mono">{activeSpec.multiplier || 100}</b></div>
                       <div class="tv-row"><span class="tv-muted">保证金率</span><b class="tv-mono">{isFutures ? `${((Number(activeSpec.marginRate) || 0.1) * 100).toFixed(0)}%` : '100% 全额'}</b></div>
-                      <div class="tv-row"><span class="tv-muted">交易制度</span><b>{isFutures ? 'T+0 双向 · 逐日盯市强平' : 'T+1 仅做多 · 涨跌停板校验'}</b></div>
+                      <div class="tv-row"><span class="tv-muted">交易制度</span><b>{isFutures ? 'T+0 双向 · 逐日盯市' : 'T+1 仅做多 · 涨跌停校验'}</b></div>
                     </div>
                   </div>
 
@@ -3332,14 +3705,16 @@ export function ReplayTerminalApp(): VNode {
                     <div class="tv-card-head"><span>数据与工作区导航</span></div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <button type="button" class="tv-btn tv-btn-sm" onClick={() => csvFileInputRef.current?.click()}>
-                        📂 导入本地历史 CSV 行情
+                        <Icon name="upload" size={13} />
+                        <span>导入本地 CSV 行情</span>
                       </button>
                       <button type="button" class="tv-btn tv-btn-sm" onClick={handleExportChartPng}>
-                        📷 导出当前复盘图表 PNG
+                        <Icon name="camera" size={13} />
+                        <span>导出复盘快照 PNG</span>
                       </button>
-                      <a class="tv-btn tv-btn-sm" href="./index.html#/today">返回今日中枢 (驾驶舱)</a>
-                      <a class="tv-btn tv-btn-sm" href="./index.html#/radar">进入行业与排雷雷达</a>
-                      <a class="tv-btn tv-btn-sm" href="./index.html#/arena">进入 AI 赛场与策略孵化</a>
+                      <a class="tv-btn tv-btn-sm" href="./index.html#/today">返回今日中枢</a>
+                      <a class="tv-btn tv-btn-sm" href="./index.html#/radar">行业与排雷</a>
+                      <a class="tv-btn tv-btn-sm" href="./index.html#/arena">策略赛场</a>
                     </div>
                   </div>
                 </div>
@@ -3348,13 +3723,14 @@ export function ReplayTerminalApp(): VNode {
           </aside>
         )}
 
-        {/* Far-Right TradingView Collapse Strip */}
+        {/* Far-Right 40px Drawer Toggle Strip */}
         {!zenMode && (
           <aside class="tv-right-rail" aria-label="右侧栏切换">
             <button
               type="button"
-              class={`tv-tool-btn ${rightOpen && rightTab === 'trade' ? 'is-active' : ''}`}
+              class={`tv-tool-btn${rightOpen && rightTab === 'trade' ? ' is-active' : ''}`}
               title="下单与 2N 风控面板"
+              aria-label="下单与 2N 风控面板"
               onClick={() => {
                 if (rightOpen && rightTab === 'trade') setRightOpen(false);
                 else {
@@ -3363,12 +3739,13 @@ export function ReplayTerminalApp(): VNode {
                 }
               }}
             >
-              ⚡
+              <Icon name="bolt" size={16} />
             </button>
             <button
               type="button"
-              class={`tv-tool-btn ${rightOpen && rightTab === 'watchlist' ? 'is-active' : ''}`}
+              class={`tv-tool-btn${rightOpen && rightTab === 'watchlist' ? ' is-active' : ''}`}
               title="品种自选池"
+              aria-label="品种自选池"
               onClick={() => {
                 if (rightOpen && rightTab === 'watchlist') setRightOpen(false);
                 else {
@@ -3377,12 +3754,13 @@ export function ReplayTerminalApp(): VNode {
                 }
               }}
             >
-              ★
+              <Icon name="star" size={16} />
             </button>
             <button
               type="button"
-              class={`tv-tool-btn ${rightOpen && rightTab === 'strategy' ? 'is-active' : ''}`}
-              title="账户资金、盲测设置与合约规格"
+              class={`tv-tool-btn${rightOpen && rightTab === 'strategy' ? ' is-active' : ''}`}
+              title="账户资金、盲测与合约规格"
+              aria-label="账户设置"
               onClick={() => {
                 if (rightOpen && rightTab === 'strategy') setRightOpen(false);
                 else {
@@ -3391,7 +3769,7 @@ export function ReplayTerminalApp(): VNode {
                 }
               }}
             >
-              ⚙
+              <Icon name="settings" size={16} />
             </button>
           </aside>
         )}

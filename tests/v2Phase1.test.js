@@ -37,11 +37,11 @@ function stripTemplateExprs(raw) {
   return out;
 }
 
-test('Phase 1 契约 1：DESIGN.md 与 LAYOUT.md 完整锁定 Stripe Light × 三栏 L2 规范与超链接铁律', () => {
+test('Phase 1 契约 1：DESIGN.md 与 LAYOUT.md 完整锁定 v3.0 Optical Instrument Precision × 三栏 L2 规范与超链接铁律', () => {
   const design = readUtf8('DESIGN.md');
   const layout = readUtf8('LAYOUT.md');
 
-  for (const hex of ['#F8F9FB', '#FFFFFF', '#635BFF', '#C81E28', '#167A40', '#0E1116', '#161A22', '#7C74FF']) {
+  for (const hex of ['#090A0D', '#101217', '#2F81F7', '#F5F5F2', '#FFFFFF', '#0052CC', '#F04E54', '#18B87A']) {
     assert.ok(design.includes(hex), `DESIGN.md 缺少锁定色值 ${hex}`);
   }
   for (const term of ['tabular-nums', 'LIVE', 'DELAYED', 'STALE', '16px', '36px']) {

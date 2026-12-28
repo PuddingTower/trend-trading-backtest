@@ -1,5 +1,11 @@
 import type { VNode } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { HardwareLed, Icon } from '../../components/Icons';
+import {
+  SectionHeader,
+  StatusStamp,
+  VernierGauge,
+} from '../../components/InstitutionalPrimitives';
 import { ThreePaneShell } from '../../components/ThreePaneShell';
 import { navigateTo, type RouteState } from '../../router/router';
 import type {
@@ -8,7 +14,12 @@ import type {
   PortalIndexItem,
 } from '../../store/cockpitStore';
 import { formatPrice, formatSignedPct } from '../../utils/format';
-import { indexLatestUziItems, uziStatusClass, type UziOverlayData } from '../radar/uziUtils';
+import {
+  indexLatestUziItems,
+  uziStatusClass,
+  uziVerdictText,
+  type UziOverlayData,
+} from '../radar/uziUtils';
 import {
   buildThreeSystemOverlay,
   computeRangePct,
@@ -16,6 +27,7 @@ import {
   InteractiveKlineStage,
   PctBadge,
   pillClass,
+  stripUiEmoji,
   SysSystemCard,
   toneClass,
   tupleBarsToRecords,
@@ -85,6 +97,7 @@ function mapIndexIdToMarketKey(item: PortalIndexItem): string {
   if (id.startsWith('000681') || id === 'sh000681') return 'sh000681';
   if (id.startsWith('000300') || id === 'sh000300') return 'sh000300';
   if (id.startsWith('000852') || id === 'sh000852') return 'sh000852';
+  if (id.startsWith('000979') || id === 'sh000979') return 'sh000979';
   return id;
 }
 
@@ -100,6 +113,14 @@ function computeRecentBox20(records: ReadonlyArray<{ high: number; low: number }
   return Number.isFinite(lo) && Number.isFinite(hi) && hi > lo ? [lo, hi] : undefined;
 }
 
+/** Parses maximum allowed position percentage (0..100) from valve cap string like "0%–10%" or "≤30%". */
+function parseValveCapPct(posCap: string | undefined): number {
+  const raw = String(posCap || '');
+  const nums = [...raw.matchAll(/(\d{1,3})\s*%/g)].map((m) => Number(m[1]));
+  if (nums.length === 0) return 30;
+  return Math.max(0, Math.min(100, Math.max(...nums)));
+}
+
 export function TodayWorkspace({
   route,
   store,
@@ -113,7 +134,8 @@ export function TodayWorkspace({
   const { data: reviewsBundle } = useLazyJson<ReviewsBundleData>('./observatory/data/reviews_bundle.json');
   const { data: uziData } = useLazyJson<UziOverlayData>('./observatory/data/uzi_overlay.json');
 
-  const uziByCode = useMemo(() => indexLatestUziItems(uziData).byCode, [uziData]);
+  const uziIndexed = useMemo(() => indexLatestUziItems(uziData), [uziData]);
+  const uziByCode = uziIndexed.byCode;
 
   const [previewKey, setPreviewKey] = useState<string>('883421');
   const [milestoneDate, setMilestoneDate] = useState<string>('');
@@ -174,7 +196,7 @@ export function TodayWorkspace({
       return {
         symbol: mbDetail.code || previewKey,
         title: `${mbDetail.shortName || mbDetail.fullName} (${mbDetail.code || previewKey})`,
-        market: 'ashare' as const,
+        market: previewKey === 'comm_fut' ? ('futures' as const) : ('ashare' as const),
         bars: records,
         overlay: baseOverlay,
       };
@@ -214,7 +236,6 @@ export function TodayWorkspace({
     };
   }, [marketBundle, previewKey, snap, broadGate]);
 
-  // Priority Nine-Grid (#5, #6, #8, #9) sectors
   const prioritySectors = useMemo(() => {
     const list = secIdx?.sectors || [];
     return list
@@ -223,13 +244,11 @@ export function TodayWorkspace({
       .slice(0, 10);
   }, [secIdx]);
 
-  // Top B1 / B2 / PRE_B stock candidates
   const topSignals = useMemo(() => {
     const pool = secIdx?.stockPool || [];
     return pool.filter((s) => s.sig === 'B1' || s.sig === 'B2' || s.sig === 'PRE_B').slice(0, 8);
   }, [secIdx]);
 
-  // Active Three-System Gate Opinion (supports milestone historical review switching)
   const activeGateOpinion = useMemo(() => {
     if (milestoneDate && reviewsBundle?.subagentOpinions?.[milestoneDate]?.['883421']) {
       return reviewsBundle.subagentOpinions[milestoneDate]['883421'];
@@ -243,12 +262,36 @@ export function TodayWorkspace({
     return Boolean(checkedActions[k]);
   }).length;
 
-  // ① Left Pane: 7 Core Indices + Commodity Futures Watchlist (with L2 buffer bars)
+  // Derived switchboard telemetry
+  const valveCapText = broadGate?.posCap || snap?.gate?.sys2?.posCap || '≤30%';
+  const valveCapPct = parseValveCapPct(valveCapText);
+  const litSegs = Math.max(0, Math.min(10, Math.round(valveCapPct / 10)));
+
+  const gridCounts = secIdx?.summary?.gridCounts || {};
+  const totalSectors = secIdx?.summary?.totalSectors || secIdx?.sectors?.length || 90;
+  const gridPriorityCnt =
+    (gridCounts['5'] || 0) + (gridCounts['6'] || 0) + (gridCounts['8'] || 0) + (gridCounts['9'] || 0);
+  const gridMidCnt = (gridCounts['2'] || 0) + (gridCounts['3'] || 0) + (gridCounts['7'] || 0);
+  const gridWeakCnt = Math.max(0, totalSectors - gridPriorityCnt - gridMidCnt);
+
+  const uziGreen = uziIndexed.counts.total > 0 ? uziIndexed.counts.green : (snap?.uzi?.counts?.green ?? 0);
+  const uziYellow = uziIndexed.counts.total > 0 ? uziIndexed.counts.yellow : (snap?.uzi?.counts?.yellow ?? 0);
+  const uziRed = uziIndexed.counts.total > 0 ? uziIndexed.counts.red : (snap?.uzi?.counts?.red ?? 0);
+  const uziTotal = Math.max(1, uziGreen + uziYellow + uziRed);
+
+  // Vernier calibration position for 883421 relative to pLineProj
+  const broadClose = broadGate?.close ?? 0;
+  const broadPLine = broadGate?.pLineProj ?? 0;
+  const distPct = broadGate?.distToPLinePct ?? 0;
+  const vernierPct = Math.max(6, Math.min(96, Math.round(68 + distPct * 5.2)));
+  const vernierTone = broadGate?.underPressure ? (distPct >= -2 ? 'warn' : 'down') : 'up';
+
+  // 01 Left Pane: 13 Core Indices + Commodity Futures (full unobstructed names + 20d range gauges)
   const leftPane = (
     <div class="data-list">
-      <div class="pane-header" style={{ background: 'var(--bg-surface)' }}>
-        <span>A股七大核心指数</span>
-        <span class="ws-muted tabular-nums">{indicesList.length} 项</span>
+      <div class="pane-header">
+        <span class="pane-header-title">A 股七大核心指数</span>
+        <span class="pane-header-meta tabular-nums">{indicesList.length}</span>
       </div>
       {indicesList.map((idxItem: PortalIndexItem) => {
         const mKey = mapIndexIdToMarketKey(idxItem);
@@ -256,7 +299,7 @@ export function TodayWorkspace({
         const dist = idxItem.pLineDistPct;
         const bufPct =
           typeof dist === 'number'
-            ? Math.max(8, Math.min(96, Math.round(55 + dist * 6)))
+            ? Math.max(8, Math.min(96, Math.round(58 + dist * 6)))
             : 50;
         const bufTone: 'up' | 'down' | 'warn' | 'flat' =
           idxItem.underPressure === false
@@ -267,9 +310,9 @@ export function TodayWorkspace({
         const plMeta =
           typeof dist === 'number'
             ? idxItem.underPressure
-              ? `高压线下 ${dist.toFixed(2)}%`
+              ? `高压线 ${dist.toFixed(2)}%`
               : `站上高压线 +${Math.abs(dist).toFixed(2)}%`
-            : idxItem.statusLabel || '宽基观测';
+            : stripUiEmoji(idxItem.statusLabel) || '宽基观测';
 
         return (
           <InstrumentRow
@@ -281,7 +324,6 @@ export function TodayWorkspace({
             symbolOrKind="index"
             chgPct={idxItem.chgPct}
             metaLeft={plMeta}
-            metaRight={hasChart ? '点击切主图' : '复盘台 →'}
             bufferPct={bufPct}
             bufferTone={bufTone}
             onClick={() => {
@@ -295,8 +337,8 @@ export function TodayWorkspace({
         );
       })}
 
-      <div class="pane-header" style={{ background: 'var(--bg-surface)', borderTop: '1px solid var(--border-hair)' }}>
-        <span>商品期货主力观察池</span>
+      <div class="pane-header" style={{ borderTop: '1px solid var(--border-hair)' }}>
+        <span class="pane-header-title">商品期货主力观察池</span>
         <button
           type="button"
           class={`ws-sm-btn ${previewKey === 'comm_fut' ? 'is-active' : ''}`}
@@ -306,7 +348,11 @@ export function TodayWorkspace({
         </button>
       </div>
       {futuresList.map((fut: PortalFuturesSnapItem) => {
-        const rangePct = computeRangePct(fut.close, fut.lo20 ?? fut.close * 0.96, fut.hi20 ?? fut.close * 1.04);
+        const rangePct = computeRangePct(
+          fut.close,
+          fut.lo20 ?? fut.close * 0.96,
+          fut.hi20 ?? fut.close * 1.04,
+        );
         const tone: 'up' | 'down' | 'warn' =
           rangePct >= 85 ? 'up' : rangePct <= 20 ? 'down' : 'warn';
         return (
@@ -317,12 +363,12 @@ export function TodayWorkspace({
             price={fut.close}
             symbolOrKind={fut.sym}
             chgPct={fut.chg}
-            metaLeft={
+            metaLeft={`20日 ${rangePct}% 分位`}
+            metaRight={
               fut.lo20 !== undefined && fut.hi20 !== undefined
-                ? `20日区间 [${formatPrice(fut.lo20, fut.sym)}, ${formatPrice(fut.hi20, fut.sym)}]`
-                : '主力连续观察'
+                ? `20日区间 ${formatPrice(fut.lo20, fut.sym)} — ${formatPrice(fut.hi20, fut.sym)}`
+                : undefined
             }
-            metaRight={`${rangePct}% 分位 →`}
             bufferPct={rangePct}
             bufferTone={tone}
             onClick={() =>
@@ -337,128 +383,198 @@ export function TodayWorkspace({
     </div>
   );
 
-  // ② Center Pane: BLUF Dispatch Conclusion + 120fps 3-Layer ChartEngine + Priority Nine-Grid & Signal Pool
+  // 02 Center Pane: Stale Strip + Hardware-Precision Valve Switchboard + 120fps Chart + Priority Tables
   const centerPane = (
     <div class="wb-center-shell" style={{ overflowY: 'auto' }}>
       {store.freshness.status === 'STALE' && (
-        <div
-          class="wb-toast"
-          role="alert"
-          style={{
-            margin: '8px var(--pane-pad) 0',
-            borderColor: 'var(--veto)',
-            background: 'var(--veto-bg)',
-            color: 'var(--veto)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '8px',
-            flexWrap: 'wrap',
-          }}
-        >
-          <span>
-            <strong>⚠ 数据滞后警告（禁止据此盲目开仓）：</strong>
-            {store.freshness.staleReason || '检测到快照未及时更新，请核实后再决策。'}
-          </span>
+        <div class="stale-alert-strip" role="alert">
+          <div class="ws-wrap">
+            <Icon name="alertTriangle" size={15} className="tone-veto" />
+            <span>
+              <strong>快照滞后，开仓前请先核对实时行情。</strong>
+              {store.freshness.staleReason ? ` ${store.freshness.staleReason}` : ''}
+            </span>
+          </div>
           <button
             type="button"
             class="ws-sm-btn"
             onClick={() => navigateTo('arena')}
           >
-            切到 ④ 赛场看直连实时盘口 →
+            查看赛场实时盘口
           </button>
         </div>
       )}
-      <div class="bluf-strip">
-        <div class="ws-row" style={{ flexWrap: 'wrap' }}>
-          <div class="ws-wrap">
-            <span class={pillClass(snap?.portal?.regimeTone || 'warn')}>
-              {snap?.portal?.regimeTag || broadGate?.posCap || '大盘总阀门'}
-            </span>
-            <strong style={{ fontSize: '14px' }}>
-              {snap?.portal?.headline || broadGate?.posture || '正在同步全A与商品总阀门...'}
-            </strong>
+
+      {/* Hardware-Precision Broad-Market Switchboard (1.4fr 1fr 1fr 1fr) */}
+      <div class="valve-grid">
+        <div class="valve-cell valve-cell-primary">
+          <div class="ws-row" style={{ flexWrap: 'nowrap' }}>
+            <span class="type-engraved" style={{ whiteSpace: 'nowrap' }}>883421 · 全A</span>
+            <StatusStamp
+              kind={broadGate?.underPressure ? 'warn' : 'pass'}
+              label={broadGate?.underPressure ? '高压线下' : '站上高压线'}
+            />
           </div>
-          <div class="ws-wrap">
-            <span class="ws-muted mono tabular-nums">
-              交易日 {snap?.tradeDate || secIdx?.tradeDate || '—'}
+          <div class="ws-wrap" style={{ flexWrap: 'nowrap' }}>
+            <span class="type-telemetry-xl tabular-nums">
+              {broadGate ? formatPrice(broadClose, 'index') : '—'}
             </span>
+            {broadGate ? <PctBadge value={broadGate.chgPct} /> : null}
+          </div>
+          <VernierGauge
+            label="高压线投影"
+            valueText={
+              broadPLine > 0
+                ? `${formatPrice(broadPLine, 'index')} (${distPct >= 0 ? '+' : ''}${distPct.toFixed(2)}%)`
+                : '—'
+            }
+            pct={vernierPct}
+            markerPct={68}
+            tone={vernierTone}
+            leftNote={broadGate?.ma20 ? `MA20 ${formatPrice(broadGate.ma20, 'index')}` : undefined}
+            rightNote={broadGate?.ma60 ? `MA60 ${formatPrice(broadGate.ma60, 'index')}` : undefined}
+          />
+        </div>
+
+        <div class="valve-cell">
+          <div class="ws-row" style={{ flexWrap: 'nowrap' }}>
+            <span class="type-engraved" style={{ whiteSpace: 'nowrap' }}>2.0 仓位阀</span>
+            <span class="mono ws-muted" style={{ whiteSpace: 'nowrap' }}>
+              {(snap?.tradeDate || secIdx?.tradeDate || '—').slice(5) || '—'}
+            </span>
+          </div>
+          <div class="type-kpi tabular-nums" style={{ whiteSpace: 'nowrap' }}>{valveCapText}</div>
+          <div class="valve-segments" aria-label={`允许仓位上限 ${valveCapPct}%`}>
+            {Array.from({ length: 10 }, (_, idx) => {
+              const cls =
+                idx < litSegs
+                  ? valveCapPct <= 30
+                    ? 'valve-seg is-warn'
+                    : 'valve-seg is-lit'
+                  : 'valve-seg is-locked';
+              return <span key={idx} class={cls} />;
+            })}
+          </div>
+          <div class="ws-muted mono tabular-nums" style={{ whiteSpace: 'nowrap' }}>
+            允许 {valveCapPct}% · 封锁 {100 - valveCapPct}%
+          </div>
+        </div>
+
+        <div class="valve-cell">
+          <div class="ws-row" style={{ flexWrap: 'nowrap' }}>
+            <span class="type-engraved" style={{ whiteSpace: 'nowrap' }}>90 行业广度</span>
+            <span class="mono ws-muted tabular-nums" style={{ whiteSpace: 'nowrap' }}>
+              涨{secIdx?.summary?.upCount ?? 0}/跌{secIdx?.summary?.downCount ?? 0}
+            </span>
+          </div>
+          <div class="type-kpi tabular-nums" style={{ whiteSpace: 'nowrap' }}>
+            {gridPriorityCnt} <span class="ws-muted mono">/ {totalSectors} 优先</span>
+          </div>
+          <div class="stacked-micro-bar" title={`优先 ${gridPriorityCnt} · 中性 ${gridMidCnt} · 弱势 ${gridWeakCnt}`}>
+            <span
+              class="stacked-seg"
+              style={{
+                width: `${(gridPriorityCnt / Math.max(1, totalSectors)) * 100}%`,
+                background: 'var(--up)',
+              }}
+            />
+            <span
+              class="stacked-seg"
+              style={{
+                width: `${(gridMidCnt / Math.max(1, totalSectors)) * 100}%`,
+                background: 'var(--warn)',
+              }}
+            />
+            <span
+              class="stacked-seg"
+              style={{
+                width: `${(gridWeakCnt / Math.max(1, totalSectors)) * 100}%`,
+                background: 'var(--border-strong)',
+              }}
+            />
+          </div>
+          <div class="ws-muted mono tabular-nums" style={{ whiteSpace: 'nowrap' }}>
+            #5/#6 {(gridCounts['5'] || 0) + (gridCounts['6'] || 0)} · 过线{' '}
+            {secIdx?.summary?.exitedPLineCount || 0}
+          </div>
+        </div>
+
+        <div class="valve-cell">
+          <div class="ws-row" style={{ flexWrap: 'nowrap' }}>
+            <span class="type-engraved" style={{ whiteSpace: 'nowrap' }}>信号 · 排雷</span>
             <button
               type="button"
-              class="ws-sm-btn is-primary"
-              onClick={() =>
-                navigateTo('workbench', {
-                  market: activeChartPayload.market,
-                  query: {
-                    symbol: activeChartPayload.symbol,
-                    date: snap?.tradeDate || secIdx?.tradeDate,
-                  },
-                })
-              }
+              class="ws-sm-btn"
+              onClick={() => navigateTo('radar', { query: { layer: 'uzi', mode: 'stocks', filter: 'uzi_all' } })}
             >
-              在 ② 复盘台推演 {activeChartPayload.symbol} →
+              排雷池
             </button>
           </div>
-        </div>
-        <div class="ws-sub">
-          {snap?.portal?.summary || broadGate?.posture || ''}
-        </div>
-        <div class="bluf-kpi-grid l1-only">
-          <div class="bluf-kpi">
-            <span class="ws-kpi-label">同花顺全A (883421)</span>
-            <div class="ws-wrap">
-              <span class="ws-kpi-val tabular-nums">
-                {broadGate ? formatPrice(broadGate.close, 'index') : '—'}
-              </span>
-              {broadGate && <PctBadge value={broadGate.chgPct} />}
-            </div>
-            <span class="ws-muted tabular-nums l2-only">
-              高压线 {broadGate?.pLineProj ? formatPrice(broadGate.pLineProj, 'index') : '—'} (
-              {broadGate?.distToPLinePct !== undefined ? `${broadGate.distToPLinePct}%` : '—'})
-            </span>
+          <div class="type-kpi tabular-nums" style={{ whiteSpace: 'nowrap' }}>
+            B1 {secIdx?.summary?.signalCounts?.B1 || 0} · B2 {secIdx?.summary?.signalCounts?.B2 || 0} · 预{' '}
+            {secIdx?.summary?.signalCounts?.PRE_B || 0}
           </div>
-          <div class="bluf-kpi">
-            <span class="ws-kpi-label">2.0 总仓位封顶</span>
-            <span class="ws-kpi-val">{broadGate?.posCap || '≤30% 快进快出'}</span>
-            <span class="ws-muted tabular-nums l2-only">
-              MA20 {broadGate?.ma20 ? formatPrice(broadGate.ma20, 'index') : '—'} · MA60{' '}
-              {broadGate?.ma60 ? formatPrice(broadGate.ma60, 'index') : '—'}
-            </span>
+          <div class="stacked-micro-bar" title={`放行 ${uziGreen} · 谨慎 ${uziYellow} · 否决 ${uziRed}`}>
+            <span
+              class="stacked-seg"
+              style={{ width: `${(uziGreen / uziTotal) * 100}%`, background: 'var(--live)' }}
+            />
+            <span
+              class="stacked-seg"
+              style={{ width: `${(uziYellow / uziTotal) * 100}%`, background: 'var(--warn)' }}
+            />
+            <span
+              class="stacked-seg"
+              style={{ width: `${(uziRed / uziTotal) * 100}%`, background: 'var(--veto)' }}
+            />
           </div>
-          <div class="bluf-kpi">
-            <span class="ws-kpi-label">九宫格 #5/#6 临界池</span>
-            <span class="ws-kpi-val tabular-nums">
-              {(secIdx?.summary?.gridCounts?.['5'] || 0) + (secIdx?.summary?.gridCounts?.['6'] || 0)} 个行业
+          <div class="ws-wrap mono ws-muted tabular-nums" style={{ fontSize: '11px' }}>
+            <span class="ws-wrap" style={{ gap: '4px' }}>
+              <HardwareLed tone="pass" /> 放行 {uziGreen}
             </span>
-            <span class="ws-muted tabular-nums l2-only">
-              #5 双临界 {secIdx?.summary?.gridCounts?.['5'] || 0} · #6 小突{' '}
-              {secIdx?.summary?.gridCounts?.['6'] || 0} · 已过高压线{' '}
-              {secIdx?.summary?.exitedPLineCount || 0}
+            <span class="ws-wrap" style={{ gap: '4px' }}>
+              <HardwareLed tone="warn" /> 谨慎 {uziYellow}
             </span>
-          </div>
-          <div class="bluf-kpi">
-            <span class="ws-kpi-label">右侧信号 & UZI 排雷</span>
-            <span class="ws-kpi-val tabular-nums">
-              B1 {secIdx?.summary?.signalCounts?.B1 || 0} / Pre-B {secIdx?.summary?.signalCounts?.PRE_B || 0}
+            <span class="ws-wrap" style={{ gap: '4px' }}>
+              <HardwareLed tone="veto" /> 否决 {uziRed}
             </span>
-            <div class="ws-row l2-only">
-              <span class="ws-muted tabular-nums">
-                B2 {secIdx?.summary?.signalCounts?.B2 || 0} · UZI 绿 {snap?.uzi?.counts?.green ?? '—'} / 红{' '}
-                {snap?.uzi?.counts?.red ?? '—'}
-              </span>
-              <button
-                type="button"
-                class="ws-sm-btn"
-                onClick={() => navigateTo('radar', { query: { layer: 'uzi', mode: 'stocks', filter: 'uzi_all' } })}
-              >
-                看排雷池 →
-              </button>
-            </div>
           </div>
         </div>
       </div>
 
-      {/* Quick Core Index Tabs for 3-Layer ChartEngine */}
+      {/* Compact Action Dispatch Strip */}
+      <div class="wb-toolbar">
+        <div class="ws-wrap" style={{ minWidth: 0, flex: '1 1 260px' }}>
+          <span class={pillClass(snap?.portal?.regimeTone || 'warn')}>
+            {stripUiEmoji(snap?.portal?.regimeTag) || '大盘总阀门'}
+          </span>
+          <span
+            class="ws-sub"
+            style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            title={snap?.portal?.headline || broadGate?.posture || ''}
+          >
+            {stripUiEmoji(snap?.portal?.headline || broadGate?.posture) || '正在同步全 A 与商品总阀门...'}
+          </span>
+        </div>
+        <button
+          type="button"
+          class="ws-sm-btn is-primary"
+          onClick={() =>
+            navigateTo('workbench', {
+              market: activeChartPayload.market,
+              query: {
+                symbol: activeChartPayload.symbol,
+                date: snap?.tradeDate || secIdx?.tradeDate,
+              },
+            })
+          }
+        >
+          <span>在复盘台推演 {activeChartPayload.symbol}</span>
+          <Icon name="chevronRight" size={13} />
+        </button>
+      </div>
+
+      {/* Core Index Tabs for 120fps 3-Layer ChartEngine */}
       <div class="tab-strip">
         {[
           { key: '883421', label: '全A沪深 883421' },
@@ -466,7 +582,7 @@ export function TodayWorkspace({
           { key: 'sh000001', label: '上证指数 000001' },
           { key: 'sz399635', label: '创业板等权 399635' },
           { key: 'sh000681', label: '科创价格 000681' },
-          { key: 'comm_fut', label: '商品期货联动' },
+          { key: 'comm_fut', label: '商品十指 COMM-10' },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -487,22 +603,26 @@ export function TodayWorkspace({
         upDownMode={store.upDownMode}
         threeSystem={activeChartPayload.overlay}
         defaultVisibleBars={120}
-        heightPx={330}
+        heightPx={336}
       />
 
-      {/* Nine-Grid Priority Sectors & Right-Side Signal Pool */}
+      {/* Priority Sectors & Right-Side Candidates */}
       <div style={{ padding: 'var(--pane-pad)' }} class="ws-col-scroll">
         <div>
-          <div class="ws-head">
-            <h3 class="ws-h3">2.0 九宫格优先备选行业（#5 双临界 / #6 小级别突破 / #8·#9 主升）</h3>
-            <button
-              type="button"
-              class="ws-sm-btn"
-              onClick={() => navigateTo('radar', { query: { filter: 'cell56' } })}
-            >
-              进入 90 行业全池扫描 →
-            </button>
-          </div>
+          <SectionHeader
+            index="01"
+            title="九宫格优先行业（#5 / #6 / #8 / #9）"
+            right={
+              <button
+                type="button"
+                class="ws-sm-btn"
+                onClick={() => navigateTo('radar', { query: { filter: 'cell56' } })}
+              >
+                <span>进入 90 行业全池</span>
+                <Icon name="chevronRight" size={13} />
+              </button>
+            }
+          />
           <div class="ws-table-wrap">
             <table class="ws-table">
               <thead>
@@ -512,7 +632,7 @@ export function TodayWorkspace({
                   <th>涨跌幅</th>
                   <th>九宫格</th>
                   <th>高压线状态</th>
-                  <th class="l2-only">空间盈亏比</th>
+                  <th class="l2-only">空间 R:R</th>
                   <th>钻取</th>
                 </tr>
               </thead>
@@ -523,7 +643,7 @@ export function TodayWorkspace({
                       <strong>{sec.name}</strong>
                       <span class="ws-code">{sec.code}</span>
                     </td>
-                    <td class="tabular-nums">{formatPrice(sec.close, 'index')}</td>
+                    <td class="mono tabular-nums">{formatPrice(sec.close, 'index')}</td>
                     <td>
                       <PctBadge value={sec.chg} />
                     </td>
@@ -535,14 +655,16 @@ export function TodayWorkspace({
                         {sec.ex ? '已过高压线' : '斜线收敛内'}
                       </span>
                     </td>
-                    <td class="tabular-nums l2-only">{sec.rr.toFixed(2)} : 1</td>
+                    <td class="mono tabular-nums l2-only" style={{ whiteSpace: 'nowrap' }}>
+                      {sec.rr.toFixed(2)} : 1
+                    </td>
                     <td>
                       <button
                         type="button"
                         class="ws-sm-btn"
                         onClick={() => navigateTo('radar', { query: { sector: sec.code } })}
                       >
-                        K线与排雷 →
+                        K线与排雷
                       </button>
                     </td>
                   </tr>
@@ -553,16 +675,20 @@ export function TodayWorkspace({
         </div>
 
         <div>
-          <div class="ws-head">
-            <h3 class="ws-h3">今日发车候选个股池（B1 放量突破 / B2 破底翻 / Pre-B 临界）</h3>
-            <button
-              type="button"
-              class="ws-sm-btn"
-              onClick={() => navigateTo('radar', { query: { layer: 'uzi', mode: 'stocks', filter: 'uzi_all' } })}
-            >
-              叠开 UZI 买前排雷 →
-            </button>
-          </div>
+          <SectionHeader
+            index="02"
+            title="今日右侧候选个股（B1 / B2 / Pre-B）"
+            right={
+              <button
+                type="button"
+                class="ws-sm-btn"
+                onClick={() => navigateTo('radar', { query: { layer: 'uzi', mode: 'stocks', filter: 'uzi_all' } })}
+              >
+                <span>打开 UZI 排雷池</span>
+                <Icon name="chevronRight" size={13} />
+              </button>
+            }
+          />
           <div class="ws-table-wrap">
             <table class="ws-table">
               <thead>
@@ -571,7 +697,7 @@ export function TodayWorkspace({
                   <th>信号</th>
                   <th>收盘价</th>
                   <th>涨跌幅</th>
-                  <th class="l2-only">触发 / 2N止损</th>
+                  <th class="l2-only">触发 / 2N 止损</th>
                   <th class="l2-only">空间 R:R</th>
                   <th>执行</th>
                 </tr>
@@ -580,14 +706,14 @@ export function TodayWorkspace({
                 {topSignals.map((stk) => {
                   const pct = formatSignedPct(stk.chg);
                   const uziItem = uziByCode.get(stk.code);
-                  const uziBtnText =
+                  const ledTone =
                     uziItem?.vetoFlag === 'green'
-                      ? '🟢 绿灯排雷'
+                      ? 'pass'
                       : uziItem?.vetoFlag === 'red'
-                        ? '🔴 红灯排雷'
+                        ? 'veto'
                         : uziItem?.vetoFlag === 'yellow'
-                          ? '🟡 黄灯排雷'
-                          : '排雷';
+                          ? 'warn'
+                          : 'idle';
                   return (
                     <tr key={stk.code}>
                       <td>
@@ -597,27 +723,30 @@ export function TodayWorkspace({
                       <td>
                         <span class={pillClass(stk.sig)}>{stk.sig}</span>
                       </td>
-                      <td class="tabular-nums">{formatPrice(stk.close, stk.code)}</td>
-                      <td class={`tabular-nums ${toneClass(pct.dir)}`} style={{ fontWeight: 600 }}>
+                      <td class="mono tabular-nums">{formatPrice(stk.close, stk.code)}</td>
+                      <td class={`mono tabular-nums ${toneClass(pct.dir)}`} style={{ fontWeight: 600 }}>
                         {pct.text}
                       </td>
-                      <td class="mono tabular-nums l2-only">
+                      <td class="mono tabular-nums l2-only" style={{ whiteSpace: 'nowrap' }}>
                         {formatPrice(stk.trig, stk.code)} / {formatPrice(stk.stop, stk.code)} (-{stk.spct.toFixed(1)}%)
                       </td>
-                      <td class="tabular-nums l2-only">{stk.rr.toFixed(2)}R</td>
+                      <td class="mono tabular-nums l2-only" style={{ whiteSpace: 'nowrap' }}>
+                        {stk.rr.toFixed(2)}R
+                      </td>
                       <td>
-                        <div class="ws-wrap">
+                        <div class="ws-wrap" style={{ flexWrap: 'nowrap' }}>
                           <button
                             type="button"
                             class={`ws-sm-btn ${uziItem ? uziStatusClass(uziItem.vetoFlag) : ''}`}
-                            title={uziItem ? `查看 ${stk.name} UZI 四切片排雷详情` : `进入 UZI 排雷池查看 ${stk.name}`}
+                            title={`查看 ${stk.name} 买前排雷详情`}
                             onClick={() =>
                               navigateTo('radar', {
                                 query: { symbol: stk.code, layer: 'uzi', mode: 'stocks' },
                               })
                             }
                           >
-                            {uziBtnText}
+                            <HardwareLed tone={ledTone} />
+                            <span>{uziVerdictText(uziItem?.vetoFlag)}</span>
                           </button>
                           <button
                             type="button"
@@ -633,7 +762,7 @@ export function TodayWorkspace({
                               })
                             }
                           >
-                            复盘 →
+                            复盘
                           </button>
                         </div>
                       </td>
@@ -648,38 +777,58 @@ export function TodayWorkspace({
     </div>
   );
 
-  // ③ Right Pane: P0/P1/P2 Focus Alerts + Action Checklist + 2.0 Three-System Gate + Evening Review
+  // 03 Right Pane: Alerts + Discipline Checklist + Three-System Verdicts + Evening Review
   const rightPane = (
     <div>
       <div class="ws-section">
-        <div class="ws-head">
-          <h3 class="ws-h3">P0 / P1 / P2 异常预警队列</h3>
-          <span class="ws-muted tabular-nums">{snap?.portal?.focusAlerts?.length || 0} 条</span>
-        </div>
-        {(snap?.portal?.focusAlerts || []).map((al, i) => (
-          <div key={`${al.tag}_${i}`} class="ws-hair">
-            <div class="ws-row" style={{ marginBottom: '4px' }}>
-              <span class={pillClass(al.tone || (al.tag.includes('P0') ? 'up' : al.tag.includes('P1') ? 'warn' : 'flat'))}>
-                {al.tag}
-              </span>
+        <SectionHeader
+          index="01"
+          title="异常预警队列"
+          right={<span class="mono ws-muted tabular-nums">{snap?.portal?.focusAlerts?.length || 0} 条</span>}
+        />
+        {(snap?.portal?.focusAlerts || []).map((al, i) => {
+          const isP0 = al.tag.includes('P0');
+          const isP1 = al.tag.includes('P1');
+          return (
+            <div
+              key={`${al.tag}_${i}`}
+              class="ws-hair"
+              style={{
+                borderLeft: `2px solid ${isP0 ? 'var(--veto)' : isP1 ? 'var(--warn)' : 'var(--border-strong)'}`,
+              }}
+            >
+              <div class="ws-row" style={{ marginBottom: '4px' }}>
+                <span class={pillClass(al.tone || (isP0 ? 'up' : isP1 ? 'warn' : 'flat'))}>
+                  {stripUiEmoji(al.tag)}
+                </span>
+              </div>
+              <div class="ws-sub">{stripUiEmoji(al.text)}</div>
             </div>
-            <div class="ws-sub">{al.text}</div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {checklistItems.length > 0 && (
         <div class="ws-section">
-          <div class="ws-head">
-            <h3 class="ws-h3">今日执行纪律核对单</h3>
-            <span class="badge-pill tabular-nums">
-              {completedCount} / {checklistItems.length} 已核
-            </span>
+          <SectionHeader
+            index="02"
+            title="执行纪律核对单"
+            right={
+              <span class="badge-pill mono tabular-nums">
+                {completedCount} / {checklistItems.length}
+              </span>
+            }
+          />
+          <div style={{ marginBottom: '8px' }}>
+            <VernierGauge
+              pct={Math.round((completedCount / Math.max(1, checklistItems.length)) * 100)}
+              tone={completedCount === checklistItems.length ? 'up' : 'accent'}
+            />
           </div>
           <div class="ws-hair-panel">
             {checklistItems.map((item, idx) => {
               const k = typeof item === 'string' ? `act_${idx}` : item.id || `act_${idx}`;
-              const labelText = typeof item === 'string' ? item : item.text;
+              const labelText = stripUiEmoji(typeof item === 'string' ? item : item.text);
               const done = Boolean(checkedActions[k]);
               return (
                 <label key={k} class="ws-check-row">
@@ -688,7 +837,7 @@ export function TodayWorkspace({
                     checked={done}
                     onChange={() => toggleActionCheck(k)}
                   />
-                  <span style={{ textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.68 : 1 }}>
+                  <span style={{ textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.65 : 1 }}>
                     {labelText}
                   </span>
                 </label>
@@ -699,38 +848,41 @@ export function TodayWorkspace({
       )}
 
       <div class="ws-section">
-        <div class="ws-head">
-          <h3 class="ws-h3">三系统大盘总阀门判词</h3>
-          {reviewsBundle?.milestoneDates?.length ? (
-            <select
-              class="ws-sm-btn"
-              aria-label="历史里程碑复盘切换"
-              value={milestoneDate}
-              onChange={(e) => setMilestoneDate(e.currentTarget.value)}
-            >
-              <option value="">最新 ({snap?.gate?.date || snap?.tradeDate || '当前'})</option>
-              {reviewsBundle.milestoneDates.map((m) => (
-                <option key={m.date} value={m.date}>
-                  {m.date} · {m.label}
-                </option>
-              ))}
-            </select>
-          ) : null}
-        </div>
+        <SectionHeader
+          index="03"
+          title="三系统总阀门判词"
+          right={
+            reviewsBundle?.milestoneDates?.length ? (
+              <select
+                class="ws-sm-btn"
+                aria-label="历史里程碑复盘切换"
+                value={milestoneDate}
+                onChange={(e) => setMilestoneDate(e.currentTarget.value)}
+              >
+                <option value="">最新 ({snap?.gate?.date || snap?.tradeDate || '当前'})</option>
+                {reviewsBundle.milestoneDates.map((m) => (
+                  <option key={m.date} value={m.date}>
+                    {m.date} · {m.label}
+                  </option>
+                ))}
+              </select>
+            ) : null
+          }
+        />
         {activeGateOpinion?.consensus && (
-          <div class="ws-hair-panel" style={{ fontSize: '12.5px', lineHeight: 1.55 }}>
+          <div class="ws-hair-panel" style={{ fontSize: '12px', lineHeight: 1.55 }}>
             <strong>总评：</strong>
-            {activeGateOpinion.consensus}
+            {stripUiEmoji(activeGateOpinion.consensus)}
           </div>
         )}
         <SysSystemCard
-          sysLabel="1.0 位置与左包高压线"
+          sysLabel="1.0 对数左包高压线"
           title={activeGateOpinion?.sys1?.title}
           chip={activeGateOpinion?.sys1?.chip}
           text={activeGateOpinion?.sys1?.text}
         />
         <SysSystemCard
-          sysLabel="2.0 总仓位与九宫格阀门"
+          sysLabel="2.0 九宫格总阀门"
           title={
             activeGateOpinion?.sys2 && 'title' in activeGateOpinion.sys2
               ? activeGateOpinion.sys2.title
@@ -742,7 +894,7 @@ export function TodayWorkspace({
           text={activeGateOpinion?.sys2?.text}
         />
         <SysSystemCard
-          sysLabel="3.0 Avalon 20日箱体机械线"
+          sysLabel="3.0 Avalon 20日箱体"
           title={activeGateOpinion?.sys3?.title}
           chip={activeGateOpinion?.sys3?.chip}
           text={activeGateOpinion?.sys3?.text}
@@ -750,27 +902,31 @@ export function TodayWorkspace({
       </div>
 
       <div class="ws-section">
-        <div class="ws-head">
-          <h3 class="ws-h3">晚间复盘提炼摘要</h3>
-          {snap?.gate?.latestReview?.bvid && (
-            <a
-              class="ext-link-btn"
-              href={`https://www.bilibili.com/video/${snap.gate.latestReview.bvid}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="打开 B 站原视频"
-            >
-              原视频 ↗
-            </a>
-          )}
-        </div>
+        <SectionHeader
+          index="04"
+          title="晚间复盘摘要"
+          right={
+            snap?.gate?.latestReview?.bvid ? (
+              <a
+                class="ext-link-btn"
+                href={`https://www.bilibili.com/video/${snap.gate.latestReview.bvid}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="打开 B 站原视频"
+              >
+                <span>原视频</span>
+                <Icon name="arrowUpRight" size={12} />
+              </a>
+            ) : null
+          }
+        />
         {snap?.gate?.latestReview ? (
           <div class="ws-hair">
-            <div class="ws-row" style={{ marginBottom: '4px' }}>
+            <div class="ws-row" style={{ marginBottom: '6px' }}>
               <strong style={{ fontSize: '12.5px' }}>{snap.gate.latestReview.title}</strong>
               <span class="mono ws-muted">{snap.gate.latestReview.date}</span>
             </div>
-            <div class="ws-wrap" style={{ marginTop: '6px' }}>
+            <div class="ws-wrap">
               <button
                 type="button"
                 class="ws-sm-btn"
@@ -780,14 +936,14 @@ export function TodayWorkspace({
                   })
                 }
               >
-                阅读精读笔记 →
+                阅读精读笔记
               </button>
               <button
                 type="button"
                 class="ws-sm-btn"
                 onClick={() => navigateTo('arena', { query: { tab: 'audit' } })}
               >
-                查看虚拟盘审计 →
+                查看模拟盘审计
               </button>
             </div>
           </div>
@@ -795,12 +951,12 @@ export function TodayWorkspace({
 
         {(reviewsBundle?.lastSyncLogs || snap?.gate?.lastSyncLogs)?.length ? (
           <div class="ws-hair-panel l2-only">
-            <div class="ws-kpi-label" style={{ marginBottom: '4px' }}>
-              小时级数据流同步日志
+            <div class="type-engraved" style={{ marginBottom: '5px' }}>
+              小时级同步日志
             </div>
             {(reviewsBundle?.lastSyncLogs || snap?.gate?.lastSyncLogs || []).slice(0, 3).map((line, i) => (
               <div key={i} class="mono ws-muted" style={{ fontSize: '11px', marginBottom: '3px' }}>
-                · {line}
+                {stripUiEmoji(line)}
               </div>
             ))}
           </div>
@@ -812,21 +968,24 @@ export function TodayWorkspace({
   return (
     <ThreePaneShell
       route={route}
-      title="① 今日中枢"
-      subtitle="全A三系统总阀门 × 七大指数与十大期货观察池 × 今日发车结论单"
+      workspaceCode="01"
+      showRibbon
+      title="今日中枢"
+      subtitle="全 A 总阀门与今日信号清单"
       topActions={
         <a
           href="./replay.html"
           class="ws-sm-btn is-primary"
-          title="打开独立全屏 TradingView 级手动回测与 K 线回放训练终端"
+          title="打开独立全屏回放终端 (Replay)"
         >
-          ▶ 独立手动回测终端 ↗
+          <Icon name="replay" size={13} />
+          <span>打开回放终端</span>
         </a>
       }
       leftTitle="全市场核心观察池"
       leftMeta={`${indicesList.length + futuresList.length} 标的`}
       rightTitle="预警 · 阀门 · 复盘"
-      rightMeta={broadGate?.posCap || '≤30%'}
+      rightMeta={valveCapText}
       leftPane={leftPane}
       centerPane={centerPane}
       rightPane={rightPane}

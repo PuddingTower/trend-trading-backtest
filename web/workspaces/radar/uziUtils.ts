@@ -145,9 +145,13 @@ export function filterRadarEntry(
   item: RadarListEntry,
   searchQuery: string,
   quickFilter: RadarQuickFilter,
+  gridCell?: number | null,
 ): boolean {
   const q = searchQuery.trim().toLowerCase();
   if (q && !item.code.toLowerCase().includes(q) && !item.name.toLowerCase().includes(q)) {
+    return false;
+  }
+  if (typeof gridCell === 'number' && gridCell >= 1 && gridCell <= 9 && item.cellNo !== gridCell) {
     return false;
   }
   switch (quickFilter) {
@@ -202,9 +206,17 @@ export function uziStatusClass(flag?: 'green' | 'yellow' | 'red' | string): stri
   return '';
 }
 
+/** Canonical de-AI-ified UZI status label (zero raw emojis). */
+export function uziVerdictText(flag?: 'green' | 'yellow' | 'red' | string): string {
+  if (flag === 'green') return '放行';
+  if (flag === 'yellow') return '谨慎';
+  if (flag === 'red') return '否决';
+  return '待检';
+}
+
 /** Non-inverting semantic status class for VisualCritic morphological grades. */
 export function gradeStatusClass(grade?: string): string {
-  if (grade === 'A') return 'status-pass';
+  if (grade === 'A' || grade === 'A+') return 'status-pass';
   if (grade === 'TOXIC' || grade === 'C') return 'status-veto';
   return 'status-warn';
 }

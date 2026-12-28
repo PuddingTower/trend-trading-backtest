@@ -75,6 +75,7 @@ export interface ChartEngineConfig {
   replayCutMode?: boolean;
   maskDates?: boolean;
   symbol?: string;
+  tick?: number;
   subPanes?: ReadonlyArray<SubPaneSpec>;
   layer0Options?: Layer0RenderOptions;
   corridor?: RiskCorridorState | null;
@@ -104,6 +105,7 @@ export function renderCrosshairLayer2(
   mousePos: { x: number; y: number } | null,
   symbol = '',
   maskDates = false,
+  tick?: number,
 ): CrosshairSnapshot | null {
   ctx.clearRect(0, 0, layout.width, layout.height);
   if (!mousePos || col.length === 0) return null;
@@ -127,25 +129,25 @@ export function renderCrosshairLayer2(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Price axis pill
+  // Price axis pill (dynamic decimal precision + JetBrains Mono)
   if (y <= layout.klineBottom) {
     ctx.fillStyle = palette.accent;
     ctx.fillRect(layout.mainWidth + 1, y - 10, layout.priceAxisWidth - 2, 20);
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '11px monospace';
+    ctx.font = `600 11px ${palette.fontMono}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(formatPrice(cursorPrice, symbol), layout.mainWidth + 5, y);
+    ctx.fillText(formatPrice(cursorPrice, symbol, undefined, tick), layout.mainWidth + 5, y);
   }
 
   // Date axis pill
   const dateStr = maskDates ? `T+${barIdx + 1}` : (col.dates[barIdx]?.slice(0, 10) || '');
-  const pillW = 78;
+  const pillW = 80;
   const pillX = Math.max(2, Math.min(layout.mainWidth - pillW - 2, snapX - pillW * 0.5));
   ctx.fillStyle = palette.textPrimary;
   ctx.fillRect(pillX, layout.volumeBottom + 2, pillW, layout.timeAxisHeight - 4);
   ctx.fillStyle = palette.bgSurface;
-  ctx.font = '11px monospace';
+  ctx.font = `600 11px ${palette.fontMono}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(dateStr, pillX + pillW * 0.5, layout.volumeBottom + layout.timeAxisHeight * 0.5);
@@ -182,13 +184,16 @@ export class ChartEngine {
   private ctx1: Canvas2DLike | null = null;
   private ctx2: Canvas2DLike | null = null;
   private resizeObserver: ResizeObserver | null = null;
+  private themeObserver: MutationObserver | null = null;
   private rafId: number | null = null;
 
   private col: ColumnarBars = barsToColumnar([], 'init_empty');
   private layout: ChartLayoutMetrics = computeChartLayout(960, 520);
   private subPanes: ReadonlyArray<SubPaneSpec> = [];
   private viewport: ViewportSlice = computeViewportSlice(this.col, 0, 120, 0, this.layout, true);
-  private palette: ChartThemePalette = resolveChartPalette('light', 'cn');
+  private themeMode?: 'light' | 'dark';
+  private upDownMode?: 'cn' | 'intl';
+  private palette: ChartThemePalette = resolveChartPalette();
 
   public visibleEndIdx = 0;
   public visibleBars = 140;
@@ -199,11 +204,12 @@ export class ChartEngine {
   public logScale = true;
   public magnetSnap = true;
   public activeTool: DrawingToolKind = 'cursor';
-  public drawColor = '#2962FF';
+  public drawColor = this.palette.accent;
   public drawLineWidth = 1.6;
   public replayCutMode = false;
   public maskDates = false;
   public symbol = '';
+  public tick?: number;
 
   private layer0Options: Layer0RenderOptions = {};
   private corridor: RiskCorridorState | null = null;
@@ -293,6 +299,18 @@ export class ChartEngine {
     this.ctx1 = c1.getContext('2d') as unknown as Canvas2DLike;
     this.ctx2 = c2.getContext('2d') as unknown as Canvas2DLike;
 
+    this.palette = resolveChartPalette(this.themeMode, this.upDownMode);
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+      this.themeObserver = new MutationObserver(() => {
+        this.palette = resolveChartPalette(this.themeMode, this.upDownMode);
+        this.invalidate(true, true, true);
+      });
+      this.themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme', 'data-updown'],
+      });
+    }
+
     this.resizeToContainer();
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.resizeToContainer());
@@ -315,6 +333,10 @@ export class ChartEngine {
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
+    }
+    if (this.themeObserver) {
+      this.themeObserver.disconnect();
+      this.themeObserver = null;
     }
     if (this.canvases) {
       const c2 = this.canvases[2];
@@ -361,7 +383,10 @@ export class ChartEngine {
       this.dirty2 = true;
     }
     if (cfg.theme || cfg.upDownMode) {
-      this.palette = resolveChartPalette(cfg.theme ?? 'light', cfg.upDownMode ?? 'cn');
+      if (cfg.theme) this.themeMode = cfg.theme;
+      if (cfg.upDownMode) this.upDownMode = cfg.upDownMode;
+      this.palette = resolveChartPalette(this.themeMode, this.upDownMode);
+      if (!cfg.drawColor) this.drawColor = this.palette.accent;
       this.dirty0 = true;
       this.dirty1 = true;
       this.dirty2 = true;
@@ -394,6 +419,12 @@ export class ChartEngine {
       this.symbol = cfg.symbol;
       this.dirty0 = true;
       this.dirty1 = true;
+    }
+    if (cfg.tick !== undefined) {
+      this.tick = cfg.tick;
+      this.dirty0 = true;
+      this.dirty1 = true;
+      this.dirty2 = true;
     }
     if (cfg.layer0Options !== undefined) {
       this.layer0Options = cfg.layer0Options;
@@ -540,14 +571,14 @@ export class ChartEngine {
       const dpr = out.width / Math.max(1, this.layout.width);
       ctx.save();
       ctx.scale(dpr, dpr);
-      ctx.fillStyle = 'rgba(19, 23, 34, 0.82)';
+      ctx.fillStyle = this.palette.glassBg;
       const boxW = Math.min(this.layout.mainWidth - 20, Math.max(220, watermark.length * 8.5 + 24));
       ctx.fillRect(10, 10, boxW, 26);
       ctx.strokeStyle = this.palette.accent;
       ctx.lineWidth = 1;
       ctx.strokeRect(10, 10, boxW, 26);
-      ctx.fillStyle = '#F0F3FA';
-      ctx.font = 'bold 12px sans-serif';
+      ctx.fillStyle = this.palette.textPrimary;
+      ctx.font = `600 12px ${this.palette.fontSans}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(watermark, 18, 23);
@@ -622,17 +653,20 @@ export class ChartEngine {
    * 同步刷新所有标记为 dirty 的图层（准星移动时仅执行 Layer 2）。
    */
   flushDirtyLayers(): void {
+    const effTick = this.tick ?? this.layer0Options.tick ?? this.corridor?.tick;
     if (this.dirty0 && this.ctx0) {
       renderBaseLayer0(this.ctx0, this.col, this.viewport, this.layout, this.palette, {
         ...this.layer0Options,
         maskDates: this.maskDates || this.layer0Options.maskDates,
         symbol: this.symbol || this.layer0Options.symbol,
+        tick: effTick,
       });
       this.dirty0 = false;
     }
     if (this.dirty1 && this.ctx1) {
       renderInteractiveLayer1(this.ctx1, this.viewport, this.layout, this.palette, {
         symbol: this.symbol,
+        tick: effTick,
         corridor: this.corridor,
         corridorSizing: this.corridorSizing,
         activeHandle: this.draggingHandle,
@@ -657,6 +691,7 @@ export class ChartEngine {
         this.mousePos,
         this.symbol,
         this.maskDates,
+        effTick,
       );
       this.dirty2 = false;
       this.onCrosshairChange?.(snap);
@@ -669,6 +704,7 @@ export class ChartEngine {
   renderCrosshairAt(x: number, y: number): CrosshairSnapshot | null {
     this.mousePos = { x, y };
     if (!this.ctx2) return null;
+    const effTick = this.tick ?? this.layer0Options.tick ?? this.corridor?.tick;
     const snap = renderCrosshairLayer2(
       this.ctx2,
       this.col,
@@ -678,6 +714,7 @@ export class ChartEngine {
       this.mousePos,
       this.symbol,
       this.maskDates,
+      effTick,
     );
     this.dirty2 = false;
     return snap;
@@ -689,17 +726,20 @@ export class ChartEngine {
   renderZoomFrame(nextVisibleBars: number): void {
     this.visibleBars = Math.max(10, Math.min(Math.max(10, this.col.length), Math.round(nextVisibleBars)));
     this.recomputeViewport();
+    const effTick = this.tick ?? this.layer0Options.tick ?? this.corridor?.tick;
     if (this.ctx0) {
       renderBaseLayer0(this.ctx0, this.col, this.viewport, this.layout, this.palette, {
         ...this.layer0Options,
         maskDates: this.maskDates || this.layer0Options.maskDates,
         symbol: this.symbol || this.layer0Options.symbol,
+        tick: effTick,
       });
       this.dirty0 = false;
     }
     if (this.ctx1 && (this.corridor?.enabled || this.causalTrades.length || this.drawings.length || this.activePosition || this.pendingEntry)) {
       renderInteractiveLayer1(this.ctx1, this.viewport, this.layout, this.palette, {
         symbol: this.symbol,
+        tick: effTick,
         corridor: this.corridor,
         corridorSizing: this.corridorSizing,
         activeHandle: this.draggingHandle,
@@ -1116,8 +1156,8 @@ export class ChartEngine {
   };
 }
 
-export function formatCrosshairHudText(snap: CrosshairSnapshot | null, symbol = ''): string {
+export function formatCrosshairHudText(snap: CrosshairSnapshot | null, symbol = '', tick?: number): string {
   if (!snap) return '';
   const chg = formatSignedPct(snap.chgPct);
-  return `${snap.date}  开 ${formatPrice(snap.open, symbol)}  高 ${formatPrice(snap.high, symbol)}  低 ${formatPrice(snap.low, symbol)}  收 ${formatPrice(snap.close, symbol)} (${chg.text})`;
+  return `${snap.date}  开 ${formatPrice(snap.open, symbol, undefined, tick)}  高 ${formatPrice(snap.high, symbol, undefined, tick)}  低 ${formatPrice(snap.low, symbol, undefined, tick)}  收 ${formatPrice(snap.close, symbol, undefined, tick)} (${chg.text})`;
 }

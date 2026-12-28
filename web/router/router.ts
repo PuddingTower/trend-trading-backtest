@@ -17,11 +17,11 @@ export const WORKSPACE_META: Array<{
   shortLabel: string;
   href: string;
 }> = [
-  { id: 'today', num: '①', label: '今日中枢', shortLabel: '今日', href: '#/today' },
-  { id: 'workbench', num: '②', label: '复盘与回测', shortLabel: '复盘', href: '#/workbench/ashare' },
-  { id: 'radar', num: '③', label: '行业与排雷', shortLabel: '行业', href: '#/radar' },
-  { id: 'arena', num: '④', label: '赛场与孵化', shortLabel: '赛场', href: '#/arena' },
-  { id: 'library', num: '⑤', label: '规则与精读', shortLabel: '精读', href: '#/library' },
+  { id: 'today', num: '01', label: '今日中枢', shortLabel: '今日', href: '#/today' },
+  { id: 'workbench', num: '02', label: '复盘与回测', shortLabel: '复盘', href: '#/workbench/ashare' },
+  { id: 'radar', num: '03', label: '行业与排雷', shortLabel: '行业', href: '#/radar' },
+  { id: 'arena', num: '04', label: '策略赛场', shortLabel: '赛场', href: '#/arena' },
+  { id: 'library', num: '05', label: '研究与日志', shortLabel: '精读', href: '#/library' },
 ];
 
 export function parseHashRoute(hashStr = ''): RouteState {

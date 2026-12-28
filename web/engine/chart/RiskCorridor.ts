@@ -13,7 +13,13 @@
 import { aShareCost, futuresCost, roundTick } from '../../../src/markets/marketRules.js';
 import { formatCompactNumber, formatPrice } from '../../utils/format.ts';
 import type { ColumnarBars } from '../bridge/columnarBars.ts';
-import type { Canvas2DLike, ChartThemePalette } from './CandleBatcher.ts';
+import {
+  estimateLabelWidth,
+  resolveLabelLanes,
+  type Canvas2DLike,
+  type ChartThemePalette,
+  type LabelLaneItem,
+} from './CandleBatcher.ts';
 import {
   barIndexToX,
   priceToY,
@@ -444,6 +450,7 @@ export function renderInteractiveLayer1(
   palette: ChartThemePalette,
   opts: {
     symbol?: string;
+    tick?: number;
     corridor?: RiskCorridorState | null;
     corridorSizing?: RiskCorridorSizingResult | null;
     activeHandle?: CorridorHandleKind | null;
@@ -459,13 +466,13 @@ export function renderInteractiveLayer1(
 ): void {
   ctx.clearRect(0, 0, layout.width, layout.height);
 
-  // 0. TradingView Bar Replay Cut-Point Scissors Curtain Preview
+  // 0. TradingView Bar Replay Cut-Point Curtain Preview (Zero emoji, live accent token)
   if (typeof opts.replayCutPreviewIdx === 'number' && opts.replayCutPreviewIdx >= vp.startIdx && opts.replayCutPreviewIdx <= vp.endIdx) {
     const cutX = barIndexToX(opts.replayCutPreviewIdx, vp);
     ctx.save();
-    ctx.fillStyle = 'rgba(41, 98, 255, 0.14)';
+    ctx.fillStyle = palette.accentSoft;
     ctx.fillRect(cutX, 0, Math.max(0, layout.mainWidth - cutX), layout.volumeBottom);
-    ctx.strokeStyle = '#2962FF';
+    ctx.strokeStyle = palette.accent;
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
@@ -473,18 +480,22 @@ export function renderInteractiveLayer1(
     ctx.lineTo(cutX, layout.volumeBottom);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = '#2962FF';
-    ctx.fillRect(Math.max(4, cutX - 66), 6, 132, 22);
+    const cutLabel = '点击切分回放起点';
+    ctx.font = `600 11px ${palette.fontSans}`;
+    const boxW = Math.max(116, Math.ceil(estimateLabelWidth(ctx, cutLabel, 6.5) + 18));
+    const boxX = Math.max(4, Math.min(layout.mainWidth - boxW - 4, cutX - boxW * 0.5));
+    ctx.fillStyle = palette.accent;
+    ctx.fillRect(boxX, 6, boxW, 22);
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('✂ 点击从此处开始回放', Math.max(70, cutX), 17);
+    ctx.fillText(cutLabel, boxX + boxW * 0.5, 17);
     ctx.restore();
   }
 
-  // 1. Manual vs Strategy Causal Trade Connectors
+  // 1. Manual vs Strategy Causal Trade Connectors (with 2D bounding-box pill collision avoidance + 1px leader lines)
   if (opts.causalTrades && opts.causalTrades.length > 0) {
+    const placedTradePills: Array<{ x: number; y: number; w: number; h: number }> = [];
     for (const tr of opts.causalTrades) {
       if (tr.exitIdx < vp.startIdx || tr.entryIdx > vp.endIdx) continue;
       const x1 = barIndexToX(Math.max(vp.startIdx, tr.entryIdx), vp);
@@ -509,7 +520,7 @@ export function renderInteractiveLayer1(
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // TradingView-style entry/exit markers (triangles for manual trades)
+      // Precision entry/exit markers
       ctx.fillStyle = color;
       if (isManual) {
         const upTri = tr.direction === 'long';
@@ -532,107 +543,193 @@ export function renderInteractiveLayer1(
         const badge = isManual ? (tr.direction === 'long' ? '多' : '空') : '规则';
         const sign = tr.netPnL >= 0 ? '+' : '';
         const text = `${badge} ${sign}${Math.round(tr.netPnL)}`;
-        ctx.font = 'bold 10.5px monospace';
-        const pillW = Math.max(52, text.length * 6.8 + 10);
-        const px = Math.min(layout.mainWidth - pillW - 4, x2 + 5);
-        const py = Math.max(12, Math.min(layout.klineBottom - 10, y2 - 14));
-        ctx.fillStyle = isManual ? color : 'rgba(99, 91, 255, 0.85)';
-        ctx.fillRect(px, py, pillW, 16);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(text, px + 5, py + 8);
+        ctx.font = `600 10.5px ${palette.fontMono}`;
+        const pillW = Math.max(52, Math.ceil(estimateLabelWidth(ctx, text, 6.4) + 12));
+        const pillH = 16;
+        const gapX = 5;
+        const gapY = 4;
+        const minY = layout.klineInnerTop + 2;
+        const maxY = layout.klineBottom - pillH - 2;
+        const prefDir = tr.netPnL >= 0 ? -1 : 1;
+
+        const rightX = Math.max(4, Math.min(layout.mainWidth - pillW - 4, x2 + 6));
+        const leftX = Math.max(4, Math.min(layout.mainWidth - pillW - 4, x2 - pillW - 6));
+        const candidateXs = rightX === leftX ? [rightX] : [rightX, leftX];
+        const baseY = Math.max(minY, Math.min(maxY, y2 - pillH * 0.5 + prefDir * (pillH * 0.5 + 3)));
+
+        const overlaps = (cx: number, cy: number) =>
+          placedTradePills.some(
+            (b) => cx < b.x + b.w + gapX && cx + pillW + gapX > b.x && cy < b.y + b.h + gapY && cy + pillH + gapY > b.y,
+          );
+
+        let chosenX: number | null = null;
+        let chosenY: number | null = null;
+        const maxVertLevels = isManual ? 5 : 4;
+        outer: for (let level = 0; level < maxVertLevels; level++) {
+          const dirs = level === 0 ? [0] : [prefDir, -prefDir];
+          for (const dir of dirs) {
+            const rawY = level === 0 ? baseY : y2 - pillH * 0.5 + dir * (level * (pillH + gapY));
+            if (rawY < minY || rawY > maxY) continue;
+            for (const cx of candidateXs) {
+              if (!overlaps(cx, rawY)) {
+                chosenX = cx;
+                chosenY = rawY;
+                break outer;
+              }
+            }
+          }
+        }
+
+        // Manual trade pills always render (fallback clamped); dense strategy pills suppress redundant text overlap while keeping connector + dot
+        if (chosenX === null || chosenY === null) {
+          if (isManual) {
+            chosenX = rightX;
+            chosenY = baseY;
+          }
+        }
+
+        if (chosenX !== null && chosenY !== null) {
+          placedTradePills.push({ x: chosenX, y: chosenY, w: pillW, h: pillH });
+          const pillMidY = chosenY + pillH * 0.5;
+          const attachX = chosenX >= x2 ? chosenX : chosenX + pillW;
+          if (Math.abs(pillMidY - y2) > 4 || Math.abs(attachX - x2) > 7) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(attachX, pillMidY);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = color;
+          ctx.fillRect(chosenX, chosenY, pillW, pillH);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, chosenX + 6, pillMidY);
+        }
       }
       ctx.restore();
     }
   }
 
-  // 1b. Live Active Position & Bracket Lines (TradingView on-chart draggable order pills)
+  // 1b & 1c. Live Active Position, Bracket Lines & Pending Entry (left-rail collision-free stacking + 1px leader)
+  interface LeftOrderLineItem {
+    color: string;
+    dashed: boolean;
+    label: string;
+    dragging: boolean;
+  }
+  const leftOrderItems: Array<LabelLaneItem<LeftOrderLineItem>> = [];
+
   if (opts.activePosition) {
     const p = opts.activePosition;
-    const drawPosLine = (price: number, color: string, dashed: boolean, label: string, dragging = false) => {
-      if (!(price > 0)) return;
-      const y = priceToY(price, vp, layout);
-      if (y < layout.klineTop || y > layout.klineBottom) return;
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = dragging ? 2.3 : 1.5;
-      ctx.setLineDash(dashed ? [5, 4] : []);
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(layout.mainWidth, y);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      const pillW = Math.min(layout.mainWidth - 16, Math.max(130, label.length * 7 + 16));
-      ctx.fillStyle = color;
-      ctx.fillRect(10, y - 10, pillW, 20);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 11px monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, 16, y);
-      ctx.restore();
-    };
-
     const pnlSign = p.floatingPnL >= 0 ? '+' : '';
     const posColor = p.direction === 'long' ? palette.up : palette.down;
-    drawPosLine(
+    const pushLeft = (price: number | null | undefined, color: string, dashed: boolean, label: string, dragging = false, priority = 1) => {
+      if (!(typeof price === 'number' && price > 0)) return;
+      const y = priceToY(price, vp, layout);
+      if (y < layout.klineTop || y > layout.klineBottom) return;
+      leftOrderItems.push({ y, priority, payload: { color, dashed, label, dragging } });
+    };
+
+    pushLeft(
       p.entryPrice,
       posColor,
       false,
-      `${p.direction === 'long' ? '持多' : '持空'} ${p.unitText} @ ${formatPrice(p.entryPrice, opts.symbol)} · 浮盈 ${pnlSign}¥${formatCompactNumber(p.floatingPnL, 0)}`,
+      `${p.direction === 'long' ? '持多' : '持空'} ${p.unitText} @ ${formatPrice(p.entryPrice, opts.symbol, undefined, opts.tick)} · 浮盈 ${pnlSign}¥${formatCompactNumber(p.floatingPnL, 0)}`,
+      false,
+      3,
     );
-    if (p.stopPrice && p.stopPrice > 0) {
-      drawPosLine(
-        p.stopPrice,
-        palette.warn,
-        true,
-        `⇅ 挂单止损 SL ${formatPrice(p.stopPrice, opts.symbol)}`,
-        opts.activeOrderDrag === 'pos_stop',
-      );
-    }
-    if (p.targetPrice && p.targetPrice > 0) {
-      drawPosLine(
-        p.targetPrice,
-        palette.accent,
-        true,
-        `⇅ 挂单止盈 TP ${formatPrice(p.targetPrice, opts.symbol)}`,
-        opts.activeOrderDrag === 'pos_target',
-      );
-    }
-    if (p.liqPrice && p.liqPrice > 0) {
-      drawPosLine(p.liqPrice, '#EF4444', true, `强平维持线 ${formatPrice(p.liqPrice, opts.symbol)}`);
-    }
+    pushLeft(
+      p.stopPrice,
+      palette.warn,
+      true,
+      `挂单止损 SL ${formatPrice(p.stopPrice, opts.symbol, undefined, opts.tick)}`,
+      opts.activeOrderDrag === 'pos_stop',
+      2,
+    );
+    pushLeft(
+      p.targetPrice,
+      palette.accent,
+      true,
+      `挂单止盈 TP ${formatPrice(p.targetPrice, opts.symbol, undefined, opts.tick)}`,
+      opts.activeOrderDrag === 'pos_target',
+      2,
+    );
+    pushLeft(
+      p.liqPrice,
+      palette.veto,
+      true,
+      `强平维持线 ${formatPrice(p.liqPrice, opts.symbol, undefined, opts.tick)}`,
+      false,
+      1,
+    );
   }
 
-  // 1c. Pre-armed Pending Entry Order (Buy/Sell Stop or Limit)
   if (opts.pendingEntry && opts.pendingEntry.price > 0) {
     const pe = opts.pendingEntry;
     const y = priceToY(pe.price, vp, layout);
     if (y >= layout.klineTop && y <= layout.klineBottom) {
-      const color = '#06B6D4';
       const typeTxt = pe.orderType === 'stop' ? '突破' : '限价';
       const dirTxt = pe.direction === 'long' ? '买多' : '卖空';
-      const label = `⇅ 预埋${typeTxt}${dirTxt} ${pe.unitText} @ ${formatPrice(pe.price, opts.symbol)}`;
-      ctx.save();
+      leftOrderItems.push({
+        y,
+        priority: 2,
+        payload: {
+          color: palette.ma20,
+          dashed: true,
+          label: `预埋${typeTxt}${dirTxt} ${pe.unitText} @ ${formatPrice(pe.price, opts.symbol, undefined, opts.tick)}`,
+          dragging: opts.activeOrderDrag === 'pending_entry',
+        },
+      });
+    }
+  }
+
+  if (leftOrderItems.length > 0) {
+    const lanes = resolveLabelLanes(
+      leftOrderItems,
+      22,
+      layout.klineInnerTop + 10,
+      layout.klineBottom - 12,
+    );
+    ctx.save();
+    for (const lane of lanes) {
+      const { color, dashed, label, dragging } = lane.payload;
+      // Draw horizontal price line at EXACT price Y
       ctx.strokeStyle = color;
-      ctx.lineWidth = opts.activeOrderDrag === 'pending_entry' ? 2.3 : 1.6;
-      ctx.setLineDash([6, 3]);
+      ctx.lineWidth = dragging ? 2.3 : 1.5;
+      ctx.setLineDash(dashed ? [5, 4] : []);
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(layout.mainWidth, y);
+      ctx.moveTo(0, lane.anchorY);
+      ctx.lineTo(layout.mainWidth, lane.anchorY);
       ctx.stroke();
       ctx.setLineDash([]);
-      const pillW = Math.min(layout.mainWidth - 16, Math.max(150, label.length * 7.2 + 16));
+
+      ctx.font = `600 11px ${palette.fontMono}`;
+      const pillW = Math.min(layout.mainWidth - 20, Math.max(112, Math.ceil(estimateLabelWidth(ctx, label, 6.6) + 16)));
+      const pillX = 10;
+
+      // Crisp 1px elbow leader if stacked away from exact line Y
+      if (lane.displaced) {
+        const elbowX = pillX + pillW + 8;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pillX + pillW, lane.resolvedY);
+        ctx.lineTo(elbowX, lane.resolvedY);
+        ctx.lineTo(elbowX, lane.anchorY);
+        ctx.stroke();
+      }
+
       ctx.fillStyle = color;
-      ctx.fillRect(10, y - 10, pillW, 20);
+      ctx.fillRect(pillX, lane.resolvedY - 10, pillW, 20);
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 11px monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, 16, y);
-      ctx.restore();
+      ctx.fillText(label, pillX + 7, lane.resolvedY);
     }
+    ctx.restore();
   }
 
   // 2. User Drawings (Horizontal, Segment, Ray, Channel, Fib, Rect, Ruler, R/R Box, Text)
@@ -648,14 +745,14 @@ export function renderInteractiveLayer1(
     const y2 = priceToY(d.price2, vp, layout);
 
     ctx.save();
-    const baseColor = d.color || '#2962FF';
+    const baseColor = d.color || palette.accent;
     ctx.strokeStyle = baseColor;
     ctx.lineWidth = (d.lineWidth || 1.6) + (isSel ? 0.9 : 0);
 
     const drawAnchor = (ax: number, ay: number) => {
       if (!isSel) return;
       ctx.save();
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = palette.bgSurface;
       ctx.strokeStyle = baseColor;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -672,11 +769,11 @@ export function renderInteractiveLayer1(
       ctx.lineTo(layout.mainWidth, y1);
       ctx.stroke();
       ctx.setLineDash([]);
-      const lbl = formatPrice(d.price1, opts.symbol);
+      const lbl = formatPrice(d.price1, opts.symbol, undefined, opts.tick);
       ctx.fillStyle = baseColor;
       ctx.fillRect(layout.mainWidth + 1, y1 - 9, layout.priceAxisWidth - 2, 18);
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '11px monospace';
+      ctx.font = `11px ${palette.fontMono}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(lbl, layout.mainWidth + 5, y1);
@@ -701,7 +798,7 @@ export function renderInteractiveLayer1(
       drawAnchor(x2, y2);
     } else if (d.kind === 'channel') {
       const dyOff = d.price3 !== undefined ? priceToY(d.price3, vp, layout) - y1 : 42;
-      ctx.fillStyle = 'rgba(41, 98, 255, 0.08)';
+      ctx.fillStyle = palette.accentSoft;
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
@@ -728,8 +825,16 @@ export function renderInteractiveLayer1(
       const left = Math.min(x1, x2);
       const right = Math.max(x1, x2, left + 80);
       const fibLevels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
-      const fibColors = ['#787B86', '#F23645', '#FF9800', '#089981', '#2962FF', '#9C27B0', '#787B86'];
-      ctx.font = '10.5px monospace';
+      const fibColors = [
+        palette.textMuted,
+        palette.up,
+        palette.warn,
+        palette.down,
+        palette.accent,
+        palette.ma20,
+        palette.textMuted,
+      ];
+      ctx.font = `10.5px ${palette.fontMono}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       for (let fIdx = 0; fIdx < fibLevels.length; fIdx++) {
@@ -745,7 +850,7 @@ export function renderInteractiveLayer1(
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = fibColors[fIdx];
-        ctx.fillText(`${(r * 100).toFixed(1)}% (${formatPrice(px, opts.symbol)})`, left + 4, fy - 2);
+        ctx.fillText(`${(r * 100).toFixed(1)}% (${formatPrice(px, opts.symbol, undefined, opts.tick)})`, left + 4, fy - 2);
       }
       drawAnchor(x1, y1);
       drawAnchor(x2, y2);
@@ -754,7 +859,7 @@ export function renderInteractiveLayer1(
       const top = Math.min(y1, y2);
       const w = Math.max(4, Math.abs(x2 - x1));
       const h = Math.max(4, Math.abs(y2 - y1));
-      ctx.fillStyle = 'rgba(41, 98, 255, 0.10)';
+      ctx.fillStyle = palette.accentSoft;
       ctx.fillRect(left, top, w, h);
       ctx.beginPath();
       ctx.moveTo(left, top);
@@ -767,9 +872,9 @@ export function renderInteractiveLayer1(
       drawAnchor(x2, y2);
     } else if (d.kind === 'text') {
       const txt = d.text || '标注';
-      ctx.font = 'bold 12px sans-serif';
-      const boxW = Math.max(48, txt.length * 11 + 14);
-      ctx.fillStyle = 'rgba(30, 34, 45, 0.88)';
+      ctx.font = `600 12px ${palette.fontSans}`;
+      const boxW = Math.max(48, Math.ceil(estimateLabelWidth(ctx, txt, 7) + 16));
+      ctx.fillStyle = palette.glassBg;
       ctx.fillRect(x1 - 4, y1 - 20, boxW, 22);
       ctx.strokeStyle = baseColor;
       ctx.lineWidth = 1;
@@ -780,7 +885,7 @@ export function renderInteractiveLayer1(
       ctx.lineTo(x1 - 4, y1 + 2);
       ctx.closePath();
       ctx.stroke();
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = palette.textPrimary;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(txt, x1 + 3, y1 - 9);
@@ -791,7 +896,7 @@ export function renderInteractiveLayer1(
       const w = Math.max(4, Math.abs(x2 - x1));
       const h = Math.max(4, Math.abs(y2 - y1));
       const isUp = d.price2 >= d.price1;
-      ctx.fillStyle = isUp ? 'rgba(8, 153, 129, 0.14)' : 'rgba(242, 54, 69, 0.14)';
+      ctx.fillStyle = isUp ? palette.upSoft : palette.downSoft;
       ctx.fillRect(left, top, w, h);
       ctx.beginPath();
       ctx.moveTo(x1, y1);
@@ -800,14 +905,14 @@ export function renderInteractiveLayer1(
       const diff = d.price2 - d.price1;
       const pct = d.price1 > 0 ? (diff / d.price1) * 100 : 0;
       const barsSpan = Math.abs(d.barIdx2 - d.barIdx1);
-      const badgeText = `${diff >= 0 ? '+' : ''}${formatPrice(Math.abs(diff), opts.symbol)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%) · ${barsSpan}根`;
-      const bw = Math.max(150, badgeText.length * 6.8 + 14);
+      const badgeText = `${diff >= 0 ? '+' : '-'}${formatPrice(Math.abs(diff), opts.symbol, undefined, opts.tick)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%) · ${barsSpan}根`;
+      ctx.font = `600 11px ${palette.fontMono}`;
+      const bw = Math.max(140, Math.ceil(estimateLabelWidth(ctx, badgeText, 6.6) + 16));
       const bx = Math.max(4, Math.min(layout.mainWidth - bw - 4, left + w * 0.5 - bw * 0.5));
       const by = Math.max(4, top - 24);
-      ctx.fillStyle = isUp ? '#089981' : '#F23645';
+      ctx.fillStyle = isUp ? palette.up : palette.down;
       ctx.fillRect(bx, by, bw, 20);
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 11px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(badgeText, bx + bw * 0.5, by + 10);
@@ -817,13 +922,14 @@ export function renderInteractiveLayer1(
     ctx.restore();
   }
 
-  // 3. Interactive 2N Stop-Loss Corridor
+  // 3. Interactive 2N Stop-Loss Corridor (collision-free stacked handle pills + 1px elbow leaders!)
   if (opts.corridor && opts.corridor.enabled) {
     const c = opts.corridor;
     const sizing = opts.corridorSizing || computeRiskCorridorSizing(c);
     const yEntry = priceToY(c.entryPrice, vp, layout);
     const yStop = priceToY(c.stopPrice, vp, layout);
     const yTarget = priceToY(c.targetPrice, vp, layout);
+    const tick = opts.tick ?? c.tick;
 
     const corridorLeft = Math.max(0, barIndexToX(Math.max(vp.startIdx, vp.endIdx - 28), vp));
     const corridorWidth = Math.max(120, layout.mainWidth - corridorLeft);
@@ -841,56 +947,86 @@ export function renderInteractiveLayer1(
     ctx.fillStyle = palette.downSoft;
     ctx.fillRect(corridorLeft, riskTop, corridorWidth, Math.max(1, riskH));
 
-    const drawHandleLine = (
-      y: number,
-      color: string,
-      dashed: boolean,
-      active: boolean,
-      label: string,
-    ) => {
+    const atrTag = sizing.atrMultiple !== null ? `${sizing.atrMultiple.toFixed(1)}N` : '止损';
+    interface CorridorHandleSpec {
+      color: string;
+      dashed: boolean;
+      active: boolean;
+      label: string;
+    }
+    const handleLanes = resolveLabelLanes<CorridorHandleSpec>(
+      [
+        {
+          y: yTarget,
+          priority: 2,
+          payload: {
+            color: palette.up,
+            dashed: true,
+            active: opts.activeHandle === 'target',
+            label: `目标 ${formatPrice(c.targetPrice, c.symbol, undefined, tick)} · ${sizing.rrRatio.toFixed(2)}R (+¥${formatCompactNumber(sizing.expectedRewardCash, 0)})`,
+          },
+        },
+        {
+          y: yEntry,
+          priority: 3,
+          payload: {
+            color: palette.accent,
+            dashed: false,
+            active: opts.activeHandle === 'entry',
+            label: `进场 ${formatPrice(c.entryPrice, c.symbol, undefined, tick)} · 建议 ${sizing.unitLabel}`,
+          },
+        },
+        {
+          y: yStop,
+          priority: 2,
+          payload: {
+            color: palette.warn,
+            dashed: true,
+            active: opts.activeHandle === 'stop',
+            label: `${atrTag}止损 ${formatPrice(c.stopPrice, c.symbol, undefined, tick)} (-${sizing.stopPct.toFixed(2)}%) · 锁亏 ¥${formatCompactNumber(sizing.actualRiskCash, 0)}`,
+          },
+        },
+      ],
+      22,
+      layout.klineInnerTop + 10,
+      layout.klineBottom - 12,
+    );
+
+    for (const lane of handleLanes) {
+      const { color, dashed, active, label } = lane.payload;
+      // Draw horizontal price level at EXACT true price Y
       ctx.strokeStyle = color;
       ctx.lineWidth = active ? 2.2 : 1.4;
       ctx.setLineDash(dashed ? [5, 3] : []);
       ctx.beginPath();
-      ctx.moveTo(corridorLeft, y);
-      ctx.lineTo(layout.mainWidth, y);
+      ctx.moveTo(corridorLeft, lane.anchorY);
+      ctx.lineTo(layout.mainWidth, lane.anchorY);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Drag handle pill
-      const pillW = Math.min(layout.mainWidth - 16, Math.max(176, label.length * 7.2 + 18));
+      ctx.font = `600 11px ${palette.fontMono}`;
+      const pillW = Math.min(layout.mainWidth - 16, Math.max(164, Math.ceil(estimateLabelWidth(ctx, label, 6.6) + 18)));
       const pillX = Math.max(6, layout.mainWidth - pillW - 6);
+
+      // 1px leader elbow when stacked away from exact line Y
+      if (lane.displaced) {
+        const elbowX = Math.max(corridorLeft, pillX - 10);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pillX, lane.resolvedY);
+        ctx.lineTo(elbowX, lane.resolvedY);
+        ctx.lineTo(elbowX, lane.anchorY);
+        ctx.stroke();
+      }
+
       ctx.fillStyle = color;
-      ctx.fillRect(pillX, y - 10, pillW, 20);
+      ctx.fillRect(pillX, lane.resolvedY - 10, pillW, 20);
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '11px monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, pillX + 7, y);
-    };
-
-    const atrTag = sizing.atrMultiple !== null ? `${sizing.atrMultiple.toFixed(1)}N` : '止损';
-    drawHandleLine(
-      yTarget,
-      palette.up,
-      true,
-      opts.activeHandle === 'target',
-      `⇅ 目标 ${formatPrice(c.targetPrice, c.symbol)} · ${sizing.rrRatio.toFixed(2)}R (+¥${formatCompactNumber(sizing.expectedRewardCash, 0)})`,
-    );
-    drawHandleLine(
-      yEntry,
-      palette.accent,
-      false,
-      opts.activeHandle === 'entry',
-      `⇅ 进场 ${formatPrice(c.entryPrice, c.symbol)} · 建议 ${sizing.unitLabel}`,
-    );
-    drawHandleLine(
-      yStop,
-      palette.warn,
-      false,
-      opts.activeHandle === 'stop',
-      `⇅ ${atrTag}止损 ${formatPrice(c.stopPrice, c.symbol)} (-${sizing.stopPct.toFixed(2)}%) · 锁亏 ¥${formatCompactNumber(sizing.actualRiskCash, 0)}`,
-    );
+      ctx.fillText(label, pillX + 8, lane.resolvedY);
+    }
     ctx.restore();
   }
 }

@@ -79,7 +79,7 @@ export function renderLegacyRedirectHtml(spec: LegacyRedirectSpec): string {
     `var q=location.search?location.search.slice(1):'';` +
     `if(q)r+=(r.indexOf('?')>=0?'&':'?')+q;` +
     `location.replace('${spec.targetBase}#'+r);})();</script></head>` +
-    `<body><a href="${fallbackHref}">进入烛台簿 v2.0</a></body></html>`;
+    `<body><a href="${fallbackHref}">进入烛台簿</a></body></html>`;
 
   const bytes = new TextEncoder().encode(html).length;
   if (bytes >= 1024) {

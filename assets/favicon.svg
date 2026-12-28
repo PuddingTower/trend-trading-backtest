@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="烛台簿">
-  <rect width="64" height="64" rx="14" fill="#101319"/>
-  <path d="M32 9v9M32 46v9" stroke="#e8b04b" stroke-width="3.5" stroke-linecap="round"/>
-  <rect x="21.5" y="18" width="21" height="28" rx="4" fill="#0d5b52" stroke="#e8b04b" stroke-width="3"/>
-  <path d="M27 27h10M27 33h10" stroke="#d7e6e0" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Candle Ledger">
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#090A0D" stroke="#2A303E" stroke-width="2"/>
+  <path d="M12 16h5M12 32h4M12 48h5" stroke="#636B7A" stroke-width="2" stroke-linecap="round"/>
+  <path d="M35 11v9M35 44v9" stroke="#969EAE" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="26" y="20" width="18" height="24" rx="2" fill="#2F81F7"/>
+  <path d="M26 32h18" stroke="#090A0D" stroke-width="1.8" opacity=".45"/>
+  <circle cx="49" cy="15" r="3" fill="#E5930B"/>
 </svg>

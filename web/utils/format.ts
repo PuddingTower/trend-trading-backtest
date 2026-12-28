@@ -1,9 +1,10 @@
 export type AssetPrecisionKind = 'etf' | 'ashare' | 'futures' | 'index';
 
-const ETF_RE = /^(?:sh|sz)?(?:51|56|58|159)\d{3,4}$/i;
+const ETF_RE = /^(?:(?:sh|sz|ss)\.?)?(?:51|56|58|159)\d{3,4}(?:\.(?:sh|sz|ss))?$/i;
+const FUTURES_THREE_DEC_RE = /^(?:T|TF|TL|TS)\d*$/i;
 const FUTURES_TWO_DEC_RE = /^AU\d*$/i;
-const FUTURES_ONE_DEC_RE = /^(?:SC|I|JM|J|EC)\d*$/i;
-const FUTURES_INT_RE = /^(?:RB|HC|CU|AL|ZN|PB|NI|SN|AG|TA|M|CF|RM|SR|AP|FG|SA|UR|V|PP|L|EG|MA|OI|P|Y|C|CS|JD|LH|SI|LC)\d*$/i;
+const FUTURES_ONE_DEC_RE = /^(?:SC|I|JM|J|EC|IF|IH|IC|IM)\d*$/i;
+const FUTURES_INT_RE = /^(?:RB|HC|CU|AL|ZN|PB|NI|SN|AG|TA|M|CF|RM|SR|AP|FG|SA|UR|V|PP|L|EG|MA|OI|P|Y|C|CS|JD|LH|SI|LC|AO|BR|SH|PX|PS|BZ|SS|BC|NR|LU|PG|PF|PK|CJ|CY|SF|SM|FU|BU|RU|SP)\d*$/i;
 
 export function inferPriceDecimals(
   codeOrSymbol = '',
@@ -19,6 +20,7 @@ export function inferPriceDecimals(
 
   const clean = String(codeOrSymbol || '').trim();
   if (kind === 'etf' || ETF_RE.test(clean)) return 3;
+  if (FUTURES_THREE_DEC_RE.test(clean)) return 3;
   if (FUTURES_TWO_DEC_RE.test(clean)) return 2;
   if (FUTURES_ONE_DEC_RE.test(clean)) return 1;
   if (FUTURES_INT_RE.test(clean)) return 0;

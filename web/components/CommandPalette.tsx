@@ -12,6 +12,7 @@ import {
   type VideoEpisode,
 } from '../store/cockpitStore';
 import { formatPrice, formatSignedPct } from '../utils/format';
+import { Icon } from './Icons';
 
 type PaletteGroupId =
   | 'workspaces'
@@ -65,16 +66,16 @@ const BUILTIN_STRATEGY_RULES: readonly BuiltinRuleEntry[] = [
   },
   {
     id: 'donchianBreak',
-    title: '唐奇安通道突破 2N止损',
+    title: '唐奇安通道突破 2N 止损',
     badge: '海龟 M3',
-    subtitle: '20/55日高点突破 · 0.5N加仓 · 2N止损',
+    subtitle: '20/55 日高点突破 · 0.5N 加仓 · 2N 止损',
     keywords: 'donchianbreak donchian turtle m3 海龟 唐奇安 通道 突破 2n 55日',
   },
   {
     id: 'dualThrust',
     title: 'Dual Thrust',
     badge: '日内突破',
-    subtitle: '前N日波幅区间上下轨对称突破',
+    subtitle: '前 N 日波幅区间上下轨对称突破',
     keywords: 'dualthrust dual thrust 日内 区间 突破',
   },
   {
@@ -88,7 +89,7 @@ const BUILTIN_STRATEGY_RULES: readonly BuiltinRuleEntry[] = [
     id: 'genggui_2_0',
     title: '2.0 轮回化势诀九宫格',
     badge: '耿鬼 2.0',
-    subtitle: '全A高压线总仓位阀门 · 大小级别3×3九宫格',
+    subtitle: '全 A 高压线总仓位阀门 · 大小级别 3×3 九宫格',
     keywords: 'genggui_2_0 genggui 2.0 轮回化势诀 九宫格 高压线 阀门 耿鬼',
   },
   {
@@ -102,101 +103,19 @@ const BUILTIN_STRATEGY_RULES: readonly BuiltinRuleEntry[] = [
     id: 'minervini_m4',
     title: 'Minervini VCP 支点',
     badge: 'VCP M4',
-    subtitle: '趋势模板8条件 · 波动收缩支点突破',
+    subtitle: '趋势模板 8 条件 · 波动收缩支点突破',
     keywords: 'minervini_m4 minervini m4 vcp 支点 pivot 趋势模板 魔法师',
   },
 ];
 
-const WORKSPACE_ITEMS_SPEC: ReadonlyArray<{
-  id: string;
-  title: string;
-  subtitle: string;
-  hint: string;
-  keywords: string;
-  run: () => void;
-}> = [
-  {
-    id: 'today',
-    title: '① 今日中枢',
-    subtitle: '全A高压线 · 今日发车结论 · P0待办',
-    hint: '#/today',
-    keywords: 'today hub 今日中枢 门户 首页 发车',
-    run: () => navigateTo('today'),
-  },
-  {
-    id: 'workbench-ashare',
-    title: '② 复盘与回测 · A股 (T+1)',
-    subtitle: '120fps三层K线 · 100股整手 · 2N反算器',
-    hint: '#/workbench/ashare',
-    keywords: 'workbench ashare a股 股票 复盘 回测 t+1',
-    run: () => navigateTo('workbench', { market: 'ashare' }),
-  },
-  {
-    id: 'workbench-futures',
-    title: '② 复盘与回测 · 期货 (T+0)',
-    subtitle: '双向持仓 · 保证金 · 逐日盯市与主连复盘',
-    hint: '#/workbench/futures',
-    keywords: 'workbench futures 期货 商品 复盘 回测 t+0',
-    run: () => navigateTo('workbench', { market: 'futures' }),
-  },
-  {
-    id: 'radar',
-    title: '③ 行业与排雷 (90行业)',
-    subtitle: '九宫格轮动 · 90二级行业 · 38信号股',
-    hint: '#/radar',
-    keywords: 'radar sectors 90行业 九宫格 行业 排雷',
-    run: () => navigateTo('radar'),
-  },
-  {
-    id: 'radar-uzi',
-    title: '③ 行业与排雷 · UZI买前排雷图层',
-    subtitle: '红黄绿灯二审 · VisualCritic形态评估',
-    hint: '#/radar?layer=uzi',
-    keywords: 'radar uzi 排雷 红黄绿灯 买前排雷 图层',
-    run: () => navigateTo('radar', { query: { layer: 'uzi' } }),
-  },
-  {
-    id: 'arena',
-    title: '④ 赛场与孵化 · Skill对决',
-    subtitle: 'S2 20万实盘结算 · 多策略净值回撤对比',
-    hint: '#/arena',
-    keywords: 'arena skill 赛场 对决 虚拟盘 净值',
-    run: () => navigateTo('arena'),
-  },
-  {
-    id: 'arena-incubator',
-    title: '④ 赛场与孵化 · 策略打假车间',
-    subtitle: 'CSCV过拟合 · 样本外与滑点打假孵化器',
-    hint: '#/arena?tab=incubator',
-    keywords: 'arena incubator 孵化 打假 车间 cscv 样本外',
-    run: () => navigateTo('arena', { query: { tab: 'incubator' } }),
-  },
-  {
-    id: 'library-videos',
-    title: '⑤ 规则与精读 · 视频精读库',
-    subtitle: '5大系列37期B站复盘与全模态笔记',
-    hint: '#/library?tab=videos',
-    keywords: 'library videos 视频精读 37期 bilibili b站',
-    run: () => navigateTo('library', { query: { tab: 'videos' } }),
-  },
-  {
-    id: 'library-algorithms',
-    title: '⑤ 规则与精读 · 趋势线算法画布',
-    subtitle: '对数左包络高压线 · 水平箱体算法实验',
-    hint: '#/library?tab=algorithms',
-    keywords: 'library algorithms trendline 趋势线 算法画布',
-    run: () => navigateTo('library', { query: { tab: 'algorithms' } }),
-  },
-];
-
 const EMPTY_LIMITS: Record<PaletteGroupId, number> = {
-  workspaces: 9,
+  workspaces: 10,
   markets: 16,
   stocks: 12,
   sectors: 12,
   rules: 7,
   videos: 8,
-  actions: 6,
+  actions: 8,
 };
 
 const GROUP_ORDER: readonly PaletteGroupId[] = [
@@ -212,11 +131,11 @@ const GROUP_ORDER: readonly PaletteGroupId[] = [
 const GROUP_LABELS: Record<PaletteGroupId, string> = {
   workspaces: '工作区',
   markets: '指数与期货',
-  stocks: '信号股池',
+  stocks: '候选个股',
   sectors: '90 行业',
   rules: '策略规则',
   videos: '视频精读',
-  actions: '系统动作',
+  actions: '系统命令 (>)',
 };
 
 const DENSITY_LABELS: Record<DensityMode, string> = {
@@ -232,8 +151,8 @@ const LAYER_LABELS: Record<DisclosureLayer, string> = {
 };
 
 const THEME_LABELS: Record<ThemeMode, string> = {
-  light: 'Stripe Light',
-  dark: 'Night Dark',
+  dark: 'Obsidian 深色',
+  light: 'Alabaster 浅色',
 };
 
 const UPDOWN_LABELS: Record<UpDownMode, string> = {
@@ -329,7 +248,11 @@ export function CommandPalette(): VNode | null {
     const rafId =
       typeof requestAnimationFrame === 'function'
         ? requestAnimationFrame(() => {
-            if (inputRef.current && typeof document !== 'undefined' && document.activeElement !== inputRef.current) {
+            if (
+              inputRef.current &&
+              typeof document !== 'undefined' &&
+              document.activeElement !== inputRef.current
+            ) {
               inputRef.current.focus();
             }
           })
@@ -344,16 +267,142 @@ export function CommandPalette(): VNode | null {
   const baseItems = useMemo<PaletteItem[]>(() => {
     const items: PaletteItem[] = [];
 
-    for (const ws of WORKSPACE_ITEMS_SPEC) {
+    const episodes: readonly VideoEpisode[] =
+      state.videosDigest?.episodes && state.videosDigest.episodes.length > 0
+        ? state.videosDigest.episodes
+        : state.portalSnapshot?.videoDigests?.latestDaily ?? [];
+
+    const liveEpisodeCount =
+      state.videosDigest?.totalCount ??
+      (state.videosDigest?.episodes?.length || 0) ??
+      state.portalSnapshot?.videoDigests?.totalCount ??
+      episodes.length;
+    const totalCount =
+      liveEpisodeCount > 0
+        ? liveEpisodeCount
+        : state.portalSnapshot?.videoDigests?.totalCount ?? episodes.length;
+    const stockPoolCount = state.sectorsIndex?.stockPool?.length ?? 0;
+
+    const workspaceSpecs: ReadonlyArray<{
+      id: string;
+      code: string;
+      title: string;
+      subtitle: string;
+      hint: string;
+      keywords: string;
+      run: () => void;
+    }> = [
+      {
+        id: 'today',
+        code: '01',
+        title: '今日中枢',
+        subtitle: '全 A 总阀门与今日信号清单',
+        hint: '#/today',
+        keywords: 'today hub 今日中枢 门户 首页 阀门',
+        run: () => navigateTo('today'),
+      },
+      {
+        id: 'workbench-ashare',
+        code: '02',
+        title: '复盘与回测 · A 股 (T+1)',
+        subtitle: 'A 股现货 · 100 股整手 · 2N 风控走廊',
+        hint: '#/workbench/ashare',
+        keywords: 'workbench ashare a股 股票 复盘 回测 t+1',
+        run: () => navigateTo('workbench', { market: 'ashare' }),
+      },
+      {
+        id: 'workbench-futures',
+        code: '02',
+        title: '复盘与回测 · 商品期货 (T+0)',
+        subtitle: '双向保证金 · 逐日盯市 · 主连回测',
+        hint: '#/workbench/futures',
+        keywords: 'workbench futures 期货 商品 复盘 回测 t+0',
+        run: () => navigateTo('workbench', { market: 'futures' }),
+      },
+      {
+        id: 'radar',
+        code: '03',
+        title: '行业与排雷',
+        subtitle:
+          stockPoolCount > 0
+            ? `90 二级行业九宫格 · ${stockPoolCount} 只候选个股`
+            : '90 二级行业九宫格与买前排雷',
+        hint: '#/radar',
+        keywords: 'radar sectors 90行业 九宫格 行业 排雷',
+        run: () => navigateTo('radar'),
+      },
+      {
+        id: 'radar-uzi',
+        code: '03',
+        title: '行业与排雷 · UZI 排雷图层',
+        subtitle: '四切片排雷与 VisualCritic 形态评级',
+        hint: '#/radar?layer=uzi',
+        keywords: 'radar uzi 排雷 放行 谨慎 否决 图层',
+        run: () => navigateTo('radar', { query: { layer: 'uzi' } }),
+      },
+      {
+        id: 'arena',
+        code: '04',
+        title: '策略赛场 · 模拟盘对决',
+        subtitle: '11 席模拟盘结算与净值回撤对比',
+        hint: '#/arena',
+        keywords: 'arena skill 赛场 对决 虚拟盘 模拟盘 净值',
+        run: () => navigateTo('arena'),
+      },
+      {
+        id: 'arena-incubator',
+        code: '04',
+        title: '策略赛场 · 策略证伪实验室',
+        subtitle: '四门证伪检验 · CSCV PBO 与成本压力审计',
+        hint: '#/arena?tab=incubator',
+        keywords: 'arena incubator 孵化 证伪 实验室 cscv 样本外',
+        run: () => navigateTo('arena', { query: { tab: 'incubator' } }),
+      },
+      {
+        id: 'library-videos',
+        code: '05',
+        title: '研究与日志 · 视频精读库',
+        subtitle:
+          totalCount > 0
+            ? `5 大系列 ${totalCount} 期全模态复盘笔记`
+            : '5 大系列全模态复盘笔记',
+        hint: '#/library?tab=videos',
+        keywords: `library videos 视频精读 ${totalCount}期 bilibili b站`,
+        run: () => navigateTo('library', { query: { tab: 'videos' } }),
+      },
+      {
+        id: 'library-algorithms',
+        code: '05',
+        title: '研究与日志 · 趋势线算法画布',
+        subtitle: '对数左包高压线 · Avalon 水平箱体实验',
+        hint: '#/library?tab=algorithms',
+        keywords: 'library algorithms trendline 趋势线 算法画布',
+        run: () => navigateTo('library', { query: { tab: 'algorithms' } }),
+      },
+      {
+        id: 'replay-terminal',
+        code: '06',
+        title: '回放终端 (Replay)',
+        subtitle: '独立全屏 K 线截点回放与盲测训练',
+        hint: './replay.html',
+        keywords: 'replay 回放 终端 盲测 截点 全屏 >replay',
+        run: () => {
+          if (typeof window !== 'undefined') window.location.href = './replay.html';
+        },
+      },
+    ];
+
+    for (const ws of workspaceSpecs) {
       const titleLower = ws.title.toLowerCase();
       items.push({
         key: `ws:${ws.id}`,
         group: 'workspaces',
         groupLabel: GROUP_LABELS.workspaces,
+        code: ws.code,
         title: ws.title,
         subtitle: ws.subtitle,
         hint: ws.hint,
-        codeLower: ws.id.toLowerCase(),
+        codeLower: `${ws.code} ${ws.id}`.toLowerCase(),
         titleLower,
         searchLower: `${titleLower} ${ws.subtitle.toLowerCase()} ${ws.hint.toLowerCase()} ${ws.keywords}`,
         onSelect: ws.run,
@@ -455,7 +504,7 @@ export function CommandPalette(): VNode | null {
         groupLabel: GROUP_LABELS.stocks,
         code: stk.code,
         title: stk.name,
-        subtitle: `${sectorName} · 止损 ${formatPrice(stk.stop, stk.code, 'ashare')} · RR ${rrText}`,
+        subtitle: `${sectorName} · SL ${formatPrice(stk.stop, stk.code, 'ashare')} · RR ${rrText}`,
         badgeText: stk.sig,
         badgeTone: signalBadgeTone(stk.sig),
         priceText,
@@ -488,10 +537,6 @@ export function CommandPalette(): VNode | null {
       });
     }
 
-    const episodes: readonly VideoEpisode[] =
-      state.videosDigest?.episodes && state.videosDigest.episodes.length > 0
-        ? state.videosDigest.episodes
-        : state.portalSnapshot?.videoDigests?.latestDaily ?? [];
     for (let i = 0; i < episodes.length; i += 1) {
       const ep = episodes[i];
       const codeLower = (ep.bvid || '').toLowerCase();
@@ -516,29 +561,45 @@ export function CommandPalette(): VNode | null {
 
     items.push(
       {
-        key: 'act:theme',
+        key: 'act:theme-dark',
         group: 'actions',
         groupLabel: GROUP_LABELS.actions,
-        title: '切换夜间模式',
-        subtitle: `当前: ${THEME_LABELS[state.theme]} · 点击切换 Light / Night Dark`,
-        badgeText: state.theme === 'dark' ? 'Night Dark' : 'Stripe Light',
+        code: '>dark',
+        title: '切换主题 · Obsidian 深色',
+        subtitle: `当前：${THEME_LABELS[state.theme]}`,
+        badgeText: state.theme === 'dark' ? '当前' : 'Obsidian',
         badgeTone: 'flat',
-        codeLower: 'theme-toggle',
-        titleLower: '切换夜间模式',
-        searchLower: '切换夜间模式 theme dark light night 夜间 日间 主题',
-        onSelect: () => cockpitActions.toggleTheme(),
+        codeLower: '>dark',
+        titleLower: '切换主题 obsidian 深色',
+        searchLower: '>dark dark obsidian 深色 暗色 夜间 主题 theme',
+        onSelect: () => cockpitActions.setTheme('dark'),
+      },
+      {
+        key: 'act:theme-light',
+        group: 'actions',
+        groupLabel: GROUP_LABELS.actions,
+        code: '>light',
+        title: '切换主题 · Alabaster 浅色',
+        subtitle: `当前：${THEME_LABELS[state.theme]}`,
+        badgeText: state.theme === 'light' ? '当前' : 'Alabaster',
+        badgeTone: 'flat',
+        codeLower: '>light',
+        titleLower: '切换主题 alabaster 浅色',
+        searchLower: '>light light alabaster 浅色 日间 主题 theme',
+        onSelect: () => cockpitActions.setTheme('light'),
       },
       {
         key: 'act:updown',
         group: 'actions',
         groupLabel: GROUP_LABELS.actions,
-        title: '切换红涨绿跌 / 绿涨红跌',
-        subtitle: `当前: ${UPDOWN_LABELS[state.upDownMode]}`,
-        badgeText: state.upDownMode === 'cn' ? '▲红/▼绿' : '▲绿/▼红',
+        code: '>intl',
+        title: '切换涨跌极性 (红涨绿跌 / 绿涨红跌)',
+        subtitle: `当前：${UPDOWN_LABELS[state.upDownMode]}`,
+        badgeText: state.upDownMode === 'cn' ? '▲红 / ▼绿' : '▲绿 / ▼红',
         badgeTone: state.upDownMode === 'cn' ? 'up' : 'down',
-        codeLower: 'updown-toggle',
-        titleLower: '切换红涨绿跌 / 绿涨红跌',
-        searchLower: '切换红涨绿跌 绿涨红跌 涨跌配色 cn intl color',
+        codeLower: '>intl',
+        titleLower: '切换涨跌极性',
+        searchLower: '>intl >cn 切换红涨绿跌 绿涨红跌 涨跌配色 cn intl color polarity',
         onSelect: () => {
           const cur = getCockpitState().upDownMode;
           cockpitActions.setUpDownMode(cur === 'cn' ? 'intl' : 'cn');
@@ -548,53 +609,71 @@ export function CommandPalette(): VNode | null {
         key: 'act:layer-l0',
         group: 'actions',
         groupLabel: GROUP_LABELS.actions,
-        title: '切换披露层级: L0 极简',
-        subtitle: `当前: ${state.layer} (${LAYER_LABELS[state.layer]})`,
+        code: '>l0',
+        title: '披露层级：L0 极简',
+        subtitle: `当前：${state.layer} (${LAYER_LABELS[state.layer]})`,
         badgeText: 'L0',
         badgeTone: state.layer === 'L0' ? 'warn' : 'flat',
-        codeLower: 'l0',
-        titleLower: '切换披露层级: l0 极简',
-        searchLower: 'l0 极简 披露 layer 渐进披露',
+        codeLower: '>l0',
+        titleLower: '披露层级 l0 极简',
+        searchLower: '>l0 l0 极简 披露 layer',
         onSelect: () => cockpitActions.setLayer('L0'),
       },
       {
         key: 'act:layer-l1',
         group: 'actions',
         groupLabel: GROUP_LABELS.actions,
-        title: '切换披露层级: L1 扫描',
-        subtitle: `当前: ${state.layer} (${LAYER_LABELS[state.layer]})`,
+        code: '>l1',
+        title: '披露层级：L1 扫描',
+        subtitle: `当前：${state.layer} (${LAYER_LABELS[state.layer]})`,
         badgeText: 'L1',
         badgeTone: state.layer === 'L1' ? 'warn' : 'flat',
-        codeLower: 'l1',
-        titleLower: '切换披露层级: l1 扫描',
-        searchLower: 'l1 扫描 披露 layer 渐进披露',
+        codeLower: '>l1',
+        titleLower: '披露层级 l1 扫描',
+        searchLower: '>l1 l1 扫描 披露 layer',
         onSelect: () => cockpitActions.setLayer('L1'),
       },
       {
         key: 'act:layer-l2',
         group: 'actions',
         groupLabel: GROUP_LABELS.actions,
-        title: '切换披露层级: L2 全量',
-        subtitle: `当前: ${state.layer} (${LAYER_LABELS[state.layer]})`,
+        code: '>l2',
+        title: '披露层级：L2 全量',
+        subtitle: `当前：${state.layer} (${LAYER_LABELS[state.layer]})`,
         badgeText: 'L2',
         badgeTone: state.layer === 'L2' ? 'warn' : 'flat',
-        codeLower: 'l2',
-        titleLower: '切换披露层级: l2 全量',
-        searchLower: 'l2 全量 披露 layer 渐进披露',
+        codeLower: '>l2',
+        titleLower: '披露层级 l2 全量',
+        searchLower: '>l2 l2 全量 披露 layer',
         onSelect: () => cockpitActions.setLayer('L2'),
       },
       {
         key: 'act:density',
         group: 'actions',
         groupLabel: GROUP_LABELS.actions,
-        title: '循环切换信息密度 (宽松 / 标准 / 高密)',
-        subtitle: `当前: ${DENSITY_LABELS[state.density]}`,
+        code: '>compact',
+        title: '切换界面密度 (宽松 / 标准 / 高密)',
+        subtitle: `当前：${DENSITY_LABELS[state.density]}`,
         badgeText: DENSITY_LABELS[state.density],
         badgeTone: 'flat',
-        codeLower: 'density-cycle',
-        titleLower: '循环切换信息密度 (宽松 / 标准 / 高密)',
-        searchLower: 'density 密度 宽松 标准 高密 切换',
+        codeLower: '>compact',
+        titleLower: '切换界面密度',
+        searchLower: '>compact >standard >spacious density 密度 宽松 标准 高密',
         onSelect: () => cockpitActions.cycleDensity(),
+      },
+      {
+        key: 'act:refresh',
+        group: 'actions',
+        groupLabel: GROUP_LABELS.actions,
+        code: '>sync',
+        title: '刷新实时行情快照',
+        subtitle: `上次更新：${state.freshness.updatedAt || '--'}`,
+        badgeText: state.freshness.status,
+        badgeTone: state.freshness.status === 'DELAYED' ? 'warn' : 'flat',
+        codeLower: '>sync',
+        titleLower: '刷新实时行情快照',
+        searchLower: '>sync refresh reload 刷新 同步 快照',
+        onSelect: () => void cockpitActions.refreshData(),
       },
     );
 
@@ -607,16 +686,18 @@ export function CommandPalette(): VNode | null {
     state.upDownMode,
     state.layer,
     state.density,
+    state.freshness.status,
+    state.freshness.updatedAt,
   ]);
 
   const { groups, flatItems } = useMemo<{
     groups: PaletteGroupBlock[];
     flatItems: PaletteItem[];
   }>(() => {
-    const trimmed = query.trim().toLowerCase();
+    const rawTrimmed = query.trim().toLowerCase();
     const bucket = new Map<PaletteGroupId, Array<{ item: PaletteItem; score: number }>>();
 
-    if (!trimmed) {
+    if (!rawTrimmed) {
       for (const item of baseItems) {
         let list = bucket.get(item.group);
         if (!list) {
@@ -640,9 +721,27 @@ export function CommandPalette(): VNode | null {
       return { groups: outGroups, flatItems: outFlat };
     }
 
-    const tokens = trimmed.split(/\s+/).filter(Boolean);
+    // Prefix routing: '>' -> actions, 'f:' -> futures, 's:' -> sectors
+    let scopedGroup: PaletteGroupId | null = null;
+    let futuresOnly = false;
+    let effectiveQuery = rawTrimmed;
+    if (rawTrimmed.startsWith('>')) {
+      scopedGroup = 'actions';
+      effectiveQuery = rawTrimmed.slice(1).trim();
+    } else if (rawTrimmed.startsWith('f:')) {
+      scopedGroup = 'markets';
+      futuresOnly = true;
+      effectiveQuery = rawTrimmed.slice(2).trim();
+    } else if (rawTrimmed.startsWith('s:')) {
+      scopedGroup = 'sectors';
+      effectiveQuery = rawTrimmed.slice(2).trim();
+    }
+
+    const tokens = effectiveQuery ? effectiveQuery.split(/\s+/).filter(Boolean) : [];
     for (const item of baseItems) {
-      const s = scoreItem(item, tokens);
+      if (scopedGroup && item.group !== scopedGroup) continue;
+      if (futuresOnly && !item.key.startsWith('fut:')) continue;
+      const s = tokens.length > 0 ? scoreItem(item, tokens) : 100;
       if (s <= 0) continue;
       let list = bucket.get(item.group);
       if (!list) {
@@ -772,14 +871,14 @@ export function CommandPalette(): VNode | null {
         onClick={(e) => e.stopPropagation()}
       >
         <div class="cmd-head">
+          <Icon name="search" size={16} className="tone-flat" />
           <input
             ref={inputRef}
             type="text"
             class="cmd-input"
-            style={{ fontSize: '16px' }}
             value={query}
             onInput={handleInput}
-            placeholder="搜索工作区、股票/期货代码、90行业、策略规则或37期视频..."
+            placeholder="搜索代码、行业或策略，输入 > 执行命令..."
             aria-label="全局命令搜索"
             autocomplete="off"
             spellcheck={false}
@@ -790,7 +889,7 @@ export function CommandPalette(): VNode | null {
         <div class="cmd-list" ref={listRef} role="listbox" aria-label="命令检索结果">
           {flatItems.length === 0 ? (
             <div class="cmd-empty">
-              未找到匹配 <span class="mono">"{query.trim()}"</span> 的工作区、标的、行业、规则或视频
+              未找到匹配 <span class="mono">"{query.trim()}"</span> 的条目
             </div>
           ) : (
             groups.map((grp) => (
@@ -806,69 +905,23 @@ export function CommandPalette(): VNode | null {
                       role="option"
                       aria-selected={isActive}
                       class={`cmd-item${isActive ? ' is-active' : ''}`}
-                      style={{ cursor: 'pointer' }}
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => executeItem(item)}
                     >
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          minWidth: 0,
-                          flex: '1 1 auto',
-                        }}
-                      >
-                        {item.code ? (
-                          <span class="mono" style={{ flexShrink: 0, opacity: 0.85 }}>
-                            {item.code}
-                          </span>
-                        ) : null}
+                      <div class="cmd-item-main">
+                        {item.code ? <span class="cmd-item-code mono">{item.code}</span> : null}
                         {item.badgeText ? (
-                          <span
-                            class={`badge-pill ${toneClassName(item.badgeTone)}`}
-                            style={{ flexShrink: 0 }}
-                          >
+                          <span class={`badge-pill ${toneClassName(item.badgeTone)}`}>
                             {item.badgeText}
                           </span>
                         ) : null}
-                        <span
-                          style={{
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            fontWeight: 500,
-                          }}
-                        >
-                          {item.title}
-                        </span>
-                        {item.subtitle ? (
-                          <span
-                            style={{
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              fontSize: '12px',
-                              opacity: 0.7,
-                            }}
-                          >
-                            {item.subtitle}
-                          </span>
-                        ) : null}
+                        <span class="cmd-item-title">{item.title}</span>
+                        {item.subtitle ? <span class="cmd-item-sub">{item.subtitle}</span> : null}
                       </div>
 
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '10px',
-                          flexShrink: 0,
-                        }}
-                      >
+                      <div class="cmd-item-right">
                         {item.priceText ? (
-                          <span class="tabular-nums" style={{ fontWeight: 500 }}>
-                            {item.priceText}
-                          </span>
+                          <span class="cmd-item-price tabular-nums">{item.priceText}</span>
                         ) : null}
                         {item.pctText ? (
                           <span class={`tabular-nums ${toneClassName(item.pctTone)}`}>
@@ -876,11 +929,13 @@ export function CommandPalette(): VNode | null {
                           </span>
                         ) : null}
                         {!item.priceText && !item.pctText && item.hint ? (
-                          <span class="mono" style={{ fontSize: '11px', opacity: 0.65 }}>
-                            {item.hint}
-                          </span>
+                          <span class="cmd-item-hint mono">{item.hint}</span>
                         ) : null}
-                        {isActive ? <kbd class="cmd-kbd">↵</kbd> : null}
+                        {isActive ? (
+                          <kbd class="cmd-kbd">
+                            <Icon name="return" size={11} />
+                          </kbd>
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -888,6 +943,11 @@ export function CommandPalette(): VNode | null {
               </div>
             ))
           )}
+        </div>
+
+        <div class="cmd-footer mono">
+          <span>前缀: &gt; 命令 · f: 期货 · s: 行业</span>
+          <span>↑↓ 选择 · ↵ 跳转 · ESC 关闭</span>
         </div>
       </div>
     </div>

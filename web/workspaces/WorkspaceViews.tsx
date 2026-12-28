@@ -89,23 +89,27 @@ function loadSecondaryWorkspace(
 
 const WORKSPACE_LOADING_META: Record<
   Exclude<RouteState['workspace'], 'today'>,
-  { title: string; subtitle: string }
+  { code: string; title: string; subtitle: string }
 > = {
   workbench: {
-    title: '② 复盘与回测',
-    subtitle: '正在挂载 120fps 三层 Canvas 引擎与多核 Worker 池...',
+    code: '02',
+    title: '复盘与回测',
+    subtitle: '载入复盘与回测...',
   },
   radar: {
-    title: '③ 行业与排雷',
-    subtitle: '正在挂载 90 行业虚拟列表与 UZI 买前排雷图层...',
+    code: '03',
+    title: '行业与排雷',
+    subtitle: '载入行业与排雷...',
   },
   arena: {
-    title: '④ 赛场与孵化',
-    subtitle: '正在挂载 11 席虚拟盘净值对比与策略打假车间...',
+    code: '04',
+    title: '策略赛场',
+    subtitle: '载入策略赛场...',
   },
   library: {
-    title: '⑤ 规则与精读',
-    subtitle: '正在挂载 37 期视频精读、趋势线算法画布与复盘日志...',
+    code: '05',
+    title: '研究与日志',
+    subtitle: '载入研究与日志...',
   },
 };
 
@@ -146,17 +150,19 @@ function DeferredWorkspaceHost({
   return (
     <ThreePaneShell
       route={route}
+      workspaceCode={meta.code}
+      showRibbon
       title={meta.title}
       subtitle={meta.subtitle}
       leftTitle="准备观察池"
       rightTitle="准备风控面板"
-      leftPane={<div class="ws-muted">加载中...</div>}
+      leftPane={<div class="ws-muted">载入中...</div>}
       centerPane={
         <div class="pane-scroll">
           <div class="ws-muted">{meta.subtitle}</div>
         </div>
       }
-      rightPane={<div class="ws-muted">加载中...</div>}
+      rightPane={<div class="ws-muted">载入中...</div>}
     />
   );
 }

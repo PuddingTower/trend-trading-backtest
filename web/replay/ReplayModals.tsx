@@ -1,15 +1,16 @@
 import type { VNode } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { Icon } from '../components/Icons.tsx';
 import type { DrawingToolKind } from '../engine/chart/RiskCorridor.ts';
 import type { ReplayMarket, ReplayPresetItem } from './replayHelpers.tsx';
 
 const ICON_PROPS = {
-  width: 18,
-  height: 18,
+  width: 17,
+  height: 17,
   viewBox: '0 0 24 24',
   fill: 'none',
   stroke: 'currentColor',
-  'stroke-width': 1.8,
+  'stroke-width': 1.5,
   'stroke-linecap': 'round' as const,
   'stroke-linejoin': 'round' as const,
 };
@@ -115,14 +116,15 @@ export function SymbolSearchModal({
     <div class="tv-modal-backdrop" onClick={onClose}>
       <div class="tv-modal" role="dialog" aria-modal="true" aria-label="代码搜索" onClick={(e) => e.stopPropagation()}>
         <div class="tv-modal-head">
-          <span>搜索品种代码 · A股 / ETF / 国内期货主连（支持 ↑↓ 选择，★ 收藏自选）</span>
+          <span>搜索品种代码 · A 股 / ETF / 国内期货主连</span>
           <button type="button" class="tv-btn tv-btn-sm" onClick={onClose}>ESC</button>
         </div>
 
         <form class="tv-modal-search" onSubmit={submitRaw}>
+          <Icon name="search" size={16} />
           <input
             autoFocus
-            placeholder="输入任意代码或中文名称，如 RB0 / AU0 / 600519 / 588000 / 螺纹钢..."
+            placeholder="输入代码或名称，如 RB0 / AU0 / 600519 / 588000 / 螺纹钢..."
             value={query}
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={(e) => {
@@ -139,31 +141,32 @@ export function SymbolSearchModal({
             <button
               type="button"
               class="tv-btn tv-btn-sm"
-              title="将此自定义代码直接收藏至自选池"
+              title="将此代码收藏至自选池"
               onClick={() => {
                 const raw = query.trim();
                 const isFut = /^[A-Za-z]{1,3}\d{0,4}$/.test(raw);
                 onTogglePin(isFut ? raw.toUpperCase() : raw);
               }}
             >
-              ★ 收藏代码
+              <Icon name="star" size={13} />
+              <span>收藏</span>
             </button>
           )}
-          <button type="submit" class="tv-btn tv-btn-sm tv-btn-primary">直接载入</button>
+          <button type="submit" class="tv-btn tv-btn-sm tv-btn-primary">载入</button>
         </form>
 
         <div class="tv-row" style={{ padding: '8px 14px', borderBottom: '1px solid var(--tv-border)' }}>
           <div class="tv-wrap">
             {([
               ['all', '全部市场'],
-              ['pinned', `★ 自选 (${pinnedCodes.length})`],
+              ['pinned', `自选 (${pinnedCodes.length})`],
               ['futures', '期货 T+0'],
               ['ashare', 'A股 / ETF T+1'],
             ] as const).map(([k, label]) => (
               <button
                 key={k}
                 type="button"
-                class={`tv-btn tv-btn-sm ${filterMarket === k ? 'is-active' : ''}`}
+                class={`tv-btn tv-btn-sm${filterMarket === k ? ' is-active' : ''}`}
                 onClick={() => setFilterMarket(k)}
               >
                 {label}
@@ -171,7 +174,7 @@ export function SymbolSearchModal({
             ))}
           </div>
           <span class="tv-muted" style={{ fontSize: '11.5px' }}>
-            当前账户：{market === 'futures' ? '期货保证金' : 'A股现货'} · 共 {filtered.length} 个标的
+            当前：{market === 'futures' ? '期货保证金' : 'A股现货'} · {filtered.length} 项
           </span>
         </div>
 
@@ -181,18 +184,18 @@ export function SymbolSearchModal({
             return (
               <div
                 key={`${item.market}_${item.code}`}
-                class={`tv-watch-row ${idx === cursorIdx ? 'is-selected' : ''}`}
+                class={`tv-watch-row${idx === cursorIdx ? ' is-selected' : ''}`}
               >
                 <button
                   type="button"
-                  class={`tv-pin-star ${pinned ? 'is-pinned' : ''}`}
+                  class={`tv-pin-star${pinned ? ' is-pinned' : ''}`}
                   title={pinned ? '取消收藏' : '加入自选收藏'}
                   onClick={(e) => {
                     e.stopPropagation();
                     onTogglePin(item.code);
                   }}
                 >
-                  {pinned ? '★' : '☆'}
+                  <Icon name={pinned ? 'starFilled' : 'star'} size={13} />
                 </button>
                 <button
                   type="button"
@@ -211,7 +214,7 @@ export function SymbolSearchModal({
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span class="tv-legend-pill">{item.exchange}</span>
-                    <span class={`tv-legend-pill ${item.market === 'futures' ? 'is-warn' : ''}`}>
+                    <span class={`tv-legend-pill${item.market === 'futures' ? ' is-warn' : ''}`}>
                       {item.market === 'futures' ? '期货' : 'A股'}
                     </span>
                   </div>
@@ -291,7 +294,7 @@ export function TextAnnotationModal({
           </div>
           <div class="tv-row" style={{ justifyContent: 'flex-end' }}>
             <button type="button" class="tv-btn tv-btn-sm" onClick={onClose}>取消</button>
-            <button type="submit" class="tv-btn tv-btn-sm tv-btn-primary">印上主图</button>
+            <button type="submit" class="tv-btn tv-btn-sm tv-btn-primary">确认标注</button>
           </div>
         </form>
       </div>
@@ -321,11 +324,11 @@ export function IndicatorsModal({
   if (!open) return null;
 
   const items: Array<{ key: keyof typeof flags; name: string; desc: string }> = [
-    { key: 'showMA', name: '均线组 MA 5 / 10 / 20', desc: '零 Math.log 列式预缓存均线，120fps 缩放无卡顿' },
+    { key: 'showMA', name: '均线组 MA 5 / 10 / 20', desc: '列式预缓存均线，120fps 缩放无卡顿' },
     { key: 'showMA60', name: '60日生命线 (MA60)', desc: '中期趋势过滤基准线' },
-    { key: 'corridorEnabled', name: '交互式 2N 止损走廊 (画线即风控)', desc: '主图直接上下拖拽入场/止损/止盈线，0ms 反算手数与盈亏比' },
+    { key: 'corridorEnabled', name: '2N 风控走廊（画线即风控）', desc: '主图上下拖拽入场、止损位与止盈线，0ms 反算手数与盈亏比' },
     { key: 'showVP', name: '筹码分布 Volume Profile (POC / VAH / VAL)', desc: '基于已揭示区间严格因果计算筹码峰与价值区' },
-    { key: 'showSupertrend', name: 'SuperTrend 趋势止损轨 (10, 3)', desc: '动态 ATR 趋势追踪通道，变色指示趋势切换' },
+    { key: 'showSupertrend', name: 'SuperTrend 趋势止损轨 (10, 3)', desc: '动态 ATR 趋势追踪通道' },
     { key: 'showPivots', name: 'Pivot 关键摆动高低位', desc: '仅显示已右侧确认的关键支撑阻力位，零未来函数' },
     { key: 'showStrategyLinks', name: '规则引擎同轨成交连线', desc: '在同一 K 线图叠加对比规则引擎进出场因果连线' },
   ];
@@ -334,7 +337,7 @@ export function IndicatorsModal({
     <div class="tv-modal-backdrop" onClick={onClose}>
       <div class="tv-modal" role="dialog" aria-modal="true" aria-label="技术指标与图层" onClick={(e) => e.stopPropagation()}>
         <div class="tv-modal-head">
-          <span>技术指标与叠加图层（全因果零前视）</span>
+          <span>技术指标与叠加图层（因果零前视）</span>
           <button type="button" class="tv-btn tv-btn-sm" onClick={onClose}>关闭</button>
         </div>
         <div class="tv-modal-list">
@@ -346,7 +349,7 @@ export function IndicatorsModal({
                   <div style={{ fontWeight: 600, color: 'var(--tv-text-strong)' }}>{it.name}</div>
                   <div class="tv-muted" style={{ fontSize: '11.5px' }}>{it.desc}</div>
                 </div>
-                <span class={`tv-btn tv-btn-sm ${on ? 'tv-btn-primary' : ''}`}>{on ? '已开启' : '关闭'}</span>
+                <span class={`tv-btn tv-btn-sm${on ? ' tv-btn-primary' : ''}`}>{on ? '已开启' : '关闭'}</span>
               </button>
             );
           })}
@@ -359,28 +362,28 @@ export function IndicatorsModal({
 export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void }): VNode | null {
   if (!open) return null;
   const rows: Array<[string, string]> = [
-    ['Space / →', '单步推进下一根 K 线（Shift+→ 快进 5 根）'],
-    ['←', '时光机原子回退上一根 K 线（同步回滚账户持仓/资金/挂单，Shift+← 回退 5 根）'],
-    ['N', '⚡ 快进至下一关键事件（挂单成交 / 止损止盈触发 / T+1开盘 / 满35根自动刹停）'],
+    ['Space / Right', '单步推进下一根 K 线（Shift+Right 快进 5 根）'],
+    ['Left', '原子回退上一根 K 线（同步回滚持仓/资金/挂单，Shift+Left 回退 5 根）'],
+    ['N', '快进至下一关键事件（挂单成交 / 止损位触发 / T+1开盘 / 满35根刹停）'],
     ['P', '播放 / 暂停自动回放'],
-    ['B / S', '快捷市价买多 (B) / 期货卖空 (S)，自动按 2N 手数挂括号止损止盈'],
+    ['B / S', '快捷市价买多 (B) / 期货卖空 (S)，按 2N 手数自动挂止损位与止盈单'],
     ['X / H', '一键全平 (X) / 一键平半仓 50% (H)'],
-    ['G / U', '一键移至保本损 (G) / 期货 T+0 一键反手 (U)'],
+    ['G / U', '移至保本位 (G) / 期货 T+0 一键反手 (U)'],
     ['Z', '撤销上一步委托'],
-    ['图上上下拖拽 SL / TP / 挂单线', '直接在 K 线画布拖拽修改持仓止损、止盈或预埋进场挂单价位'],
-    ['/ 或 Ctrl+K', '打开全局代码搜索框（支持 ↑↓ 键选股与 ★ 收藏自选）'],
-    ['O', '沉浸看盘全屏开关（一键收起侧栏与底栏）'],
-    ['V / W / E / Q', '切换 指针 / 水平线 / 趋势线段 / 射线'],
-    ['C / F / D / R / M', '切换 平行通道 / 斐波那契 / 测量尺 / 2N止损走廊 / OHLC强磁吸'],
-    ['Delete / Backspace', '删除当前选中的画线（画线按品种自动持久化保存）'],
-    ['拖入 .csv 文件到主图', '直接载入通达信/文华/自定义历史 CSV 行情进行逐根回放'],
+    ['拖拽 SL / TP / 挂单线', '直接在 K 线画布上下拖拽调整止损位、止盈位或预埋进场挂单价'],
+    ['/ 或 Ctrl+K', '打开全局代码搜索框'],
+    ['O', '沉浸全屏看盘开关'],
+    ['V / W / E / Q', '切换指针 / 水平线 / 趋势线段 / 射线'],
+    ['C / F / D / R / M', '切换平行通道 / 斐波那契 / 测量尺 / 2N 风控走廊 / OHLC 磁吸'],
+    ['Delete / Backspace', '删除当前选中的画线'],
+    ['拖入 .csv 文件', '载入通达信 / 文华 / 自定义历史 CSV 行情进行逐根回放'],
   ];
 
   return (
     <div class="tv-modal-backdrop" onClick={onClose}>
       <div class="tv-modal" role="dialog" aria-modal="true" aria-label="快捷键一览" onClick={(e) => e.stopPropagation()}>
         <div class="tv-modal-head">
-          <span>键盘快捷键与高阶操作（肌肉记忆复盘）</span>
+          <span>键盘快捷键与交互操作</span>
           <button type="button" class="tv-btn tv-btn-sm" onClick={onClose}>关闭</button>
         </div>
         <div class="tv-modal-list">

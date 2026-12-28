@@ -1,5 +1,6 @@
 import type { VNode } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { Icon } from '../components/Icons';
 import type { BarRecord } from '../engine/bridge/columnarBars';
 import type { ThreeSystemOverlay } from '../engine/chart/CandleBatcher';
 import type {
@@ -25,6 +26,17 @@ export {
   type RawThreeSystemMeta,
   type RawTupleBar,
 };
+
+const RAW_EMOJI_RE =
+  /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2460}-\u{2473}\u{FE0F}]/gu;
+
+/** Strips raw emojis & circled numerals from external JSON labels so UI chrome remains 100% clinical. */
+export function stripUiEmoji(raw: string | null | undefined): string {
+  return String(raw || '')
+    .replace(RAW_EMOJI_RE, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
 
 // ---------------------------------------------------------------------------
 // Deduplicated Lazy JSON Loader
@@ -238,14 +250,15 @@ export function InteractiveKlineStage({
         <div class="ws-chart-ctrl">
           <button
             type="button"
-            class={`ws-sm-btn ${logScale ? 'is-active' : ''}`}
+            class={`ws-sm-btn mono ${logScale ? 'is-active' : ''}`}
             onClick={() => setLogScale((v) => !v)}
             title="切换对数/算术坐标（1.0/2.0 高压线标准为对数坐标）"
           >
-            {logScale ? 'LOG 对数' : 'LIN 算术'}
+            {logScale ? 'LOG' : 'LIN'}
           </button>
           <button type="button" class="ws-sm-btn" onClick={resetViewport} title="重置视口缩放">
-            重置
+            <Icon name="refresh" size={12} />
+            <span>重置</span>
           </button>
         </div>
       </div>
@@ -295,6 +308,12 @@ export function computeRangePct(value: number, low: number, high: number): numbe
   return Math.max(4, Math.min(98, Math.round(((value - low) / (high - low)) * 100)));
 }
 
+/**
+ * 2-tier optical instrument row:
+ * - Row 1: full readable name (never truncated into ambiguous collisions) + dual-encoded ▲/▼ delta.
+ * - Row 2: mono code + compact status/range on left, crisp tabular price on right.
+ * - Row 3 (L2): 3px Vernier buffer gauge.
+ */
 export function InstrumentRow({
   selected,
   name,
@@ -325,30 +344,51 @@ export function InstrumentRow({
     <button
       type="button"
       class={`data-row ws-row-btn ${selected ? 'is-selected' : ''}`}
+      title={`${name} (${code})`}
       onClick={onClick}
     >
       <div class="data-row-main">
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
-          <strong style={{ fontWeight: 600 }}>{name}</strong>
-          <span class="ws-code">{code}</span>
-        </span>
-        <span class="ws-wrap" style={{ flexShrink: 0 }}>
-          <span class="tabular-nums" style={{ fontWeight: 600 }}>
-            {formatPrice(price, symbolOrKind ?? code)}
-          </span>
-          <span class={`tabular-nums ${toneClass(pct.dir)}`} style={{ fontSize: '12px', fontWeight: 600 }}>
-            {pct.text}
-          </span>
+        <strong
+          style={{
+            fontWeight: 600,
+            color: 'var(--text-display)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            minWidth: 0,
+            flex: '1 1 auto',
+          }}
+        >
+          {name}
+        </strong>
+        <span
+          class={`tabular-nums ${toneClass(pct.dir)}`}
+          style={{ fontSize: '12px', fontWeight: 600, flexShrink: 0, whiteSpace: 'nowrap' }}
+        >
+          {pct.text}
         </span>
       </div>
-      {(metaLeft || metaRight) && (
-        <div class="data-row-meta l1-only">
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{metaLeft}</span>
-          <span class="tabular-nums" style={{ flexShrink: 0 }}>{metaRight}</span>
+      <div class="data-row-meta">
+        <span
+          class="mono"
+          style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
+        >
+          {code}
+          {metaLeft ? ` · ${metaLeft}` : ''}
+        </span>
+        <span class="mono tabular-nums" style={{ flexShrink: 0, fontWeight: 600, color: 'var(--text-primary)' }}>
+          {formatPrice(price, symbolOrKind ?? code)}
+        </span>
+      </div>
+      {metaRight ? (
+        <div class="data-row-meta l2-only">
+          <span class="mono tabular-nums" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {metaRight}
+          </span>
         </div>
-      )}
+      ) : null}
       {typeof bufferPct === 'number' && (
-        <div class="stop-buffer-track l2-only" title={`风险/区间缓冲 ${bufferPct}%`}>
+        <div class="stop-buffer-track l2-only" title={`区间分位 ${bufferPct}%`}>
           <div
             class={`stop-buffer-fill ${bufferTone !== 'flat' ? toneClass(bufferTone) : ''}`}
             style={{ width: `${Math.max(4, Math.min(100, bufferPct))}%` }}
@@ -373,8 +413,8 @@ export function SysSystemCard({
   return (
     <div class="ws-hair">
       <div class="ws-row" style={{ marginBottom: '4px' }}>
-        <strong style={{ fontSize: '12px' }}>{sysLabel}</strong>
-        {title && <span class={pillClass(chip)}>{title}</span>}
+        <strong style={{ fontSize: '12px', color: 'var(--text-display)' }}>{sysLabel}</strong>
+        {title && <span class={pillClass(chip)}>{stripUiEmoji(title)}</span>}
       </div>
       <div class="ws-sub">{text || '暂无该分系统判词'}</div>
     </div>
