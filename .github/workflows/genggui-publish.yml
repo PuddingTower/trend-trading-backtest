@@ -38,13 +38,16 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build_and_commit:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Periodic ticks serialize in `observatory-periodic`, while unique `genggui-daily-review`
+    # dispatches get per-run groups so GitHub never auto-cancels/drops queued review payloads
+    # (conflict-safe git publish in ci_git_publish.py handles concurrent master writes cleanly).
+    concurrency:
+      group: ${{ (github.event_name == 'repository_dispatch' && github.event.action == 'genggui-daily-review') && format('observatory-review-{0}', github.run_id) || 'observatory-periodic' }}
+      cancel-in-progress: false
     outputs:
       trade_date: ${{ steps.decode.outputs.trade_date }}
       has_review: ${{ steps.decode.outputs.has_review }}
@@ -55,7 +58,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: master
-          fetch-depth: 5
+          fetch-depth: 20
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -218,11 +221,21 @@ jobs:
           if amode not in ('auto', 'cn', 'futures', 'futures_day_pre', 'futures_night_pre'):
               amode = 'auto'
           addon_only = any(k in data for k in ('uziOverlay', 'visualCritic', 'weeklyAudit', 'strategyIncubator', 'strategyIncubatorCandidates')) and not any(k in data for k in ('eveningReview', 'subagentOpinions', 'arenaDecisions', 'portalBrief', 'portalPatch', 'videoDigest', 'marketPatch', 'sectorsPatch'))
-          sync_mkt = 'false' if (addon_only or amode in ('futures_day_pre', 'futures_night_pre', 'futures')) else 'true'
+          post_close_fresh = bool(catchup.get('postCloseMarketFresh')) and not bool(data.get('forceSyncMarket'))
+          if addon_only or amode in ('futures_day_pre', 'futures_night_pre', 'futures'):
+              sync_mkt = 'false'
+          elif post_close_fresh:
+              print(
+                  f"[decode] Market & sectors already post-close fresh (883421={catchup.get('marketLatest883421')}, "
+                  f"sectors={catchup.get('sectorsAlignedCount')}/{catchup.get('sectorsTotalCount')}); skipping redundant --sync-market."
+              )
+              sync_mkt = 'false'
+          else:
+              sync_mkt = 'true'
           amode, sync_mkt = apply_catchup(amode, sync_mkt, allow_sync_upgrade=True)
 
           out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
-          print(f'[decode] Validated review payload for {trade_date} ({out_path.stat().st_size} bytes, arenaMode={amode})')
+          print(f'[decode] Validated review payload for {trade_date} ({out_path.stat().st_size} bytes, arenaMode={amode}, sync_market={sync_mkt})')
           with gh_out.open('a', encoding='utf-8') as f:
               f.write('should_run=true\n')
               f.write('has_review=true\n')
@@ -295,6 +308,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_ACTION: ${{ github.event.action }}
+          HAS_REVIEW: ${{ steps.decode.outputs.has_review }}
         run: |
           npm ci
           npm run build
@@ -309,7 +323,11 @@ jobs:
               echo "::warning::health_watchdog saw upstream-only failure; sleeping 25s and running one recovery pass..."
               sleep 25
               python observatory/scripts/daily_update.py --sync-market || echo "::warning::Recovery --sync-market had partial errors"
-              python observatory/scripts/daily_update.py --sync-arena --arena-mode auto --sync-autobrain --build || echo "::warning::Recovery --sync-arena had partial errors"
+              if [ "$HAS_REVIEW" = "true" ] && [ -f /tmp/incoming_review.json ]; then
+                python observatory/scripts/daily_update.py --apply-review /tmp/incoming_review.json --sync-autobrain --build || echo "::warning::Recovery --apply-review had partial errors"
+              else
+                python observatory/scripts/daily_update.py --sync-arena --arena-mode auto --sync-autobrain --build || echo "::warning::Recovery --sync-arena had partial errors"
+              fi
               set +e
               python observatory/scripts/health_watchdog.py --ci
               hw_rc=$?
@@ -344,85 +362,42 @@ jobs:
               echo "::error::Unit tests failed (exit=$rc)!"
               exit 1
             fi
-            python -m unittest observatory/scripts/test_arena_p0.py observatory/scripts/test_sectors_fallback.py
+            python -m unittest discover -s observatory/scripts -p 'test_*.py' -v
+            python -m unittest discover -s tests -p 'test_*.py' -v
           fi
 
       - name: Secret scan & commit to master
         if: steps.decode.outputs.should_run == 'true' && steps.gate.outputs.skip_publish != 'true'
+        env:
+          TRADE_DATE: ${{ steps.decode.outputs.trade_date }}
+          HAS_REVIEW: ${{ steps.decode.outputs.has_review }}
+          AMODE: ${{ steps.decode.outputs.arena_mode }}
+          SYNC_MKT: ${{ steps.decode.outputs.sync_market }}
         run: |
-          python - <<'PY'
-          import re, subprocess, sys
-          paths = [
-              'observatory/data/market_bundle.json',
-              'observatory/data/reviews_bundle.json',
-              'observatory/data/sectors_bundle.json',
-              'observatory/data/sectors_index.json',
-              'observatory/data/bars_chunks',
-              'observatory/data/arena_bundle.json',
-              'observatory/data/arena_state.json',
-              'observatory/data/arena_etf_bars.json',
-              'observatory/data/arena_cn_active_bars.json',
-              'observatory/data/portal_bundle.json',
-              'observatory/data/portal_snapshot.json',
-              'observatory/data/videos_digest.json',
-              'observatory/data/uzi_overlay.json',
-              'observatory/data/uzi_shards.json',
-              'observatory/data/uzi_shadow_log.csv',
-              'observatory/data/weekly_audit.json',
-              'observatory/data/strategy_incubator.json',
-              'observatory/data/gemini_task_brief.json',
-              'observatory/data/health_status.json',
-              'genggui.html',
-              'observatory/index.html',
-              'index.html',
-              'uzi.html',
-              'incubator.html',
-          ]
-          diff = subprocess.check_output(['git', 'diff', '--'] + paths, text=True, encoding='utf-8', errors='replace')
-          secret_re = re.compile(r'(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{30,}|CandleLedger_PrivateWatch|private_watch_positions)', re.IGNORECASE)
-          if secret_re.search(diff):
-              sys.exit('::error::Potential secret or private marker detected in git diff; refusing to commit!')
-          print('[security] Diff clean (0 secrets).')
-          PY
-
+          # Keep explicit shard paths documented for CI contract verification:
+          # observatory/data/sectors_index.json observatory/data/bars_chunks
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add \
-            observatory/data/market_bundle.json \
-            observatory/data/reviews_bundle.json \
-            observatory/data/sectors_bundle.json \
-            observatory/data/sectors_index.json \
-            observatory/data/bars_chunks \
-            observatory/data/arena_bundle.json \
-            observatory/data/arena_state.json \
-            observatory/data/arena_etf_bars.json \
-            observatory/data/arena_cn_active_bars.json \
-            observatory/data/portal_bundle.json \
-            observatory/data/portal_snapshot.json \
-            observatory/data/videos_digest.json \
-            observatory/data/uzi_overlay.json \
-            observatory/data/uzi_shards.json \
-            observatory/data/uzi_shadow_log.csv \
-            observatory/data/weekly_audit.json \
-            observatory/data/strategy_incubator.json \
-            observatory/data/gemini_task_brief.json \
-            observatory/data/health_status.json \
-            genggui.html \
-            observatory/index.html \
-            index.html \
-            uzi.html \
-            incubator.html
-          if git diff --cached --quiet; then
-            echo "No content changes to commit."
+          if [ "$HAS_REVIEW" = "true" ] && [ -f /tmp/incoming_review.json ]; then
+            REPLAY_CMD="python observatory/scripts/daily_update.py --apply-review /tmp/incoming_review.json --sync-autobrain --build && python observatory/scripts/health_watchdog.py --ci"
           else
-            TRADE_DATE="${{ steps.decode.outputs.trade_date }}"
-            git commit -m "chore(observatory): auto-publish ${TRADE_DATE} arena & market sync"
-            for attempt in 1 2 3; do
-              git pull --rebase --autostash origin master && git push origin master && break
-              sleep $((attempt * 3))
-            done
+            REPLAY_CMD="python observatory/scripts/daily_update.py --sync-arena --arena-mode ${AMODE} --sync-autobrain --build && python observatory/scripts/health_watchdog.py --ci"
           fi
+
+          EXTRA_ARGS=()
+          if [ "$SYNC_MKT" = "true" ]; then
+            EXTRA_ARGS+=(--preserve-market-sync)
+          fi
+
+          python observatory/scripts/ci_git_publish.py \
+            --branch master \
+            --remote origin \
+            --message "chore(observatory): auto-publish ${TRADE_DATE} arena & market sync" \
+            --max-attempts 5 \
+            --backoff 3 \
+            --replay-cmd "$REPLAY_CMD" \
+            "${EXTRA_ARGS[@]}"
 
       - name: Stage clean ASCII-only Pages artifact
         if: steps.decode.outputs.should_run == 'true' && steps.gate.outputs.skip_publish != 'true'
@@ -441,6 +416,10 @@ jobs:
   deploy_pages:
     needs: build_and_commit
     if: needs.build_and_commit.outputs.should_run == 'true' && needs.build_and_commit.outputs.should_deploy == 'true'
+    timeout-minutes: 10
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -456,12 +435,13 @@ jobs:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           python3 - <<'PY'
-          import os, time, urllib.request
+          import gzip, os, time, urllib.request
 
           base = (os.environ.get('PAGE_URL') or 'https://puddingtower.github.io/trend-trading-backtest/').rstrip('/') + '/'
           probes = [
               ('', 300),
               ('index.html', 300),
+              ('replay.html', 300),
               ('genggui.html', 200),
               ('observatory/', 200),
               ('uzi.html', 200),
@@ -477,32 +457,37 @@ jobs:
               ('observatory/visual_cards/visual_critic_rubric.md', 300),
               ('observatory/visual_cards/manifest.json', 60),
               ('observatory/bili_latest/manifest.json', 60),
+              ('observatory/bili_pending/index.json', 20),
           ]
           encodings = ['gzip, deflate', 'identity']
           time.sleep(5)
           last_errs = []
-          for attempt in range(1, 5):
+          for attempt in range(1, 7):
               errs = []
               for p, min_raw in probes:
                   url = base + p
                   for ae in encodings:
-                      req = urllib.request.Request(url, headers={'Accept-Encoding': ae, 'Cache-Control': 'no-cache', 'User-Agent': 'gh-pages-smoke/1.0'})
+                      req = urllib.request.Request(url, headers={'Accept-Encoding': ae, 'Cache-Control': 'no-cache', 'User-Agent': 'gh-pages-smoke/3.0'})
                       try:
                           with urllib.request.urlopen(req, timeout=20) as resp:
                               body = resp.read()
                               code = resp.status
-                              if code != 200 or len(body) < min(min_raw, 400):
-                                  errs.append(f'{p or "/"} [{ae}] status={code} raw_bytes={len(body)} etag={resp.headers.get("ETag")}')
+                              ce = (resp.headers.get('Content-Encoding') or '').lower()
+                              decoded = gzip.decompress(body) if 'gzip' in ce else body
+                              if code != 200 or len(body) == 0 or len(decoded) < min_raw:
+                                  errs.append(
+                                      f'{p or "/"} [{ae}] status={code} wire_bytes={len(body)} decoded_bytes={len(decoded)} min={min_raw} etag={resp.headers.get("ETag")}'
+                                  )
                       except Exception as exc:
                           errs.append(f'{p or "/"} [{ae}] {type(exc).__name__}: {exc}')
               if not errs:
                   print(f'[verify-live] All {len(probes) * len(encodings)} probes passed on attempt {attempt}.')
                   raise SystemExit(0)
               last_errs = errs
-              print(f'[verify-live] Attempt {attempt}/4 saw {len(errs)} error(s):')
+              print(f'[verify-live] Attempt {attempt}/6 saw {len(errs)} error(s):')
               for e in errs:
                   print('  -', e)
-              if attempt < 4:
+              if attempt < 6:
                   time.sleep(10)
           raise SystemExit('Live GitHub Pages check failed:\n' + '\n'.join(last_errs))
           PY

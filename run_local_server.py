@@ -13,6 +13,7 @@
   - eastmoney kline 字段序是 date,OPEN,CLOSE,HIGH,LOW,volume,...（不是 OHLC），映射错=整条曲线错。
 """
 
+import argparse
 import http.server
 import json
 import os
@@ -25,6 +26,7 @@ import urllib.request
 import threading
 import webbrowser
 from datetime import datetime
+from pathlib import Path
 
 PORT = int(os.environ.get("TREND_PORT", "8080"))
 DIRECTORY = os.path.dirname(os.path.abspath(__file__))
@@ -39,6 +41,7 @@ FQT = {"none": "0", "qfq": "1", "hfq": "2"}
 
 _lock = threading.Lock()
 _ocr_engine = {"tried": False, "engine": None, "error": None}
+_chunk_fallback_cache = {}
 
 
 def http_get(url, referer=None, timeout=15, accept="application/json,text/plain,*/*"):
@@ -81,8 +84,26 @@ def fetch_em_kline(secid, period, adjust, beg, end, count):
     else:
         qs["beg"] = beg or "19700101"
         qs["end"] = end or "20500101"
-    data = json.loads(http_get(f"{KLINE_HOSTS[0]}/api/qt/stock/kline/get?" + urllib.parse.urlencode(qs),
-                               referer="https://quote.eastmoney.com/"))
+    encoded_qs = urllib.parse.urlencode(qs)
+    last_err = None
+    data = None
+    for host in KLINE_HOSTS:
+        try:
+            cand = json.loads(
+                http_get(f"{host}/api/qt/stock/kline/get?{encoded_qs}", referer="https://quote.eastmoney.com/")
+            )
+            if not isinstance(cand, dict):
+                raise ValueError("eastmoney 返回非对象 JSON")
+            d_cand = cand.get("data")
+            if d_cand is None:
+                rc_val = cand.get("rc")
+                raise ValueError(f"eastmoney 未返回有效K线(rc={rc_val}, data=null)")
+            data = cand
+            break
+        except Exception as exc:
+            last_err = exc
+    if data is None:
+        raise ValueError(f"{last_err}")
     d = data.get("data") or {}
     bars, name = [], d.get("name")
     for line in (d.get("klines") or []):
@@ -100,6 +121,10 @@ def fetch_em_kline(secid, period, adjust, beg, end, count):
         if len(p) > 8:
             bar["pctChg"] = float(p[8] or 0)
         bars.append(bar)
+    if not bars:
+        raise ValueError(
+            f"eastmoney 返回 0 根 K 线(rc={data.get('rc')})：多半是 secid 无效、合约未上市或上游限流"
+        )
     return {
         "ok": True, "source": "eastmoney", "secid": secid, "name": name,
         "period": period, "adjust": adjust, "decimal": d.get("decimal"),
@@ -241,12 +266,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def _send(self, code, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+
+    def do_OPTIONS(self):
+        self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Content-Length", "0")
         self.end_headers()
-        self.wfile.write(body)
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -260,7 +296,131 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             engine, err = get_ocr()
             return self._send(200, {"ok": True, "time": datetime.now().isoformat(timespec="seconds"),
                                     "ocrReady": bool(engine), "ocrError": err})
+        if parsed.path.startswith("/observatory/data/bars_chunks/") and parsed.path.endswith(".json"):
+            chunk_file = os.path.join(DIRECTORY, parsed.path.lstrip("/").replace("/", os.sep))
+            if not os.path.isfile(chunk_file):
+                fallback = self._build_missing_chunk_fallback(parsed.path)
+                if fallback is not None:
+                    return self._send(200, fallback)
         return super().do_GET()
+
+    def _build_missing_chunk_fallback(self, req_path):
+        """Serve real cached/live bars for UZI/active stocks missing from bars_chunks/ on local dev server."""
+        m = re.match(r"^/observatory/data/bars_chunks/([A-Za-z0-9_-]+)\.json$", req_path)
+        if not m:
+            return None
+        code = m.group(1)
+        data_dir = Path(DIRECTORY) / "observatory" / "data"
+        cache_key = f"{data_dir}:{code}"
+        with _lock:
+            cached_resp = _chunk_fallback_cache.get(cache_key)
+        if cached_resp is not None:
+            return cached_resp
+
+        bars = []
+        for fname, key in (
+            ("arena_cn_active_bars.json", "stockBars"),
+            ("arena_etf_bars.json", "etfBars"),
+            ("sectors_bundle.json", "stockBars"),
+        ):
+            fp = data_dir / fname
+            if not fp.is_file():
+                continue
+            try:
+                doc = json.loads(fp.read_text(encoding="utf-8-sig"))
+                cand = (doc.get(key) or {}).get(code) or []
+                if len(cand) > len(bars):
+                    bars = cand
+            except Exception:
+                continue
+
+        detail = {"code": code}
+        trade_date = ""
+        in_uzi = False
+        ov_p = data_dir / "uzi_overlay.json"
+        if ov_p.is_file():
+            try:
+                ov = json.loads(ov_p.read_text(encoding="utf-8-sig"))
+                runs = ov.get("runs") or []
+                if runs:
+                    for it in (runs[0].get("items") or []):
+                        if str((it or {}).get("code") or "") == code:
+                            detail = dict(it)
+                            trade_date = str(runs[0].get("tradeDate") or "")
+                            in_uzi = True
+                            break
+            except Exception:
+                pass
+        if not in_uzi:
+            sh_p = data_dir / "uzi_shards.json"
+            if sh_p.is_file():
+                try:
+                    sh = json.loads(sh_p.read_text(encoding="utf-8-sig"))
+                    if code in (sh.get("allCodes") or []):
+                        in_uzi = True
+                except Exception:
+                    pass
+
+        # If missing from local caches but legitimately referenced by UZI, fetch real qfq bars via stdlib http_get
+        if not bars and in_uzi and re.match(r"^\d{6}$", code):
+            tx_sym = ("sh" if code.startswith("6") else "sz") + code
+            for host in ("https://web.ifzq.gtimg.cn", "https://proxy.finance.qq.com/ifzqgtimg"):
+                try:
+                    raw = http_get(
+                        f"{host}/appstock/app/fqkline/get?param={tx_sym},day,,,110,qfq",
+                        referer="https://gu.qq.com/",
+                        timeout=6,
+                    )
+                    jd = json.loads(raw)
+                    d_sym = (jd.get("data") or {}).get(tx_sym) or {}
+                    rows = d_sym.get("qfqday") or d_sym.get("day") or []
+                    parsed_bars = []
+                    for r in rows:
+                        if len(r) >= 6:
+                            o, c, h, l = float(r[1]), float(r[2]), float(r[3]), float(r[4])
+                            v_wan = round(float(r[5]) / (1e6 if code.startswith(("688", "689")) else 1e4), 2)
+                            if c > 0:
+                                parsed_bars.append([str(r[0]), round(o, 2), round(h, 2), round(l, 2), round(c, 2), v_wan])
+                    if len(parsed_bars) >= 15:
+                        bars = parsed_bars
+                        break
+                except Exception:
+                    continue
+            if not bars:
+                try:
+                    secid = ("1." if code.startswith("6") else "0.") + code
+                    em = fetch_em_kline(secid, "daily", "qfq", None, None, "110")
+                    bars = [
+                        [b["date"], b["open"], b["high"], b["low"], b["close"], round(b["volume"] / 1e4, 2)]
+                        for b in (em.get("bars") or [])
+                    ]
+                except Exception:
+                    pass
+
+        if not bars:
+            return None
+
+        trade_date = trade_date or str(bars[-1][0])
+        last = bars[-1]
+        detail.setdefault("close", round(float(last[4]), 2))
+        prior20 = bars[-21:-1] if len(bars) >= 21 else bars[:-1]
+        if prior20:
+            hi20 = round(max(float(b[2]) for b in prior20), 2)
+            lo20 = round(min(float(b[3]) for b in prior20), 2)
+            detail.setdefault("hi20", hi20)
+            detail.setdefault("lo20", lo20)
+            detail.setdefault("box20", [lo20, hi20])
+        payload = {
+            "version": "2.0",
+            "kind": "stock",
+            "code": code,
+            "tradeDate": trade_date,
+            "detail": detail,
+            "bars": bars[-95:],
+        }
+        with _lock:
+            _chunk_fallback_cache[cache_key] = payload
+        return payload
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -306,17 +466,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not symbol:
             return self._send(400, {"ok": False, "error": "缺少 symbol 参数"})
         try:
-            from pathlib import Path
-            import sys
             tools_dir = str(Path(__file__).resolve().parent / "tools")
             if tools_dir not in sys.path:
                 sys.path.insert(0, tools_dir)
             import build_parquet_lake as bpl
-            bars = bpl.query_lake_bars(Path("data_lake"), market, period, symbol, one("beg"), one("end"))
+            lake_root = Path(DIRECTORY) / "data_lake"
+            bars = bpl.query_lake_bars(lake_root, market, period, symbol, one("beg"), one("end"))
         except Exception:
             bars = None
         if bars is None:
-            return self._send(404, {"fallback": "api/kline"})
+            return self._send(404, {"ok": False, "fallback": "api/kline"})
         return self._send(200, {"ok": True, "source": "parquet_lake", "count": len(bars), "bars": bars})
 
     def handle_resolve(self, q):
@@ -349,8 +508,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "install": "pip install rapidocr_onnxruntime",
                 "fallback": "文本粘贴导入 / 手动输码 通道始终可用",
             })
-        length = int(self.headers.get("Content-Length", 0) or 0)
-        if length == 0:
+        try:
+            length = int(self.headers.get("Content-Length", 0) or 0)
+        except (TypeError, ValueError):
+            return self._send(400, {"ok": False, "error": "非法 Content-Length 请求头"})
+        if length <= 0:
             return self._send(400, {"ok": False, "error": "空请求体"})
         if length > 12 * 1024 * 1024:
             return self._send(413, {"ok": False, "error": "图片过大（>12MB）"})
@@ -395,25 +557,34 @@ class LocalServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
 
 
-def main():
-    url = f"http://localhost:{PORT}/index.html"
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="烛台簿 · Candle Ledger 本地静态与行情代理服务器")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("TREND_PORT", str(PORT))), help="监听端口（默认 8080）")
+    ap.add_argument("--host", default="", help="监听地址（默认空串即所有网卡）")
+    ap.add_argument("--no-browser", action="store_true", help="启动后不自动打开浏览器")
+    args = ap.parse_args(argv)
+
+    port = args.port
+    no_browser = args.no_browser or str(os.environ.get("TREND_NO_BROWSER", "")).strip().lower() in ("1", "true", "yes") or bool(os.environ.get("CI"))
+    url = f"http://localhost:{port}/index.html"
     print("=== 烛台簿 · Candle Ledger（期货 / A股 双工作台）===")
-    print(f"本地服务: http://localhost:{PORT}")
+    print(f"本地服务: http://localhost:{port}")
     print(f"门户:     {url}")
-    print(f"工作台:   /futures.html  /ashare.html")
+    print("工作台:   /futures.html  /ashare.html")
     ip = lan_ip()
     if ip:
-        print(f"平板/手机: http://{ip}:{PORT}/index.html")
-        print(f"          （iPad 与本机连同一个 Wi-Fi，上面这个地址才是它能打开的）")
-    print("接口:     /api/kline  /api/resolve  /api/ocr  /api/health")
-    try:
-        webbrowser.open(url)
-    except Exception:
-        pass
+        print(f"平板/手机: http://{ip}:{port}/index.html")
+        print("          （iPad 与本机连同一个 Wi-Fi，上面这个地址才是它能打开的）")
+    print("接口:     /api/kline  /api/lake/kline  /api/resolve  /api/ocr  /api/health")
+    if not no_browser:
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
     socketserver.TCPServer.allow_reuse_address = True
     try:
-        with LocalServer(("", PORT), Handler) as httpd:
-            print("服务已启动（Ctrl+C 停止）")
+        with LocalServer((args.host, port), Handler) as httpd:
+            print("服务已启动（Ctrl+C 停止）", flush=True)
             httpd.serve_forever()
     except KeyboardInterrupt:
         print("\n本地服务已安全停止。")

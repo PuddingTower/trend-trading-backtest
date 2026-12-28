@@ -108,10 +108,17 @@ def get_watermark_catchup_needs(
 
     sectors_date = ""
     sectors_updated_at = ""
+    sectors_total = 0
+    sectors_aligned = 0
     try:
         sec = _read_json(sectors_path)
         sectors_date = str(sec.get("tradeDate") or "").strip()
         sectors_updated_at = str(sec.get("updatedAt") or "").strip()
+        sec_list = sec.get("sectors") or []
+        sectors_total = len(sec_list)
+        ref_d = mkt_last_883421 or latest_closed_cn
+        if ref_d:
+            sectors_aligned = sum(1 for s in sec_list if str(s.get("date") or "") >= ref_d)
     except Exception:
         pass
 
@@ -126,6 +133,12 @@ def get_watermark_catchup_needs(
         mkt_updated_at, latest_closed_cn
     ) or _is_pre_close_intraday_timestamp(sectors_updated_at, latest_closed_cn)
     need_market_sync = cn_arena_behind or market_behind or market_pre_close_intraday
+    post_close_market_fresh = (
+        (not tc.is_cn_intraday_open(nb))
+        and (not need_market_sync)
+        and (sectors_total >= 85)
+        and (sectors_aligned >= 85)
+    )
     fut_arena_behind = (not fut_last) or (
         ae._session_sort_key(fut_last) < ae._session_sort_key(expected_closed_fut)
     )
@@ -138,11 +151,14 @@ def get_watermark_catchup_needs(
         "futLastSettled": fut_last,
         "marketLatest883421": mkt_last_883421,
         "sectorsDate": sectors_date,
+        "sectorsTotalCount": sectors_total,
+        "sectorsAlignedCount": sectors_aligned,
         "cnArenaBehind": cn_arena_behind,
         "marketBehind": market_behind,
         "marketPreCloseIntraday": market_pre_close_intraday,
         "futArenaBehind": fut_arena_behind,
         "needMarketSync": need_market_sync,
+        "postCloseMarketFresh": post_close_market_fresh,
         "recommendedArenaMode": recommended_arena_mode,
     }
 

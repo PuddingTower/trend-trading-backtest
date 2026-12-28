@@ -788,8 +788,24 @@ def _apply_arena_decisions(decisions: dict):
         print(f"[apply-review] WARN applying arenaDecisions failed: {exc}", file=sys.stderr)
 
 
+def _latest_market_trade_date(market_path: pathlib.Path = MARKET_JSON) -> str:
+    """Return latest bar date of 883421 from market_bundle.json, or '' if unavailable."""
+    if not market_path.exists():
+        return ""
+    try:
+        mkt = json.loads(market_path.read_text(encoding="utf-8-sig"))
+        bars = ((mkt.get("indices") or {}).get("883421") or {}).get("bars") or []
+        if bars:
+            d = str(bars[-1][0] or "").strip()
+            if re.match(r"^\d{4}-\d{2}-\d{2}$", d):
+                return d
+    except Exception:
+        pass
+    return ""
+
+
 def _merge_portal_brief(trade_date: str, brief, rb: dict):
-    """同步更新 portal_bundle.json，使根目录 index.html PWA 始终与 Gemini Task 日更对齐。"""
+    """同步更新 portal_bundle.json，使根目录 index.html PWA 始终与 Gemini Task 日更对齐（且永不超前 market_bundle 造成脑裂）。"""
     existing = {}
     if PORTAL_JSON.exists():
         try:
@@ -799,9 +815,18 @@ def _merge_portal_brief(trade_date: str, brief, rb: dict):
 
     now_iso = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
     prev_date = str(existing.get("tradeDate") or "")
+    mkt_date = _latest_market_trade_date(MARKET_JSON)
+    effective_date = trade_date
+    if mkt_date and effective_date > mkt_date:
+        print(
+            f"[apply-review] Clamping portal_bundle tradeDate {effective_date} -> {mkt_date} "
+            f"(market 883421 not yet at {effective_date}; prevents zero_split_brain)"
+        )
+        effective_date = mkt_date
+
     out = dict(existing) if isinstance(existing, dict) else {}
     out["version"] = "1.0"
-    out["tradeDate"] = trade_date
+    out["tradeDate"] = effective_date
     out["updatedAt"] = now_iso
     out.setdefault("managedBy", "Gemini Web Task (Carbon)")
 
@@ -822,19 +847,19 @@ def _merge_portal_brief(trade_date: str, brief, rb: dict):
         if out.get("regimeTone") not in ("up", "down", "warn", "neutral", "accent"):
             out["regimeTone"] = "warn"
     else:
-        op_all = (rb.get("subagentOpinions") or {}).get(trade_date) or {}
+        op_all = (rb.get("subagentOpinions") or {}).get(effective_date) or {}
         op_a = op_all.get("883421") or {}
         pos_cap = ((op_a.get("sys2") or {}).get("posCap") or "").strip()
-        if pos_cap and (not out.get("regimeTag") or trade_date > prev_date):
+        if pos_cap and (not out.get("regimeTag") or effective_date > prev_date):
             out["regimeTag"] = pos_cap
         cons = (op_a.get("consensus") or "").strip()
-        if cons and (not out.get("summary") or trade_date > prev_date):
+        if cons and (not out.get("summary") or effective_date > prev_date):
             out["summary"] = cons
-            if not out.get("headline") or trade_date > prev_date:
+            if not out.get("headline") or effective_date > prev_date:
                 out["headline"] = cons.split("。", 1)[0][:72]
 
     PORTAL_JSON.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
-    print(f"[apply-review] Updated portal bundle for {trade_date} -> {PORTAL_JSON}")
+    print(f"[apply-review] Updated portal bundle for {effective_date} -> {PORTAL_JSON}")
 
 
 def _merge_video_digest(trade_date: str, payload: dict, rb: dict):
@@ -1148,7 +1173,28 @@ def apply_daily_review(review_json_path: str):
     if payload.get("arenaDecisions"):
         _apply_arena_decisions(payload["arenaDecisions"])
 
+    has_review_or_portal = any(
+        k in payload
+        for k in (
+            "eveningReview",
+            "subagentOpinions",
+            "portalBrief",
+            "portalPatch",
+            "videoDigest",
+            "auditRow",
+            "syncLogs",
+        )
+    )
+    if not has_review_or_portal:
+        print(
+            f"[apply-review] Arena/patch-only payload for {trade_date}; "
+            "preserving existing reviews_bundle & portal_bundle tradeDate (zero split-brain)."
+        )
+        return
+
     rb = json.loads(REVIEWS_JSON.read_text(encoding="utf-8"))
+    mkt_date = _latest_market_trade_date(MARKET_JSON)
+    effective_review_date = min(trade_date, mkt_date) if mkt_date else trade_date
 
     if "eveningReview" in payload:
         # Put newest first
@@ -1159,7 +1205,12 @@ def apply_daily_review(review_json_path: str):
         rb["eveningReviews"] = new_er
 
     if "subagentOpinions" in payload:
-        rb.setdefault("subagentOpinions", {})[trade_date] = payload["subagentOpinions"]
+        if mkt_date and trade_date > mkt_date:
+            print(
+                f"[apply-review] Clamping subagentOpinions key {trade_date} -> {effective_review_date} "
+                f"(market 883421 latest={mkt_date})"
+            )
+        rb.setdefault("subagentOpinions", {})[effective_review_date] = payload["subagentOpinions"]
 
     if "auditRow" in payload and payload["auditRow"]:
         existing_ledger = [r for r in rb.get("auditLedger", []) if r.get("date") != payload["auditRow"].get("date")]
@@ -1170,19 +1221,19 @@ def apply_daily_review(review_json_path: str):
 
     # Update milestoneDates quick-jump pills (keep top 5) without clobbering existing label on portal-only runs
     existing_dates = {m.get("date") for m in rb.get("milestoneDates", [])}
-    if payload.get("pillLabel") or trade_date not in existing_dates or "eveningReview" in payload or "subagentOpinions" in payload:
-        label = payload.get("pillLabel") or f"{trade_date[5:]} 最新复盘"
-        milestones = [m for m in rb.get("milestoneDates", []) if m.get("date") != trade_date]
+    if payload.get("pillLabel") or effective_review_date not in existing_dates or "eveningReview" in payload or "subagentOpinions" in payload:
+        label = payload.get("pillLabel") or f"{effective_review_date[5:]} 最新复盘"
+        milestones = [m for m in rb.get("milestoneDates", []) if m.get("date") != effective_review_date]
         for m in milestones:
             if "今日收盘" in m.get("label", ""):
                 m["label"] = m["label"].replace("今日收盘", "收盘复盘")
-        rb["milestoneDates"] = [{"date": trade_date, "label": label}] + milestones[:4]
+        rb["milestoneDates"] = [{"date": effective_review_date, "label": label}] + milestones[:4]
     rb["updatedAt"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
 
     REVIEWS_JSON.write_text(json.dumps(rb, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
-    print(f"[apply-review] Merged review for {trade_date} into {REVIEWS_JSON}")
+    print(f"[apply-review] Merged review for {effective_review_date} into {REVIEWS_JSON}")
     _merge_video_digest(trade_date, payload, rb)
-    _merge_portal_brief(trade_date, payload.get("portalBrief") or payload.get("portalPatch"), rb)
+    _merge_portal_brief(effective_review_date, payload.get("portalBrief") or payload.get("portalPatch"), rb)
     if "eveningReview" in payload and SECTORS_JSON.exists():
         try:
             align_sectors_with_review()

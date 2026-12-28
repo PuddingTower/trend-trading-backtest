@@ -8,12 +8,16 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
+      - name: Install Python test dependencies
+        run: python -m pip install --disable-pip-version-check requests numpy matplotlib pillow
 
       - uses: actions/setup-node@v4
         with:
@@ -27,22 +31,30 @@ jobs:
 
       # 夹具不入版本库（避免再分发上游行情），所以 CI 里单测会自动 skip
       # 依赖真实数据的那几条 —— 这是有意的：CI 只保证纯逻辑不回退。
-      - name: Run unit tests
-        run: node tests/run.js
-
-      - name: Verify skip-on-missing-fixtures contract
+      - name: Run JS unit tests & verify skip-on-missing-fixtures contract
         run: |
+          set +e
           out=$(node tests/run.js 2>&1)
-          echo "$out" | tail -3
-          if echo "$out" | grep -q " 0 failed"; then
-            echo "tests OK"
+          rc=$?
+          set -e
+          echo "$out" | tail -n 30
+          if [ "$rc" -eq 0 ] && echo "$out" | grep -q " 0 failed"; then
+            echo "JS unit tests OK"
           else
-            echo "::error::unit tests failed"; exit 1
+            echo "$out" | grep -E -n -C 4 "✗|Error:" || echo "$out"
+            echo "::error::JS unit tests failed (exit=$rc)"
+            exit 1
           fi
+
+      - name: Run Python unit & CI reliability tests
+        run: |
+          python -m unittest discover -s observatory/scripts -p 'test_*.py' -v
+          python -m unittest discover -s tests -p 'test_*.py' -v
 
   # 服务器不依赖任何第三方包，起得来 + 代理有响应就算通过
   server:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -54,7 +66,8 @@ jobs:
         run: |
           python - <<'PY'
           import pathlib, py_compile
-          files = list(pathlib.Path('.').rglob('*.py'))
+          skip = {'.git', 'node_modules', '_site', '.venv', 'venv', '__pycache__'}
+          files = [p for p in pathlib.Path('.').rglob('*.py') if not any(part in skip for part in p.parts)]
           for p in files:
               py_compile.compile(str(p), doraise=True)
           print(f'Compiled {len(files)} Python scripts cleanly under Python 3.11.')
@@ -62,18 +75,46 @@ jobs:
 
       - name: Boot server and probe endpoints
         run: |
-          python run_local_server.py > /tmp/server.log 2>&1 &
-          sleep 3
-          curl -fsS http://localhost:8080/api/health | head -c 200
-          curl -fsS http://localhost:8080/ -o /dev/null
+          TREND_NO_BROWSER=1 python run_local_server.py --no-browser > /tmp/server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          ready=0
+          for _ in $(seq 1 30); do
+            if curl -fsS --max-time 3 http://localhost:8080/api/health > /tmp/health.json 2>/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 0.5
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat /tmp/server.log || true
+            echo "::error::run_local_server.py failed to become healthy within 15s"
+            exit 1
+          fi
+          head -c 200 /tmp/health.json
+          echo ""
+
+          curl -fsS --max-time 10 http://localhost:8080/ -o /dev/null
           # ES module 必须带正确 MIME，否则浏览器拒绝执行
-          test "$(curl -fsSI http://localhost:8080/src/core/backtestEngine.js | grep -i '^content-type' | tr -d '\r' | grep -c 'text/javascript')" = 1
+          test "$(curl -fsSI --max-time 10 http://localhost:8080/src/core/backtestEngine.js | grep -i '^content-type' | tr -d '\r' | grep -c 'text/javascript')" = 1
           echo "JS MIME OK"
+
+          # 验证 /api/lake/kline 缺失文件返回 404 且带 ok:false + fallback 字段
+          lake_code=$(curl -sS --max-time 10 -o /tmp/lake.json -w '%{http_code}' "http://localhost:8080/api/lake/kline?market=ashare&period=daily&symbol=000000")
+          python - "$lake_code" <<'PY'
+          import json, sys
+          code = int(sys.argv[1])
+          d = json.load(open('/tmp/lake.json'))
+          assert code == 404 and d.get('ok') is False and d.get('fallback') == 'api/kline', (code, d)
+          print('lake fallback contract OK')
+          PY
+
           # 这一条断言的是**代理层的契约**，不是东方财富今天的可用性。
           # 上游对数据中心出口 IP 时通时断（本机实测：同一请求一会儿 200、一会儿 connection reset，
           # 且失败时是 502 而不是空响应），拿它当硬门只会让 CI 长期红 ——
           # 一个永远红的 CI 等于没有 CI，真实失败反而没人看。
-          curl -sS "http://localhost:8080/api/kline?secid=113.rbm&count=3" -o /tmp/k.json
+          curl -sS --max-time 25 "http://localhost:8080/api/kline?secid=113.rbm&count=3" -o /tmp/k.json
           python - <<'PY'
           import json
           d = json.load(open('/tmp/k.json'))

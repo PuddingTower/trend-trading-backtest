@@ -191,7 +191,20 @@ SIGNAL_META = {
 }
 
 _TLS = threading.local()
+_CIRCUIT_LOCK = threading.Lock()
 _IFZQ_CIRCUIT_OPEN = False
+_PROXY_QQ_CONSECUTIVE_FAILS = 0
+_PROXY_QQ_CIRCUIT_OPEN = False
+_PROXY_QQ_FAIL_THRESHOLD = 5
+
+
+def _reset_circuit_breakers() -> None:
+    """Reset per-process upstream circuit breakers (primarily for unit tests)."""
+    global _IFZQ_CIRCUIT_OPEN, _PROXY_QQ_CONSECUTIVE_FAILS, _PROXY_QQ_CIRCUIT_OPEN
+    with _CIRCUIT_LOCK:
+        _IFZQ_CIRCUIT_OPEN = False
+        _PROXY_QQ_CONSECUTIVE_FAILS = 0
+        _PROXY_QQ_CIRCUIT_OPEN = False
 
 
 def _get_session(referer: str = "https://q.10jqka.com.cn/") -> requests.Session:
@@ -207,9 +220,9 @@ def _http_get_text(
     url: str,
     referer: str = "https://q.10jqka.com.cn/",
     encoding: str = "",
-    timeout: int = 10,
+    timeout=(5, 8),
     retries: int = 3,
-    pace_sec: float = 0.06,
+    pace_sec: float = 0.05,
 ) -> str:
     sess = _get_session(referer)
     for attempt in range(retries):
@@ -225,7 +238,8 @@ def _http_get_text(
                 return ""
         except Exception:
             pass
-        time.sleep(0.25 * (attempt + 1))
+        if attempt + 1 < retries:
+            time.sleep(0.25 * (attempt + 1))
     return ""
 
 
@@ -663,7 +677,9 @@ def fetch_ths_industry_bars(code: str) -> list:
         except Exception:
             pass
 
-    if len(raw_rows) < 125:
+    # Only backfill yearly shards when last.js returned partial history; if last.js failed outright (0 rows),
+    # avoid multiplying dead-host latency across 2026.js/2025.js and proceed straight to today.js.
+    if 0 < len(raw_rows) < 125:
         for yr in ("2026", "2025"):
             txt_yr = _http_get_ths_line(f"line/48_{code}/01/{yr}.js", retries=1)
             if txt_yr and "(" in txt_yr:
@@ -1506,30 +1522,39 @@ def _fetch_ths_stock_qfq_fallback(code: str) -> list:
 
 def fetch_tencent_stock_qfq(code: str, count: int = 140) -> tuple:
     """
-    拉取个股前复权 (qfq) 日 K 线（三级自动热备，零合成数据）：
-      1. 腾讯主源 web.ifzq.gtimg.cn/appstock/app/fqkline/get (带 501 快速熔断切换)
-      2. 腾讯官方镜像网关 proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get
-      3. 同花顺前复权 d.10jqka.com.cn/v4/line/hs_{code}/01/last.js + today.js
+    拉取个股前复权 (qfq) 日 K 线（三级自动热备，带双源快速熔断，零合成数据）：
+      1. 腾讯主源 web.ifzq.gtimg.cn/appstock/app/fqkline/get (带 501/空包快速熔断切换)
+      2. 腾讯官方镜像网关 proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get (连续失败熔断)
+      3. 同花顺前复权 d.10jqka.com.cn/v6/line/hs_{code}/01/last.js + today.js
     严格转换腾讯列顺序 [date, open, close, high, low, volume] -> [date, open, high, low, close, vol_wan]。
     """
-    global _IFZQ_CIRCUIT_OPEN
+    global _IFZQ_CIRCUIT_OPEN, _PROXY_QQ_CONSECUTIVE_FAILS, _PROXY_QQ_CIRCUIT_OPEN
     prefix = "sh" if code.startswith("6") else "sz"
     tx_sym = f"{prefix}{code}"
 
     if not _IFZQ_CIRCUIT_OPEN:
         url1 = f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={tx_sym},day,,,{count},qfq"
-        txt1 = _http_get_text(url1, referer="https://gu.qq.com/", retries=1, pace_sec=0.07)
+        txt1 = _http_get_text(url1, referer="https://gu.qq.com/", retries=1, pace_sec=0.05)
         qt_name, bars = _parse_tencent_fqkline_json(txt1, tx_sym, code)
         if len(bars) >= 40:
             return qt_name, bars
         if not txt1 or not txt1.lstrip().startswith("{"):
-            _IFZQ_CIRCUIT_OPEN = True
+            with _CIRCUIT_LOCK:
+                _IFZQ_CIRCUIT_OPEN = True
 
-    url2 = f"https://proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get?param={tx_sym},day,,,{count},qfq"
-    txt2 = _http_get_text(url2, referer="https://gu.qq.com/", retries=2, pace_sec=0.07)
-    qt_name, bars = _parse_tencent_fqkline_json(txt2, tx_sym, code)
-    if len(bars) >= 40:
-        return qt_name, bars
+    if not _PROXY_QQ_CIRCUIT_OPEN:
+        url2 = f"https://proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get?param={tx_sym},day,,,{count},qfq"
+        txt2 = _http_get_text(url2, referer="https://gu.qq.com/", retries=2, pace_sec=0.05)
+        qt_name, bars = _parse_tencent_fqkline_json(txt2, tx_sym, code)
+        if len(bars) >= 40:
+            with _CIRCUIT_LOCK:
+                _PROXY_QQ_CONSECUTIVE_FAILS = 0
+            return qt_name, bars
+        if not txt2 or not txt2.lstrip().startswith("{"):
+            with _CIRCUIT_LOCK:
+                _PROXY_QQ_CONSECUTIVE_FAILS += 1
+                if _PROXY_QQ_CONSECUTIVE_FAILS >= _PROXY_QQ_FAIL_THRESHOLD:
+                    _PROXY_QQ_CIRCUIT_OPEN = True
 
     ths_bars = _fetch_ths_stock_qfq_fallback(code)
     return "", ths_bars
@@ -1920,7 +1945,7 @@ def run_full_sync(
     out_json_path: pathlib.Path = SECTORS_JSON,
     market_json_path: pathlib.Path = MARKET_JSON,
     reviews_json_path: pathlib.Path = REVIEWS_JSON,
-    max_workers: int = 3,
+    max_workers: int = 6,
 ) -> dict:
     """执行全量同花顺二级行业扫描 + 重点行业成分股穿透评估并写入 sectors_bundle.json。"""
     t0 = time.time()
@@ -1947,14 +1972,19 @@ def run_full_sync(
             code, name = fut_map[fut]
             try:
                 bars = fut.result()
+                cached = cached_sector_bars.get(code) or []
                 if len(bars) >= 35:
-                    raw_sector_bars[code] = bars
+                    # Preserve newer cached dates if live edge CDN transiently returned T-1
+                    if cached and str(cached[-1][0]) > str(bars[-1][0]):
+                        raw_sector_bars[code] = _merge_bars_by_date(cached, bars)
+                    else:
+                        raw_sector_bars[code] = bars
                 elif bars:
                     partial_sector_bars[code] = bars
             except Exception:
                 pass
 
-    # 对偶发抖动未拿满或 today.js 漏拉导致日期停留在 T-1 的行业执行多轮退避重试 + 清连接会话，最后再用本地历史缓存兜底确保 90/90 完整率
+    # 对偶发抖动未拿满或 today.js 漏拉导致日期停留在 T-1 的行业执行并发退避重试 + 清连接会话，最后再用本地历史缓存兜底确保 90/90 完整率
     def _compute_target_date() -> str:
         observed_dates = [str(b[-1][0]) for b in raw_sector_bars.values() if b]
         cands = []
@@ -1972,25 +2002,29 @@ def run_full_sync(
             return True
         return bool(target_date and str(bars_c[-1][0]) < target_date)
 
-    for retry_idx, delay in enumerate((0.4, 0.9, 1.6)):
+    for retry_idx, delay in enumerate((0.4, 0.9, 1.5)):
         pending = [code for code in industries if _needs_sector_retry(code)]
         if not pending:
             break
-        if retry_idx >= 1:
-            _TLS.session = None
-        for code in pending:
-            time.sleep(delay)
+        time.sleep(delay)
+
+        def _retry_one(sec_code: str, clear_sess: bool = (retry_idx >= 1)):
+            if clear_sess:
+                _TLS.session = None
             try:
-                bars = fetch_ths_industry_bars(code)
+                return sec_code, fetch_ths_industry_bars(sec_code)
             except Exception:
-                bars = []
-            base_bars = raw_sector_bars.get(code) or cached_sector_bars.get(code) or []
-            if bars:
-                merged = _merge_bars_by_date(base_bars, bars) if base_bars else bars
-                if len(merged) >= 35:
-                    raw_sector_bars[code] = merged
-                elif len(bars) > len(partial_sector_bars.get(code) or []):
-                    partial_sector_bars[code] = bars
+                return sec_code, []
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, max_workers)) as rpool:
+            for code, bars in rpool.map(_retry_one, pending):
+                base_bars = raw_sector_bars.get(code) or cached_sector_bars.get(code) or []
+                if bars:
+                    merged = _merge_bars_by_date(base_bars, bars) if base_bars else bars
+                    if len(merged) >= 35:
+                        raw_sector_bars[code] = merged
+                    elif len(bars) > len(partial_sector_bars.get(code) or []):
+                        partial_sector_bars[code] = bars
         target_date = _compute_target_date()
 
     if len(raw_sector_bars) < 70:
@@ -2091,7 +2125,7 @@ def run_full_sync(
     _scan_stock_batch(candidate_stocks)
 
     scarce = [k for k, arr in buckets.items() if len(arr) < 8]
-    if scarce:
+    if scarce and (time.time() - t0) < 240.0:
         already_sec = set(selected_sec_codes)
         extra_secs = []
         extra_weak = set()
@@ -2675,7 +2709,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--merge-patch", metavar="PATCH_PATH", help="将轻量补丁合并入 sectors_bundle.json")
     ap.add_argument("--export-shards", action="store_true", help="离线将现有 sectors_bundle.json 拆分为 <20KB 索引与 bars_chunks/*.json 分片")
     ap.add_argument("--out", default=str(SECTORS_JSON), help="输出 sectors_bundle.json 路径")
-    ap.add_argument("--workers", type=int, default=3, help="并发 HTTP 请求线程数上限（默认 3，温和限速）")
+    ap.add_argument("--workers", type=int, default=6, help="并发 HTTP 请求线程数上限（默认 6，温和限速）")
     return ap
 
 
@@ -2689,7 +2723,7 @@ def main():
         return
 
     if args.sync:
-        run_full_sync(out_json_path=out_path, max_workers=max(1, min(4, args.workers)))
+        run_full_sync(out_json_path=out_path, max_workers=max(1, min(8, args.workers)))
     if args.merge_patch:
         patch_obj = json.loads(pathlib.Path(args.merge_patch).read_text(encoding="utf-8"))
         merge_sectors_patch(patch_obj, sectors_json_path=out_path)

@@ -1,0 +1,658 @@
+#!/usr/bin/env python3
+"""
+Regression tests for CI/CD, Observatory auto-publish, split-brain prevention,
+sectors scanner circuit-breakers, conflict-safe git publish, UZI shard staging,
+and Bilibili Windows long-path/timeout hardening.
+"""
+
+import ast
+import datetime as dt
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent.parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import bili_agent_toolkit as bat
+import ci_git_publish as cgp
+import daily_update as du
+import health_watchdog as hw
+import sectors_scanner as ss
+import skill_autobrain as sab
+import stage_pages_site as sps
+
+
+def _sample_bars(end_date: str, n: int = 45, base_price: float = 10.0) -> list:
+    d0 = dt.date.fromisoformat(end_date) - dt.timedelta(days=n + 20)
+    out = []
+    cur = d0
+    p = base_price
+    while len(out) < n:
+        if cur.weekday() < 5:
+            o = round(p, 2)
+            c = round(p * 1.003, 2)
+            h = round(max(o, c) * 1.01, 2)
+            l = round(min(o, c) * 0.99, 2)
+            out.append([cur.isoformat(), o, h, l, c, 120.5])
+            p = c
+        cur += dt.timedelta(days=1)
+    # Pin final bar date explicitly
+    out[-1][0] = end_date
+    return out
+
+
+class TestSplitBrainProtection(unittest.TestCase):
+    """Regression for GitHub Actions run 52198996969 (zero_split_brain failure)."""
+
+    def test_preopen_arena_decisions_only_does_not_advance_portal_trade_date(self):
+        with tempfile.TemporaryDirectory(prefix="obs_split_") as td:
+            tmp = pathlib.Path(td)
+            mkt_p = tmp / "market_bundle.json"
+            rev_p = tmp / "reviews_bundle.json"
+            por_p = tmp / "portal_bundle.json"
+            sec_p = tmp / "sectors_bundle.json"
+            payload_p = tmp / "incoming.json"
+
+            mkt_p.write_text(
+                json.dumps({"indices": {"883421": {"bars": [["2026-12-25", 100, 102, 99, 101, 10]]}}}),
+                encoding="utf-8",
+            )
+            rev_p.write_text(
+                json.dumps(
+                    {
+                        "updatedAt": "2026-12-25T20:00:00+08:00",
+                        "milestoneDates": [{"date": "2026-12-25", "label": "12-25 收盘复盘"}],
+                        "eveningReviews": {},
+                        "subagentOpinions": {"2026-12-25": {"sys1": {}, "sys2": {}, "sys3": {}}},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            por_p.write_text(
+                json.dumps(
+                    {
+                        "version": "1.0",
+                        "tradeDate": "2026-12-25",
+                        "updatedAt": "2026-12-25T20:00:00+08:00",
+                        "headline": "2026-12-25 收盘简报",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            sec_p.write_text(json.dumps({"tradeDate": "2026-12-25", "sectors": []}), encoding="utf-8")
+
+            # Exact payload shape from failed run 52198996969 (09:00 CST pre-open)
+            payload_p.write_text(
+                json.dumps(
+                    {
+                        "date": "2026-12-28",
+                        "arenaMode": "futures_day_pre",
+                        "arenaDecisions": {"futures": {"genggui_1_0": {"orders": [], "note": "观望"}}},
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            fake_watchdog = mock.MagicMock()
+            fake_watchdog.get_watermark_catchup_needs.return_value = {
+                "marketBehind": False,
+                "marketPreCloseIntraday": False,
+                "cnArenaBehind": False,
+                "futArenaBehind": False,
+            }
+
+            with (
+                mock.patch.object(du, "MARKET_JSON", mkt_p),
+                mock.patch.object(du, "REVIEWS_JSON", rev_p),
+                mock.patch.object(du, "PORTAL_JSON", por_p),
+                mock.patch.object(du, "SECTORS_JSON", sec_p),
+                mock.patch.object(du, "_load_health_watchdog", return_value=fake_watchdog),
+                mock.patch.object(du, "sync_arena_data") as mock_sync_arena,
+                mock.patch.object(du, "_apply_arena_decisions") as mock_apply_dec,
+            ):
+                du.apply_daily_review(str(payload_p))
+
+            mock_sync_arena.assert_called_once_with(fetch_futures=True, mode="futures_day_pre")
+            mock_apply_dec.assert_called_once()
+            portal_after = json.loads(por_p.read_text(encoding="utf-8"))
+            rev_after = json.loads(rev_p.read_text(encoding="utf-8"))
+            self.assertEqual(portal_after["tradeDate"], "2026-12-25")
+            self.assertEqual(portal_after["headline"], "2026-12-25 收盘简报")
+            self.assertEqual(rev_after["milestoneDates"][0]["date"], "2026-12-25")
+
+    def test_portal_and_opinions_clamped_to_latest_market_date(self):
+        with tempfile.TemporaryDirectory(prefix="obs_clamp_") as td:
+            tmp = pathlib.Path(td)
+            mkt_p = tmp / "market_bundle.json"
+            rev_p = tmp / "reviews_bundle.json"
+            por_p = tmp / "portal_bundle.json"
+            sec_p = tmp / "sectors_bundle.json"
+            vid_p = tmp / "videos_digest.json"
+            payload_p = tmp / "incoming.json"
+
+            mkt_p.write_text(
+                json.dumps({"indices": {"883421": {"bars": [["2026-12-25", 100, 102, 99, 101, 10]]}}}),
+                encoding="utf-8",
+            )
+            rev_p.write_text(
+                json.dumps({"milestoneDates": [], "eveningReviews": {}, "subagentOpinions": {}}),
+                encoding="utf-8",
+            )
+            por_p.write_text(json.dumps({"version": "1.0", "tradeDate": "2026-12-25"}), encoding="utf-8")
+            sec_p.write_text(json.dumps({"tradeDate": "2026-12-25", "sectors": []}), encoding="utf-8")
+            vid_p.write_text(json.dumps({"episodes": [], "seriesOverview": []}), encoding="utf-8")
+            payload_p.write_text(
+                json.dumps(
+                    {
+                        "date": "2026-12-28",
+                        "subagentOpinions": {"sys1": {"stance": "偏防守"}},
+                        "portalBrief": {"headline": "早盘简报"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            fake_watchdog = mock.MagicMock()
+            fake_watchdog.get_watermark_catchup_needs.return_value = {
+                "marketBehind": False,
+                "marketPreCloseIntraday": False,
+                "cnArenaBehind": False,
+                "futArenaBehind": False,
+            }
+
+            with (
+                mock.patch.object(du, "MARKET_JSON", mkt_p),
+                mock.patch.object(du, "REVIEWS_JSON", rev_p),
+                mock.patch.object(du, "PORTAL_JSON", por_p),
+                mock.patch.object(du, "SECTORS_JSON", sec_p),
+                mock.patch.object(du, "VIDEOS_DIGEST_JSON", vid_p),
+                mock.patch.object(du, "_load_health_watchdog", return_value=fake_watchdog),
+            ):
+                du.apply_daily_review(str(payload_p))
+
+            portal_after = json.loads(por_p.read_text(encoding="utf-8"))
+            rev_after = json.loads(rev_p.read_text(encoding="utf-8"))
+            self.assertEqual(portal_after["tradeDate"], "2026-12-25")
+            self.assertEqual(portal_after["headline"], "早盘简报")
+            self.assertIn("2026-12-25", rev_after["subagentOpinions"])
+            self.assertNotIn("2026-12-28", rev_after["subagentOpinions"])
+
+    def test_autobrain_self_heals_portal_ahead_of_market(self):
+        with tempfile.TemporaryDirectory(prefix="obs_brain_") as td:
+            tmp = pathlib.Path(td)
+            mkt_p = tmp / "market_bundle.json"
+            sec_p = tmp / "sectors_bundle.json"
+            rev_p = tmp / "reviews_bundle.json"
+            por_p = tmp / "portal_bundle.json"
+            arena_p = tmp / "arena_bundle.json"
+            state_p = tmp / "arena_state.json"
+            vid_p = tmp / "videos_digest.json"
+
+            mkt_p.write_text(
+                json.dumps({"indices": {"883421": {"bars": [["2026-12-25", 100, 102, 99, 101, 10]]}}}),
+                encoding="utf-8",
+            )
+            sec_p.write_text(json.dumps({"tradeDate": "2026-12-25", "sectors": [], "broadGate": {}}), encoding="utf-8")
+            rev_p.write_text(
+                json.dumps({"subagentOpinions": {"2026-12-25": {"sys1": {}}}, "milestoneDates": []}),
+                encoding="utf-8",
+            )
+            por_p.write_text(
+                json.dumps({"version": "1.0", "tradeDate": "2026-12-28", "headline": "人工撰写头条"}),
+                encoding="utf-8",
+            )
+            arena_p.write_text(json.dumps({"markets": {}}), encoding="utf-8")
+            state_p.write_text(json.dumps({"markets": {}}), encoding="utf-8")
+            vid_p.write_text(json.dumps({"episodes": []}), encoding="utf-8")
+
+            with (
+                mock.patch.object(sab, "MARKET_JSON", mkt_p),
+                mock.patch.object(sab, "SECTORS_JSON", sec_p),
+                mock.patch.object(sab, "REVIEWS_JSON", rev_p),
+                mock.patch.object(sab, "PORTAL_JSON", por_p),
+                mock.patch.object(sab, "ARENA_JSON", arena_p),
+                mock.patch.object(sab, "ARENA_STATE_JSON", state_p),
+                mock.patch.object(sab, "VIDEOS_DIGEST_JSON", vid_p),
+                mock.patch.object(sab, "refresh_arena_notes_if_stale", return_value=0),
+                mock.patch.object(sab, "build_gemini_task_brief", return_value={"ok": True}),
+            ):
+                summary = sab.ensure_fresh_brain(allow_network=False, force=False)
+
+            portal_after = json.loads(por_p.read_text(encoding="utf-8"))
+            self.assertEqual(summary["targetDate"], "2026-12-25")
+            self.assertTrue(summary["portalRefreshed"])
+            self.assertEqual(portal_after["tradeDate"], "2026-12-25")
+            self.assertEqual(portal_after["headline"], "人工撰写头条")
+
+
+class TestWatchdogPostCloseFreshness(unittest.TestCase):
+    """Regression for run 52313913635 redundant post-close --sync-market."""
+
+    def _run_catchup(self, now_dt: dt.datetime, aligned_sectors: int, market_updated_at: str) -> dict:
+        with tempfile.TemporaryDirectory(prefix="obs_wd_") as td:
+            tmp = pathlib.Path(td)
+            mkt_p = tmp / "market_bundle.json"
+            sec_p = tmp / "sectors_bundle.json"
+            state_p = tmp / "arena_state.json"
+
+            mkt_p.write_text(
+                json.dumps(
+                    {
+                        "updatedAt": market_updated_at,
+                        "indices": {"883421": {"bars": [["2026-12-28", 100, 102, 99, 101, 10]]}},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            sectors = [
+                {"code": f"881{100 + i}", "date": "2026-12-28" if i < aligned_sectors else "2026-12-25"}
+                for i in range(90)
+            ]
+            sec_p.write_text(
+                json.dumps({"tradeDate": "2026-12-28", "updatedAt": market_updated_at, "sectors": sectors}),
+                encoding="utf-8",
+            )
+            state_p.write_text(
+                json.dumps(
+                    {
+                        "markets": {
+                            "cn": {"lastSettledSession": "2026-12-28"},
+                            "futures": {"lastSettledSession": "2026-12-28"},
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            return hw.get_watermark_catchup_needs(
+                now=now_dt,
+                arena_state_path=state_p,
+                market_path=mkt_p,
+                sectors_path=sec_p,
+            )
+
+    def test_post_close_fresh_evening_skips_redundant_sync(self):
+        bj = dt.timezone(dt.timedelta(hours=8))
+        res = self._run_catchup(
+            dt.datetime(2026, 12, 28, 22, 20, tzinfo=bj),
+            aligned_sectors=88,
+            market_updated_at="2026-12-28T16:10:00+08:00",
+        )
+        self.assertTrue(res["postCloseMarketFresh"])
+        self.assertFalse(res["needMarketSync"])
+        self.assertEqual(res["sectorsTotalCount"], 90)
+        self.assertEqual(res["sectorsAlignedCount"], 88)
+
+    def test_intraday_is_never_marked_post_close_fresh(self):
+        bj = dt.timezone(dt.timedelta(hours=8))
+        res = self._run_catchup(
+            dt.datetime(2026, 12, 28, 11, 0, tzinfo=bj),
+            aligned_sectors=90,
+            market_updated_at="2026-12-28T10:55:00+08:00",
+        )
+        self.assertFalse(res["postCloseMarketFresh"])
+
+    def test_insufficient_aligned_sectors_not_post_close_fresh(self):
+        bj = dt.timezone(dt.timedelta(hours=8))
+        res = self._run_catchup(
+            dt.datetime(2026, 12, 28, 22, 20, tzinfo=bj),
+            aligned_sectors=80,
+            market_updated_at="2026-12-28T16:10:00+08:00",
+        )
+        self.assertFalse(res["postCloseMarketFresh"])
+        self.assertEqual(res["sectorsAlignedCount"], 80)
+
+
+class TestSectorsScannerResilience(unittest.TestCase):
+    """Regression for run 51671786569 (853s timeout storm) and 51044070869 (CDN date regression)."""
+
+    def tearDown(self):
+        ss._reset_circuit_breakers()
+
+    def test_proxy_qq_circuit_breaker_opens_after_threshold(self):
+        ss._reset_circuit_breakers()
+        called_urls = []
+
+        def fake_http_get(url, **kwargs):
+            called_urls.append(url)
+            return ""
+
+        fake_bars = _sample_bars("2026-12-28", n=50)
+        with (
+            mock.patch.object(ss, "_http_get_text", side_effect=fake_http_get),
+            mock.patch.object(ss, "_fetch_ths_stock_qfq_fallback", return_value=fake_bars) as mock_ths,
+        ):
+            for i in range(8):
+                _, bars = ss.fetch_tencent_stock_qfq(f"60000{i}", count=100)
+                self.assertEqual(len(bars), 50)
+
+        ifzq_calls = [u for u in called_urls if "web.ifzq.gtimg.cn" in u]
+        proxy_calls = [u for u in called_urls if "proxy.finance.qq.com" in u]
+        self.assertEqual(len(ifzq_calls), 1)
+        self.assertEqual(len(proxy_calls), ss._PROXY_QQ_FAIL_THRESHOLD)
+        self.assertEqual(mock_ths.call_count, 8)
+        self.assertTrue(ss._PROXY_QQ_CIRCUIT_OPEN)
+
+    def test_fetch_ths_industry_bars_skips_year_files_when_last_js_fails(self):
+        requested_paths = []
+
+        def fake_ths_line(rel_path, **kwargs):
+            requested_paths.append(rel_path)
+            return ""
+
+        with mock.patch.object(ss, "_http_get_ths_line", side_effect=fake_ths_line):
+            bars = ss.fetch_ths_industry_bars("881121")
+
+        self.assertEqual(bars, [])
+        self.assertEqual(requested_paths, ["line/48_881121/01/last.js", "line/48_881121/01/today.js"])
+
+    def test_merge_bars_by_date_preserves_newer_cached_date(self):
+        cached = _sample_bars("2026-12-28", n=40, base_price=100.0)
+        stale_live = cached[:-1]
+        merged = ss._merge_bars_by_date(cached, stale_live)
+        self.assertEqual(merged[-1][0], "2026-12-28")
+        self.assertEqual(len(merged), 40)
+
+
+class TestCiGitPublish(unittest.TestCase):
+    """End-to-end real git tests for conflict-safe, fail-closed CI git publisher."""
+
+    def _git(self, cwd: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", *args],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=True,
+        )
+
+    def _init_bare_and_clones(self, base: pathlib.Path):
+        bare = base / "remote.git"
+        a = base / "clone_a"
+        b = base / "clone_b"
+        self._git(base, "init", "--bare", str(bare))
+        self._git(base, "clone", str(bare), str(a))
+        for repo in (a,):
+            self._git(repo, "config", "user.name", "Test Bot")
+            self._git(repo, "config", "user.email", "bot@example.com")
+        self._git(a, "checkout", "-b", "master")
+        data_dir = a / "observatory" / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        (data_dir / "portal_bundle.json").write_text(
+            json.dumps({"tradeDate": "2026-12-25", "v": 1}), encoding="utf-8"
+        )
+        (data_dir / "market_bundle.json").write_text(
+            json.dumps({"updatedAt": "2026-12-25T16:00:00+08:00", "v": 1}), encoding="utf-8"
+        )
+        self._git(a, "add", ".")
+        self._git(a, "commit", "-m", "init")
+        self._git(a, "push", "-u", "origin", "master")
+
+        self._git(base, "clone", "-b", "master", str(bare), str(b))
+        self._git(b, "config", "user.name", "Test Bot B")
+        self._git(b, "config", "user.email", "botb@example.com")
+        return bare, a, b
+
+    def test_clean_push_and_non_ff_rebase_and_conflict_replay(self):
+        with tempfile.TemporaryDirectory(prefix="ci_pub_", ignore_cleanup_errors=True) as td:
+            base = pathlib.Path(td)
+            _, a, b = self._init_bare_and_clones(base)
+
+            # 1) Clean fast-forward push from clone_a
+            (a / "observatory" / "data" / "portal_bundle.json").write_text(
+                json.dumps({"tradeDate": "2026-12-26", "v": 2}), encoding="utf-8"
+            )
+            r1 = cgp.publish_changes(
+                repo_root=a, branch="master", remote="origin", commit_msg="a: update 1", backoff_base_sec=0.0
+            )
+            self.assertTrue(r1["pushed"])
+            self.assertEqual(r1["replays"], 0)
+
+            # 2) Non-FF conflict on same JSON file from clone_b -> abort -> reset -> preserve market -> replay -> push
+            (b / "observatory" / "data" / "portal_bundle.json").write_text(
+                json.dumps({"tradeDate": "2026-12-27", "v": 99}), encoding="utf-8"
+            )
+            (b / "observatory" / "data" / "market_bundle.json").write_text(
+                json.dumps({"updatedAt": "2026-12-28T16:30:00+08:00", "v": 777}), encoding="utf-8"
+            )
+            replay_script = base / "replay_step.py"
+            replay_script.write_text(
+                "import json, pathlib\n"
+                "p = pathlib.Path('observatory/data/portal_bundle.json')\n"
+                "m = json.loads(pathlib.Path('observatory/data/market_bundle.json').read_text(encoding='utf-8'))\n"
+                "d = json.loads(p.read_text(encoding='utf-8'))\n"
+                "d['replayed'] = True\n"
+                "d['marketV'] = m.get('v')\n"
+                "p.write_text(json.dumps(d), encoding='utf-8')\n",
+                encoding="utf-8",
+            )
+            replay_cmd = f'"{sys.executable}" "{replay_script}"'
+            r2 = cgp.publish_changes(
+                repo_root=b,
+                branch="master",
+                remote="origin",
+                commit_msg="b: conflict replay",
+                backoff_base_sec=0.0,
+                replay_cmd=replay_cmd,
+                preserve_market_sync=True,
+            )
+            self.assertTrue(r2["pushed"])
+            self.assertEqual(r2["replays"], 1)
+
+            # Verify remote received both preserved fresher market_bundle and replayed portal_bundle
+            self._git(a, "pull", "--rebase", "origin", "master")
+            portal_final = json.loads((a / "observatory" / "data" / "portal_bundle.json").read_text(encoding="utf-8"))
+            market_final = json.loads((a / "observatory" / "data" / "market_bundle.json").read_text(encoding="utf-8"))
+            self.assertTrue(portal_final.get("replayed"))
+            self.assertEqual(portal_final.get("marketV"), 777)
+            self.assertEqual(market_final.get("v"), 777)
+
+    def test_secret_scan_fails_closed(self):
+        with tempfile.TemporaryDirectory(prefix="ci_sec_", ignore_cleanup_errors=True) as td:
+            base = pathlib.Path(td)
+            _, a, _ = self._init_bare_and_clones(base)
+            fake_tok = "ghp_" + "A" * 30
+            (a / "observatory" / "data" / "portal_bundle.json").write_text(
+                json.dumps({"leaked": fake_tok}), encoding="utf-8"
+            )
+            with self.assertRaises(RuntimeError):
+                cgp.publish_changes(
+                    repo_root=a, branch="master", remote="origin", commit_msg="should fail", backoff_base_sec=0.0
+                )
+
+    def test_failed_push_exits_nonzero_never_silent_zero(self):
+        with tempfile.TemporaryDirectory(prefix="ci_fail_", ignore_cleanup_errors=True) as td:
+            base = pathlib.Path(td)
+            _, a, _ = self._init_bare_and_clones(base)
+            (a / "observatory" / "data" / "portal_bundle.json").write_text(
+                json.dumps({"tradeDate": "2026-12-28", "v": 42}), encoding="utf-8"
+            )
+            # Point remote to non-existent path so fetch/push deterministically fail
+            self._git(a, "remote", "set-url", "origin", str(base / "does_not_exist.git"))
+            rc = cgp.main(
+                [
+                    "--repo-root",
+                    str(a),
+                    "--branch",
+                    "master",
+                    "--remote",
+                    "origin",
+                    "--message",
+                    "fail test",
+                    "--max-attempts",
+                    "2",
+                    "--backoff",
+                    "0",
+                ]
+            )
+            self.assertEqual(rc, 1)
+
+
+class TestStagePagesAndUziBackfill(unittest.TestCase):
+    """Regression for Board #7/#9: missing UZI stock shards (e.g. 601169.json) in staged Pages."""
+
+    def test_backfill_uzi_chunks_local_and_network_without_dirtying_source(self):
+        with tempfile.TemporaryDirectory(prefix="obs_uzi_") as td:
+            tmp = pathlib.Path(td)
+            src_data = tmp / "src_data"
+            out_dir = tmp / "staged_site"
+            (src_data / "bars_chunks").mkdir(parents=True)
+            (out_dir / "observatory" / "data" / "bars_chunks").mkdir(parents=True)
+
+            bars_601169 = _sample_bars("2026-12-28", n=60, base_price=5.5)
+            bars_002460 = _sample_bars("2026-12-28", n=60, base_price=32.0)
+
+            (src_data / "uzi_overlay.json").write_text(
+                json.dumps(
+                    {
+                        "runs": [
+                            {
+                                "tradeDate": "2026-12-28",
+                                "items": [
+                                    {"code": "601169", "name": "北京银行", "light": "green", "close": 5.88},
+                                    {"code": "002460", "name": "赣锋锂业", "light": "yellow", "close": 34.1},
+                                ],
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (src_data / "arena_cn_active_bars.json").write_text(
+                json.dumps({"stockBars": {"601169": bars_601169}}),
+                encoding="utf-8",
+            )
+
+            # 1) Offline backfill resolves 601169 from arena_cn_active_bars.json
+            w_offline = sps.backfill_uzi_chunks_for_staged_site(out_dir, data_dir=src_data, allow_network=False)
+            self.assertEqual(w_offline, 1)
+            c_601169 = out_dir / "observatory" / "data" / "bars_chunks" / "601169.json"
+            self.assertTrue(c_601169.exists())
+            obj_601169 = json.loads(c_601169.read_text(encoding="utf-8"))
+            self.assertEqual(obj_601169["version"], "2.0")
+            self.assertEqual(obj_601169["code"], "601169")
+            self.assertEqual(len(obj_601169["bars"]), 60)
+            self.assertIn("box20", obj_601169["detail"])
+            # Source repo bars_chunks MUST stay clean (1-to-1 contract with sectors_bundle.json)
+            self.assertFalse((src_data / "bars_chunks" / "601169.json").exists())
+
+            # 2) Network backfill resolves remaining 002460 via sectors_scanner.fetch_tencent_stock_qfq
+            with mock.patch.object(ss, "fetch_tencent_stock_qfq", return_value=("赣锋锂业", bars_002460)):
+                w_net = sps.backfill_uzi_chunks_for_staged_site(out_dir, data_dir=src_data, allow_network=True)
+            self.assertEqual(w_net, 1)
+            c_002460 = out_dir / "observatory" / "data" / "bars_chunks" / "002460.json"
+            self.assertTrue(c_002460.exists())
+            obj_002460 = json.loads(c_002460.read_text(encoding="utf-8"))
+            self.assertEqual(obj_002460["code"], "002460")
+            self.assertEqual(len(obj_002460["bars"]), 60)
+
+
+class TestBiliToolkitHardening(unittest.TestCase):
+    """Regression for Windows WinError 206 long-path and ffmpeg timeout hang."""
+
+    def test_extract_keyframes_uses_short_temp_dir_and_handles_timeout(self):
+        with tempfile.TemporaryDirectory(prefix="bili_test_") as td:
+            out_dir = pathlib.Path(td) / ("nested_dir_" * 6)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            video_p = pathlib.Path(td) / "dummy.mp4"
+            video_p.write_bytes(b"0")
+
+            seen_cmds = []
+
+            def fake_run(cmd, **kwargs):
+                seen_cmds.append((cmd, kwargs))
+                raise subprocess.TimeoutExpired(cmd=cmd, timeout=90)
+
+            with mock.patch.object(bat.subprocess, "run", side_effect=fake_run):
+                saved, ts = bat._extract_keyframes_from_video_hd(video_p, out_dir, max_frames=4)
+
+            self.assertEqual(saved, [])
+            self.assertEqual(ts, [])
+            self.assertFalse((out_dir / "_raw_samples").exists())
+            self.assertEqual(len(seen_cmds), 1)
+            cmd, kwargs = seen_cmds[0]
+            self.assertEqual(kwargs.get("timeout"), 90)
+            self.assertNotIn("_raw_samples", cmd[-1])
+            self.assertIn("bili_kf_", cmd[-1])
+
+
+class TestWorkflowAndPython311Contracts(unittest.TestCase):
+    """Verify workflow contracts and Python 3.11 syntax compatibility across all scripts."""
+
+    def test_python311_no_backslash_inside_fstring_expressions(self):
+        py_files = sorted(SCRIPT_DIR.glob("*.py"))
+        self.assertGreaterEqual(len(py_files), 10)
+        for p in py_files:
+            src = p.read_text(encoding="utf-8")
+            tree = ast.parse(src, filename=str(p))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.JoinedStr):
+                    for val in node.values:
+                        if isinstance(val, ast.FormattedValue):
+                            seg = ast.get_source_segment(src, val) or ""
+                            self.assertNotIn(
+                                "\\",
+                                seg,
+                                f"Python 3.11 incompatible backslash in f-string expression in {p.name}: {seg}",
+                            )
+
+    def test_workflows_have_hardened_ci_and_publish_guards(self):
+        wf_dir = REPO_ROOT / ".github" / "workflows"
+        ci_txt = (wf_dir / "ci.yml").read_text(encoding="utf-8")
+        pages_txt = (wf_dir / "pages.yml").read_text(encoding="utf-8")
+        pub_txt = (wf_dir / "genggui-publish.yml").read_text(encoding="utf-8")
+
+        # Optional YAML parse if PyYAML is available
+        try:
+            import yaml
+
+            for name, content in (("ci.yml", ci_txt), ("pages.yml", pages_txt), ("genggui-publish.yml", pub_txt)):
+                parsed = yaml.safe_load(content)
+                self.assertIsInstance(parsed, dict, f"{name} did not parse as YAML mapping")
+                self.assertIn("jobs", parsed, f"{name} missing jobs")
+        except ImportError:
+            pass
+
+        # ci.yml checks
+        self.assertIn("unittest discover -s observatory/scripts", ci_txt)
+        self.assertIn("unittest discover -s tests", ci_txt)
+        self.assertIn("TREND_NO_BROWSER=1", ci_txt)
+        self.assertIn("/api/lake/kline", ci_txt)
+
+        # pages.yml contracts (v2Phase4 + onlinePages + deployment hardening)
+        self.assertIn("actions/setup-node@v4", pages_txt)
+        self.assertIn("npm ci", pages_txt)
+        self.assertIn("npm run build", pages_txt)
+        self.assertIn("stage_pages_site.py --out _site --require-visual-cards", pages_txt)
+        self.assertIn("observatory/data/sectors_index.json", pages_txt)
+        self.assertNotIn("tailwindcss-3.4.17.js", pages_txt)
+        self.assertIn("bili_pending/index.json", pages_txt)
+
+        # genggui-publish.yml contracts & concurrency/push fixes
+        self.assertIn("cron: '8 * * * 1-5'", pub_txt)
+        self.assertIn("observatory-review-{0}", pub_txt)
+        self.assertIn("ci_git_publish.py", pub_txt)
+        self.assertIn("--preserve-market-sync", pub_txt)
+        self.assertIn("postCloseMarketFresh", pub_txt)
+        self.assertIn("npm run build", pub_txt)
+        self.assertIn("observatory/data/sectors_index.json", pub_txt)
+        self.assertIn("observatory/data/bars_chunks", pub_txt)
+        self.assertNotIn("tailwindcss-3.4.17.js", pub_txt)
+        self.assertNotIn("for attempt in 1 2 3; do", pub_txt)
+        # Ensure `group: pages` concurrency is attached to deploy_pages job, not top-level workflow
+        top_section = pub_txt.split("\njobs:", 1)[0]
+        self.assertNotIn("group: pages", top_section)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -10,13 +10,13 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: pages-build
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,6 +53,10 @@ jobs:
 
   deploy:
     needs: build
+    timeout-minutes: 10
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -68,12 +72,13 @@ jobs:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           python3 - <<'PY'
-          import os, time, urllib.request
+          import gzip, os, time, urllib.request
 
           base = (os.environ.get('PAGE_URL') or 'https://puddingtower.github.io/trend-trading-backtest/').rstrip('/') + '/'
           probes = [
               ('', 300),
               ('index.html', 300),
+              ('replay.html', 300),
               ('genggui.html', 200),
               ('observatory/', 200),
               ('uzi.html', 200),
@@ -84,35 +89,42 @@ jobs:
               ('manifest.webmanifest', 300),
               ('observatory/data/portal_snapshot.json', 1000),
               ('observatory/data/sectors_index.json', 1000),
+              ('observatory/data/gemini_task_brief.json', 500),
               ('observatory/data/uzi_shards.json', 300),
               ('observatory/visual_cards/visual_critic_rubric.md', 300),
               ('observatory/visual_cards/manifest.json', 60),
+              ('observatory/bili_latest/manifest.json', 60),
+              ('observatory/bili_pending/index.json', 20),
           ]
           encodings = ['gzip, deflate', 'identity']
           time.sleep(5)
           last_errs = []
-          for attempt in range(1, 5):
+          for attempt in range(1, 7):
               errs = []
               for p, min_raw in probes:
                   url = base + p
                   for ae in encodings:
-                      req = urllib.request.Request(url, headers={'Accept-Encoding': ae, 'Cache-Control': 'no-cache', 'User-Agent': 'gh-pages-smoke/2.0'})
+                      req = urllib.request.Request(url, headers={'Accept-Encoding': ae, 'Cache-Control': 'no-cache', 'User-Agent': 'gh-pages-smoke/3.0'})
                       try:
                           with urllib.request.urlopen(req, timeout=20) as resp:
                               body = resp.read()
                               code = resp.status
-                              if code != 200 or len(body) < min(min_raw, 400):
-                                  errs.append(f'{p or "/"} [{ae}] status={code} raw_bytes={len(body)} etag={resp.headers.get("ETag")}')
+                              ce = (resp.headers.get('Content-Encoding') or '').lower()
+                              decoded = gzip.decompress(body) if 'gzip' in ce else body
+                              if code != 200 or len(body) == 0 or len(decoded) < min_raw:
+                                  errs.append(
+                                      f'{p or "/"} [{ae}] status={code} wire_bytes={len(body)} decoded_bytes={len(decoded)} min={min_raw} etag={resp.headers.get("ETag")}'
+                                  )
                       except Exception as exc:
                           errs.append(f'{p or "/"} [{ae}] {type(exc).__name__}: {exc}')
               if not errs:
                   print(f'[verify-live] All {len(probes) * len(encodings)} probes passed on attempt {attempt}.')
                   raise SystemExit(0)
               last_errs = errs
-              print(f'[verify-live] Attempt {attempt}/4 saw {len(errs)} error(s):')
+              print(f'[verify-live] Attempt {attempt}/6 saw {len(errs)} error(s):')
               for e in errs:
                   print('  -', e)
-              if attempt < 4:
+              if attempt < 6:
                   time.sleep(10)
           raise SystemExit('Live GitHub Pages check failed:\n' + '\n'.join(last_errs))
           PY

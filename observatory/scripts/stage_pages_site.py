@@ -74,7 +74,175 @@ def _assert_ascii_path(rel_posix: str) -> None:
         raise ValueError(f"Non-ASCII path found in staged site: {rel_posix}")
 
 
-def stage_site(out_dir: pathlib.Path, require_visual_cards: bool = False) -> int:
+def _build_uzi_fallback_chunk(code: str, bars: list, uzi_item: dict, trade_date: str) -> dict:
+    """Build a valid v2.0 bars_chunks/{code}.json payload from real cached/fetched bars + UZI metadata."""
+    detail = dict(uzi_item or {})
+    detail["code"] = code
+    if bars:
+        closes = [float(b[4]) for b in bars]
+        highs = [float(b[2]) for b in bars]
+        lows = [float(b[3]) for b in bars]
+        last = bars[-1]
+        prev = bars[-2] if len(bars) >= 2 else last
+        c_now = float(last[4])
+        c_prev = float(prev[4])
+        detail.setdefault("close", round(c_now, 2))
+        if "chgPct" not in detail and c_prev > 0:
+            detail["chgPct"] = round((c_now / c_prev - 1.0) * 100.0, 2)
+        prior20 = bars[-21:-1] if len(bars) >= 21 else bars[:-1]
+        if prior20:
+            hi20 = round(max(float(b[2]) for b in prior20), 2)
+            lo20 = round(min(float(b[3]) for b in prior20), 2)
+            detail.setdefault("hi20", hi20)
+            detail.setdefault("lo20", lo20)
+            detail.setdefault("box20", [lo20, hi20])
+        try:
+            if str(SCRIPT_DIR) not in sys.path:
+                sys.path.insert(0, str(SCRIPT_DIR))
+            import sectors_scanner as ss
+
+            if not detail.get("pLine") and len(bars) >= 25:
+                pl = ss.solve_log_left_wrapping_line(bars, lookback=min(95, len(bars)))
+                if pl.get("valid"):
+                    detail["pLine"] = pl
+            if not detail.get("keyLevels") and detail.get("lo20") and detail.get("hi20"):
+                detail["keyLevels"] = ss.extract_physical_key_levels(
+                    bars, float(detail["lo20"]), float(detail["hi20"])
+                )
+        except Exception:
+            pass
+    return {
+        "version": "2.0",
+        "kind": "stock",
+        "code": code,
+        "tradeDate": trade_date or (str(bars[-1][0]) if bars else ""),
+        "detail": detail,
+        "bars": bars[-95:],
+    }
+
+
+def backfill_uzi_chunks_for_staged_site(
+    out_dir: pathlib.Path,
+    data_dir: pathlib.Path = None,
+    allow_network: bool = False,
+) -> int:
+    """
+    Ensure every UZI-screened stock in uzi_overlay.json (latest run) & uzi_shards.json has a real
+    bars_chunks/{code}.json file inside the staged site so Radar/UZI never hits HTTP 404/503 blank charts.
+    Uses local real caches (arena_cn_active_bars.json, arena_etf_bars.json, sectors_bundle.json) first,
+    and optionally fetches missing real qfq bars via sectors_scanner when allow_network=True.
+    """
+    import concurrent.futures
+    import json as _json
+    import re as _re
+
+    src_data = pathlib.Path(data_dir) if data_dir is not None else (REPO_ROOT / "observatory" / "data")
+    chunks_dir = out_dir / "observatory" / "data" / "bars_chunks"
+    chunks_dir.mkdir(parents=True, exist_ok=True)
+
+    uzi_by_code: dict = {}
+    trade_date = ""
+    overlay_p = src_data / "uzi_overlay.json"
+    if overlay_p.exists():
+        try:
+            ov = _json.loads(overlay_p.read_text(encoding="utf-8-sig"))
+            runs = ov.get("runs") or []
+            if runs and isinstance(runs[0], dict):
+                trade_date = str(runs[0].get("tradeDate") or "")
+                for it in (runs[0].get("items") or []):
+                    c = str((it or {}).get("code") or "").strip()
+                    if c:
+                        uzi_by_code[c] = it
+        except Exception:
+            pass
+
+    shards_p = src_data / "uzi_shards.json"
+    if shards_p.exists():
+        try:
+            sh = _json.loads(shards_p.read_text(encoding="utf-8-sig"))
+            for c in (sh.get("allCodes") or []):
+                cs = str(c or "").strip()
+                if cs and cs not in uzi_by_code:
+                    uzi_by_code[cs] = {"code": cs}
+        except Exception:
+            pass
+
+    missing = [
+        c for c in uzi_by_code
+        if _re.match(r"^[A-Za-z0-9_-]+$", c) and not (chunks_dir / f"{c}.json").exists()
+    ]
+    if not missing:
+        return 0
+
+    local_bar_maps: list = []
+    for fname, key in (
+        ("sectors_bundle.json", "stockBars"),
+        ("arena_cn_active_bars.json", "stockBars"),
+        ("arena_etf_bars.json", "etfBars"),
+    ):
+        fp = src_data / fname
+        if fp.exists():
+            try:
+                doc = _json.loads(fp.read_text(encoding="utf-8-sig"))
+                bmap = doc.get(key)
+                if isinstance(bmap, dict):
+                    local_bar_maps.append(bmap)
+            except Exception:
+                pass
+
+    resolved_bars: dict = {}
+    still_missing: list = []
+    for c in missing:
+        best_bars = []
+        for bm in local_bar_maps:
+            cand = bm.get(c) or []
+            if len(cand) > len(best_bars):
+                best_bars = cand
+        if len(best_bars) >= 15:
+            resolved_bars[c] = best_bars
+        else:
+            still_missing.append(c)
+
+    if allow_network and still_missing:
+        try:
+            if str(SCRIPT_DIR) not in sys.path:
+                sys.path.insert(0, str(SCRIPT_DIR))
+            import sectors_scanner as ss
+
+            def _fetch_one(code_s: str):
+                try:
+                    _, fbars = ss.fetch_tencent_stock_qfq(code_s, count=110)
+                    return code_s, fbars
+                except Exception:
+                    return code_s, []
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+                for code_s, fbars in pool.map(_fetch_one, still_missing):
+                    if fbars and len(fbars) >= 15:
+                        resolved_bars[code_s] = fbars
+        except Exception as exc:
+            print(f"[stage-pages] WARN UZI chunk network backfill failed (non-fatal): {exc}", file=sys.stderr)
+
+    written = 0
+    for code_s, bars in resolved_bars.items():
+        chunk_obj = _build_uzi_fallback_chunk(code_s, bars, uzi_by_code.get(code_s) or {}, trade_date)
+        raw = _json.dumps(chunk_obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        (chunks_dir / f"{code_s}.json").write_text(raw, encoding="utf-8", newline="\n")
+        written += 1
+
+    if written > 0:
+        print(
+            f"[stage-pages] Backfilled {written}/{len(missing)} missing UZI stock shard(s) "
+            f"into {chunks_dir} (allow_network={allow_network})"
+        )
+    return written
+
+
+def stage_site(
+    out_dir: pathlib.Path,
+    require_visual_cards: bool = False,
+    fetch_uzi_chunks: bool = False,
+) -> int:
     dist_index = DIST_DIR / "index.html"
     if not dist_index.exists():
         raise FileNotFoundError(
@@ -305,6 +473,13 @@ def stage_site(out_dir: pathlib.Path, require_visual_cards: bool = False) -> int
     (bili_dir / "manifest.json").write_text(_json.dumps(bili_manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     copied += 1
 
+    # 3d) Backfill any missing UZI stock bar chunks into staged _site/observatory/data/bars_chunks/
+    copied += backfill_uzi_chunks_for_staged_site(
+        out_dir,
+        data_dir=REPO_ROOT / "observatory" / "data",
+        allow_network=bool(require_visual_cards or fetch_uzi_chunks),
+    )
+
     # 4) Integrity gates: zero-byte check, forbidden JIT check, <1KB redirect shells, non-empty required files
     zero_files = []
     for p in out_dir.rglob("*"):
@@ -322,10 +497,22 @@ def stage_site(out_dir: pathlib.Path, require_visual_cards: bool = False) -> int
     for shell_rel in LEGACY_REDIRECT_SHELLS:
         sp = out_dir / shell_rel
         if not sp.exists():
-            raise RuntimeError(f"Missing legacy redirect shell in staged site: {shell_rel}")
+            root_shell = REPO_ROOT / shell_rel
+            if root_shell.exists():
+                sp.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(root_shell, sp)
+                copied += 1
+            else:
+                raise RuntimeError(f"Missing legacy redirect shell in staged site: {shell_rel}")
         sz = sp.stat().st_size
         if sz >= 1024:
             raise RuntimeError(f"Legacy redirect shell must stay < 1 KB: {shell_rel} (size={sz})")
+
+    if require_visual_cards:
+        vc_manifest_p = out_dir / "observatory" / "visual_cards" / "manifest.json"
+        if not vc_manifest_p.exists() or vc_manifest_p.stat().st_size < 60:
+            raise RuntimeError(f"Required visual cards manifest missing or too small: {vc_manifest_p}")
+        _json.loads(vc_manifest_p.read_text(encoding="utf-8"))
 
     for req_rel, min_sz in REQUIRED_NON_EMPTY:
         rp = out_dir / req_rel
@@ -350,7 +537,7 @@ def stage_site(out_dir: pathlib.Path, require_visual_cards: bool = False) -> int
     return copied
 
 
-def verify_live_site(base_url: str, retries: int = 3, delay_sec: float = 8.0) -> None:
+def verify_live_site(base_url: str, retries: int = 6, delay_sec: float = 10.0) -> None:
     import requests
 
     base = base_url.rstrip("/") + "/"
@@ -368,11 +555,14 @@ def verify_live_site(base_url: str, retries: int = 3, delay_sec: float = 8.0) ->
         ("manifest.webmanifest", 300),
         ("observatory/data/portal_snapshot.json", 1000),
         ("observatory/data/sectors_index.json", 1000),
+        ("observatory/data/gemini_task_brief.json", 500),
         ("observatory/data/uzi_shards.json", 300),
         ("observatory/visual_cards/visual_critic_rubric.md", 300),
         ("observatory/visual_cards/manifest.json", 60),
+        ("observatory/bili_latest/manifest.json", 60),
+        ("observatory/bili_pending/index.json", 20),
     ]
-    encodings = ["gzip, deflate, br", "identity"]
+    encodings = ["gzip, deflate", "identity"]
 
     last_errors = []
     for attempt in range(1, retries + 1):
@@ -383,7 +573,7 @@ def verify_live_site(base_url: str, retries: int = 3, delay_sec: float = 8.0) ->
                 try:
                     r = requests.get(
                         url,
-                        headers={"Accept-Encoding": ae, "Cache-Control": "no-cache"},
+                        headers={"Accept-Encoding": ae, "Cache-Control": "no-cache", "User-Agent": "gh-pages-smoke/3.0"},
                         timeout=20,
                     )
                     n = len(r.content)
@@ -419,13 +609,22 @@ def main():
         action="store_true",
         help="Fail staging if matplotlib/numpy are unavailable to render observatory/visual_cards/*.png",
     )
+    ap.add_argument(
+        "--fetch-uzi-chunks",
+        action="store_true",
+        help="Fetch missing UZI stock bars over network during staging even without --require-visual-cards",
+    )
     ap.add_argument("--verify-url", metavar="URL", help="Probe live deployed GitHub Pages URL across gzip & identity")
-    ap.add_argument("--retries", type=int, default=3, help="Number of probe retries for --verify-url")
-    ap.add_argument("--delay", type=float, default=8.0, help="Delay seconds between --verify-url retries")
+    ap.add_argument("--retries", type=int, default=6, help="Number of probe retries for --verify-url")
+    ap.add_argument("--delay", type=float, default=10.0, help="Delay seconds between --verify-url retries")
     args = ap.parse_args()
 
     if args.out:
-        stage_site(pathlib.Path(args.out), require_visual_cards=args.require_visual_cards)
+        stage_site(
+            pathlib.Path(args.out),
+            require_visual_cards=args.require_visual_cards,
+            fetch_uzi_chunks=args.fetch_uzi_chunks,
+        )
     if args.verify_url:
         verify_live_site(args.verify_url, retries=args.retries, delay_sec=args.delay)
     if not args.out and not args.verify_url:

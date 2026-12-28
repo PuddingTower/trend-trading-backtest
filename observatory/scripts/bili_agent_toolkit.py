@@ -128,53 +128,60 @@ def _fmt_mmss(sec_val: float) -> str:
 
 
 def _extract_keyframes_from_video_hd(video_path: Path, out_dir: Path, max_frames: int = 12) -> tuple:
-    sample_dir = out_dir / "_raw_samples"
-    sample_dir.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        [
-            "ffmpeg", "-hide_banner", "-loglevel", "error",
-            "-i", str(video_path),
-            "-vf", "fps=1/10,scale='min(1280,iw)':-2",
-            "-q:v", "3",
-            str(sample_dir / "sample_%04d.jpg"),
-        ],
-        check=False,
-    )
-    samples = sorted(sample_dir.glob("sample_*.jpg"))
-    candidates = []
-    for idx, sp in enumerate(samples):
+    # Use a short OS temp directory so Windows MAX_PATH (WinError 206) never trips on nested staging paths
+    sample_dir = Path(tempfile.mkdtemp(prefix="bili_kf_"))
+    try:
         try:
-            im = Image.open(sp).convert("RGB")
-            thumb = im.resize((320, 180))
-            arr = np.asarray(thumb, dtype=np.float32)
-            if arr.mean() < 6.0:
+            subprocess.run(
+                [
+                    "ffmpeg", "-hide_banner", "-loglevel", "error",
+                    "-i", str(video_path),
+                    "-vf", "fps=1/10,scale='min(1280,iw)':-2",
+                    "-q:v", "3",
+                    str(sample_dir / "sample_%04d.jpg"),
+                ],
+                check=False,
+                timeout=90,
+            )
+        except subprocess.TimeoutExpired:
+            print(f"[bili-pack] WARN ffmpeg keyframe sampling timed out for {video_path.name}")
+        samples = sorted(sample_dir.glob("sample_*.jpg"))
+        candidates = []
+        for idx, sp in enumerate(samples):
+            try:
+                im = Image.open(sp).convert("RGB")
+                thumb = im.resize((320, 180))
+                arr = np.asarray(thumb, dtype=np.float32)
+                if arr.mean() < 6.0:
+                    continue
+                maxc, minc = arr.max(axis=2), arr.min(axis=2)
+                ink = ((maxc > 115) & ((maxc - minc) > 45)).mean()
+                contrast = arr.std() / 64.0
+                edges = np.abs(np.diff(arr, axis=1)).mean() / 32.0
+                score = ink * 10.0 + contrast + edges
+                t_sec = idx * 10
+                candidates.append((score, t_sec, sp, arr))
+            except Exception:
                 continue
-            maxc, minc = arr.max(axis=2), arr.min(axis=2)
-            ink = ((maxc > 115) & ((maxc - minc) > 45)).mean()
-            contrast = arr.std() / 64.0
-            edges = np.abs(np.diff(arr, axis=1)).mean() / 32.0
-            score = ink * 10.0 + contrast + edges
-            t_sec = idx * 10
-            candidates.append((score, t_sec, sp, arr))
-        except Exception:
-            continue
-    candidates.sort(key=lambda x: -x[0])
-    picked = []
-    for item in candidates:
-        if all(np.abs(item[3] - p[3]).mean() >= 6.0 for p in picked):
-            picked.append(item)
-        if len(picked) >= max_frames:
-            break
-    picked.sort(key=lambda x: x[1])
-    saved = []
-    timestamps = []
-    for rank, (_, t_sec, sp, _) in enumerate(picked, 1):
-        dst = out_dir / f"kf_{rank:02d}.jpg"
-        shutil.copy2(sp, dst)
-        saved.append(str(dst))
-        timestamps.append(_fmt_mmss(t_sec))
-    shutil.rmtree(sample_dir, ignore_errors=True)
-    return saved, timestamps
+        candidates.sort(key=lambda x: -x[0])
+        picked = []
+        for item in candidates:
+            if all(np.abs(item[3] - p[3]).mean() >= 6.0 for p in picked):
+                picked.append(item)
+            if len(picked) >= max_frames:
+                break
+        picked.sort(key=lambda x: x[1])
+        saved = []
+        timestamps = []
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for rank, (_, t_sec, sp, _) in enumerate(picked, 1):
+            dst = out_dir / f"kf_{rank:02d}.jpg"
+            shutil.copy2(sp, dst)
+            saved.append(str(dst))
+            timestamps.append(_fmt_mmss(t_sec))
+        return saved, timestamps
+    finally:
+        shutil.rmtree(sample_dir, ignore_errors=True)
 
 
 def _extract_videoshot_timeline(s: requests.Session, bvid: str, cid: int, duration_sec: int, out_dir: Path, max_frames: int = 12) -> tuple:
@@ -401,18 +408,23 @@ def pack_video_for_pages(
         audio_src = raw_a if raw_a is not None else raw_v
         if has_ffmpeg and audio_src is not None:
             dst_audio = out_path / "audio.m4a"
-            proc_a = subprocess.run(
-                [
-                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                    "-i", str(audio_src),
-                    "-vn", "-c:a", "aac", "-ac", "1", "-ar", "16000", "-b:a", "24k",
-                    "-movflags", "+faststart",
-                    str(dst_audio),
-                ],
-                check=False,
-            )
-            if proc_a.returncode == 0 and dst_audio.exists() and dst_audio.stat().st_size > 1024:
-                audio_file = "audio.m4a"
+            try:
+                proc_a = subprocess.run(
+                    [
+                        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                        "-i", str(audio_src),
+                        "-vn", "-c:a", "aac", "-ac", "1", "-ar", "16000", "-b:a", "24k",
+                        "-movflags", "+faststart",
+                        str(dst_audio),
+                    ],
+                    check=False,
+                    timeout=90,
+                )
+                if proc_a.returncode == 0 and dst_audio.exists() and dst_audio.stat().st_size > 1024:
+                    audio_file = "audio.m4a"
+            except subprocess.TimeoutExpired:
+                print(f"[bili-pack] WARN ffmpeg audio encode timed out for {bvid}")
+                dst_audio.unlink(missing_ok=True)
 
         if include_compact_mp4 and has_ffmpeg and raw_v is not None and not is_upower:
             dst_mp4 = out_path / "video.mp4"
@@ -421,18 +433,23 @@ def pack_video_for_pages(
             if raw_a is not None:
                 in_args += ["-i", str(raw_a)]
                 map_args = ["-map", "0:v:0", "-map", "1:a:0"]
-            subprocess.run(
-                [
-                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                    *in_args, *map_args,
-                    "-vf", "fps=1.0,scale='min(1280,iw)':-2",
-                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-pix_fmt", "yuv420p",
-                    "-c:a", "aac", "-ac", "1", "-ar", "16000", "-b:a", "24k",
-                    "-movflags", "+faststart",
-                    str(dst_mp4),
-                ],
-                check=False,
-            )
+            try:
+                subprocess.run(
+                    [
+                        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                        *in_args, *map_args,
+                        "-vf", "fps=1.0,scale='min(1280,iw)':-2",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", "-ac", "1", "-ar", "16000", "-b:a", "24k",
+                        "-movflags", "+faststart",
+                        str(dst_mp4),
+                    ],
+                    check=False,
+                    timeout=120,
+                )
+            except subprocess.TimeoutExpired:
+                print(f"[bili-pack] WARN ffmpeg video encode timed out for {bvid}")
+                dst_mp4.unlink(missing_ok=True)
             if dst_mp4.exists() and 1024 < dst_mp4.stat().st_size <= 30 * 1024 * 1024:
                 video_file = "video.mp4"
             elif dst_mp4.exists():

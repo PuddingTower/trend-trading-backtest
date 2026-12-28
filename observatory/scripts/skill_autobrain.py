@@ -1082,10 +1082,18 @@ def ensure_fresh_brain(allow_network: bool = True, force: bool = False) -> Dict[
         _write_json(ARENA_STATE_JSON, state_obj, compact=False)
         _write_json(ARENA_JSON, arena_obj, compact=True)
 
-    need_portal = force or str(portal_obj.get("tradeDate") or "") < target_date or notes_updated > 0 or need_ops
+    portal_date = str(portal_obj.get("tradeDate") or "").strip()
+    need_portal = force or (portal_date < target_date) or notes_updated > 0 or need_ops
     if need_portal:
         new_portal = synthesize_portal_brief(market_obj, sectors_obj, arena_obj, reviews_obj, target_date)
         _write_json(PORTAL_JSON, new_portal, compact=False)
+    elif portal_date > target_date and target_date:
+        # Self-heal split-brain when an early-morning/pre-open dispatch stamped portal ahead of market_bundle
+        print(f"[autobrain] Clamping split-brain portal tradeDate {portal_date} -> {target_date}")
+        portal_obj["tradeDate"] = target_date
+        portal_obj["updatedAt"] = tc.now_bj_iso()
+        _write_json(PORTAL_JSON, portal_obj, compact=False)
+        need_portal = True
 
     brief_info = build_gemini_task_brief(
         market_obj=market_obj,
