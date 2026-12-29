@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-29T17:28:54+08:00",
+  "updatedAt": "2026-12-29T20:32:39+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-28",
   "visualCriticByCode": {
@@ -1516,7 +1516,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-29",
-    "generatedAt": "2026-12-29T17:28:54+08:00",
+    "generatedAt": "2026-12-29T20:32:39+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,

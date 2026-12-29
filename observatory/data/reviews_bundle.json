@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T17:28:16+08:00",
+  "updatedAt": "2026-12-29T20:31:27+08:00",
   "milestoneDates": [
     {
       "date": "2026-12-29",
@@ -23,14 +23,14 @@
     }
   ],
   "lastSyncLogs": [
+    "2026-12-29 20:31 CST 工作日整点自动更新：全A 1149.79 (+0.81%) · #6 皇冠 2 / #5 双临界 2 / #9 主升 1 · 穿透信号 44 只",
     "2026-12-29 17:26 CST 工作日整点自动更新：全A 1149.79 (+0.81%) · #6 皇冠 2 / #5 双临界 2 / #9 主升 1 · 穿透信号 44 只",
     "2026-12-29 08:59 CST 工作日整点自动更新：全A 1140.50 (-0.48%) · #6 皇冠 1 / #5 双临界 1 / #9 主升 1 · 穿透信号 29 只",
     "2026-12-29 06:57 CST 工作日整点自动更新：全A 1140.50 (-0.48%) · #6 皇冠 1 / #5 双临界 1 / #9 主升 1 · 穿透信号 29 只",
     "2026-12-29 02:06 CST 工作日整点自动更新：全A 1140.50 (-0.48%) · #6 皇冠 1 / #5 双临界 1 / #9 主升 1 · 穿透信号 29 只",
     "2026-12-29 00:17 CST 工作日整点自动更新：全A 1140.50 (-0.48%) · #6 皇冠 1 / #5 双临界 1 / #9 主升 1 · 穿透信号 29 只",
     "2026-12-28 22:18 只读拉取gemini_task_brief.json(tradeDate 2026-12-28，updatedAt 2026-12-28T21:53:39+08:00)与bili_latest/manifest.json。",
-    "检测到新视频BV1fA1ZzxE7W《261228 周一复盘 & 实盘公开》(23:29，timeline_frames_only，12帧，isUpowerExclusive=false，audioUrl与subtitles均为空)，因沙盒shell通道不可达无法下载jpg帧看图，严格遵守零编造原则跳过videoDigest与eveningReview留待下轮补齐。",
-    "未提交arenaDecisions，已基于12月28日收盘数据刷新七大指数subagentOpinions与portalBrief，写入私有Google Doc校验通过。"
+    "检测到新视频BV1fA1ZzxE7W《261228 周一复盘 & 实盘公开》(23:29，timeline_frames_only，12帧，isUpowerExclusive=false，audioUrl与subtitles均为空)，因沙盒shell通道不可达无法下载jpg帧看图，严格遵守零编造原则跳过videoDigest与eveningReview留待下轮补齐。"
   ],
   "subagentOpinions": {
     "2026-12-11": {
@@ -1760,6 +1760,20 @@
     }
   },
   "eveningReviews": {
+    "2026-12-29": {
+      "status": "indexed",
+      "bvid": "BV1Fw2uzdEFS",
+      "title": "261229 周二复盘 & 实盘公开",
+      "duration": "13:13",
+      "pubTimeBj": "2026-12-29 18:09:33",
+      "gengguiView": {
+        "regime": "已检测到 2026-12-29 新复盘视频《261229 周二复盘 & 实盘公开》(13:13)，元数据已入库；待晚间深度精读补充具体点位观点。",
+        "positionCap": "暂按当前确定性大盘阀门执行",
+        "keyPoints": "未完成逐帧精读前，绝不凭标题臆测视频观点，仅执行已校验的量化规则。",
+        "crossMarket": ""
+      },
+      "diffNote": "Skill AutoBrain 自动巡检补录索引（防停更漏记）。"
+    },
     "2026-12-28": {
       "status": "indexed",
       "bvid": "BV1fA1ZzxE7W",
