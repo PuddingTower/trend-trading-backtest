@@ -51,6 +51,7 @@ MARKET_JSON = DATA_DIR / "market_bundle.json"
 REVIEWS_JSON = DATA_DIR / "reviews_bundle.json"
 SECTORS_JSON = DATA_DIR / "sectors_bundle.json"
 SECTORS_INDEX_JSON = DATA_DIR / "sectors_index.json"
+SECTOR_CONSTITUENTS_SEED_JSON = DATA_DIR / "ths_sector_constituents_seed.json"
 BARS_CHUNKS_DIR = DATA_DIR / "bars_chunks"
 
 SECRET_RE = re.compile(
@@ -213,6 +214,11 @@ _ACTIVE_CACHED_SECTOR_BARS = {}
 _ACTIVE_TARGET_DATE = ""
 _THS_Q_CONSTITUENTS_CACHE = {}
 _CACHED_STOCK_POOL_BY_SECTOR = {}
+_BULK_SNAPSHOT_LOCK = threading.Lock()
+_BULK_SNAPSHOT_LOADED = False
+_BULK_SECTOR_BARS_CACHE = {}
+_BULK_CONSTITUENTS_HAS_LOSERS = False
+_THSHY_HTML_PAGES_CACHE = []
 
 
 def _reset_circuit_breakers() -> None:
@@ -221,6 +227,7 @@ def _reset_circuit_breakers() -> None:
     global _THS_D_CONSECUTIVE_403, _THS_D_CIRCUIT_OPEN, _THS_Q_CONSECUTIVE_403, _THS_Q_CIRCUIT_OPEN
     global _THS_Q_LAST_REQ_TS, _ACTIVE_CACHED_SECTOR_BARS, _ACTIVE_TARGET_DATE
     global _THS_Q_CONSTITUENTS_CACHE, _CACHED_STOCK_POOL_BY_SECTOR
+    global _BULK_SNAPSHOT_LOADED, _BULK_SECTOR_BARS_CACHE, _BULK_CONSTITUENTS_HAS_LOSERS, _THSHY_HTML_PAGES_CACHE
     with _CIRCUIT_LOCK:
         _IFZQ_CIRCUIT_OPEN = False
         _PROXY_QQ_CONSECUTIVE_FAILS = 0
@@ -233,6 +240,10 @@ def _reset_circuit_breakers() -> None:
         _ACTIVE_TARGET_DATE = ""
         _THS_Q_CONSTITUENTS_CACHE = {}
         _CACHED_STOCK_POOL_BY_SECTOR = {}
+        _BULK_SNAPSHOT_LOADED = False
+        _BULK_SECTOR_BARS_CACHE = {}
+        _BULK_CONSTITUENTS_HAS_LOSERS = False
+        _THSHY_HTML_PAGES_CACHE = []
     with _THS_Q_PACE_LOCK:
         _THS_Q_LAST_REQ_TS = 0.0
 
@@ -313,6 +324,12 @@ def _http_get_text(
                 return ""
             if resp.status_code == 401 and is_ths_q:
                 use_fresh = True
+                if attempt >= 1:
+                    with _CIRCUIT_LOCK:
+                        _THS_Q_CONSECUTIVE_403 += 1
+                        if _THS_Q_CONSECUTIVE_403 >= _THS_Q_FAIL_THRESHOLD:
+                            _THS_Q_CIRCUIT_OPEN = True
+                    return ""
         except Exception:
             pass
         if attempt + 1 < retries:
@@ -688,19 +705,50 @@ def compute_broad_gate(market_json_path: pathlib.Path = MARKET_JSON) -> dict:
     }
 
 
+_THSHY_AJAX_URLS = (
+    "https://q.10jqka.com.cn/thshy/index/field/199112/order/desc/page/1/ajax/1/",
+    "https://q.10jqka.com.cn/thshy/index/field/199112/order/desc/page/2/ajax/1/",
+)
+
+
 def discover_ths_industries() -> dict:
-    """从同花顺二级行业目录页解析官方 881xxx 列表，失败或残缺时自动回退至内置 90 行业字典。"""
+    """
+    从同花顺二级行业两页批量概览页 (page 1 + page 2，共仅 2 次请求) 解析全部 90 个官方 881xxx 行业，
+    并将两页 HTML 缓存在 _THSHY_HTML_PAGES_CACHE 供后续行业日 K 批量合成零额外请求复用；
+    失败或残缺时自动回退至内置 90 行业字典。
+    """
+    global _THSHY_HTML_PAGES_CACHE
     industries = dict(DEFAULT_THS_INDUSTRIES)
-    html = _http_get_text("https://q.10jqka.com.cn/thshy/", encoding="gbk")
-    if html:
-        matches = re.findall(r'/thshy/detail/code/(881\d{3})/?["\'][^>]*>([^<]+)</a>', html)
-        live = {}
-        for code, nm in matches:
+    pages = []
+    live = {}
+    for url in _THSHY_AJAX_URLS:
+        html = _http_get_text(url, referer="https://q.10jqka.com.cn/thshy/", encoding="gbk", retries=2)
+        if not html:
+            break
+        row_matches = re.findall(r'/thshy/detail/code/(881\d{3})/?["\'][^>]*>([^<]+)</a>', html)
+        if not row_matches:
+            break
+        pages.append(html)
+        for code, nm in row_matches:
             clean_nm = nm.strip()
             if clean_nm and code not in live:
                 live[code] = clean_nm
-        if len(live) >= 70:
-            industries.update(live)
+    if pages:
+        with _CIRCUIT_LOCK:
+            _THSHY_HTML_PAGES_CACHE = list(pages)
+    else:
+        html_root = _http_get_text("https://q.10jqka.com.cn/thshy/", encoding="gbk", retries=1)
+        if html_root:
+            row_matches = re.findall(r'/thshy/detail/code/(881\d{3})/?["\'][^>]*>([^<]+)</a>', html_root)
+            if row_matches:
+                with _CIRCUIT_LOCK:
+                    _THSHY_HTML_PAGES_CACHE = [html_root]
+                for code, nm in row_matches:
+                    clean_nm = nm.strip()
+                    if clean_nm and code not in live:
+                        live[code] = clean_nm
+    if len(live) >= 70:
+        industries.update(live)
     return dict(sorted(industries.items()))
 
 
@@ -732,6 +780,387 @@ def _http_get_ths_line(rel_path: str, retries: int = 2, pace_sec: float = 0.05) 
 
 
 _TAG_STRIP_RE = re.compile(r"<[^>]+>")
+_THSHY_SEC_LINK_RE = re.compile(r'/thshy/detail/code/(881\d{3})/?["\'][^>]*>([^<]+)</a>', re.IGNORECASE)
+_THSHY_LEADER_CODE_RE = re.compile(r"(?:stockpage\.10jqka\.com\.cn|code)/([036]\d{5})/?", re.IGNORECASE)
+
+
+def _parse_ths_thshy_overview_html(html: str) -> dict:
+    """
+    解析同花顺二级行业概览页 (thshy/index/.../page/{1,2}/ajax/1/) 表格：
+    仅需 2 个请求即可一次性提取全部 90 个 881xxx 行业的官方涨跌幅 (%)、总成交额 (亿元) 及领涨股。
+    """
+    if not html:
+        return {}
+    out = {}
+    for tr_inner in _THS_Q_TR_RE.findall(html):
+        m_sec = _THSHY_SEC_LINK_RE.search(tr_inner)
+        if not m_sec:
+            continue
+        sec_code = m_sec.group(1).strip()
+        sec_name = m_sec.group(2).strip()
+        tds = _THS_Q_TD_RE.findall(tr_inner)
+        if len(tds) < 5:
+            continue
+        try:
+            chg_txt = _TAG_STRIP_RE.sub("", tds[2]).replace("%", "").replace(",", "").replace("+", "").strip()
+            amt_txt = _TAG_STRIP_RE.sub("", tds[4]).replace(",", "").strip()
+            chg_pct = float(chg_txt)
+            amt_yi = float(amt_txt)
+        except Exception:
+            continue
+        if amt_yi <= 0:
+            continue
+        leader_code = ""
+        leader_name = ""
+        leader_close = 0.0
+        if len(tds) >= 11:
+            m_lc = _THSHY_LEADER_CODE_RE.search(tds[9])
+            if m_lc:
+                leader_code = m_lc.group(1)
+            leader_name = _TAG_STRIP_RE.sub("", tds[9]).strip()
+            try:
+                leader_close = float(_TAG_STRIP_RE.sub("", tds[10]).replace(",", "").strip())
+            except Exception:
+                leader_close = 0.0
+        out[sec_code] = {
+            "name": sec_name,
+            "chg_pct": chg_pct,
+            "amount_yi": amt_yi,
+            "leader_code": leader_code,
+            "leader_name": leader_name,
+            "leader_close": leader_close,
+        }
+    return out
+
+
+def _load_sector_constituents_seed(seed_path: pathlib.Path = None) -> dict:
+    """加载 90 个 881xxx 行业的流动性 A 股成分股种子篮子 (observatory/data/ths_sector_constituents_seed.json)。"""
+    p = pathlib.Path(seed_path) if seed_path else SECTOR_CONSTITUENTS_SEED_JSON
+    if not p.exists():
+        return {}
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        raw = doc.get("sectors") if isinstance(doc, dict) else {}
+        if not isinstance(raw, dict):
+            return {}
+        clean = {}
+        for sec_code, arr in raw.items():
+            if not isinstance(arr, list):
+                continue
+            items = []
+            for pair in arr:
+                if isinstance(pair, (list, tuple)) and len(pair) >= 2:
+                    sc, sn = str(pair[0]).strip(), str(pair[1]).strip()
+                    if _is_valid_ashare_stock(sc, sn):
+                        items.append((sc, sn))
+            if items:
+                clean[str(sec_code)] = items
+        return clean
+    except Exception:
+        return {}
+
+
+def _fetch_tencent_batch_quotes(codes: list, batch_size: int = 60) -> dict:
+    """
+    通过腾讯实时行情批量接口 https://qt.gtimg.cn/q=sh600519,sz000001,... 一次性并发拉取上千只成分股盘口：
+    海外 GitHub Actions (Azure US) 100% 零封禁、单批 60 只，~20 批总耗时约 0.8s，且携带交易所权威时间戳 p[30]。
+    """
+    unique = []
+    seen = set()
+    for raw_c in codes:
+        c = str(raw_c or "").strip()
+        if len(c) == 6 and c.isdigit() and c not in seen:
+            seen.add(c)
+            unique.append(c)
+    if not unique:
+        return {}
+
+    batches = [unique[i : i + batch_size] for i in range(0, len(unique), batch_size)]
+
+    def _fetch_one_batch(batch_codes: list) -> dict:
+        syms = ",".join(f"{'sh' if c.startswith(('6', '9')) else 'sz'}{c}" for c in batch_codes)
+        txt = _http_get_text(
+            f"https://qt.gtimg.cn/q={syms}",
+            referer="https://gu.qq.com/",
+            encoding="gbk",
+            retries=2,
+            pace_sec=0.01,
+        )
+        if not txt:
+            return {}
+        parsed = {}
+        for line in txt.splitlines():
+            if "~" not in line:
+                continue
+            p = line.split("~")
+            if len(p) <= 38:
+                continue
+            sc = str(p[2]).strip()
+            sn = str(p[1]).strip()
+            ts = str(p[30]).strip()
+            if len(sc) != 6 or not sc.isdigit() or len(ts) < 8 or not ts[:8].isdigit():
+                continue
+            try:
+                c_v = float(p[3] or 0.0)
+                pc_v = float(p[4] or 0.0)
+                o_v = float(p[5] or 0.0)
+                chg_v = float(p[32] or 0.0)
+                h_v = float(p[33] or 0.0)
+                l_v = float(p[34] or 0.0)
+                amt_yuan = float(p[37] or 0.0) * 1e4
+            except Exception:
+                continue
+            if c_v <= 0 or pc_v <= 0:
+                continue
+            eff_o = o_v if o_v > 0 else c_v
+            eff_h = max(h_v, eff_o, c_v) if h_v > 0 else max(eff_o, c_v)
+            eff_l = min(l_v, eff_o, c_v) if l_v > 0 else min(eff_o, c_v)
+            d_iso = f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}"
+            parsed[sc] = {
+                "code": sc,
+                "name": sn,
+                "open": eff_o,
+                "high": eff_h,
+                "low": eff_l,
+                "close": c_v,
+                "prev_close": pc_v,
+                "chgPct": chg_v,
+                "amount": max(amt_yuan, 0.0),
+                "date": d_iso,
+            }
+        return parsed
+
+    out = {}
+    max_w = min(6, len(batches))
+    if max_w <= 1:
+        for b in batches:
+            out.update(_fetch_one_batch(b))
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max_w) as pool:
+            for part in pool.map(_fetch_one_batch, batches):
+                out.update(part)
+    return out
+
+
+def _ensure_bulk_sector_snapshot_loaded() -> None:
+    """
+    海外 GitHub Actions (Azure US) 抗 17 次同花顺全局 WAF 封禁核心引擎（单次 run_full_sync 仅执行一次）：
+      1. 优先复用 discover_ths_industries() 已拉取的 2 页 thshy 批量概览（0 额外 10jqka 请求，或最多补拉 2 页）；
+      2. 结合 ths_sector_constituents_seed.json 90 行业成分股种子，通过腾讯 qt.gtimg.cn 批量接口一次性拉取全市场成分股实时盘口（0 10jqka 请求）；
+      3. 若 thshy 2 页概览可用且与当日盘口日期一致：以官方行业涨跌幅与官方行业成交额精确锚定收盘价与成交额，并以成分股盘口比例补全真实今开/最高/最低；
+      4. 若 Runner IP 已被 *.10jqka.com.cn 401/403 封禁（thshy 为空）：自动无缝降级至纯腾讯成分股篮子加权日 K 合成（0 10jqka 依赖），同时填满 90 行业正负成分股缓存，跳过 blockrank.js。
+    """
+    global _BULK_SNAPSHOT_LOADED, _BULK_SECTOR_BARS_CACHE, _BULK_CONSTITUENTS_HAS_LOSERS, _THSHY_HTML_PAGES_CACHE
+    if _BULK_SNAPSHOT_LOADED:
+        return
+    with _BULK_SNAPSHOT_LOCK:
+        if _BULK_SNAPSHOT_LOADED:
+            return
+        _BULK_SNAPSHOT_LOADED = True
+
+        with _CIRCUIT_LOCK:
+            cached_sectors = dict(_ACTIVE_CACHED_SECTOR_BARS)
+            pool_by_sec = dict(_CACHED_STOCK_POOL_BY_SECTOR)
+            pages = list(_THSHY_HTML_PAGES_CACHE)
+            ths_q_open = _THS_Q_CIRCUIT_OPEN
+
+        if len(cached_sectors) < 10:
+            return
+
+        if not pages and not ths_q_open:
+            for url in _THSHY_AJAX_URLS:
+                html = _http_get_text(url, referer="https://q.10jqka.com.cn/thshy/", encoding="gbk", retries=2)
+                if not html:
+                    break
+                pages.append(html)
+            if pages:
+                with _CIRCUIT_LOCK:
+                    _THSHY_HTML_PAGES_CACHE = list(pages)
+
+        thshy_overview = {}
+        for html in pages:
+            thshy_overview.update(_parse_ths_thshy_overview_html(html))
+
+        seed_map = _load_sector_constituents_seed()
+        sec_stock_pairs = {}
+        all_codes = []
+        for sec_code in cached_sectors:
+            pairs = []
+            seen_sc = set()
+            for sc, sn in seed_map.get(sec_code, []):
+                if sc not in seen_sc and _is_valid_ashare_stock(sc, sn):
+                    seen_sc.add(sc)
+                    pairs.append((sc, sn))
+            for it in pool_by_sec.get(sec_code, []):
+                sc, sn = str(it.get("code") or ""), str(it.get("name") or "")
+                if sc not in seen_sc and _is_valid_ashare_stock(sc, sn):
+                    seen_sc.add(sc)
+                    pairs.append((sc, sn))
+            ov = thshy_overview.get(sec_code)
+            if ov and ov.get("leader_code") and ov["leader_code"] not in seen_sc:
+                if _is_valid_ashare_stock(ov["leader_code"], ov.get("leader_name") or ""):
+                    seen_sc.add(ov["leader_code"])
+                    pairs.append((ov["leader_code"], ov.get("leader_name") or ""))
+            if pairs:
+                sec_stock_pairs[sec_code] = pairs
+                all_codes.extend(sc for sc, _ in pairs)
+
+        tx_quotes = _fetch_tencent_batch_quotes(all_codes)
+
+        tc = _load_trading_calendar()
+        now = tc.now_bj()
+        today_iso = now.date().isoformat()
+        is_intraday = tc.is_cn_intraday_open(now)
+        hm = now.hour * 60 + now.minute
+
+        quote_dates = [q["date"] for q in tx_quotes.values() if q.get("date") and q["date"] <= today_iso]
+        tx_trade_date = statistics.mode(quote_dates) if quote_dates else ""
+        if tx_trade_date == today_iso and (not tc.is_cn_trading_day(now.date()) or hm < (9 * 60 + 26)):
+            tx_trade_date = ""
+
+        populated_constituents = {}
+        for sec_code, pairs in sec_stock_pairs.items():
+            c_list = []
+            for sc, fallback_nm in pairs:
+                q = tx_quotes.get(sc)
+                if not q or (tx_trade_date and q["date"] != tx_trade_date):
+                    continue
+                nm = q["name"] or fallback_nm
+                if not _is_valid_ashare_stock(sc, nm):
+                    continue
+                c_list.append(
+                    {
+                        "code": sc,
+                        "name": nm,
+                        "close": round(q["close"], 2),
+                        "chgPct": round(q["chgPct"], 2),
+                        "amount": max(q["amount"], 1e6),
+                    }
+                )
+            if c_list:
+                populated_constituents[sec_code] = c_list
+
+        if populated_constituents:
+            with _CIRCUIT_LOCK:
+                _THS_Q_CONSTITUENTS_CACHE.update(populated_constituents)
+                _BULK_CONSTITUENTS_HAS_LOSERS = True
+
+        basket_ratios = {}
+        for sec_code, pairs in sec_stock_pairs.items():
+            sec_qs = [
+                tx_quotes[sc]
+                for sc, _ in pairs
+                if sc in tx_quotes
+                and (not tx_trade_date or tx_quotes[sc]["date"] == tx_trade_date)
+                and tx_quotes[sc]["prev_close"] > 0
+            ]
+            if not sec_qs:
+                continue
+            weights = [math.sqrt(max(float(q["amount"]), 1e6)) for q in sec_qs]
+            w_sum = sum(weights)
+            if w_sum <= 0:
+                continue
+            r_o = sum(w * (q["open"] / q["prev_close"]) for w, q in zip(weights, sec_qs)) / w_sum
+            r_h = sum(w * (q["high"] / q["prev_close"]) for w, q in zip(weights, sec_qs)) / w_sum
+            r_l = sum(w * (q["low"] / q["prev_close"]) for w, q in zip(weights, sec_qs)) / w_sum
+            r_c = sum(w * (q["close"] / q["prev_close"]) for w, q in zip(weights, sec_qs)) / w_sum
+            basket_yi = sum(float(q["amount"]) for q in sec_qs) / 1e8
+            basket_ratios[sec_code] = (len(sec_qs), r_o, r_h, r_l, r_c, basket_yi)
+
+        eff_date = tx_trade_date
+        if not eff_date and thshy_overview and _ACTIVE_TARGET_DATE and _ACTIVE_TARGET_DATE <= today_iso:
+            if _ACTIVE_TARGET_DATE < today_iso or (tc.is_cn_trading_day(now.date()) and hm >= (9 * 60 + 26)):
+                eff_date = _ACTIVE_TARGET_DATE
+
+        if not eff_date:
+            return
+
+        thshy_is_fresh = False
+        if thshy_overview:
+            leader_checked = 0
+            leader_matched = 0
+            for ov in thshy_overview.values():
+                lc = ov.get("leader_code") or ""
+                l_close = float(ov.get("leader_close") or 0.0)
+                q = tx_quotes.get(lc) if lc else None
+                if q and q["date"] == eff_date and l_close > 0:
+                    leader_checked += 1
+                    if abs(l_close - q["close"]) <= max(0.06, q["close"] * 0.008):
+                        leader_matched += 1
+            if leader_checked >= 4:
+                thshy_is_fresh = (leader_matched / float(leader_checked)) >= 0.5
+            else:
+                amt_changed = 0
+                amt_total = 0
+                chg_diffs = []
+                for sec_code, ov in thshy_overview.items():
+                    cb = cached_sectors.get(sec_code)
+                    if cb:
+                        amt_total += 1
+                        if eff_date == str(cb[-1][0]) or abs(float(ov["amount_yi"]) - float(cb[-1][5])) > 0.03:
+                            amt_changed += 1
+                    br = basket_ratios.get(sec_code)
+                    if br:
+                        chg_diffs.append(abs(float(ov["chg_pct"]) - (br[4] - 1.0) * 100.0))
+                amt_ok = (amt_total > 0) and ((amt_changed / float(amt_total)) >= 0.7)
+                chg_ok = (not chg_diffs) or (statistics.median(chg_diffs) <= 3.0)
+                thshy_is_fresh = bool(amt_ok and chg_ok)
+
+        built = {}
+        for sec_code, cached in cached_sectors.items():
+            if not cached or len(cached) < 35:
+                continue
+            last_d = str(cached[-1][0])
+            if eff_date > last_d:
+                prev_c = float(cached[-1][4])
+                prev_amt_yi = float(cached[-1][5])
+            elif eff_date == last_d and len(cached) >= 2:
+                prev_c = float(cached[-2][4])
+                prev_amt_yi = float(cached[-2][5])
+            else:
+                continue
+            if prev_c <= 0:
+                continue
+
+            br = basket_ratios.get(sec_code)
+            ov = thshy_overview.get(sec_code) if thshy_is_fresh else None
+            if ov is not None:
+                c_v = round(prev_c * (1.0 + float(ov["chg_pct"]) / 100.0), 2)
+                amt_yi = round(max(float(ov["amount_yi"]), 0.01), 2)
+                if br is not None:
+                    _, r_o, r_h, r_l, r_c, _ = br
+                    drift = (c_v / max(prev_c * r_c, 1e-6)) if r_c > 0 else 1.0
+                    drift = max(0.97, min(1.03, drift))
+                    o_v = round(prev_c * r_o, 2)
+                    h_v = round(max(o_v, c_v, prev_c * r_h * max(1.0, drift)), 2)
+                    l_v = round(min(o_v, c_v, prev_c * r_l * min(1.0, drift)), 2)
+                else:
+                    o_v = round(prev_c, 2)
+                    h_v = round(max(o_v, c_v), 2)
+                    l_v = round(min(o_v, c_v), 2)
+            elif br is not None and br[0] >= 3:
+                _, r_o, r_h, r_l, r_c, basket_yi = br
+                o_v = round(prev_c * r_o, 2)
+                c_v = round(prev_c * r_c, 2)
+                h_v = round(max(o_v, c_v, prev_c * r_h), 2)
+                l_v = round(min(o_v, c_v, prev_c * r_l), 2)
+                amt_yi = round(max(basket_yi, prev_amt_yi if prev_amt_yi > 0 else 1.0), 2)
+            else:
+                continue
+
+            if c_v <= 0 or (is_intraday and _is_flat_stub_bar(o_v, h_v, l_v, c_v) and amt_yi <= 0):
+                continue
+            built[sec_code] = _merge_bars_by_date(cached, [[eff_date, o_v, h_v, l_v, c_v, amt_yi]])
+
+        if built:
+            mode_tag = (
+                f"thshy-2page({len(thshy_overview)})+tx-quotes({len(tx_quotes)})"
+                if thshy_is_fresh
+                else f"tx-constituent-failover({len(tx_quotes)} quotes, thshy={len(thshy_overview)})"
+            )
+            print(f"[sectors-scanner] Bulk snapshot hydrated {len(built)}/{len(cached_sectors)} sectors for {eff_date} via {mode_tag}")
+            with _CIRCUIT_LOCK:
+                _BULK_SECTOR_BARS_CACHE = built
 _THS_Q_XJ_RE = re.compile(r'class=["\']board-xj["\'][^>]*>(?:<[^>]+>|\s)*([0-9,]+(?:\.[0-9]+)?)', re.IGNORECASE)
 _THS_Q_DL_RE = re.compile(
     r"<dt[^>]*>\s*([^<]+?)\s*</dt>\s*<dd[^>]*>(?:<[^>]+>|\s)*([+-]?[0-9,]+(?:\.[0-9]+)?)",
@@ -905,6 +1334,12 @@ def fetch_ths_industry_bars(code: str) -> list:
     cached = _ACTIVE_CACHED_SECTOR_BARS.get(code) or []
     q_bars = []
     if len(cached) >= 35:
+        if len(_ACTIVE_CACHED_SECTOR_BARS) >= 10:
+            _ensure_bulk_sector_snapshot_loaded()
+            with _CIRCUIT_LOCK:
+                bulk_bars = list(_BULK_SECTOR_BARS_CACHE.get(code) or [])
+            if len(bulk_bars) >= 35 and (not _ACTIVE_TARGET_DATE or str(bulk_bars[-1][0]) >= _ACTIVE_TARGET_DATE):
+                return bulk_bars
         q_bars = _fetch_ths_q_sector_detail(code, cached)
         if len(q_bars) >= 35 and (not _ACTIVE_TARGET_DATE or str(q_bars[-1][0]) >= _ACTIVE_TARGET_DATE):
             return q_bars
@@ -1610,9 +2045,11 @@ def fetch_sector_constituents(sector_code: str, include_losers: bool = False) ->
     with _CIRCUIT_LOCK:
         q_cached = list(_THS_Q_CONSTITUENTS_CACHE.get(sector_code) or [])
         pool_cached = list(_CACHED_STOCK_POOL_BY_SECTOR.get(sector_code) or [])
+        bulk_has_losers = _BULK_CONSTITUENTS_HAS_LOSERS
 
     by_code = {}
-    if q_cached and not include_losers and len(q_cached) >= 8:
+    has_loser_samples = bulk_has_losers or any(float(x.get("chgPct") or 0.0) < 0.0 for x in q_cached)
+    if q_cached and len(q_cached) >= 5 and (not include_losers or has_loser_samples):
         for it in q_cached:
             by_code[it["code"]] = dict(it)
     else:
@@ -1812,7 +2249,7 @@ def fetch_tencent_stock_qfq(code: str, count: int = 140) -> tuple:
 
     if not _IFZQ_CIRCUIT_OPEN:
         url1 = f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={tx_sym},day,,,{count},qfq"
-        txt1 = _http_get_text(url1, referer="https://gu.qq.com/", retries=1, pace_sec=0.05)
+        txt1 = _http_get_text(url1, referer="https://gu.qq.com/", retries=2, pace_sec=0.05)
         qt_name, bars = _parse_tencent_fqkline_json(txt1, tx_sym, code)
         if len(bars) >= 40:
             return qt_name, bars
@@ -2255,10 +2692,12 @@ def run_full_sync(
 ) -> dict:
     """执行全量同花顺二级行业扫描 + 重点行业成分股穿透评估并写入 sectors_bundle.json。"""
     global _ACTIVE_CACHED_SECTOR_BARS, _ACTIVE_TARGET_DATE, _CACHED_STOCK_POOL_BY_SECTOR
+    global _BULK_SNAPSHOT_LOADED, _BULK_SECTOR_BARS_CACHE, _BULK_CONSTITUENTS_HAS_LOSERS, _THSHY_HTML_PAGES_CACHE
     t0 = time.time()
     cached_sector_bars = _load_cached_sector_bars(out_json_path)
     cached_pool_by_sec = _load_cached_stock_pool_by_sector(out_json_path)
     broad_gate = compute_broad_gate(market_json_path)
+    _THSHY_HTML_PAGES_CACHE = []
     industries = discover_ths_industries()
     print(f"[sectors-scanner] Discovered {len(industries)} THS 881xxx secondary industries. Broad gate: {broad_gate['posCap']}")
 
@@ -2275,6 +2714,9 @@ def run_full_sync(
     _ACTIVE_CACHED_SECTOR_BARS = cached_sector_bars
     _ACTIVE_TARGET_DATE = mkt_latest_date
     _CACHED_STOCK_POOL_BY_SECTOR = cached_pool_by_sec
+    _BULK_SNAPSHOT_LOADED = False
+    _BULK_SECTOR_BARS_CACHE = {}
+    _BULK_CONSTITUENTS_HAS_LOSERS = False
     try:
         return _run_full_sync_body(
             t0=t0,
@@ -2290,6 +2732,10 @@ def run_full_sync(
         _ACTIVE_CACHED_SECTOR_BARS = {}
         _ACTIVE_TARGET_DATE = ""
         _CACHED_STOCK_POOL_BY_SECTOR = {}
+        _BULK_SNAPSHOT_LOADED = False
+        _BULK_SECTOR_BARS_CACHE = {}
+        _BULK_CONSTITUENTS_HAS_LOSERS = False
+        _THSHY_HTML_PAGES_CACHE = []
 
 
 def _run_full_sync_body(

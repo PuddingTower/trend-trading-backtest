@@ -443,6 +443,135 @@ class TestSectorsScannerResilience(unittest.TestCase):
         self.assertEqual(call_count, ss._THS_D_FAIL_THRESHOLD)
         self.assertTrue(all("Chrome/" in ua and "Google-Agent" not in ua for ua in seen_uas))
 
+    def test_seed_constituent_baskets_cover_all_90_default_industries(self):
+        seed_map = ss._load_sector_constituents_seed()
+        self.assertEqual(set(seed_map.keys()), set(ss.DEFAULT_THS_INDUSTRIES.keys()))
+        for sec_code, pairs in seed_map.items():
+            self.assertGreaterEqual(len(pairs), 5, f"Sector {sec_code} has too few seed stocks")
+            for sc, sn in pairs:
+                self.assertTrue(ss._is_valid_ashare_stock(sc, sn), f"Invalid stock {sc} {sn} in {sec_code}")
+
+    def test_bulk_2page_thshy_and_zero_10jqka_tencent_failover_hydrate_all_sectors(self):
+        """Regression for run 52486143158: Azure US 17-request *.10jqka.com.cn cap & full 403 failover."""
+        bj = dt.timezone(dt.timedelta(hours=8))
+        fake_now = dt.datetime(2026, 12, 29, 15, 35, tzinfo=bj)
+        tc = ss._load_trading_calendar()
+
+        sec_codes = sorted(ss.DEFAULT_THS_INDUSTRIES.keys())[:12]
+        cached_map = {c: _sample_bars("2026-12-28", n=40, base_price=1000.0 + idx * 10) for idx, c in enumerate(sec_codes)}
+        seed_fake = {
+            c: [
+                (f"60{idx:02d}01", f"龙头股{idx}A"),
+                (f"60{idx:02d}02", f"权重股{idx}B"),
+                (f"00{idx:02d}03", f"回踩股{idx}C"),
+                (f"300{idx:02d}4", f"弹性股{idx}D"),
+                (f"688{idx:02d}5", f"科创股{idx}E"),
+            ]
+            for idx, c in enumerate(sec_codes)
+        }
+
+        def _make_qt_response(url: str) -> str:
+            syms = url.split("q=", 1)[1].split(",")
+            lines = []
+            for s in syms:
+                code = s[2:]
+                is_loser = code.endswith(("3", "5"))
+                pc = 20.00
+                c_now = 19.40 if is_loser else 20.60
+                o_now = 19.95
+                h_now = 20.10 if is_loser else 20.88
+                l_now = 19.25 if is_loser else 19.85
+                chg = -3.00 if is_loser else 3.00
+                fields = ["0"] * 45
+                fields[1] = f"测试{code}"
+                fields[2] = code
+                fields[3] = f"{c_now:.2f}"
+                fields[4] = f"{pc:.2f}"
+                fields[5] = f"{o_now:.2f}"
+                fields[30] = "20261229153000"
+                fields[32] = f"{chg:.2f}"
+                fields[33] = f"{h_now:.2f}"
+                fields[34] = f"{l_now:.2f}"
+                fields[37] = "35000"
+                lines.append(f'v_{s}="' + "~".join(fields) + '";')
+            return "\n".join(lines)
+
+        rows_html = []
+        for idx, c in enumerate(sec_codes, 1):
+            nm = ss.DEFAULT_THS_INDUSTRIES[c]
+            lc = seed_fake[c][0][0]
+            rows_html.append(
+                f'<tr><td>{idx}</td><td><a href="http://q.10jqka.com.cn/thshy/detail/code/{c}/">{nm}</a></td>'
+                f"<td>2.50</td><td>1200.0</td><td>{310.5 + idx:.2f}</td><td>8.1</td><td>40</td><td>10</td><td>15.2</td>"
+                f'<td><a href="http://stockpage.10jqka.com.cn/{lc}/">测试{lc}</a></td><td>20.60</td><td>3.00</td></tr>'
+            )
+        thshy_page1 = "<table><tbody>" + "".join(rows_html[:6]) + "</tbody></table>"
+        thshy_page2 = "<table><tbody>" + "".join(rows_html[6:]) + "</tbody></table>"
+
+        # Case A: 2-page thshy overview + Tencent batch quotes -> <= 2 requests to *.10jqka.com.cn across 12 sectors!
+        ss._reset_circuit_breakers()
+        ths_urls_a = []
+
+        def fake_get_a(url: str, **kwargs) -> str:
+            if "10jqka.com.cn" in url:
+                ths_urls_a.append(url)
+                if "page/1/" in url:
+                    return thshy_page1
+                if "page/2/" in url:
+                    return thshy_page2
+                return ""
+            if "qt.gtimg.cn" in url:
+                return _make_qt_response(url)
+            return ""
+
+        with (
+            mock.patch.object(tc, "now_bj", return_value=fake_now),
+            mock.patch.object(ss, "_load_sector_constituents_seed", return_value=seed_fake),
+            mock.patch.object(ss, "_http_get_text", side_effect=fake_get_a),
+        ):
+            ss.discover_ths_industries()
+            ss._ACTIVE_CACHED_SECTOR_BARS = cached_map
+            ss._ACTIVE_TARGET_DATE = "2026-12-29"
+            for idx, c in enumerate(sec_codes, 1):
+                bars = ss.fetch_ths_industry_bars(c)
+                self.assertEqual(bars[-1][0], "2026-12-29")
+                expected_c = round(cached_map[c][-1][4] * 1.025, 2)
+                self.assertEqual(bars[-1][4], expected_c)
+                self.assertEqual(bars[-1][5], round(310.5 + idx, 2))
+            # Both include_losers=False and include_losers=True resolve with 0 d.10jqka blockrank requests
+            gainers_pick = ss.fetch_sector_constituents(sec_codes[0], include_losers=False)
+            losers_pick = ss.fetch_sector_constituents(sec_codes[0], include_losers=True)
+            self.assertEqual(len(gainers_pick), 5)
+            self.assertEqual(len(losers_pick), 5)
+            self.assertEqual(len(ths_urls_a), 2)
+
+        # Case B: *.10jqka.com.cn completely blocked (403 -> returns "") -> 100% Tencent constituent basket failover!
+        ss._reset_circuit_breakers()
+        ths_urls_b = []
+
+        def fake_get_b(url: str, **kwargs) -> str:
+            if "10jqka.com.cn" in url:
+                ths_urls_b.append(url)
+                ss._THS_Q_CIRCUIT_OPEN = True
+                ss._THS_D_CIRCUIT_OPEN = True
+                return ""
+            if "qt.gtimg.cn" in url:
+                return _make_qt_response(url)
+            return ""
+
+        with (
+            mock.patch.object(tc, "now_bj", return_value=fake_now),
+            mock.patch.object(ss, "_load_sector_constituents_seed", return_value=seed_fake),
+            mock.patch.object(ss, "_http_get_text", side_effect=fake_get_b),
+        ):
+            ss._ACTIVE_CACHED_SECTOR_BARS = cached_map
+            ss._ACTIVE_TARGET_DATE = "2026-12-29"
+            for c in sec_codes:
+                bars = ss.fetch_ths_industry_bars(c)
+                self.assertEqual(bars[-1][0], "2026-12-29")
+                self.assertGreater(bars[-1][2], bars[-1][3])
+            self.assertLessEqual(len(ths_urls_b), 1)
+
 
 class TestWatchdogUpstreamSectorLagClassification(unittest.TestCase):
     """Regression for 2026-12-29 runs 52429596133..52478265284 upstreamOnlyFailure deadlock."""

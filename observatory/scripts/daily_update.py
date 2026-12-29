@@ -98,16 +98,48 @@ def _fetch_ths_url_with_fallback(session: requests.Session, rel_path: str, timeo
     return None
 
 
-def fetch_ths_daily(code: str, start_ymd: str = "20260415", incremental: bool = False) -> list:
+def fetch_ths_daily(
+    code: str,
+    start_ymd: str = "20260415",
+    incremental: bool = False,
+    existing_last_date: str = "",
+) -> list:
     """拉取同花顺指数日K（v6 主源 + v4 回退）并合并 today.js，清洗集合竞价残缺桩。"""
     tc = _load_trading_calendar()
     now = tc.now_bj()
     today_iso = now.date().isoformat()
     is_intraday = tc.is_cn_intraday_open(now)
+    active_td = tc.expected_active_cn_trade_date(now)
+    prev_td = tc.prev_cn_trading_day(active_td)
 
     s = requests.Session()
     s.headers.update({"User-Agent": BROWSER_UA, "Referer": "https://q.10jqka.com.cn/"})
     bmap = {}
+
+    def _apply_today_js() -> tuple:
+        rt_loc = _fetch_ths_url_with_fallback(s, f"line/48_{code}/01/today.js", timeout=12)
+        if rt_loc is None:
+            return False, ""
+        tjd = json.loads(rt_loc.text[rt_loc.text.find("(") + 1 : rt_loc.text.rfind(")")]).get(f"48_{code}", {})
+        raw_dt = str(tjd.get("1") or "")
+        if len(raw_dt) == 8 and raw_dt >= start_ymd and tjd.get("11"):
+            d_loc = f"{raw_dt[:4]}-{raw_dt[4:6]}-{raw_dt[6:8]}"
+            o_v = round(float(tjd.get("7") or tjd["11"]), 2)
+            h_v = round(float(tjd.get("8") or tjd["11"]), 2)
+            l_v = round(float(tjd.get("9") or tjd["11"]), 2)
+            c_v = round(float(tjd["11"]), 2)
+            v_v = round(float(tjd.get("13") or 0) / 1e8, 2)
+            if c_v > 0 and not (is_intraday and _is_flat_stub_bar(o_v, h_v, l_v, c_v) and v_v <= 0):
+                bmap[d_loc] = [d_loc, o_v, h_v, l_v, c_v, v_v]
+                return (d_loc == today_iso), d_loc
+        return False, ""
+
+    # 热缓存单请求快速通道：当本地已对齐至上一交易日 (prev_td) 或当日，仅拉 today.js (1 次请求/指数)，大幅节省海外 CI 同花顺配额
+    if incremental and existing_last_date and existing_last_date >= prev_td:
+        _, td_date = _apply_today_js()
+        if td_date and (td_date == existing_last_date or tc.prev_cn_trading_day(td_date) <= existing_last_date):
+            return [bmap[k] for k in sorted(bmap.keys())]
+
     segs = ("last",) if incremental else ("last", "2026")
     for seg in segs:
         r = _fetch_ths_url_with_fallback(s, f"line/48_{code}/01/{seg}.js", timeout=12)
@@ -127,21 +159,7 @@ def fetch_ths_daily(code: str, start_ymd: str = "20260415", incremental: bool = 
                         round(float(p[4]), 2),
                         round(float(p[5]) / 1e8, 2),
                     ]
-    today_updated = False
-    rt = _fetch_ths_url_with_fallback(s, f"line/48_{code}/01/today.js", timeout=12)
-    if rt is not None:
-        tjd = json.loads(rt.text[rt.text.find("(") + 1 : rt.text.rfind(")")]).get(f"48_{code}", {})
-        raw_dt = str(tjd.get("1") or "")
-        if len(raw_dt) == 8 and raw_dt >= start_ymd and tjd.get("11"):
-            d = f"{raw_dt[:4]}-{raw_dt[4:6]}-{raw_dt[6:8]}"
-            o_v = round(float(tjd.get("7") or tjd["11"]), 2)
-            h_v = round(float(tjd.get("8") or tjd["11"]), 2)
-            l_v = round(float(tjd.get("9") or tjd["11"]), 2)
-            c_v = round(float(tjd["11"]), 2)
-            v_v = round(float(tjd.get("13") or 0) / 1e8, 2)
-            if c_v > 0 and not (is_intraday and _is_flat_stub_bar(o_v, h_v, l_v, c_v) and v_v <= 0):
-                bmap[d] = [d, o_v, h_v, l_v, c_v, v_v]
-                today_updated = (d == today_iso)
+    today_updated, _ = _apply_today_js()
 
     # 清洗 last.js 09:25 集合竞价塞入的 O=H=L=C 残缺桩（若 today.js 未覆盖到今日真实盘口）
     if not today_updated and today_iso in bmap:
@@ -331,8 +349,10 @@ def sync_market_data():
     ths_fetched = {}
     for ths_code in ("883421", "883957"):
         try:
-            has_warm_history = len((bundle["indices"].get(ths_code) or {}).get("bars") or []) >= 100
-            bars = fetch_ths_daily(ths_code, incremental=has_warm_history)
+            prev_bars = (bundle["indices"].get(ths_code) or {}).get("bars") or []
+            has_warm_history = len(prev_bars) >= 100
+            prev_last_d = str(prev_bars[-1][0]) if prev_bars else ""
+            bars = fetch_ths_daily(ths_code, incremental=has_warm_history, existing_last_date=prev_last_d)
             if bars:
                 ths_fetched[ths_code] = bars
                 existing = {b[0]: b for b in bundle["indices"][ths_code]["bars"]}
