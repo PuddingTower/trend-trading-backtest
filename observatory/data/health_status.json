@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2026-12-29T09:04:02+08:00",
-  "tradeDate": "2026-12-28",
-  "latestClosedCn": "2026-12-28",
-  "expectedClosedFut": "2026-12-28_night",
+  "updatedAt": "2026-12-29T17:29:02+08:00",
+  "tradeDate": "2026-12-29",
+  "latestClosedCn": "2026-12-29",
+  "expectedClosedFut": "2026-12-29_day",
   "allPassed": true,
   "integrityPassed": true,
   "upstreamOnlyFailure": false,
@@ -22,7 +22,7 @@
       "label": "90个二级行业对齐度",
       "ok": true,
       "critical": true,
-      "detail": "总数 90, 已对齐 2026-12-28 行业数 90"
+      "detail": "总数 90, 已对齐 2026-12-29 行业数 90"
     },
     {
       "id": "arena_no_orphans",
@@ -36,7 +36,7 @@
       "label": "双赛场已结算时段水印对齐",
       "ok": true,
       "critical": true,
-      "detail": "CN=2026-12-28 (期望 2026-12-28), FUT=2026-12-28_night (期望 ≥2026-12-28_night 容差1场)"
+      "detail": "CN=2026-12-29 (期望 2026-12-29), FUT=2026-12-29_day (期望 ≥2026-12-29_day 容差1场)"
     },
     {
       "id": "arena_accounting",
@@ -50,14 +50,14 @@
       "label": "四大模块日期零脑裂门禁",
       "ok": true,
       "critical": true,
-      "detail": "market=2026-12-28, sectors=2026-12-28, portal=2026-12-28, reviews=2026-12-28"
+      "detail": "market=2026-12-29, sectors=2026-12-29, portal=2026-12-29, reviews=2026-12-29"
     },
     {
       "id": "snapshots_and_security",
       "label": "快照有效性及零密钥安全扫描",
       "ok": true,
       "critical": true,
-      "detail": "snapshot=37875B, sectors_index=16060B, secretHits=[]"
+      "detail": "snapshot=37774B, sectors_index=18233B, secretHits=[]"
     },
     {
       "id": "causality_gate",

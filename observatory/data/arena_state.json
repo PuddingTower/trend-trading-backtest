@@ -3,14 +3,14 @@
   "seasonId": "S2-2026-12-13-20W",
   "seasonStartDate": "2026-12-13",
   "initialCapital": 200000.0,
-  "updatedAt": "2026-12-29T09:03:42+08:00",
+  "updatedAt": "2026-12-29T17:28:12+08:00",
   "markets": {
     "cn": {
       "cadence": "daily_1x",
       "scheduleDesc": "工作日 15:25 CST（收盘结算当日 + 预挂下一交易日 09:30 开盘前条件单）",
-      "lastSettledSession": "2026-12-28",
-      "nextTargetSession": "2026-12-29",
-      "poolSize": 94,
+      "lastSettledSession": "2026-12-29",
+      "nextTargetSession": "2026-12-30",
+      "poolSize": 104,
       "benchmarkBase": 1205.2,
       "benchmarkCurve": [
         {
@@ -60,6 +60,10 @@
         {
           "date": "2026-12-28",
           "retPct": -5.37
+        },
+        {
+          "date": "2026-12-29",
+          "retPct": -4.6
         }
       ],
       "accounts": {
@@ -87,7 +91,7 @@
               "shares": 500,
               "mult": 1.0,
               "cost": 56.07,
-              "price": 55.11,
+              "price": 55.01,
               "initialStopPrice": 50.46,
               "stopPrice": 50.46,
               "stopUpdatedDate": "2026-12-14",
@@ -100,7 +104,7 @@
               "source": "AI",
               "verdict": "苏泊尔56.07入场现收57.99(+3.42%)，属#6小家电抗跌先锋，未见高位放巨量滞涨前耐心持仓，硬止损锁死50.46。",
               "verdictDate": "2026-12-15",
-              "todayPct": -0.16,
+              "todayPct": -0.18,
               "t1Trapped": false
             },
             "603529": {
@@ -111,7 +115,7 @@
               "shares": 1200,
               "mult": 1.0,
               "cost": 24.2,
-              "price": 23.88,
+              "price": 23.8,
               "initialStopPrice": 21.78,
               "stopPrice": 21.78,
               "stopUpdatedDate": "2026-12-15",
@@ -124,7 +128,7 @@
               "source": "AI",
               "verdict": "爱玛科技24.20突破颈线成交收24.49(+1.20%)，量比2.31倍站稳箱顶，周三T+1解锁生效21.78物理硬止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": 3.11,
+              "todayPct": -0.34,
               "t1Trapped": false
             },
             "603080": {
@@ -135,7 +139,7 @@
               "shares": 800,
               "mult": 1.0,
               "cost": 27.8,
-              "price": 34.3,
+              "price": 37.14,
               "initialStopPrice": 25.02,
               "stopPrice": 27.94,
               "stopUpdatedDate": "2026-12-21",
@@ -148,7 +152,7 @@
               "source": "AI",
               "verdict": "燃气板块居#5临界领涨(+2.59%)，新疆火炬放量2.85倍突破26.60关键位收27.58，周三于27.80预挂右侧突破单，-10%硬止损25.02。",
               "verdictDate": "2026-12-16",
-              "todayPct": -7.57,
+              "todayPct": 8.28,
               "t1Trapped": false
             },
             "603638": {
@@ -159,7 +163,7 @@
               "shares": 1600,
               "mult": 1.0,
               "cost": 17.84,
-              "price": 18.34,
+              "price": 18.5,
               "initialStopPrice": 16.53,
               "stopPrice": 16.53,
               "stopUpdatedDate": "2026-12-16",
@@ -172,7 +176,7 @@
               "source": "规则",
               "verdict": "通过 EP06 因果慢牛排雷且站稳 MA20，于 20 日箱顶 ¥17.84 预挂突破条件单，硬止损约 ¥16.53。",
               "verdictDate": "2026-12-16",
-              "todayPct": 0.88,
+              "todayPct": 0.87,
               "t1Trapped": false
             },
             "600592": {
@@ -183,7 +187,7 @@
               "shares": 1700,
               "mult": 1.0,
               "cost": 16.92,
-              "price": 15.83,
+              "price": 16.44,
               "initialStopPrice": 15.23,
               "stopPrice": 15.23,
               "stopUpdatedDate": "2026-12-17",
@@ -196,7 +200,7 @@
               "source": "规则",
               "verdict": "通过 EP06 因果慢牛排雷且站稳 MA20，于 20 日箱顶 ¥16.87 预挂突破条件单，硬止损约 ¥15.18。",
               "verdictDate": "2026-12-17",
-              "todayPct": -0.75,
+              "todayPct": 3.85,
               "t1Trapped": false
             },
             "603298": {
@@ -207,11 +211,11 @@
               "shares": 1000,
               "mult": 1.0,
               "cost": 27.35,
-              "price": 28.22,
+              "price": 29.4,
               "initialStopPrice": 24.62,
               "stopPrice": 24.62,
               "stopUpdatedDate": "2026-12-24",
-              "peakPrice": 29.55,
+              "peakPrice": 29.75,
               "entryDate": "2026-12-24",
               "signalDate": "2026-12-23",
               "orderType": "STOP_BREAKOUT",
@@ -220,7 +224,7 @@
               "source": "规则",
               "verdict": "通过 EP06 因果慢牛排雷且站稳 MA20，于 20 日箱顶 ¥27.26 预挂突破条件单，硬止损约 ¥24.53。",
               "verdictDate": "2026-12-24",
-              "todayPct": 1.22,
+              "todayPct": 4.18,
               "t1Trapped": false
             }
           },
@@ -489,6 +493,11 @@
               "date": "2026-12-28",
               "equity": 195655.69,
               "retPct": -2.17
+            },
+            {
+              "date": "2026-12-29",
+              "equity": 200254.69,
+              "retPct": 0.13
             }
           ]
         },
@@ -516,7 +525,7 @@
               "shares": 400,
               "mult": 1.0,
               "cost": 56.07,
-              "price": 55.11,
+              "price": 55.01,
               "initialStopPrice": 51.58,
               "stopPrice": 51.58,
               "stopUpdatedDate": "2026-12-14",
@@ -529,7 +538,7 @@
               "source": "AI",
               "verdict": "苏泊尔400股收57.99浮盈768元(+3.42%)，居#6小家电顺势格缩量稳健，守51.58硬容差止损充当底仓压舱石。",
               "verdictDate": "2026-12-15",
-              "todayPct": -0.16,
+              "todayPct": -0.18,
               "t1Trapped": false
             },
             "603080": {
@@ -540,7 +549,7 @@
               "shares": 600,
               "mult": 1.0,
               "cost": 34.11,
-              "price": 34.3,
+              "price": 37.14,
               "initialStopPrice": 31.38,
               "stopPrice": 31.38,
               "stopUpdatedDate": "2026-12-22",
@@ -553,7 +562,7 @@
               "source": "规则",
               "verdict": "全A阀门[三档+出斜线多头临界 ≤50%]内多头排列达标，于 15 日颈线 ¥33.11 预挂突破条件单，硬容差止损 ¥30.46。",
               "verdictDate": "2026-12-22",
-              "todayPct": -7.57,
+              "todayPct": 8.28,
               "t1Trapped": false
             }
           },
@@ -865,11 +874,16 @@
               "date": "2026-12-28",
               "equity": 191245.5,
               "retPct": -4.38
+            },
+            {
+              "date": "2026-12-29",
+              "equity": 192909.5,
+              "retPct": -3.55
             }
           ]
         },
         "genggui_3_0": {
-          "cash": 88154.56,
+          "cash": 82083.56,
           "peakEquity": 200952.99,
           "maxDrawdownPct": -5.6065,
           "closedWins": 0,
@@ -881,7 +895,7 @@
             "limitBlockedCount": 0,
             "chaseRejectedCount": 0,
             "universeRejectedCount": 0,
-            "totalFees": 92.44
+            "totalFees": 97.44
           },
           "holdings": {
             "002032": {
@@ -892,7 +906,7 @@
               "shares": 500,
               "mult": 1.0,
               "cost": 56.07,
-              "price": 55.11,
+              "price": 55.01,
               "initialStopPrice": 50.65,
               "stopPrice": 50.65,
               "stopUpdatedDate": "2026-12-14",
@@ -905,7 +919,7 @@
               "source": "AI",
               "verdict": "苏泊尔56.07水平箱顶多单现报57.99(+3.42%)，入场次日未满6根日线次级新平台，继续锚定50.65水平初损。",
               "verdictDate": "2026-12-15",
-              "todayPct": -0.16,
+              "todayPct": -0.18,
               "t1Trapped": false
             },
             "603529": {
@@ -916,7 +930,7 @@
               "shares": 800,
               "mult": 1.0,
               "cost": 24.2,
-              "price": 23.88,
+              "price": 23.8,
               "initialStopPrice": 21.86,
               "stopPrice": 21.86,
               "stopUpdatedDate": "2026-12-15",
@@ -929,7 +943,7 @@
               "source": "AI",
               "verdict": "爱玛科技按1%以损定仓于24.20买800股收24.49(+1.20%)，单槽9.75%合规，周三解锁守21.86水平箱底初损。",
               "verdictDate": "2026-12-15",
-              "todayPct": 3.11,
+              "todayPct": -0.34,
               "t1Trapped": false
             },
             "603667": {
@@ -940,7 +954,7 @@
               "shares": 100,
               "mult": 1.0,
               "cost": 64.09,
-              "price": 58.88,
+              "price": 59.38,
               "initialStopPrice": 50.8,
               "stopPrice": 50.8,
               "stopUpdatedDate": "2026-12-15",
@@ -953,7 +967,7 @@
               "source": "AI",
               "verdict": "五洲新春64.09成交100股收61.58浮亏251元，凭1%以损定仓将宽箱高波票压至3.06%轻仓，周三守50.80半幅初损。",
               "verdictDate": "2026-12-15",
-              "todayPct": -5.23,
+              "todayPct": 0.85,
               "t1Trapped": false
             },
             "003021": {
@@ -964,7 +978,7 @@
               "shares": 100,
               "mult": 1.0,
               "cost": 111.0,
-              "price": 103.0,
+              "price": 102.86,
               "initialStopPrice": 91.52,
               "stopPrice": 91.52,
               "stopUpdatedDate": "2026-12-17",
@@ -977,7 +991,7 @@
               "source": "规则",
               "verdict": "废斜线纯水平箱体[¥73.17,¥109.87]，于箱顶 ¥109.87 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥91.52。",
               "verdictDate": "2026-12-17",
-              "todayPct": -4.03,
+              "todayPct": -0.14,
               "t1Trapped": false
             },
             "603662": {
@@ -988,7 +1002,7 @@
               "shares": 200,
               "mult": 1.0,
               "cost": 66.32,
-              "price": 61.98,
+              "price": 62.11,
               "initialStopPrice": 60.17,
               "stopPrice": 60.17,
               "stopUpdatedDate": "2026-12-17",
@@ -1001,7 +1015,7 @@
               "source": "AI",
               "verdict": "通用设备主板标的柯力传感今日放量触发B1，周四预埋66.32突破单配60.17箱底止损，单笔权重严锁10%上限。",
               "verdictDate": "2026-12-17",
-              "todayPct": -4.85,
+              "todayPct": 0.21,
               "t1Trapped": false
             },
             "603608": {
@@ -1012,7 +1026,7 @@
               "shares": 300,
               "mult": 1.0,
               "cost": 24.1,
-              "price": 22.19,
+              "price": 23.58,
               "initialStopPrice": 18.3,
               "stopPrice": 18.3,
               "stopUpdatedDate": "2026-12-17",
@@ -1025,7 +1039,7 @@
               "source": "规则",
               "verdict": "废斜线纯水平箱体[¥12.50,¥24.10]，于箱顶 ¥24.10 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥18.30。",
               "verdictDate": "2026-12-17",
-              "todayPct": -1.81,
+              "todayPct": 6.26,
               "t1Trapped": false
             },
             "601018": {
@@ -1036,7 +1050,7 @@
               "shares": 4800,
               "mult": 1.0,
               "cost": 3.89,
-              "price": 4.09,
+              "price": 4.06,
               "initialStopPrice": 3.53,
               "stopPrice": 3.53,
               "stopUpdatedDate": "2026-12-24",
@@ -1049,232 +1063,35 @@
               "source": "AI",
               "verdict": "港口航运逆势收红居六号格，宁波港放量1.91倍越3.78水平箱顶，续强过3.89按Avalon定损截断配9.9%守3.53。",
               "verdictDate": "2026-12-24",
-              "todayPct": 0.49,
+              "todayPct": -0.73,
               "t1Trapped": false
-            }
-          },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
+            },
+            "002268": {
               "code": "002268",
               "name": "电科网安",
               "sectorName": "主板",
-              "triggerPrice": 30.33,
-              "maxChasePrice": null,
+              "direction": "long",
+              "shares": 200,
+              "mult": 1.0,
+              "cost": 30.33,
+              "price": 31.55,
+              "initialStopPrice": 21.83,
               "stopPrice": 21.83,
-              "lotUnit": 100,
-              "maxSlots": 8,
-              "slotPct": 0.15,
-              "riskPct": 0.01,
-              "sizing": "avalon",
+              "stopUpdatedDate": "2026-12-29",
+              "peakPrice": 32.01,
+              "entryDate": "2026-12-29",
+              "signalDate": "2026-12-28",
+              "orderType": "STOP_BREAKOUT",
+              "entryOrderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥30.33 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥21.83 执行止损",
+              "marginLocked": 6066.0,
               "source": "规则",
               "verdict": "废斜线纯水平箱体[¥13.33,¥30.33]，于箱顶 ¥30.33 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥21.83。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥30.33 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥21.83 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "000888",
-              "name": "峨眉山Ａ",
-              "sectorName": "主板",
-              "triggerPrice": 21.66,
-              "maxChasePrice": null,
-              "stopPrice": 15.86,
-              "lotUnit": 100,
-              "maxSlots": 8,
-              "slotPct": 0.15,
-              "riskPct": 0.01,
-              "sizing": "avalon",
-              "source": "规则",
-              "verdict": "废斜线纯水平箱体[¥10.06,¥21.66]，于箱顶 ¥21.66 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥15.86。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥21.66 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥15.86 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "000573",
-              "name": "粤宏远Ａ",
-              "sectorName": "主板",
-              "triggerPrice": 7.7,
-              "maxChasePrice": null,
-              "stopPrice": 5.69,
-              "lotUnit": 100,
-              "maxSlots": 8,
-              "slotPct": 0.15,
-              "riskPct": 0.01,
-              "sizing": "avalon",
-              "source": "规则",
-              "verdict": "废斜线纯水平箱体[¥3.67,¥7.70]，于箱顶 ¥7.70 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥5.69。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥7.70 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥5.69 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "002139",
-              "name": "拓邦股份",
-              "sectorName": "主板",
-              "triggerPrice": 13.02,
-              "maxChasePrice": null,
-              "stopPrice": 11.12,
-              "lotUnit": 100,
-              "maxSlots": 8,
-              "slotPct": 0.15,
-              "riskPct": 0.01,
-              "sizing": "avalon",
-              "source": "规则",
-              "verdict": "废斜线纯水平箱体[¥9.23,¥13.02]，于箱顶 ¥13.02 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥11.12。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥13.02 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥11.12 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "603025",
-              "name": "大豪科技",
-              "sectorName": "主板",
-              "triggerPrice": 15.55,
-              "maxChasePrice": null,
-              "stopPrice": 13.61,
-              "lotUnit": 100,
-              "maxSlots": 8,
-              "slotPct": 0.15,
-              "riskPct": 0.01,
-              "sizing": "avalon",
-              "source": "规则",
-              "verdict": "废斜线纯水平箱体[¥11.66,¥15.55]，于箱顶 ¥15.55 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥13.61。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥15.55 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥13.61 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "603298",
-              "name": "杭叉集团",
-              "sectorName": "主板",
-              "triggerPrice": 29.55,
-              "maxChasePrice": null,
-              "stopPrice": 26.13,
-              "lotUnit": 100,
-              "maxSlots": 8,
-              "slotPct": 0.15,
-              "riskPct": 0.01,
-              "sizing": "avalon",
-              "source": "规则",
-              "verdict": "废斜线纯水平箱体[¥22.72,¥29.55]，于箱顶 ¥29.55 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥26.13。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥29.55 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥26.13 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "603091",
-              "name": "众鑫股份",
-              "sectorName": "主板",
-              "triggerPrice": 50.19,
-              "maxChasePrice": null,
-              "stopPrice": 44.17,
-              "lotUnit": 100,
-              "maxSlots": 8,
-              "slotPct": 0.15,
-              "riskPct": 0.01,
-              "sizing": "avalon",
-              "source": "规则",
-              "verdict": "废斜线纯水平箱体[¥38.15,¥50.19]，于箱顶 ¥50.19 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥44.17。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥50.19 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥44.17 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "000088",
-              "name": "盐田港",
-              "sectorName": "港口航运",
-              "triggerPrice": 5.48,
-              "maxChasePrice": null,
-              "stopPrice": 4.94,
-              "lotUnit": 100,
-              "maxSlots": 8,
-              "slotPct": 0.15,
-              "riskPct": 0.01,
-              "sizing": "avalon",
-              "source": "规则",
-              "verdict": "废斜线纯水平箱体[¥4.39,¥5.48]，于箱顶 ¥5.48 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥4.94。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥5.48 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥4.94 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "600428",
-              "name": "中远海特",
-              "sectorName": "主板",
-              "triggerPrice": 13.93,
-              "maxChasePrice": null,
-              "stopPrice": 12.52,
-              "lotUnit": 100,
-              "maxSlots": 8,
-              "slotPct": 0.15,
-              "riskPct": 0.01,
-              "sizing": "avalon",
-              "source": "规则",
-              "verdict": "废斜线纯水平箱体[¥11.11,¥13.93]，于箱顶 ¥13.93 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥12.52。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥13.93 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥12.52 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "601298",
-              "name": "青岛港",
-              "sectorName": "港口航运",
-              "triggerPrice": 11.69,
-              "maxChasePrice": null,
-              "stopPrice": 10.8,
-              "lotUnit": 100,
-              "maxSlots": 8,
-              "slotPct": 0.15,
-              "riskPct": 0.01,
-              "sizing": "avalon",
-              "source": "规则",
-              "verdict": "废斜线纯水平箱体[¥9.92,¥11.69]，于箱顶 ¥11.69 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥10.80。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥11.69 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥10.80 执行止损"
+              "verdictDate": "2026-12-29",
+              "todayPct": 6.23,
+              "t1Trapped": false
             }
-          ],
+          },
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14",
@@ -1538,6 +1355,26 @@
               "orderInstruction": "自 2026-12-17 生效（2026-12-28 开盘前有效）止损条件单：价格下跌突破 ¥2.69 执行止损",
               "executionDetail": "2026-12-28 按 ¥2.64 卖出 2,400 股（费税 ¥8.17，实现盈亏 -24.36%）",
               "verdict": "跳空穿损按开盘价 ¥2.64 触发止损条件单 ¥2.69（盈亏 -24.4%），机械一刀切离场。"
+            },
+            {
+              "date": "2026-12-29",
+              "signalDate": "2026-12-28",
+              "orderType": "STOP_BREAKOUT",
+              "triggerPrice": 30.33,
+              "stopPrice": 21.83,
+              "falseBreakout": false,
+              "action": "BUY",
+              "actionLabel": "买入",
+              "source": "规则",
+              "code": "002268",
+              "name": "电科网安",
+              "shares": 200,
+              "price": 30.33,
+              "fee": 5.0,
+              "pnlPct": null,
+              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥30.33 自动买入；同步预设止损条件单：T+1 起价格下跌突破 ¥21.83 执行止损",
+              "executionDetail": "2026-12-29 按 ¥30.33 成交 200 股（费税 ¥5.00）",
+              "verdict": "废斜线纯水平箱体[¥13.33,¥30.33]，于箱顶 ¥30.33 预挂突破单，1%以损定仓，超宽箱>15%取中轴半幅初损 ¥21.83。"
             }
           ],
           "equityCurve": [
@@ -1600,6 +1437,11 @@
               "date": "2026-12-28",
               "equity": 189686.56,
               "retPct": -5.16
+            },
+            {
+              "date": "2026-12-29",
+              "equity": 190146.56,
+              "retPct": -4.93
             }
           ]
         },
@@ -1627,7 +1469,7 @@
               "shares": 500,
               "mult": 1.0,
               "cost": 56.07,
-              "price": 55.11,
+              "price": 55.01,
               "initialStopPrice": 51.58,
               "stopPrice": 51.58,
               "stopUpdatedDate": "2026-12-14",
@@ -1640,7 +1482,7 @@
               "source": "AI",
               "verdict": "苏泊尔56.07唐奇安20日突破单收57.99(+3.42%)，距2N止损51.58安全垫逾11%，静待上行0.5N加仓或10日低点退出。",
               "verdictDate": "2026-12-15",
-              "todayPct": -0.16,
+              "todayPct": -0.18,
               "t1Trapped": false
             },
             "603667": {
@@ -1651,7 +1493,7 @@
               "shares": 200,
               "mult": 1.0,
               "cost": 64.09,
-              "price": 58.88,
+              "price": 59.38,
               "initialStopPrice": 56.63,
               "stopPrice": 56.63,
               "stopUpdatedDate": "2026-12-15",
@@ -1664,7 +1506,7 @@
               "source": "AI",
               "verdict": "五洲新春高开64.09触发通道买单200股收61.58(-3.92%)，头寸权重6.13%，周三解锁生效56.63的2N硬止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": -5.23,
+              "todayPct": 0.85,
               "t1Trapped": false
             },
             "603529": {
@@ -1675,7 +1517,7 @@
               "shares": 1200,
               "mult": 1.0,
               "cost": 24.2,
-              "price": 23.88,
+              "price": 23.8,
               "initialStopPrice": 22.59,
               "stopPrice": 22.59,
               "stopUpdatedDate": "2026-12-15",
@@ -1688,7 +1530,7 @@
               "source": "AI",
               "verdict": "爱玛科技24.20突破20日通道上轨收24.49(+1.20%)，今日受T+1锁仓，周三开盘前自动生效22.59的2N硬止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": 3.11,
+              "todayPct": -0.34,
               "t1Trapped": false
             },
             "003021": {
@@ -1699,7 +1541,7 @@
               "shares": 100,
               "mult": 1.0,
               "cost": 111.0,
-              "price": 103.0,
+              "price": 102.86,
               "initialStopPrice": 96.95,
               "stopPrice": 96.95,
               "stopUpdatedDate": "2026-12-17",
@@ -1712,7 +1554,7 @@
               "source": "规则",
               "verdict": "20 日唐奇安上轨 ¥109.87 预挂停止买单（Wilder N=7.027），触发后硬止损锚定 成交价-2N。",
               "verdictDate": "2026-12-17",
-              "todayPct": -4.03,
+              "todayPct": -0.14,
               "t1Trapped": false
             },
             "603608": {
@@ -1723,7 +1565,7 @@
               "shares": 600,
               "mult": 1.0,
               "cost": 24.1,
-              "price": 22.19,
+              "price": 23.58,
               "initialStopPrice": 20.97,
               "stopPrice": 20.97,
               "stopUpdatedDate": "2026-12-17",
@@ -1736,7 +1578,7 @@
               "source": "规则",
               "verdict": "20 日唐奇安上轨 ¥24.10 预挂停止买单（Wilder N=1.566），触发后硬止损锚定 成交价-2N。",
               "verdictDate": "2026-12-17",
-              "todayPct": -1.81,
+              "todayPct": 6.26,
               "t1Trapped": false
             },
             "000888": {
@@ -1747,11 +1589,11 @@
               "shares": 800,
               "mult": 1.0,
               "cost": 20.31,
-              "price": 21.25,
+              "price": 23.38,
               "initialStopPrice": 18.18,
               "stopPrice": 18.18,
               "stopUpdatedDate": "2026-12-28",
-              "peakPrice": 21.66,
+              "peakPrice": 23.38,
               "entryDate": "2026-12-28",
               "signalDate": "2026-12-25",
               "orderType": "STOP_BREAKOUT",
@@ -1760,7 +1602,7 @@
               "source": "规则",
               "verdict": "20 日唐奇安上轨 ¥20.31 预挂停止买单（Wilder N=1.063），触发后硬止损锚定 成交价-2N。",
               "verdictDate": "2026-12-28",
-              "todayPct": 7.16,
+              "todayPct": 10.02,
               "t1Trapped": false
             }
           },
@@ -2070,23 +1912,28 @@
               "date": "2026-12-28",
               "equity": 189293.02,
               "retPct": -5.35
+            },
+            {
+              "date": "2026-12-29",
+              "equity": 191771.02,
+              "retPct": -4.11
             }
           ]
         },
         "minervini_m4": {
-          "cash": 52085.79,
+          "cash": 21694.19,
           "peakEquity": 207897.57,
-          "maxDrawdownPct": -2.4372,
+          "maxDrawdownPct": -2.6553,
           "closedWins": 0,
           "closedTotal": 2,
           "note": "[2026-12-28 实时] 净值 ¥202,830.79 (+1.42%) 列第 1，持仓 5 笔，已结算至 2026-12-28，挂单瞄准 2026-12-29。",
           "stats": {
-            "falseBreakoutFills": 4,
+            "falseBreakoutFills": 5,
             "t1TrappedCount": 0,
             "limitBlockedCount": 1,
             "chaseRejectedCount": 1,
             "universeRejectedCount": 0,
-            "totalFees": 81.21
+            "totalFees": 88.81
           },
           "holdings": {
             "000792": {
@@ -2097,7 +1944,7 @@
               "shares": 1200,
               "mult": 1.0,
               "cost": 24.55,
-              "price": 23.66,
+              "price": 23.36,
               "initialStopPrice": 22.71,
               "stopPrice": 22.71,
               "stopUpdatedDate": "2026-12-17",
@@ -2110,7 +1957,7 @@
               "source": "规则",
               "verdict": "第二阶段模板 + VCP(0.88)收敛达标，于支点 ¥24.55 预挂突破单（超 ¥25.78 不追），铁律 -7.5% 硬损。",
               "verdictDate": "2026-12-17",
-              "todayPct": 0.38,
+              "todayPct": -1.27,
               "t1Trapped": false
             },
             "002011": {
@@ -2121,7 +1968,7 @@
               "shares": 2200,
               "mult": 1.0,
               "cost": 13.32,
-              "price": 12.63,
+              "price": 12.68,
               "initialStopPrice": 12.32,
               "stopPrice": 12.32,
               "stopUpdatedDate": "2026-12-18",
@@ -2134,7 +1981,7 @@
               "source": "规则",
               "verdict": "第二阶段模板 + VCP(0.92)收敛达标，于支点 ¥13.32 预挂突破单（超 ¥13.99 不追），铁律 -7.5% 硬损。",
               "verdictDate": "2026-12-18",
-              "todayPct": -2.02,
+              "todayPct": 0.4,
               "t1Trapped": false
             },
             "600428": {
@@ -2145,11 +1992,11 @@
               "shares": 2400,
               "mult": 1.0,
               "cost": 12.32,
-              "price": 13.64,
+              "price": 13.62,
               "initialStopPrice": 11.4,
               "stopPrice": 11.4,
               "stopUpdatedDate": "2026-12-18",
-              "peakPrice": 13.93,
+              "peakPrice": 13.97,
               "entryDate": "2026-12-18",
               "signalDate": "2026-12-17",
               "orderType": "STOP_BREAKOUT",
@@ -2158,7 +2005,7 @@
               "source": "规则",
               "verdict": "第二阶段模板 + VCP(1.04)收敛达标，于支点 ¥12.32 预挂突破单（超 ¥12.94 不追），铁律 -7.5% 硬损。",
               "verdictDate": "2026-12-18",
-              "todayPct": -0.94,
+              "todayPct": -0.15,
               "t1Trapped": false
             },
             "603311": {
@@ -2169,7 +2016,7 @@
               "shares": 1100,
               "mult": 1.0,
               "cost": 25.55,
-              "price": 27.99,
+              "price": 26.85,
               "initialStopPrice": 23.63,
               "stopPrice": 25.68,
               "stopUpdatedDate": "2026-12-24",
@@ -2182,7 +2029,7 @@
               "source": "规则",
               "verdict": "第二阶段模板 + VCP(0.97)收敛达标，于支点 ¥25.55 预挂突破单（超 ¥26.83 不追），铁律 -7.5% 硬损。",
               "verdictDate": "2026-12-21",
-              "todayPct": 5.07,
+              "todayPct": -4.07,
               "t1Trapped": false
             },
             "603298": {
@@ -2193,11 +2040,11 @@
               "shares": 1100,
               "mult": 1.0,
               "cost": 25.28,
-              "price": 28.22,
+              "price": 29.4,
               "initialStopPrice": 23.38,
               "stopPrice": 25.41,
               "stopUpdatedDate": "2026-12-24",
-              "peakPrice": 29.55,
+              "peakPrice": 29.75,
               "entryDate": "2026-12-21",
               "signalDate": "2026-12-18",
               "orderType": "STOP_BREAKOUT",
@@ -2206,222 +2053,35 @@
               "source": "规则",
               "verdict": "第二阶段模板 + VCP(0.88)收敛达标，于支点 ¥25.28 预挂突破单（超 ¥26.54 不追），铁律 -7.5% 硬损。",
               "verdictDate": "2026-12-21",
-              "todayPct": 1.22,
+              "todayPct": 4.18,
               "t1Trapped": false
-            }
-          },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "603025",
-              "name": "大豪科技",
-              "sectorName": "主板",
-              "triggerPrice": 15.55,
-              "maxChasePrice": 16.33,
-              "stopPrice": 14.38,
-              "lotUnit": 100,
-              "maxSlots": 6,
-              "slotPct": 0.15,
-              "sizing": "slot",
-              "source": "规则",
-              "verdict": "第二阶段模板 + VCP(0.99)收敛达标，于支点 ¥15.55 预挂突破单（超 ¥16.33 不追），铁律 -7.5% 硬损。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥15.55 自动买入（跳空高于 ¥16.33 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥14.38 执行止损"
             },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "603091",
-              "name": "众鑫股份",
-              "sectorName": "主板",
-              "triggerPrice": 50.19,
-              "maxChasePrice": 52.7,
-              "stopPrice": 46.43,
-              "lotUnit": 100,
-              "maxSlots": 6,
-              "slotPct": 0.15,
-              "sizing": "slot",
-              "source": "规则",
-              "verdict": "第二阶段模板 + VCP(0.92)收敛达标，于支点 ¥50.19 预挂突破单（超 ¥52.70 不追），铁律 -7.5% 硬损。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥50.19 自动买入（跳空高于 ¥52.70 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥46.43 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "605098",
-              "name": "行动教育",
-              "sectorName": "教育",
-              "triggerPrice": 62.28,
-              "maxChasePrice": 65.39,
-              "stopPrice": 57.61,
-              "lotUnit": 100,
-              "maxSlots": 6,
-              "slotPct": 0.15,
-              "sizing": "slot",
-              "source": "规则",
-              "verdict": "第二阶段模板 + VCP(1.00)收敛达标，于支点 ¥62.28 预挂突破单（超 ¥65.39 不追），铁律 -7.5% 硬损。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥62.28 自动买入（跳空高于 ¥65.39 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥57.61 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "603816",
-              "name": "顾家家居",
-              "sectorName": "家居用品",
-              "triggerPrice": 28.88,
-              "maxChasePrice": 30.32,
-              "stopPrice": 26.71,
-              "lotUnit": 100,
-              "maxSlots": 6,
-              "slotPct": 0.15,
-              "sizing": "slot",
-              "source": "规则",
-              "verdict": "第二阶段模板 + VCP(0.89)收敛达标，于支点 ¥28.88 预挂突破单（超 ¥30.32 不追），铁律 -7.5% 硬损。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥28.88 自动买入（跳空高于 ¥30.32 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥26.71 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "603529",
-              "name": "爱玛科技",
-              "sectorName": "主板",
-              "triggerPrice": 25.11,
-              "maxChasePrice": 26.37,
-              "stopPrice": 23.23,
-              "lotUnit": 100,
-              "maxSlots": 6,
-              "slotPct": 0.15,
-              "sizing": "slot",
-              "source": "规则",
-              "verdict": "第二阶段模板 + VCP(0.90)收敛达标，于支点 ¥25.11 预挂突破单（超 ¥26.37 不追），铁律 -7.5% 硬损。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥25.11 自动买入（跳空高于 ¥26.37 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥23.23 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "601816",
-              "name": "京沪高铁",
-              "sectorName": "公路铁路运输",
-              "triggerPrice": 5.66,
-              "maxChasePrice": 5.94,
-              "stopPrice": 5.24,
-              "lotUnit": 100,
-              "maxSlots": 6,
-              "slotPct": 0.15,
-              "sizing": "slot",
-              "source": "规则",
-              "verdict": "第二阶段模板 + VCP(0.97)收敛达标，于支点 ¥5.66 预挂突破单（超 ¥5.94 不追），铁律 -7.5% 硬损。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥5.66 自动买入（跳空高于 ¥5.94 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥5.24 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "600096",
-              "name": "云天化",
-              "sectorName": "主板",
-              "triggerPrice": 27.8,
-              "maxChasePrice": 29.19,
-              "stopPrice": 25.72,
-              "lotUnit": 100,
-              "maxSlots": 6,
-              "slotPct": 0.15,
-              "sizing": "slot",
-              "source": "规则",
-              "verdict": "第二阶段模板 + VCP(0.82)收敛达标，于支点 ¥27.80 预挂突破单（超 ¥29.19 不追），铁律 -7.5% 硬损。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥27.80 自动买入（跳空高于 ¥29.19 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥25.72 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
+            "600018": {
               "code": "600018",
               "name": "上港集团",
               "sectorName": "港口航运",
-              "triggerPrice": 6.3,
-              "maxChasePrice": 6.62,
-              "stopPrice": 5.83,
-              "lotUnit": 100,
-              "maxSlots": 6,
-              "slotPct": 0.15,
-              "sizing": "slot",
+              "direction": "long",
+              "shares": 4800,
+              "mult": 1.0,
+              "cost": 6.33,
+              "price": 6.29,
+              "initialStopPrice": 5.86,
+              "stopPrice": 5.86,
+              "stopUpdatedDate": "2026-12-29",
+              "peakPrice": 6.34,
+              "entryDate": "2026-12-29",
+              "signalDate": "2026-12-28",
+              "orderType": "STOP_BREAKOUT",
+              "entryOrderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥6.30 自动买入（跳空高于 ¥6.62 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥5.83 执行止损",
+              "marginLocked": 30384.0,
               "source": "规则",
               "verdict": "第二阶段模板 + VCP(1.03)收敛达标，于支点 ¥6.30 预挂突破单（超 ¥6.62 不追），铁律 -7.5% 硬损。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥6.30 自动买入（跳空高于 ¥6.62 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥5.83 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "603638",
-              "name": "艾迪精密",
-              "sectorName": "主板",
-              "triggerPrice": 18.88,
-              "maxChasePrice": 19.82,
-              "stopPrice": 17.46,
-              "lotUnit": 100,
-              "maxSlots": 6,
-              "slotPct": 0.15,
-              "sizing": "slot",
-              "source": "规则",
-              "verdict": "第二阶段模板 + VCP(0.99)收敛达标，于支点 ¥18.88 预挂突破单（超 ¥19.82 不追），铁律 -7.5% 硬损。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥18.88 自动买入（跳空高于 ¥19.82 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥17.46 执行止损"
-            },
-            {
-              "signalDate": "2026-12-28",
-              "targetSession": "2026-12-29",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "603565",
-              "name": "中谷物流",
-              "sectorName": "港口航运",
-              "triggerPrice": 13.36,
-              "maxChasePrice": 14.03,
-              "stopPrice": 12.36,
-              "lotUnit": 100,
-              "maxSlots": 6,
-              "slotPct": 0.15,
-              "sizing": "slot",
-              "source": "规则",
-              "verdict": "第二阶段模板 + VCP(1.01)收敛达标，于支点 ¥13.36 预挂突破单（超 ¥14.03 不追），铁律 -7.5% 硬损。",
-              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥13.36 自动买入（跳空高于 ¥14.03 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥12.36 执行止损"
+              "verdictDate": "2026-12-29",
+              "todayPct": -0.79,
+              "t1Trapped": false
             }
-          ],
+          },
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-15",
@@ -2604,6 +2264,26 @@
               "orderInstruction": "自 2026-12-15 生效（2026-12-28 开盘前有效）止损条件单：价格下跌突破 ¥59.28 执行止损",
               "executionDetail": "2026-12-28 按 ¥59.28 卖出 400 股（费税 ¥17.78，实现盈亏 -7.51%）",
               "verdict": "盘中触损按止损价 ¥59.28 触发止损条件单 ¥59.28（盈亏 -7.5%），机械一刀切离场。"
+            },
+            {
+              "date": "2026-12-29",
+              "signalDate": "2026-12-28",
+              "orderType": "STOP_BREAKOUT",
+              "triggerPrice": 6.3,
+              "stopPrice": 5.86,
+              "falseBreakout": true,
+              "action": "BUY",
+              "actionLabel": "买入",
+              "source": "规则",
+              "code": "600018",
+              "name": "上港集团",
+              "shares": 4800,
+              "price": 6.33,
+              "fee": 7.6,
+              "pnlPct": null,
+              "orderInstruction": "2026-12-28 盘后（2026-12-29 开盘前）设置买入条件单：价格向上突破 ¥6.30 自动买入（跳空高于 ¥6.62 作废不追高）；同步预设止损条件单：T+1 起价格下跌突破 ¥5.83 执行止损",
+              "executionDetail": "2026-12-29 按 ¥6.33 成交 4,800 股（费税 ¥7.60）；当日收盘回落成假突破，A 股 T+1 锁仓次日起方可止损",
+              "verdict": "第二阶段模板 + VCP(1.03)收敛达标，于支点 ¥6.30 预挂突破单（超 ¥6.62 不追），铁律 -7.5% 硬损。"
             }
           ],
           "equityCurve": [
@@ -2666,12 +2346,17 @@
               "date": "2026-12-28",
               "equity": 202830.79,
               "retPct": 1.42
+            },
+            {
+              "date": "2026-12-29",
+              "equity": 202377.19,
+              "retPct": 1.19
             }
           ]
         },
         "ema_band_m5": {
           "cash": 23287.33,
-          "peakEquity": 201519.33,
+          "peakEquity": 201889.33,
           "maxDrawdownPct": -3.4758,
           "closedWins": 0,
           "closedTotal": 3,
@@ -2693,7 +2378,7 @@
               "shares": 500,
               "mult": 1.0,
               "cost": 55.99,
-              "price": 55.11,
+              "price": 55.01,
               "initialStopPrice": 50.95,
               "stopPrice": 50.95,
               "stopUpdatedDate": "2026-12-14",
@@ -2706,7 +2391,7 @@
               "source": "AI",
               "verdict": "苏泊尔成本55.99现收57.99浮盈1,000元(+3.57%)，稳居EMA10与20多头趋势带上方，继续守50.95的3ATR止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": -0.16,
+              "todayPct": -0.18,
               "t1Trapped": false
             },
             "603667": {
@@ -2717,7 +2402,7 @@
               "shares": 400,
               "mult": 1.0,
               "cost": 64.09,
-              "price": 58.88,
+              "price": 59.38,
               "initialStopPrice": 52.47,
               "stopPrice": 52.47,
               "stopUpdatedDate": "2026-12-15",
@@ -2730,7 +2415,7 @@
               "source": "AI",
               "verdict": "五洲新春64.09开盘建仓400股回落收61.58(-3.92%)，收盘仍居EMA多头带上方，周三生效52.47初损并盯紧中性带下沿。",
               "verdictDate": "2026-12-15",
-              "todayPct": -5.23,
+              "todayPct": 0.85,
               "t1Trapped": false
             },
             "603529": {
@@ -2741,7 +2426,7 @@
               "shares": 1200,
               "mult": 1.0,
               "cost": 24.17,
-              "price": 23.88,
+              "price": 23.8,
               "initialStopPrice": 21.73,
               "stopPrice": 21.73,
               "stopUpdatedDate": "2026-12-15",
@@ -2754,7 +2439,7 @@
               "source": "AI",
               "verdict": "爱玛科技24.17顺势开盘建仓收24.49(+1.32%)，放量站稳均线带上方，周三解锁生效21.73的3ATR初始止损。",
               "verdictDate": "2026-12-15",
-              "todayPct": 3.11,
+              "todayPct": -0.34,
               "t1Trapped": false
             },
             "603608": {
@@ -2765,7 +2450,7 @@
               "shares": 1300,
               "mult": 1.0,
               "cost": 22.76,
-              "price": 22.19,
+              "price": 23.58,
               "initialStopPrice": 18.07,
               "stopPrice": 18.07,
               "stopUpdatedDate": "2026-12-16",
@@ -2778,7 +2463,7 @@
               "source": "规则",
               "verdict": "收盘确认站上 EMA10/20 趋势带，预挂 2026-12-16 开盘市价买入（3ATR 初损，回中性带次开平仓）。",
               "verdictDate": "2026-12-16",
-              "todayPct": -1.81,
+              "todayPct": 6.26,
               "t1Trapped": false
             },
             "603080": {
@@ -2789,7 +2474,7 @@
               "shares": 900,
               "mult": 1.0,
               "cost": 29.76,
-              "price": 34.3,
+              "price": 37.14,
               "initialStopPrice": 23.92,
               "stopPrice": 25.47,
               "stopUpdatedDate": "2026-12-23",
@@ -2802,7 +2487,7 @@
               "source": "规则",
               "verdict": "收盘确认站上 EMA10/20 趋势带，预挂 2026-12-18 开盘市价买入（3ATR 初损，回中性带次开平仓）。",
               "verdictDate": "2026-12-18",
-              "todayPct": -7.57,
+              "todayPct": 8.28,
               "t1Trapped": false
             },
             "002268": {
@@ -2813,11 +2498,11 @@
               "shares": 1100,
               "mult": 1.0,
               "cost": 26.9,
-              "price": 29.7,
+              "price": 31.55,
               "initialStopPrice": 21.58,
               "stopPrice": 21.58,
               "stopUpdatedDate": "2026-12-23",
-              "peakPrice": 29.98,
+              "peakPrice": 32.01,
               "entryDate": "2026-12-23",
               "signalDate": "2026-12-22",
               "orderType": "NEXT_OPEN",
@@ -2826,7 +2511,7 @@
               "source": "规则",
               "verdict": "收盘确认站上 EMA10/20 趋势带，预挂 2026-12-23 开盘市价买入（3ATR 初损，回中性带次开平仓）。",
               "verdictDate": "2026-12-23",
-              "todayPct": 4.03,
+              "todayPct": 6.23,
               "t1Trapped": false
             }
           },
@@ -3136,6 +2821,11 @@
               "date": "2026-12-28",
               "equity": 195437.33,
               "retPct": -2.28
+            },
+            {
+              "date": "2026-12-29",
+              "equity": 201889.33,
+              "retPct": 0.94
             }
           ]
         }
@@ -3144,9 +2834,9 @@
     "futures": {
       "cadence": "twice_daily_preopen",
       "scheduleDesc": "工作日 08:30 CST（结算昨夜夜盘+挂日盘单）与 20:30 CST（结算今日日盘+挂夜盘单）",
-      "lastSettledSession": "2026-12-28_night",
-      "nextTargetSession": "2026-12-29_day",
-      "poolSize": 13,
+      "lastSettledSession": "2026-12-29_day",
+      "nextTargetSession": "2026-12-29_night",
+      "poolSize": 11,
       "benchmarkBase": 855.54,
       "benchmarkCurve": [
         {
@@ -3240,13 +2930,17 @@
         {
           "date": "2026-12-28_night",
           "retPct": -0.19
+        },
+        {
+          "date": "2026-12-29_day",
+          "retPct": -0.26
         }
       ],
       "accounts": {
         "genggui_1_0": {
           "cash": 194227.88,
           "peakEquity": 200115.88,
-          "maxDrawdownPct": -0.1399,
+          "maxDrawdownPct": -0.1799,
           "closedWins": 0,
           "closedTotal": 0,
           "note": "权益199835.88(-0.08%，第2)，仓位2.89%仅持SA0多单2手。商品指数压于高压线886.79下方3.71%，多头严控仓位，今日09:00日盘前维持RB0上破20日箱顶3072.0突破多单。",
@@ -3267,11 +2961,11 @@
               "shares": 2,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1026.0,
+              "price": 1024.0,
               "initialStopPrice": 968.2,
               "stopPrice": 968.2,
               "stopUpdatedDate": "2026-12-21_day",
-              "peakPrice": 1043.0,
+              "peakPrice": 1046.0,
               "entryDate": "2026-12-21_day",
               "signalDate": "2026-12-18_night",
               "orderType": "STOP_BREAKOUT",
@@ -3280,35 +2974,11 @@
               "source": "AI",
               "verdict": "成本1030.0现价1026.0(-0.39%)，距止损968.2有-5.6%缓冲，日盘继续持有，跌破968.2离场。",
               "verdictDate": "2026-12-29",
-              "todayPct": -0.29,
+              "todayPct": -0.19,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28_night",
-              "targetSession": "2026-12-29_day",
-              "side": "ENTRY",
-              "direction": "long",
-              "actionLabel": "挂买",
-              "orderType": "STOP_BREAKOUT",
-              "code": "RB0",
-              "name": "螺纹钢主力",
-              "sectorName": "黑色建材",
-              "mult": 10.0,
-              "triggerPrice": 3072.0,
-              "maxChasePrice": null,
-              "stopPrice": 2930.0,
-              "lotUnit": 1,
-              "maxSlots": 4,
-              "slotPct": 0.040999999999999995,
-              "riskPct": 0.015,
-              "sizing": "slot",
-              "source": "AI",
-              "verdict": "RB0现价2955.0，仅在右侧上破20日箱顶3072.0触发1手多单，单手风险1420元占权益0.71%。",
-              "orderInstruction": "2026-12-29 09:00日盘开盘前设置做多突破条件单：RB0价格向上突破3072.0自动开多（1手保证金4137元）；同步预设止损条件单：价格向下跌破2930.0执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-21_day",
@@ -3446,6 +3116,11 @@
               "date": "2026-12-28_night",
               "equity": 199835.88,
               "retPct": -0.08
+            },
+            {
+              "date": "2026-12-29_day",
+              "equity": 199755.88,
+              "retPct": -0.12
             }
           ]
         },
@@ -3473,7 +3148,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2871.0,
+              "price": 2857.0,
               "initialStopPrice": 3032.4,
               "stopPrice": 3032.4,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3486,7 +3161,7 @@
               "source": "AI",
               "verdict": "成本2888.0现价2871.0(+0.59%)，距止损3032.4有+5.6%安全垫，继续持有。",
               "verdictDate": "2026-12-29",
-              "todayPct": 0.24,
+              "todayPct": -0.49,
               "t1Trapped": false
             },
             "RB0": {
@@ -3497,7 +3172,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2956.0,
+              "price": 2940.0,
               "initialStopPrice": 3098.55,
               "stopPrice": 3098.55,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3510,7 +3185,7 @@
               "source": "AI",
               "verdict": "成本2951.0现价2955.0(-0.14%)，距止损3098.55为+4.9%，继续持有。",
               "verdictDate": "2026-12-29",
-              "todayPct": -0.44,
+              "todayPct": -0.54,
               "t1Trapped": false
             },
             "HC0": {
@@ -3545,11 +3220,11 @@
               "shares": 2,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1026.0,
+              "price": 1024.0,
               "initialStopPrice": 978.5,
               "stopPrice": 978.5,
               "stopUpdatedDate": "2026-12-21_day",
-              "peakPrice": 1043.0,
+              "peakPrice": 1046.0,
               "entryDate": "2026-12-21_day",
               "signalDate": "2026-12-18_night",
               "orderType": "STOP_BREAKOUT",
@@ -3558,35 +3233,11 @@
               "source": "AI",
               "verdict": "成本1030.0现价1026.0(-0.39%)，距止损978.5为-4.6%，保留轻仓底仓。",
               "verdictDate": "2026-12-29",
-              "todayPct": -0.29,
+              "todayPct": -0.19,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28_night",
-              "targetSession": "2026-12-29_day",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "STOP_BREAKOUT",
-              "code": "AG0",
-              "name": "沪银主力",
-              "sectorName": "贵金属",
-              "mult": 15.0,
-              "triggerPrice": 9693.0,
-              "maxChasePrice": null,
-              "stopPrice": 9980.0,
-              "lotUnit": 1,
-              "maxSlots": 4,
-              "slotPct": 0.106,
-              "riskPct": 0.015,
-              "sizing": "regime_slot",
-              "source": "AI",
-              "verdict": "comm_fut压制于#2格，AG0夜盘回落至9933.0距20日箱底9693.0仅2.42%，跌破即顺势开空1手。",
-              "orderInstruction": "2026-12-29 09:00日盘开盘前设置做空突破条件单：AG0价格向下跌破9693.0自动开空（1手保证金20859元）；同步预设止损条件单：价格向上涨破9980.0执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -3823,6 +3474,11 @@
               "date": "2026-12-28_night",
               "equity": 197174.45,
               "retPct": -1.41
+            },
+            {
+              "date": "2026-12-29_day",
+              "equity": 197694.45,
+              "retPct": -1.15
             }
           ]
         },
@@ -3850,7 +3506,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2871.0,
+              "price": 2857.0,
               "initialStopPrice": 3005.48,
               "stopPrice": 3005.48,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3863,7 +3519,7 @@
               "source": "AI",
               "verdict": "成本2888.0现价2871.0(+0.59%)，距止损3005.48有+4.7%缓冲，继续持有。",
               "verdictDate": "2026-12-29",
-              "todayPct": 0.24,
+              "todayPct": -0.49,
               "t1Trapped": false
             },
             "I0": {
@@ -3874,11 +3530,11 @@
               "shares": 1,
               "mult": 100.0,
               "cost": 632.5,
-              "price": 618.0,
+              "price": 611.0,
               "initialStopPrice": 659.78,
-              "stopPrice": 633.5,
-              "stopUpdatedDate": "2026-12-23_night",
-              "peakPrice": 612.0,
+              "stopPrice": 630.5,
+              "stopUpdatedDate": "2026-12-29_day",
+              "peakPrice": 610.5,
               "entryDate": "2026-12-14_day",
               "signalDate": "2026-12-11_night",
               "orderType": "STOP_BREAKOUT",
@@ -3887,7 +3543,7 @@
               "source": "AI",
               "verdict": "成本632.5现价618.5(+2.21%)，距止损633.5扩至+2.4%，按原位保护浮盈继续持有。",
               "verdictDate": "2026-12-29",
-              "todayPct": -0.64,
+              "todayPct": -1.13,
               "t1Trapped": false
             },
             "RB0": {
@@ -3898,7 +3554,7 @@
               "shares": 4,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2956.0,
+              "price": 2940.0,
               "initialStopPrice": 3022.06,
               "stopPrice": 3022.06,
               "stopUpdatedDate": "2026-12-14_day",
@@ -3911,7 +3567,7 @@
               "source": "AI",
               "verdict": "成本2951.0现价2955.0(-0.14%)，距止损3022.06为+2.3%，逼近回本继续持有。",
               "verdictDate": "2026-12-29",
-              "todayPct": -0.44,
+              "todayPct": -0.54,
               "t1Trapped": false
             },
             "HC0": {
@@ -3946,11 +3602,11 @@
               "shares": 3,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1026.0,
+              "price": 1024.0,
               "initialStopPrice": 988.75,
               "stopPrice": 988.75,
               "stopUpdatedDate": "2026-12-21_day",
-              "peakPrice": 1043.0,
+              "peakPrice": 1046.0,
               "entryDate": "2026-12-21_day",
               "signalDate": "2026-12-18_night",
               "orderType": "STOP_BREAKOUT",
@@ -3959,35 +3615,11 @@
               "source": "AI",
               "verdict": "成本1030.0现价1026.0(-0.39%)，距止损988.75为-3.6%，严守原止损。",
               "verdictDate": "2026-12-29",
-              "todayPct": -0.29,
+              "todayPct": -0.19,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28_night",
-              "targetSession": "2026-12-29_day",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "STOP_BREAKOUT",
-              "code": "AG0",
-              "name": "沪银主力",
-              "sectorName": "贵金属",
-              "mult": 15.0,
-              "triggerPrice": 9693.0,
-              "maxChasePrice": null,
-              "stopPrice": 9930.0,
-              "lotUnit": 1,
-              "maxSlots": 5,
-              "slotPct": 0.10400000000000001,
-              "riskPct": 0.015,
-              "sizing": "avalon",
-              "source": "AI",
-              "verdict": "AG0水平箱体[9693.0,11242.0]下破触发Avalon以损定仓空单，1手止损237点合3555元占总权益1.78%。",
-              "orderInstruction": "2026-12-29 09:00日盘开盘前设置做空突破条件单：AG0价格向下跌破9693.0自动开空（1手保证金20859元）；同步预设止损条件单：价格向上涨破9930.0执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -4244,6 +3876,11 @@
               "date": "2026-12-28_night",
               "equity": 199650.04,
               "retPct": -0.17
+            },
+            {
+              "date": "2026-12-29_day",
+              "equity": 201150.04,
+              "retPct": 0.58
             }
           ]
         },
@@ -4271,7 +3908,7 @@
               "shares": 1,
               "mult": 10.0,
               "cost": 2888.0,
-              "price": 2871.0,
+              "price": 2857.0,
               "initialStopPrice": 3061.28,
               "stopPrice": 3061.28,
               "stopUpdatedDate": "2026-12-14_day",
@@ -4284,7 +3921,7 @@
               "source": "AI",
               "verdict": "成本2888.0现价2871.0(+0.59%)，距止损3061.28有+6.6%缓冲，继续持有。",
               "verdictDate": "2026-12-29",
-              "todayPct": 0.24,
+              "todayPct": -0.49,
               "t1Trapped": false
             },
             "I0": {
@@ -4295,11 +3932,11 @@
               "shares": 1,
               "mult": 100.0,
               "cost": 632.5,
-              "price": 618.0,
+              "price": 611.0,
               "initialStopPrice": 656.13,
               "stopPrice": 656.13,
               "stopUpdatedDate": "2026-12-14_day",
-              "peakPrice": 612.0,
+              "peakPrice": 610.5,
               "entryDate": "2026-12-14_day",
               "signalDate": "2026-12-11_night",
               "orderType": "STOP_BREAKOUT",
@@ -4308,7 +3945,7 @@
               "source": "AI",
               "verdict": "成本632.5现价618.5(+2.21%)，距止损656.13有+6.1%缓冲，继续持有。",
               "verdictDate": "2026-12-29",
-              "todayPct": -0.64,
+              "todayPct": -1.13,
               "t1Trapped": false
             },
             "RB0": {
@@ -4319,7 +3956,7 @@
               "shares": 5,
               "mult": 10.0,
               "cost": 2951.0,
-              "price": 2956.0,
+              "price": 2940.0,
               "initialStopPrice": 3010.82,
               "stopPrice": 3010.82,
               "stopUpdatedDate": "2026-12-14_day",
@@ -4332,7 +3969,7 @@
               "source": "AI",
               "verdict": "成本2951.0现价2955.0(-0.14%)，5手仓位距止损3010.82扩至+1.9%，维持通道止损。",
               "verdictDate": "2026-12-29",
-              "todayPct": -0.44,
+              "todayPct": -0.54,
               "t1Trapped": false
             },
             "HC0": {
@@ -4367,11 +4004,11 @@
               "shares": 3,
               "mult": 20.0,
               "cost": 1030.0,
-              "price": 1026.0,
+              "price": 1024.0,
               "initialStopPrice": 987.98,
               "stopPrice": 987.98,
               "stopUpdatedDate": "2026-12-21_day",
-              "peakPrice": 1043.0,
+              "peakPrice": 1046.0,
               "entryDate": "2026-12-21_day",
               "signalDate": "2026-12-18_night",
               "orderType": "STOP_BREAKOUT",
@@ -4380,35 +4017,11 @@
               "source": "AI",
               "verdict": "成本1030.0现价1026.0(-0.39%)，距止损987.98为-3.7%，继续持有。",
               "verdictDate": "2026-12-29",
-              "todayPct": -0.29,
+              "todayPct": -0.19,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28_night",
-              "targetSession": "2026-12-29_day",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "STOP_BREAKOUT",
-              "code": "AG0",
-              "name": "沪银主力",
-              "sectorName": "贵金属",
-              "mult": 15.0,
-              "triggerPrice": 9693.0,
-              "maxChasePrice": null,
-              "stopPrice": 9940.0,
-              "lotUnit": 1,
-              "maxSlots": 5,
-              "slotPct": 0.105,
-              "riskPct": 0.015,
-              "sizing": "turtle",
-              "source": "AI",
-              "verdict": "AG0跌破前20日唐奇安低点9693.0触发1手空单，保证金20859元合规，止损9940.0控风险1.86%。",
-              "orderInstruction": "2026-12-29 09:00日盘开盘前设置做空突破条件单：AG0价格向下跌破9693.0自动开空（1手保证金20859元）；同步预设止损条件单：价格向上涨破9940.0执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -4665,12 +4278,17 @@
               "date": "2026-12-28_night",
               "equity": 198932.08,
               "retPct": -0.53
+            },
+            {
+              "date": "2026-12-29_day",
+              "equity": 200452.08,
+              "retPct": 0.23
             }
           ]
         },
         "ema_band_m5": {
           "cash": 141646.67,
-          "peakEquity": 202177.38,
+          "peakEquity": 202408.57,
           "maxDrawdownPct": -3.7913,
           "closedWins": 0,
           "closedTotal": 3,
@@ -4692,7 +4310,7 @@
               "shares": 2,
               "mult": 10.0,
               "cost": 2899.0,
-              "price": 2871.0,
+              "price": 2857.0,
               "initialStopPrice": 3059.2,
               "stopPrice": 3059.2,
               "stopUpdatedDate": "2026-12-14_day",
@@ -4705,7 +4323,7 @@
               "source": "AI",
               "verdict": "成本2899.0现价2871.0(+0.97%)，距止损3059.2有+6.6%空间，继续持有。",
               "verdictDate": "2026-12-29",
-              "todayPct": 0.24,
+              "todayPct": -0.49,
               "t1Trapped": false
             },
             "RB0": {
@@ -4716,7 +4334,7 @@
               "shares": 3,
               "mult": 10.0,
               "cost": 2964.0,
-              "price": 2956.0,
+              "price": 2940.0,
               "initialStopPrice": 3060.9,
               "stopPrice": 3060.9,
               "stopUpdatedDate": "2026-12-14_day",
@@ -4729,7 +4347,7 @@
               "source": "AI",
               "verdict": "成本2964.0现价2955.0(+0.30%)，空单转盈距止损3060.9为+3.6%，继续持有。",
               "verdictDate": "2026-12-29",
-              "todayPct": -0.44,
+              "todayPct": -0.54,
               "t1Trapped": false
             },
             "HC0": {
@@ -4764,11 +4382,11 @@
               "shares": 3,
               "mult": 20.0,
               "cost": 1004.0,
-              "price": 1026.0,
+              "price": 1024.0,
               "initialStopPrice": 947.75,
               "stopPrice": 947.75,
               "stopUpdatedDate": "2026-12-18_day",
-              "peakPrice": 1043.0,
+              "peakPrice": 1046.0,
               "entryDate": "2026-12-18_day",
               "signalDate": "2026-12-17_night",
               "orderType": "NEXT_OPEN",
@@ -4777,7 +4395,7 @@
               "source": "AI",
               "verdict": "成本1004.0现价1026.0(+2.19%)，距止损947.75有-7.6%缓冲，持多观察。",
               "verdictDate": "2026-12-29",
-              "todayPct": -0.29,
+              "todayPct": -0.19,
               "t1Trapped": false
             },
             "CF0": {
@@ -4805,31 +4423,7 @@
               "t1Trapped": false
             }
           },
-          "pendingOrders": [
-            {
-              "signalDate": "2026-12-28_night",
-              "targetSession": "2026-12-29_day",
-              "side": "ENTRY",
-              "direction": "short",
-              "actionLabel": "挂空",
-              "orderType": "STOP_BREAKOUT",
-              "code": "AG0",
-              "name": "沪银主力",
-              "sectorName": "贵金属",
-              "mult": 15.0,
-              "triggerPrice": 9693.0,
-              "maxChasePrice": null,
-              "stopPrice": 9980.0,
-              "lotUnit": 1,
-              "maxSlots": 5,
-              "slotPct": 0.10300000000000001,
-              "riskPct": 0.018,
-              "sizing": "slot",
-              "source": "AI",
-              "verdict": "AG0现价9933.0继续走弱，跌破20日低点9693.0确认短周期空头破位后顺势开空1手，上破9980.0离场。",
-              "orderInstruction": "2026-12-29 09:00日盘开盘前设置做空突破条件单：AG0价格向下跌破9693.0自动开空（1手保证金20859元）；同步预设止损条件单：价格向上涨破9980.0执行止损"
-            }
-          ],
+          "pendingOrders": [],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -5164,6 +4758,11 @@
               "date": "2026-12-28_night",
               "equity": 201768.57,
               "retPct": 0.88
+            },
+            {
+              "date": "2026-12-29_day",
+              "equity": 202408.57,
+              "retPct": 1.2
             }
           ]
         }
