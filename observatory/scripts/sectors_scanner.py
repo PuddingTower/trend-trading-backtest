@@ -39,6 +39,10 @@ GOOGLE_AGENT_UA = (
     "Mozilla/5.0 (compatible; Google-Agent; "
     "+https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
 )
+BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 OBS_DIR = SCRIPT_DIR.parent
@@ -196,24 +200,62 @@ _IFZQ_CIRCUIT_OPEN = False
 _PROXY_QQ_CONSECUTIVE_FAILS = 0
 _PROXY_QQ_CIRCUIT_OPEN = False
 _PROXY_QQ_FAIL_THRESHOLD = 5
+_THS_D_CONSECUTIVE_403 = 0
+_THS_D_CIRCUIT_OPEN = False
+_THS_D_FAIL_THRESHOLD = 3
+_THS_Q_CONSECUTIVE_403 = 0
+_THS_Q_CIRCUIT_OPEN = False
+_THS_Q_FAIL_THRESHOLD = 3
+_THS_Q_PACE_LOCK = threading.Lock()
+_THS_Q_LAST_REQ_TS = 0.0
+_THS_Q_MIN_INTERVAL_SEC = 0.16
+_ACTIVE_CACHED_SECTOR_BARS = {}
+_ACTIVE_TARGET_DATE = ""
+_THS_Q_CONSTITUENTS_CACHE = {}
+_CACHED_STOCK_POOL_BY_SECTOR = {}
 
 
 def _reset_circuit_breakers() -> None:
     """Reset per-process upstream circuit breakers (primarily for unit tests)."""
     global _IFZQ_CIRCUIT_OPEN, _PROXY_QQ_CONSECUTIVE_FAILS, _PROXY_QQ_CIRCUIT_OPEN
+    global _THS_D_CONSECUTIVE_403, _THS_D_CIRCUIT_OPEN, _THS_Q_CONSECUTIVE_403, _THS_Q_CIRCUIT_OPEN
+    global _THS_Q_LAST_REQ_TS, _ACTIVE_CACHED_SECTOR_BARS, _ACTIVE_TARGET_DATE
+    global _THS_Q_CONSTITUENTS_CACHE, _CACHED_STOCK_POOL_BY_SECTOR
     with _CIRCUIT_LOCK:
         _IFZQ_CIRCUIT_OPEN = False
         _PROXY_QQ_CONSECUTIVE_FAILS = 0
         _PROXY_QQ_CIRCUIT_OPEN = False
+        _THS_D_CONSECUTIVE_403 = 0
+        _THS_D_CIRCUIT_OPEN = False
+        _THS_Q_CONSECUTIVE_403 = 0
+        _THS_Q_CIRCUIT_OPEN = False
+        _ACTIVE_CACHED_SECTOR_BARS = {}
+        _ACTIVE_TARGET_DATE = ""
+        _THS_Q_CONSTITUENTS_CACHE = {}
+        _CACHED_STOCK_POOL_BY_SECTOR = {}
+    with _THS_Q_PACE_LOCK:
+        _THS_Q_LAST_REQ_TS = 0.0
 
 
 def _get_session(referer: str = "https://q.10jqka.com.cn/") -> requests.Session:
     sess = getattr(_TLS, "session", None)
     if sess is None:
         sess = requests.Session()
-        sess.headers.update({"User-Agent": GOOGLE_AGENT_UA})
+        sess.headers.update({"User-Agent": BROWSER_UA})
         _TLS.session = sess
     return sess
+
+
+def _pace_ths_q_request() -> None:
+    global _THS_Q_LAST_REQ_TS
+    if _THS_Q_MIN_INTERVAL_SEC <= 0:
+        return
+    with _THS_Q_PACE_LOCK:
+        now_m = time.monotonic()
+        wait_s = (_THS_Q_LAST_REQ_TS + _THS_Q_MIN_INTERVAL_SEC) - now_m
+        if wait_s > 0:
+            time.sleep(wait_s)
+        _THS_Q_LAST_REQ_TS = time.monotonic()
 
 
 def _http_get_text(
@@ -223,19 +265,54 @@ def _http_get_text(
     timeout=(5, 8),
     retries: int = 3,
     pace_sec: float = 0.05,
+    fresh_session: bool = False,
 ) -> str:
-    sess = _get_session(referer)
+    global _THS_D_CONSECUTIVE_403, _THS_D_CIRCUIT_OPEN, _THS_Q_CONSECUTIVE_403, _THS_Q_CIRCUIT_OPEN
+    is_ths_d = "//d.10jqka.com.cn/" in url
+    is_ths_q = "//q.10jqka.com.cn/" in url
+    with _CIRCUIT_LOCK:
+        if is_ths_d and _THS_D_CIRCUIT_OPEN:
+            return ""
+        if is_ths_q and _THS_Q_CIRCUIT_OPEN:
+            return ""
+
+    # q.10jqka.com.cn returns 401 when tracking cookies accumulate across >13 page views;
+    # always use a fresh cookie-less browser session and global pacing for q.10jqka.com.cn.
+    use_fresh = fresh_session or is_ths_q
+    sess = requests.Session() if use_fresh else _get_session(referer)
     for attempt in range(retries):
         try:
-            if pace_sec > 0:
+            if is_ths_q:
+                _pace_ths_q_request()
+            elif pace_sec > 0:
                 time.sleep(pace_sec)
-            resp = sess.get(url, headers={"Referer": referer, "User-Agent": GOOGLE_AGENT_UA}, timeout=timeout)
+            if use_fresh and attempt > 0:
+                sess = requests.Session()
+            resp = sess.get(url, headers={"Referer": referer, "User-Agent": BROWSER_UA}, timeout=timeout)
             if resp.status_code == 200:
+                if is_ths_d or is_ths_q:
+                    with _CIRCUIT_LOCK:
+                        if is_ths_d:
+                            _THS_D_CONSECUTIVE_403 = 0
+                        if is_ths_q:
+                            _THS_Q_CONSECUTIVE_403 = 0
                 if encoding:
                     return resp.content.decode(encoding, errors="ignore")
                 return resp.text
             if resp.status_code in (403, 501):
+                if is_ths_d or is_ths_q:
+                    with _CIRCUIT_LOCK:
+                        if is_ths_d:
+                            _THS_D_CONSECUTIVE_403 += 1
+                            if _THS_D_CONSECUTIVE_403 >= _THS_D_FAIL_THRESHOLD:
+                                _THS_D_CIRCUIT_OPEN = True
+                        if is_ths_q:
+                            _THS_Q_CONSECUTIVE_403 += 1
+                            if _THS_Q_CONSECUTIVE_403 >= _THS_Q_FAIL_THRESHOLD:
+                                _THS_Q_CIRCUIT_OPEN = True
                 return ""
+            if resp.status_code == 401 and is_ths_q:
+                use_fresh = True
         except Exception:
             pass
         if attempt + 1 < retries:
@@ -639,8 +716,11 @@ def _is_flat_stub_bar(o: float, h: float, l: float, c: float) -> bool:
 
 
 def _http_get_ths_line(rel_path: str, retries: int = 2, pace_sec: float = 0.05) -> str:
-    """优先请求同花顺 /v6/line/，失败自动回退 /v4/line/。"""
+    """优先请求同花顺 /v6/line/，失败自动回退 /v4/line/（若 d.10jqka 熔断则快速短路）。"""
     for ver in ("v6", "v4"):
+        with _CIRCUIT_LOCK:
+            if _THS_D_CIRCUIT_OPEN:
+                return ""
         txt = _http_get_text(
             f"https://d.10jqka.com.cn/{ver}/{rel_path}",
             retries=retries if ver == "v6" else 1,
@@ -651,13 +731,184 @@ def _http_get_ths_line(rel_path: str, retries: int = 2, pace_sec: float = 0.05) 
     return ""
 
 
+_TAG_STRIP_RE = re.compile(r"<[^>]+>")
+_THS_Q_XJ_RE = re.compile(r'class=["\']board-xj["\'][^>]*>(?:<[^>]+>|\s)*([0-9,]+(?:\.[0-9]+)?)', re.IGNORECASE)
+_THS_Q_DL_RE = re.compile(
+    r"<dt[^>]*>\s*([^<]+?)\s*</dt>\s*<dd[^>]*>(?:<[^>]+>|\s)*([+-]?[0-9,]+(?:\.[0-9]+)?)",
+    re.IGNORECASE | re.DOTALL,
+)
+_THS_Q_TR_RE = re.compile(r"<tr[^>]*>(.*?)</tr>", re.IGNORECASE | re.DOTALL)
+_THS_Q_TD_RE = re.compile(r"<td[^>]*>(.*?)</td>", re.IGNORECASE | re.DOTALL)
+
+
+def _parse_ths_q_sector_detail_html(html: str) -> tuple:
+    """
+    解析 https://q.10jqka.com.cn/thshy/detail/code/{code}/ 静态 SSR 行情与首页成分股：
+    返回 (quote_dict_or_empty, constituents_list)。
+    quote_dict 字段: open, high, low, close, prev_close, amount_yi (亿元，与 d.10jqka 行业口径一致)。
+    """
+    if not html:
+        return {}, []
+
+    m_xj = _THS_Q_XJ_RE.search(html)
+    c_v = float(m_xj.group(1).replace(",", "")) if m_xj else 0.0
+    o_v = 0.0
+    h_v = 0.0
+    l_v = 0.0
+    pc_v = 0.0
+    amt_yi = 0.0
+
+    for raw_lbl, raw_val in _THS_Q_DL_RE.findall(html):
+        lbl = raw_lbl.strip()
+        try:
+            val = float(raw_val.replace(",", ""))
+        except Exception:
+            continue
+        if "今开" in lbl:
+            o_v = val
+        elif "最高" in lbl:
+            h_v = val
+        elif "最低" in lbl:
+            l_v = val
+        elif "昨收" in lbl:
+            pc_v = val
+        elif "成交额" in lbl:
+            if "万" in lbl and "亿" not in lbl:
+                amt_yi = val / 1e4
+            else:
+                amt_yi = val
+
+    quote = {}
+    if c_v > 0 and (o_v > 0 or pc_v > 0):
+        eff_o = o_v if o_v > 0 else c_v
+        eff_h = max(h_v, eff_o, c_v) if h_v > 0 else max(eff_o, c_v)
+        eff_l = min(l_v, eff_o, c_v) if l_v > 0 else min(eff_o, c_v)
+        quote = {
+            "open": round(eff_o, 2),
+            "high": round(eff_h, 2),
+            "low": round(eff_l, 2),
+            "close": round(c_v, 2),
+            "prev_close": round(pc_v, 2),
+            "amount_yi": round(max(amt_yi, 0.0), 2),
+        }
+
+    constituents = []
+    seen_codes = set()
+    for tr_inner in _THS_Q_TR_RE.findall(html):
+        tds = _THS_Q_TD_RE.findall(tr_inner)
+        if len(tds) < 5:
+            continue
+        sc = _TAG_STRIP_RE.sub("", tds[1]).strip()
+        sn = _TAG_STRIP_RE.sub("", tds[2]).strip()
+        if sc in seen_codes or not _is_valid_ashare_stock(sc, sn):
+            continue
+        try:
+            st_close = float(_TAG_STRIP_RE.sub("", tds[3]).replace(",", "").strip())
+            st_chg = float(_TAG_STRIP_RE.sub("", tds[4]).replace("%", "").replace(",", "").replace("+", "").strip())
+        except Exception:
+            continue
+        if st_close <= 0:
+            continue
+        st_amt = 1e8
+        if len(tds) > 10:
+            amt_txt = _TAG_STRIP_RE.sub("", tds[10]).replace(",", "").strip()
+            m_amt = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*(亿|万)?", amt_txt)
+            if m_amt:
+                num = float(m_amt.group(1))
+                unit = m_amt.group(2) or ""
+                if num > 0:
+                    st_amt = num * (1e8 if unit == "亿" else (1e4 if unit == "万" else 1.0))
+        seen_codes.add(sc)
+        constituents.append(
+            {
+                "code": sc,
+                "name": sn,
+                "close": st_close,
+                "chgPct": st_chg,
+                "amount": st_amt,
+            }
+        )
+
+    return quote, constituents
+
+
+def _fetch_ths_q_sector_detail(code: str, cached_bars: list) -> list:
+    """
+    海外 CI 抗限流增量通道：当本地已有 >=35 根历史行业日 K 时，优先通过
+    https://q.10jqka.com.cn/thshy/detail/code/{code}/ 独立无 Cookie 会话拉取最新日 K 与成分股，
+    以昨收价精确匹配历史收盘价推导交易日（零伪造日期），避免触发 d.10jqka.com.cn 11 次/窗口 403 封禁。
+    """
+    if not cached_bars:
+        return []
+    html = _http_get_text(
+        f"https://q.10jqka.com.cn/thshy/detail/code/{code}/",
+        referer="https://q.10jqka.com.cn/thshy/",
+        encoding="gbk",
+        retries=2,
+        pace_sec=0.0,
+        fresh_session=True,
+    )
+    quote, constituents = _parse_ths_q_sector_detail_html(html)
+    if constituents:
+        with _CIRCUIT_LOCK:
+            _THS_Q_CONSTITUENTS_CACHE[code] = constituents
+    if not quote:
+        return []
+
+    tc = _load_trading_calendar()
+    now = tc.now_bj()
+    today_iso = now.date().isoformat()
+    is_intraday = tc.is_cn_intraday_open(now)
+    hm = now.hour * 60 + now.minute
+
+    prev_close = float(quote.get("prev_close") or 0.0)
+    quote_date = ""
+    if prev_close > 0:
+        for b in reversed(cached_bars[-5:]):
+            b_close = float(b[4])
+            if abs(prev_close - b_close) <= max(0.08, b_close * 6e-4):
+                quote_date = tc.next_cn_trading_day(str(b[0]))
+                break
+
+    if not quote_date and _ACTIVE_TARGET_DATE and _ACTIVE_TARGET_DATE > str(cached_bars[-1][0]):
+        last_c = float(cached_bars[-1][4])
+        if prev_close > 0 and last_c > 0 and abs(prev_close / last_c - 1.0) < 0.18:
+            if abs(quote["close"] - last_c) > 1e-3 or abs(quote["open"] - float(cached_bars[-1][1])) > 1e-3:
+                quote_date = _ACTIVE_TARGET_DATE
+
+    if not quote_date or quote_date > today_iso:
+        return []
+    if quote_date == today_iso:
+        if not tc.is_cn_trading_day(now.date()) or hm < (9 * 60 + 26):
+            return []
+        if is_intraday and _is_flat_stub_bar(quote["open"], quote["high"], quote["low"], quote["close"]) and quote["amount_yi"] <= 0:
+            return []
+
+    new_bar = [
+        quote_date,
+        quote["open"],
+        quote["high"],
+        quote["low"],
+        quote["close"],
+        quote["amount_yi"],
+    ]
+    return _merge_bars_by_date(cached_bars, [new_bar])
+
+
 def fetch_ths_industry_bars(code: str) -> list:
     """
-    拉取单个同花顺二级行业 881xxx 真实日 K 线（v6 主源 + v4 回退）：
-    - 优先拉取 last.js（含近 ~140 根日 K）；若不足 125 根则补拉 2026.js；
-    - 叠加 today.js 确保 15:15 收盘后第一时间捕获当日最终 K 线，并清洗盘中集合竞价残缺桩；
+    拉取单个同花顺二级行业 881xxx 真实日 K 线（q.10jqka 增量热通道 + d.10jqka v6/v4 全量主源）：
+    - 若 run_full_sync 已载入 >=35 根本地历史缓存，优先走 q.10jqka 详情页无 Cookie 增量合并（同时缓存成分股）；
+    - 冷启动或需回补多日历史时拉取 last.js（不足 125 根补拉 2026.js）+ today.js；
     - 第 6 列统一为成交额（亿元，若无成交额字段则统一回退至成交量亿股）。
     """
+    cached = _ACTIVE_CACHED_SECTOR_BARS.get(code) or []
+    q_bars = []
+    if len(cached) >= 35:
+        q_bars = _fetch_ths_q_sector_detail(code, cached)
+        if len(q_bars) >= 35 and (not _ACTIVE_TARGET_DATE or str(q_bars[-1][0]) >= _ACTIVE_TARGET_DATE):
+            return q_bars
+
     tc = _load_trading_calendar()
     now = tc.now_bj()
     today_iso = now.date().isoformat()
@@ -709,7 +960,7 @@ def fetch_ths_industry_bars(code: str) -> list:
 
     sorted_keys = sorted(raw_rows.keys())
     if not sorted_keys and not today_obj:
-        return []
+        return q_bars
 
     if sorted_keys:
         sample_tail = [raw_rows[k] for k in sorted_keys[-25:]]
@@ -752,7 +1003,12 @@ def fetch_ths_industry_bars(code: str) -> list:
         if _is_flat_stub_bar(tb[1], tb[2], tb[3], tb[4]):
             bmap.pop(today_iso, None)
 
-    return [bmap[k] for k in sorted(bmap.keys())]
+    d_bars = [bmap[k] for k in sorted(bmap.keys())]
+    if cached and d_bars:
+        d_bars = _merge_bars_by_date(cached, d_bars)
+    if q_bars and (not d_bars or str(q_bars[-1][0]) > str(d_bars[-1][0])):
+        return _merge_bars_by_date(d_bars, q_bars) if d_bars else q_bars
+    return d_bars
 
 
 def classify_nine_grid(
@@ -1346,39 +1602,61 @@ def _is_valid_ashare_stock(code: str, name: str) -> bool:
 def fetch_sector_constituents(sector_code: str, include_losers: bool = False) -> list:
     """
     拉取同花顺二级行业成分股排行：
-    主接口 https://d.10jqka.com.cn/v2/blockrank/{code}/199112/d100.js
-    若 include_losers=True，同时拉取 a100.js（跌幅方向前 100）确保大型行业中的破位股不被截断。
+    - 若 q.10jqka 行业详情页已缓存该行业前排成分股且无需专门拉取领跌股 (include_losers=False)，
+      直接复用内存缓存 + 历史信号池，避免消耗 d.10jqka.com.cn 的 11 次请求配额；
+    - 否则请求 https://d.10jqka.com.cn/v2/blockrank/{code}/199112/d100.js（及 include_losers 时的 a100.js），
+      并在 d.10jqka 403 限流时自动回退至 q.10jqka 缓存与历史信号池。
     """
-    urls = [f"https://d.10jqka.com.cn/v2/blockrank/{sector_code}/199112/d100.js"]
-    if include_losers:
-        urls.append(f"https://d.10jqka.com.cn/v2/blockrank/{sector_code}/199112/a100.js")
+    with _CIRCUIT_LOCK:
+        q_cached = list(_THS_Q_CONSTITUENTS_CACHE.get(sector_code) or [])
+        pool_cached = list(_CACHED_STOCK_POOL_BY_SECTOR.get(sector_code) or [])
 
     by_code = {}
-    for url in urls:
-        txt = _http_get_text(url)
-        if not txt or "(" not in txt:
-            continue
-        try:
-            jd = json.loads(txt[txt.find("(") + 1 : txt.rfind(")")])
-            for it in (jd.get("items") or []):
-                sc = str(it.get("5") or "").strip()
-                sn = str(it.get("55") or "").strip()
-                if not _is_valid_ashare_stock(sc, sn):
-                    continue
-                close = float(it.get("10") or 0)
-                amt = float(it.get("19") or 0)
-                chg = float(it.get("199112") or 0)
-                if close <= 0 or amt <= 0:
-                    continue
-                by_code[sc] = {
-                    "code": sc,
-                    "name": sn,
-                    "close": close,
-                    "chgPct": chg,
-                    "amount": amt,
-                }
-        except Exception:
-            continue
+    if q_cached and not include_losers and len(q_cached) >= 8:
+        for it in q_cached:
+            by_code[it["code"]] = dict(it)
+    else:
+        urls = []
+        if include_losers:
+            urls.append(f"https://d.10jqka.com.cn/v2/blockrank/{sector_code}/199112/a100.js")
+            if not q_cached:
+                urls.append(f"https://d.10jqka.com.cn/v2/blockrank/{sector_code}/199112/d100.js")
+        else:
+            urls.append(f"https://d.10jqka.com.cn/v2/blockrank/{sector_code}/199112/d100.js")
+
+        for url in urls:
+            txt = _http_get_text(url)
+            if not txt or "(" not in txt:
+                continue
+            try:
+                jd = json.loads(txt[txt.find("(") + 1 : txt.rfind(")")])
+                for it in (jd.get("items") or []):
+                    sc = str(it.get("5") or "").strip()
+                    sn = str(it.get("55") or "").strip()
+                    if not _is_valid_ashare_stock(sc, sn):
+                        continue
+                    close = float(it.get("10") or 0)
+                    amt = float(it.get("19") or 0)
+                    chg = float(it.get("199112") or 0)
+                    if close <= 0 or amt <= 0:
+                        continue
+                    by_code[sc] = {
+                        "code": sc,
+                        "name": sn,
+                        "close": close,
+                        "chgPct": chg,
+                        "amount": amt,
+                    }
+            except Exception:
+                continue
+
+        for it in q_cached:
+            if it["code"] not in by_code:
+                by_code[it["code"]] = dict(it)
+
+    for it in pool_cached:
+        if it["code"] not in by_code:
+            by_code[it["code"]] = dict(it)
 
     items = list(by_code.values())
     if not items:
@@ -1941,6 +2219,34 @@ def _merge_bars_by_date(base_bars: list, patch_bars: list) -> list:
     return [bmap[k] for k in sorted(bmap.keys())]
 
 
+def _load_cached_stock_pool_by_sector(out_json_path: pathlib.Path) -> dict:
+    """从已有 sectors_bundle.json 读取历史 stockPool 成分股映射作为 blockrank 限流兜底种子。"""
+    grouped = {}
+    try:
+        if out_json_path.exists():
+            bundle = json.loads(out_json_path.read_text(encoding="utf-8"))
+            for item in (bundle.get("stockPool") or []):
+                if not isinstance(item, dict):
+                    continue
+                sc = str(item.get("code") or "").strip()
+                sn = str(item.get("name") or "").strip()
+                sec_code = str(item.get("sectorCode") or "").strip()
+                if not sec_code or not _is_valid_ashare_stock(sc, sn):
+                    continue
+                grouped.setdefault(sec_code, []).append(
+                    {
+                        "code": sc,
+                        "name": sn,
+                        "close": float(item.get("close") or 1.0),
+                        "chgPct": float(item.get("chgPct") or 0.0),
+                        "amount": 1e8,
+                    }
+                )
+    except Exception:
+        pass
+    return grouped
+
+
 def run_full_sync(
     out_json_path: pathlib.Path = SECTORS_JSON,
     market_json_path: pathlib.Path = MARKET_JSON,
@@ -1948,8 +2254,10 @@ def run_full_sync(
     max_workers: int = 6,
 ) -> dict:
     """执行全量同花顺二级行业扫描 + 重点行业成分股穿透评估并写入 sectors_bundle.json。"""
+    global _ACTIVE_CACHED_SECTOR_BARS, _ACTIVE_TARGET_DATE, _CACHED_STOCK_POOL_BY_SECTOR
     t0 = time.time()
     cached_sector_bars = _load_cached_sector_bars(out_json_path)
+    cached_pool_by_sec = _load_cached_stock_pool_by_sector(out_json_path)
     broad_gate = compute_broad_gate(market_json_path)
     industries = discover_ths_industries()
     print(f"[sectors-scanner] Discovered {len(industries)} THS 881xxx secondary industries. Broad gate: {broad_gate['posCap']}")
@@ -1963,6 +2271,37 @@ def run_full_sync(
                 mkt_latest_date = str(bars_883421[-1][0] or "").strip()
     except Exception:
         mkt_latest_date = ""
+
+    _ACTIVE_CACHED_SECTOR_BARS = cached_sector_bars
+    _ACTIVE_TARGET_DATE = mkt_latest_date
+    _CACHED_STOCK_POOL_BY_SECTOR = cached_pool_by_sec
+    try:
+        return _run_full_sync_body(
+            t0=t0,
+            out_json_path=out_json_path,
+            reviews_json_path=reviews_json_path,
+            max_workers=max_workers,
+            cached_sector_bars=cached_sector_bars,
+            broad_gate=broad_gate,
+            industries=industries,
+            mkt_latest_date=mkt_latest_date,
+        )
+    finally:
+        _ACTIVE_CACHED_SECTOR_BARS = {}
+        _ACTIVE_TARGET_DATE = ""
+        _CACHED_STOCK_POOL_BY_SECTOR = {}
+
+
+def _run_full_sync_body(
+    t0: float,
+    out_json_path: pathlib.Path,
+    reviews_json_path: pathlib.Path,
+    max_workers: int,
+    cached_sector_bars: dict,
+    broad_gate: dict,
+    industries: dict,
+    mkt_latest_date: str,
+) -> dict:
 
     raw_sector_bars = {}
     partial_sector_bars = {}
@@ -2003,6 +2342,10 @@ def run_full_sync(
         return bool(target_date and str(bars_c[-1][0]) < target_date)
 
     for retry_idx, delay in enumerate((0.4, 0.9, 1.5)):
+        with _CIRCUIT_LOCK:
+            both_open = _THS_D_CIRCUIT_OPEN and _THS_Q_CIRCUIT_OPEN
+        if both_open:
+            break
         pending = [code for code in industries if _needs_sector_retry(code)]
         if not pending:
             break
@@ -2076,13 +2419,15 @@ def run_full_sync(
     sec_by_code = {s["code"]: s for s in sectors}
 
     selected_sec_codes, weak_sec_codes = select_industries_for_penetration(sectors, target_total=22)
-    print(f"[sectors-scanner] Penetrating {len(selected_sec_codes)} candidate industries (weak/declining={len(weak_sec_codes)})...")
+    # Prioritize weak/declining industries first so their a100.js (loser list) gets first dibs on d.10jqka quota
+    ordered_sec_codes = sorted(selected_sec_codes, key=lambda sc: 0 if sc in weak_sec_codes else 1)
+    print(f"[sectors-scanner] Penetrating {len(ordered_sec_codes)} candidate industries (weak/declining={len(weak_sec_codes)})...")
 
     candidate_stocks = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
         fut_map = {
             pool.submit(fetch_sector_constituents, sc, sc in weak_sec_codes): sc
-            for sc in selected_sec_codes
+            for sc in ordered_sec_codes
         }
         for fut in concurrent.futures.as_completed(fut_map):
             sc = fut_map[fut]

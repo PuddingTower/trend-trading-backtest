@@ -361,6 +361,179 @@ class TestSectorsScannerResilience(unittest.TestCase):
         self.assertEqual(merged[-1][0], "2026-12-28")
         self.assertEqual(len(merged), 40)
 
+    def test_ths_d_403_circuit_breaker_and_q_detail_incremental_sync(self):
+        """Regression for 2026-12-29 overseas d.10jqka 11-request 403 quota & Google-Agent block."""
+        ss._reset_circuit_breakers()
+        cached = _sample_bars("2026-12-28", n=40, base_price=1000.0)
+        prev_close = cached[-1][4]
+        sample_html = (
+            '<div class="board-hq">'
+            '<div class="board-xj"><span>1188.50</span></div>'
+            '<div class="board-infos">'
+            '<dl><dt>今开</dt><dd>1170.20</dd></dl>'
+            '<dl><dt>最高</dt><dd class="c-rise">1195.80</dd></dl>'
+            '<dl><dt>最低</dt><dd class="c-fall">1166.10</dd></dl>'
+            f'<dl><dt>昨收</dt><dd>{prev_close:.2f}</dd></dl>'
+            '<dl><dt>成交额(亿)</dt><dd>642.35</dd></dl>'
+            '</div></div>'
+            '<table class="m-table"><tbody>'
+            '<tr><td>1</td><td><a href="#">688981</a></td><td><a href="#">中芯国际</a></td>'
+            '<td>95.20</td><td>+4.15%</td><td>+3.80</td><td>0.1</td><td>2.3</td><td>1.4</td><td>5.0</td>'
+            '<td>82.50亿</td><td>19.8亿</td><td>1880亿</td><td>90.1</td></tr>'
+            '<tr><td>2</td><td><a href="#">603501</a></td><td><a href="#">韦尔股份</a></td>'
+            '<td>112.40</td><td>+2.30%</td><td>+2.52</td><td>0.1</td><td>1.8</td><td>1.2</td><td>3.4</td>'
+            '<td>41.20亿</td><td>12.1亿</td><td>1360亿</td><td>45.2</td></tr>'
+            '</tbody></table>'
+        )
+        bj = dt.timezone(dt.timedelta(hours=8))
+        fake_now = dt.datetime(2026, 12, 29, 15, 25, tzinfo=bj)
+        tc = ss._load_trading_calendar()
+
+        ss._ACTIVE_CACHED_SECTOR_BARS = {"881121": cached}
+        ss._ACTIVE_TARGET_DATE = "2026-12-29"
+        with (
+            mock.patch.object(tc, "now_bj", return_value=fake_now),
+            mock.patch.object(ss, "_http_get_text", return_value=sample_html) as mock_get,
+            mock.patch.object(ss, "_http_get_ths_line") as mock_d_line,
+        ):
+            bars = ss.fetch_ths_industry_bars("881121")
+
+        self.assertEqual(len(bars), 41)
+        self.assertEqual(bars[-1], ["2026-12-29", 1170.2, 1195.8, 1166.1, 1188.5, 642.35])
+        # Warm cache resolved via q.10jqka without burning d.10jqka quota
+        mock_d_line.assert_not_called()
+        mock_get.assert_called_once()
+        self.assertIn("q.10jqka.com.cn/thshy/detail/code/881121/", mock_get.call_args[0][0])
+        self.assertEqual(len(ss._THS_Q_CONSTITUENTS_CACHE.get("881121") or []), 2)
+
+        # Constituent lookup reuses cached q.10jqka items when d.10jqka circuit is open
+        ss._THS_D_CIRCUIT_OPEN = True
+        picks = ss.fetch_sector_constituents("881121", include_losers=False)
+        self.assertEqual({p["code"] for p in picks}, {"688981", "603501"})
+
+    def test_ths_d_circuit_breaker_opens_after_three_403s_and_uses_browser_ua(self):
+        ss._reset_circuit_breakers()
+        seen_uas = []
+        call_count = 0
+
+        class _FakeResp:
+            status_code = 403
+            text = "<h1>Nginx forbidden.</h1>"
+            content = b"<h1>Nginx forbidden.</h1>"
+
+        class _FakeSess:
+            def __init__(self):
+                self.headers = {}
+
+            def get(self, url, headers=None, timeout=None):
+                nonlocal call_count
+                call_count += 1
+                seen_uas.append((headers or {}).get("User-Agent", ""))
+                return _FakeResp()
+
+        with (
+            mock.patch.object(ss.requests, "Session", side_effect=_FakeSess),
+            mock.patch.object(ss.time, "sleep", return_value=None),
+        ):
+            for i in range(6):
+                res = ss._http_get_text(f"https://d.10jqka.com.cn/v6/line/48_88110{i}/01/today.js", pace_sec=0.0)
+                self.assertEqual(res, "")
+
+        self.assertTrue(ss._THS_D_CIRCUIT_OPEN)
+        self.assertEqual(call_count, ss._THS_D_FAIL_THRESHOLD)
+        self.assertTrue(all("Chrome/" in ua and "Google-Agent" not in ua for ua in seen_uas))
+
+
+class TestWatchdogUpstreamSectorLagClassification(unittest.TestCase):
+    """Regression for 2026-12-29 runs 52429596133..52478265284 upstreamOnlyFailure deadlock."""
+
+    def _audit_with_dates(self, mkt_d: str, sec_d: str, por_d: str, rev_d: str) -> dict:
+        bj = dt.timezone(dt.timedelta(hours=8))
+        fake_now = dt.datetime(2026, 12, 29, 16, 10, tzinfo=bj)
+        with tempfile.TemporaryDirectory(prefix="obs_hw_lag_") as td:
+            tmp = pathlib.Path(td)
+            mkt_p = tmp / "market_bundle.json"
+            sec_p = tmp / "sectors_bundle.json"
+            sec_idx_p = tmp / "sectors_index.json"
+            por_p = tmp / "portal_bundle.json"
+            snap_p = tmp / "portal_snapshot.json"
+            rev_p = tmp / "reviews_bundle.json"
+            state_p = tmp / "arena_state.json"
+            abun_p = tmp / "arena_bundle.json"
+            etf_p = tmp / "arena_etf_bars.json"
+            act_p = tmp / "arena_cn_active_bars.json"
+            brief_p = tmp / "gemini_task_brief.json"
+            health_p = tmp / "health_status.json"
+
+            bars_m = _sample_bars(mkt_d, n=40, base_price=1200.0)
+            indices = {
+                k: {"bars": bars_m}
+                for k in ("883421", "883957", "sh000001", "sz399635", "sh000681", "sh000979", "comm_fut")
+            }
+            mkt_p.write_text(json.dumps({"indices": indices}), encoding="utf-8")
+            sec_list = [{"code": f"881{100 + i}", "date": sec_d} for i in range(90)]
+            sec_bars = {f"881{100 + i}": _sample_bars(sec_d, n=40, base_price=1000.0) for i in range(90)}
+            sec_p.write_text(
+                json.dumps({"tradeDate": sec_d, "sectors": sec_list, "sectorBars": sec_bars, "stockBars": {}}),
+                encoding="utf-8",
+            )
+            sec_idx_p.write_text("{" + '"pad":"' + ("x" * 1200) + '"}', encoding="utf-8")
+            por_p.write_text(json.dumps({"tradeDate": por_d}), encoding="utf-8")
+            snap_p.write_text("{" + '"pad":"' + ("x" * 1200) + '"}', encoding="utf-8")
+            rev_p.write_text(json.dumps({"subagentOpinions": {rev_d: {"sys1": {}}}}), encoding="utf-8")
+            state_p.write_text(
+                json.dumps(
+                    {
+                        "markets": {
+                            "cn": {"lastSettledSession": mkt_d, "accounts": {}},
+                            "futures": {"lastSettledSession": mkt_d, "accounts": {}},
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            cn_players = [{"id": f"cn_{i}", "equity": 100000.0, "cash": 100000.0, "marketValue": 0.0} for i in range(6)]
+            fut_players = [{"id": f"fut_{i}", "equity": 100000.0, "cash": 100000.0, "marketValue": 0.0} for i in range(5)]
+            abun_p.write_text(
+                json.dumps({"markets": {"cn": {"players": cn_players}, "futures": {"players": fut_players}}}),
+                encoding="utf-8",
+            )
+            etf_p.write_text(json.dumps({"bars": {}}), encoding="utf-8")
+            act_p.write_text(json.dumps({"stockBars": {}}), encoding="utf-8")
+            brief_p.write_text(json.dumps({"ok": True}), encoding="utf-8")
+
+            with (
+                mock.patch.object(hw, "MARKET_JSON", mkt_p),
+                mock.patch.object(hw, "SECTORS_JSON", sec_p),
+                mock.patch.object(hw, "SECTORS_INDEX_JSON", sec_idx_p),
+                mock.patch.object(hw, "PORTAL_JSON", por_p),
+                mock.patch.object(hw, "PORTAL_SNAPSHOT_JSON", snap_p),
+                mock.patch.object(hw, "REVIEWS_JSON", rev_p),
+                mock.patch.object(hw, "ARENA_STATE_JSON", state_p),
+                mock.patch.object(hw, "ARENA_BUNDLE_JSON", abun_p),
+                mock.patch.object(hw, "ARENA_ETF_JSON", etf_p),
+                mock.patch.object(hw, "ARENA_ACTIVE_CN_JSON", act_p),
+                mock.patch.object(hw, "GEMINI_BRIEF_JSON", brief_p),
+                mock.patch.object(hw, "HEALTH_JSON", health_p),
+            ):
+                return hw.run_health_audit(now=fake_now, write_status=False, ci_mode=True)
+
+    def test_sectors_lag_behind_market_marks_upstream_only_while_blocking_publish(self):
+        doc = self._audit_with_dates("2026-12-29", "2026-12-28", "2026-12-29", "2026-12-29")
+        self.assertFalse(doc["allPassed"])
+        # Split-brain must STILL keep integrityPassed=False so data is never published!
+        self.assertFalse(doc["integrityPassed"])
+        # Yet upstreamOnlyFailure must be True so CI runs 25s recovery and defers scheduled ticks cleanly.
+        self.assertTrue(doc["upstreamOnlyFailure"])
+        failed_ids = {s.split(":", 1)[0] for s in doc["failedChecks"]}
+        self.assertEqual(failed_ids, {"sectors_aligned", "zero_split_brain"})
+
+    def test_genuine_portal_split_brain_is_never_marked_upstream_only(self):
+        doc = self._audit_with_dates("2026-12-29", "2026-12-29", "2026-12-28", "2026-12-29")
+        self.assertFalse(doc["allPassed"])
+        self.assertFalse(doc["integrityPassed"])
+        self.assertFalse(doc["upstreamOnlyFailure"])
+
 
 class TestCiGitPublish(unittest.TestCase):
     """End-to-end real git tests for conflict-safe, fail-closed CI git publisher."""

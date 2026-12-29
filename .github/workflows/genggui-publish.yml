@@ -336,13 +336,12 @@ jobs:
           fi
           if [ "$hw_rc" -ne 0 ]; then
             eval "$(python -c "import json; d=json.load(open('observatory/data/health_status.json', encoding='utf-8')); print('integrity_ok=' + ('true' if d.get('integrityPassed') else 'false')); print('upstream_only=' + ('true' if d.get('upstreamOnlyFailure') else 'false'))" 2>/dev/null || printf 'integrity_ok=false\nupstream_only=false\n')"
-            if [ "$integrity_ok" != "true" ]; then
-              echo "::error::Data integrity gate failed (never publishing corrupted/leaked/split-brain data)."
-              exit 1
-            fi
             if [ "$upstream_only" = "true" ] && { [ "$EVENT_NAME" = "schedule" ] || { [ "$EVENT_NAME" = "repository_dispatch" ] && [ "$EVENT_ACTION" = "genggui-cloud-sync" ]; }; }; then
               echo "::warning::Upstream Chinese market APIs unreachable from this overseas runner IP after retry; preserving last valid live site and deferring to next cloud tick."
               skip_pub=true
+            elif [ "$integrity_ok" != "true" ]; then
+              echo "::error::Data integrity gate failed (never publishing corrupted/leaked/split-brain data)."
+              exit 1
             else
               echo "::error::health_watchdog failed for explicit trigger (event=$EVENT_NAME action=$EVENT_ACTION)."
               exit 1

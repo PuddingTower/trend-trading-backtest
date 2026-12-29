@@ -361,16 +361,29 @@ def run_health_audit(
         causality_detail = f"{type(exc).__name__}: {exc}"
     _record("causality_gate", "零前视因果引擎自检", causality_ok, causality_detail)
 
-    integrity_check_ids = {
+    core_integrity_ids = {
         "arena_no_orphans",
         "arena_accounting",
-        "zero_split_brain",
         "snapshots_and_security",
         "causality_gate",
     }
-    integrity_passed = all(c["ok"] for c in checks if c["id"] in integrity_check_ids)
+    integrity_check_ids = core_integrity_ids | {"zero_split_brain"}
+    core_integrity_ok = all(c["ok"] for c in checks if c["id"] in core_integrity_ids)
+    zero_split_ok = len(all_dates_set) == 1 and bool(mkt_latest_883421)
+    integrity_passed = core_integrity_ok and zero_split_ok
     all_passed = len(failed_checks) == 0
-    upstream_only_failure = (not all_passed) and integrity_passed
+    # When upstream THS 10jqka APIs block an overseas runner IP, market/portal/reviews advance via Tencent
+    # while sectors_bundle stays at T-1 (failing both sectors_aligned and zero_split_brain). Keep
+    # integrityPassed=False so split-brain data is NEVER committed/deployed, while marking
+    # upstreamOnlyFailure=True so automated cloud ticks run the 25s recovery pass and defer gracefully.
+    sectors_lag_only_split = (
+        (not sec_ok)
+        and bool(mkt_latest_883421)
+        and bool(sectors_date)
+        and (sectors_date < mkt_latest_883421)
+        and (portal_date == mkt_latest_883421 == reviews_latest_date)
+    )
+    upstream_only_failure = (not all_passed) and core_integrity_ok and (zero_split_ok or sectors_lag_only_split)
 
     status_doc = {
         "updatedAt": tc.now_bj_iso(),

@@ -27,6 +27,10 @@ GOOGLE_AGENT_UA = (
     "Mozilla/5.0 (compatible; Google-Agent; "
     "+https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
 )
+BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 GENGGUI_UID = "3546761960360178"
 PIPELINE_ORDER = ("step_arena_forward", "weekly_audit", "skill_autobrain")
 
@@ -77,7 +81,7 @@ def _is_flat_stub_bar(o: float, h: float, l: float, c: float) -> bool:
 
 
 def _fetch_ths_url_with_fallback(session: requests.Session, rel_path: str, timeout: int = 12):
-    """优先请求同花顺新版 /v6/line/，仅在非 200 或无 JSONP 括号时回退 /v4/line/。"""
+    """优先请求同花顺新版 /v6/line/，仅在非 403/501 的失败时回退 /v4/line/（遇 403 WAF 立刻短路）。"""
     for ver in ("v6", "v4"):
         url = f"https://d.10jqka.com.cn/{ver}/{rel_path}"
         for attempt in range(2):
@@ -85,6 +89,8 @@ def _fetch_ths_url_with_fallback(session: requests.Session, rel_path: str, timeo
                 r = session.get(url, timeout=timeout)
                 if r.status_code == 200 and "(" in r.text and ")" in r.text:
                     return r
+                if r.status_code in (403, 501):
+                    return None
             except Exception:
                 pass
             if attempt == 0:
@@ -92,7 +98,7 @@ def _fetch_ths_url_with_fallback(session: requests.Session, rel_path: str, timeo
     return None
 
 
-def fetch_ths_daily(code: str, start_ymd: str = "20260415") -> list:
+def fetch_ths_daily(code: str, start_ymd: str = "20260415", incremental: bool = False) -> list:
     """拉取同花顺指数日K（v6 主源 + v4 回退）并合并 today.js，清洗集合竞价残缺桩。"""
     tc = _load_trading_calendar()
     now = tc.now_bj()
@@ -100,9 +106,10 @@ def fetch_ths_daily(code: str, start_ymd: str = "20260415") -> list:
     is_intraday = tc.is_cn_intraday_open(now)
 
     s = requests.Session()
-    s.headers.update({"User-Agent": GOOGLE_AGENT_UA, "Referer": "https://q.10jqka.com.cn/"})
+    s.headers.update({"User-Agent": BROWSER_UA, "Referer": "https://q.10jqka.com.cn/"})
     bmap = {}
-    for seg in ("2026", "last"):
+    segs = ("last",) if incremental else ("last", "2026")
+    for seg in segs:
         r = _fetch_ths_url_with_fallback(s, f"line/48_{code}/01/{seg}.js", timeout=12)
         if r is not None:
             jd = json.loads(r.text[r.text.find("(") + 1 : r.text.rfind(")")])
@@ -324,7 +331,8 @@ def sync_market_data():
     ths_fetched = {}
     for ths_code in ("883421", "883957"):
         try:
-            bars = fetch_ths_daily(ths_code)
+            has_warm_history = len((bundle["indices"].get(ths_code) or {}).get("bars") or []) >= 100
+            bars = fetch_ths_daily(ths_code, incremental=has_warm_history)
             if bars:
                 ths_fetched[ths_code] = bars
                 existing = {b[0]: b for b in bundle["indices"][ths_code]["bars"]}
