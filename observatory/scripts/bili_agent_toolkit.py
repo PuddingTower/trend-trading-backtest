@@ -23,9 +23,11 @@ import os
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import time
 import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 import numpy as np
@@ -52,6 +54,226 @@ OVERSEAS_CDN_MIRRORS = [
     "upos-sz-mirrorcos.bilivideo.com",
     "upos-sz-estgcos.bilivideo.com",
 ]
+SHERPA_SENSEVOICE_DIRNAME = "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
+SHERPA_SENSEVOICE_URL = (
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
+    "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2"
+)
+SHERPA_SILERO_VAD_URL = (
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
+)
+
+
+def is_asr_available() -> bool:
+    """Return True when sherpa_onnx and ffmpeg are both available for local CPU ASR."""
+    if not shutil.which("ffmpeg"):
+        return False
+    try:
+        import sherpa_onnx  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def _default_asr_model_dir() -> Path:
+    env_dir = (os.environ.get("BILI_ASR_MODEL_DIR") or "").strip()
+    if env_dir:
+        return Path(env_dir).expanduser()
+    return Path.home() / ".cache" / "sherpa_asr"
+
+
+def _download_file_atomic(url: str, dest: Path, timeout_sec: int = 120) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp_p = dest.with_suffix(dest.suffix + f".tmp.{os.getpid()}")
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": CHROME_UA})
+        with urllib.request.urlopen(req, timeout=timeout_sec) as resp, open(tmp_p, "wb") as out_f:
+            shutil.copyfileobj(resp, out_f, length=1024 * 1024)
+        tmp_p.replace(dest)
+    except Exception:
+        tmp_p.unlink(missing_ok=True)
+        raise
+
+
+def _ensure_sherpa_models(model_cache_dir: Path) -> tuple:
+    """Ensure SenseVoiceSmall-int8 + Silero VAD ONNX models exist in model_cache_dir."""
+    model_cache_dir.mkdir(parents=True, exist_ok=True)
+    sv_dir = model_cache_dir / SHERPA_SENSEVOICE_DIRNAME
+    model_onnx = sv_dir / "model.int8.onnx"
+    tokens_txt = sv_dir / "tokens.txt"
+    vad_onnx = model_cache_dir / "silero_vad.onnx"
+
+    if not (model_onnx.exists() and tokens_txt.exists()):
+        archive_p = model_cache_dir / f"{SHERPA_SENSEVOICE_DIRNAME}.tar.bz2"
+        t0 = time.time()
+        print(f"[bili-asr] Downloading SenseVoiceSmall-int8 -> {model_cache_dir}")
+        _download_file_atomic(SHERPA_SENSEVOICE_URL, archive_p, timeout_sec=180)
+        try:
+            with tarfile.open(archive_p, "r:bz2") as tf:
+                if hasattr(tarfile, "data_filter"):
+                    tf.extractall(model_cache_dir, filter="data")
+                else:
+                    tf.extractall(model_cache_dir)
+        finally:
+            archive_p.unlink(missing_ok=True)
+        print(f"[bili-asr] Extracted SenseVoiceSmall-int8 in {time.time() - t0:.1f}s")
+
+    if not vad_onnx.exists():
+        _download_file_atomic(SHERPA_SILERO_VAD_URL, vad_onnx, timeout_sec=60)
+
+    if not (model_onnx.exists() and tokens_txt.exists() and vad_onnx.exists()):
+        raise RuntimeError(f"Incomplete sherpa ASR models in {model_cache_dir}")
+    return model_onnx, tokens_txt, vad_onnx
+
+
+def _merge_transcript_segments(
+    raw_segments: list,
+    max_span_sec: float = 20.0,
+    max_chars: int = 180,
+) -> list:
+    """Merge short consecutive VAD segments into compact [MM:SS] lines for URL-readable manifests."""
+    merged = []
+    cur_start = None
+    cur_parts = []
+    cur_len = 0
+
+    def _flush():
+        nonlocal cur_start, cur_parts, cur_len
+        if cur_parts and cur_start is not None:
+            joined = "".join(cur_parts).strip()
+            if joined:
+                merged.append(f"[{_fmt_mmss(cur_start)}] {joined}")
+        cur_start = None
+        cur_parts = []
+        cur_len = 0
+
+    for start_sec, text in raw_segments:
+        clean = re.sub(r"\s+", " ", str(text or "")).strip()
+        if not clean:
+            continue
+        if cur_start is None:
+            cur_start = float(start_sec)
+            cur_parts = [clean]
+            cur_len = len(clean)
+            continue
+        if (float(start_sec) - cur_start) <= max_span_sec and (cur_len + len(clean)) <= max_chars:
+            sep = "" if (cur_parts[-1][-1] in "，。！？；：、,.!?;:") else " "
+            cur_parts.append(sep + clean)
+            cur_len += len(sep) + len(clean)
+        else:
+            _flush()
+            cur_start = float(start_sec)
+            cur_parts = [clean]
+            cur_len = len(clean)
+    _flush()
+    return merged
+
+
+def transcribe_audio_with_sherpa(
+    audio_path: Path,
+    model_cache_dir: Path = None,
+    max_audio_sec: int = 2400,
+) -> tuple:
+    """Transcribe audio file into timestamped Chinese lines via sherpa-onnx SenseVoiceSmall-int8.
+
+    Returns (lines, source_tag). Degrades cleanly to ([], "") on any missing dep or error.
+    """
+    if not audio_path or not Path(audio_path).exists():
+        return [], ""
+    if not shutil.which("ffmpeg"):
+        return [], ""
+    try:
+        import sherpa_onnx
+    except Exception:
+        return [], ""
+
+    cache_dir = Path(model_cache_dir) if model_cache_dir else _default_asr_model_dir()
+    t0 = time.time()
+    try:
+        model_onnx, tokens_txt, vad_onnx = _ensure_sherpa_models(cache_dir)
+        proc = subprocess.run(
+            [
+                "ffmpeg", "-hide_banner", "-loglevel", "error",
+                "-i", str(audio_path),
+                "-t", str(int(max_audio_sec)),
+                "-f", "s16le", "-ac", "1", "-ar", "16000", "pipe:1",
+            ],
+            capture_output=True,
+            check=False,
+            timeout=90,
+        )
+        if proc.returncode != 0 or len(proc.stdout) < 3200:
+            return [], ""
+        samples = np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+        if len(samples) < 1600:
+            return [], ""
+
+        rec = sherpa_onnx.OfflineRecognizer.from_sense_voice(
+            model=str(model_onnx),
+            tokens=str(tokens_txt),
+            num_threads=min(4, os.cpu_count() or 2),
+            language="zh",
+            use_itn=True,
+        )
+
+        def _decode_chunk(chunk_samples: np.ndarray) -> str:
+            if len(chunk_samples) < 1600:
+                return ""
+            stream = rec.create_stream()
+            stream.accept_waveform(16000, chunk_samples)
+            rec.decode_stream(stream)
+            return str(getattr(stream.result, "text", "") or "").strip()
+
+        raw_segments = []
+        vad_cfg = sherpa_onnx.VadModelConfig()
+        vad_cfg.silero_vad.model = str(vad_onnx)
+        vad_cfg.silero_vad.threshold = 0.4
+        vad_cfg.silero_vad.min_silence_duration = 0.45
+        vad_cfg.silero_vad.min_speech_duration = 0.25
+        vad_cfg.silero_vad.max_speech_duration = 20.0
+        vad_cfg.sample_rate = 16000
+        vad = sherpa_onnx.VoiceActivityDetector(vad_cfg, buffer_size_in_seconds=120)
+
+        def _drain_vad():
+            while not vad.empty():
+                seg = vad.front
+                st_sec = float(seg.start) / 16000.0
+                # IMPORTANT: copy seg.samples BEFORE vad.pop() (C++ view is freed on pop)
+                seg_samples = np.asarray(seg.samples, dtype=np.float32).copy()
+                vad.pop()
+                txt = _decode_chunk(seg_samples)
+                if txt:
+                    raw_segments.append((st_sec, txt))
+
+        win = int(vad_cfg.silero_vad.window_size)
+        for i in range(0, len(samples), win):
+            chunk = samples[i : i + win]
+            if len(chunk) < win:
+                chunk = np.pad(chunk, (0, win - len(chunk)))
+            vad.accept_waveform(chunk)
+            _drain_vad()
+        vad.flush()
+        _drain_vad()
+
+        # Fallback to fixed 20s windows if VAD returned nothing on non-silent audio
+        if not raw_segments and float(np.sqrt(np.mean(samples * samples))) > 0.003:
+            step = 16000 * 20
+            for start_idx in range(0, len(samples), step):
+                txt = _decode_chunk(samples[start_idx : start_idx + step])
+                if txt:
+                    raw_segments.append((start_idx / 16000.0, txt))
+
+        lines = _merge_transcript_segments(raw_segments)
+        elapsed = time.time() - t0
+        total_chars = sum(len(x) for x in lines)
+        print(
+            f"[bili-asr] Transcribed {Path(audio_path).parent.name} "
+            f"({len(samples) / 16000.0:.0f}s audio -> {len(lines)} lines, {total_chars} chars in {elapsed:.1f}s)"
+        )
+        return lines, ("sherpa_sensevoice_int8" if lines else "")
+    except Exception as exc:
+        print(f"[bili-asr] WARN ASR skipped for {audio_path}: {type(exc).__name__}: {exc}")
+        return [], ""
 
 
 def get_wbi_mixin_key(s: requests.Session) -> tuple:
@@ -258,8 +480,10 @@ def pack_video_for_pages(
     out_dir: str,
     max_keyframes: int = 12,
     include_compact_mp4: bool = False,
+    enable_asr: bool = False,
+    asr_model_dir: str = None,
 ) -> dict:
-    """Zero-cookie pack for GitHub Pages / Gemini Task: voice audio.m4a + HD/timeline keyframes + comments/danmaku."""
+    """Zero-cookie pack for GitHub Pages / Gemini Task: voice audio.m4a + HD/timeline keyframes + ASR transcript + comments/danmaku."""
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
     s = create_session(CHROME_UA)
@@ -347,9 +571,16 @@ def pack_video_for_pages(
         pass
 
     has_ffmpeg = bool(shutil.which("ffmpeg"))
+    if not has_ffmpeg:
+        print(
+            f"[bili-pack] WARN ffmpeg not found on PATH for {bvid}; "
+            "skipping audio.m4a & HD keyframes (falling back to timeline_frames_only)"
+        )
     tmp_dir = Path(tempfile.mkdtemp(prefix=f"bili_pack_{bvid}_"))
     audio_file = ""
     video_file = ""
+    transcript_file = ""
+    transcript_source = "bili_subtitle" if subtitles else ""
     stream_coverage_sec = 0.0
     saved_keyframes = []
     keyframe_timestamps = []
@@ -480,6 +711,28 @@ def pack_video_for_pages(
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
+    if enable_asr and audio_file and not subtitles:
+        asr_lines, asr_src = transcribe_audio_with_sherpa(
+            out_path / audio_file,
+            model_cache_dir=Path(asr_model_dir) if asr_model_dir else None,
+        )
+        if asr_lines:
+            subtitles = asr_lines
+            transcript_source = asr_src
+
+    if subtitles:
+        header_lines = [
+            f"# {title}",
+            f"# BVID: {bvid} | pubdate_bj: {pubdate_bj} | duration: {_fmt_mmss(duration_sec)} | coverage: {stream_coverage_sec:.0f}s | upower: {is_upower} | source: {transcript_source}",
+            "",
+        ]
+        (out_path / "transcript.txt").write_text(
+            "\n".join(header_lines + subtitles) + "\n",
+            encoding="utf-8",
+        )
+        transcript_file = "transcript.txt"
+
+    transcript_chars = sum(len(x) for x in subtitles)
     manifest = {
         "bvid": bvid,
         "cid": cid,
@@ -491,9 +744,13 @@ def pack_video_for_pages(
         "duration_sec": duration_sec,
         "is_upower_exclusive": is_upower,
         "stream_coverage_sec": stream_coverage_sec,
+        "has_ffmpeg": has_ffmpeg,
         "modality": modality,
         "audio_file": audio_file,
         "video_file": video_file,
+        "transcript_file": transcript_file,
+        "transcript_source": transcript_source,
+        "transcript_chars": transcript_chars,
         "chapters": chapters,
         "subtitles": subtitles,
         "top_comments_count": len(comments),
@@ -509,7 +766,8 @@ def pack_video_for_pages(
     )
     print(
         f"[bili-pack] {bvid} ({modality}, cov={stream_coverage_sec:.0f}/{duration_sec}s, "
-        f"audio={'yes' if audio_file else 'no'}, kf={len(saved_keyframes)}) -> {out_path}"
+        f"audio={'yes' if audio_file else 'no'}, asr={transcript_source or 'none'}/{transcript_chars}ch, "
+        f"kf={len(saved_keyframes)}) -> {out_path}"
     )
     return manifest
 
@@ -680,11 +938,26 @@ def main():
     p_dl.add_argument("--cookies-from-browser", default="", help="浏览器名，如 chrome / edge / firefox")
     p_dl.add_argument("--cookies-file", default="", help="Netscape 格式 cookies.txt 路径")
 
+    p_pack = sub.add_parser("pack", help="零Cookie打包音频+高清关键帧+可选CPU语音转写")
+    p_pack.add_argument("bvid", help="B站视频 BV 号")
+    p_pack.add_argument("--out-dir", default="./bili_pack_out", help="输出目录")
+    p_pack.add_argument("--max-keyframes", type=int, default=12, help="抽取关键帧上限")
+    p_pack.add_argument("--asr", action="store_true", help="启用 sherpa-onnx SenseVoiceSmall 中文转写")
+    p_pack.add_argument("--asr-model-dir", default="", help="ASR 模型缓存目录")
+
     args = parser.parse_args()
     if args.cmd == "watch":
         watch_video_headless(args.bvid, args.out_dir, args.max_keyframes)
     elif args.cmd == "download":
         download_video(args.bvid, args.out_dir, args.mode, args.cookies_from_browser, args.cookies_file)
+    elif args.cmd == "pack":
+        pack_video_for_pages(
+            args.bvid,
+            args.out_dir,
+            max_keyframes=args.max_keyframes,
+            enable_asr=args.asr,
+            asr_model_dir=args.asr_model_dir or None,
+        )
 
 
 if __name__ == "__main__":

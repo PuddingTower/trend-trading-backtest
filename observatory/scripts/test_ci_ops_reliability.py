@@ -887,6 +887,133 @@ class TestBiliToolkitHardening(unittest.TestCase):
             self.assertNotIn("_raw_samples", cmd[-1])
             self.assertIn("bili_kf_", cmd[-1])
 
+    def test_merge_transcript_segments_compacts_short_vad_chunks(self):
+        raw = [
+            (0.4, "大家下午好，"),
+            (4.2, "今天周二复盘。"),
+            (12.0, "全A维持震荡。"),
+            (25.5, "再看期货和实盘。"),
+            (31.0, "注意箱体下沿止损。"),
+        ]
+        merged = bat._merge_transcript_segments(raw, max_span_sec=20.0, max_chars=120)
+        self.assertEqual(len(merged), 2)
+        self.assertTrue(merged[0].startswith("[00:00] "))
+        self.assertIn("全A维持震荡。", merged[0])
+        self.assertTrue(merged[1].startswith("[00:26] "))
+        self.assertIn("注意箱体下沿止损。", merged[1])
+
+    def test_stage_bili_cache_reuses_valid_and_invalidates_degraded_pack(self):
+        with tempfile.TemporaryDirectory(prefix="bili_cache_test_") as td:
+            root = pathlib.Path(td)
+            src_dir = root / "src"
+            cache_dir = root / "cache" / "BV1TEST"
+            dst_ok = root / "dst_ok"
+            dst_bad = root / "dst_bad"
+            for d in (src_dir, dst_ok, dst_bad):
+                d.mkdir(parents=True, exist_ok=True)
+
+            kf1 = src_dir / "kf_01.jpg"
+            kf1.write_bytes(b"\xff\xd8" + b"a" * 300)
+            (src_dir / "audio.m4a").write_bytes(b"0" * 2048)
+            (src_dir / "transcript.txt").write_text("[00:00] 测试转写\n", encoding="utf-8")
+
+            raw_manifest = {
+                "bvid": "BV1TEST",
+                "title": "测试复盘",
+                "has_ffmpeg": True,
+                "stream_coverage_sec": 600.0,
+                "modality": "full_audio_and_hd_frames",
+                "audio_file": "audio.m4a",
+                "transcript_file": "transcript.txt",
+                "transcript_source": "sherpa_sensevoice_int8",
+                "subtitles": ["[00:00] 测试转写"],
+                "saved_keyframes": [str(kf1)],
+            }
+            sps._save_cached_bili_pack(cache_dir, src_dir, raw_manifest)
+
+            with mock.patch.object(sps.shutil, "which", return_value="/usr/bin/ffmpeg"):
+                hit = sps._restore_cached_bili_pack(
+                    cache_dir, dst_ok, require_audio_if_ffmpeg=True, require_asr=True
+                )
+            self.assertIsNotNone(hit)
+            self.assertTrue((dst_ok / "audio.m4a").exists())
+            self.assertTrue((dst_ok / "transcript.txt").exists())
+            self.assertTrue((dst_ok / "kf_01.jpg").exists())
+            self.assertEqual(hit["saved_keyframes"], [str(dst_ok / "kf_01.jpg")])
+
+            # Degraded cache (missing ffmpeg/audio) must be invalidated once ffmpeg is available
+            degraded_cache = root / "cache" / "BV1OLD"
+            degraded_manifest = dict(raw_manifest, bvid="BV1OLD", has_ffmpeg=False, audio_file="", subtitles=[])
+            sps._save_cached_bili_pack(degraded_cache, src_dir, degraded_manifest)
+            with mock.patch.object(sps.shutil, "which", return_value="/usr/bin/ffmpeg"):
+                miss = sps._restore_cached_bili_pack(
+                    degraded_cache, dst_bad, require_audio_if_ffmpeg=True, require_asr=True
+                )
+            self.assertIsNone(miss)
+
+            # Audio present but subtitles empty must be invalidated when ASR is required
+            no_asr_cache = root / "cache" / "BV1NOASR"
+            no_asr_manifest = dict(raw_manifest, bvid="BV1NOASR", transcript_file="", subtitles=[])
+            sps._save_cached_bili_pack(no_asr_cache, src_dir, no_asr_manifest)
+            with mock.patch.object(sps.shutil, "which", return_value="/usr/bin/ffmpeg"):
+                miss_asr = sps._restore_cached_bili_pack(
+                    no_asr_cache, dst_bad, require_audio_if_ffmpeg=True, require_asr=True
+                )
+            self.assertIsNone(miss_asr)
+
+    def test_merge_video_digest_deduplicates_train_series_by_bvid(self):
+        with tempfile.TemporaryDirectory(prefix="vd_train_test_") as td:
+            vd_path = pathlib.Path(td) / "videos_digest.json"
+            initial = {
+                "version": "1.0",
+                "updatedAt": "",
+                "totalCount": 2,
+                "seriesOverview": [
+                    {"key": "daily", "label": "每日复盘", "count": 1},
+                    {"key": "train", "label": "实战盲训", "count": 1},
+                ],
+                "episodes": [
+                    {
+                        "id": "daily_2026-12-28_BV1DAILY",
+                        "series": "daily",
+                        "seriesLabel": "每日复盘",
+                        "date": "2026-12-28",
+                        "bvid": "BV1DAILY",
+                        "title": "每日复盘",
+                    },
+                    {
+                        "id": "train_2026-12-28_BV1TRAIN",
+                        "series": "train",
+                        "seriesLabel": "每日训练",
+                        "status": "indexed",
+                        "date": "2026-12-28",
+                        "bvid": "BV1TRAIN",
+                        "title": "旧索引",
+                    },
+                ],
+            }
+            vd_path.write_text(json.dumps(initial, ensure_ascii=False), encoding="utf-8")
+            payload = {
+                "videoDigest": [
+                    {
+                        "series": "train",
+                        "date": "2026-12-29",
+                        "bvid": "BV1TRAIN",
+                        "title": "盲训精读",
+                        "summary": "已精读完成",
+                        "takeaways": ["要点1"],
+                    }
+                ]
+            }
+            with mock.patch.object(du, "VIDEOS_DIGEST_JSON", vd_path):
+                du._merge_video_digest("2026-12-29", payload, {})
+            after = json.loads(vd_path.read_text(encoding="utf-8"))
+            train_eps = [e for e in after["episodes"] if e.get("series") == "train"]
+            self.assertEqual(len(train_eps), 1)
+            self.assertEqual(train_eps[0]["bvid"], "BV1TRAIN")
+            self.assertEqual(train_eps[0]["summary"], "已精读完成")
+            self.assertNotIn("status", train_eps[0])
+
 
 class TestWorkflowAndPython311Contracts(unittest.TestCase):
     """Verify workflow contracts and Python 3.11 syntax compatibility across all scripts."""
@@ -936,6 +1063,9 @@ class TestWorkflowAndPython311Contracts(unittest.TestCase):
         self.assertIn("npm ci", pages_txt)
         self.assertIn("npm run build", pages_txt)
         self.assertIn("stage_pages_site.py --out _site --require-visual-cards", pages_txt)
+        self.assertIn("install -y --no-install-recommends ffmpeg", pages_txt)
+        self.assertIn("sherpa-onnx", pages_txt)
+        self.assertIn("--enable-asr --bili-cache-dir", pages_txt)
         self.assertIn("observatory/data/sectors_index.json", pages_txt)
         self.assertNotIn("tailwindcss-3.4.17.js", pages_txt)
         self.assertIn("bili_pending/index.json", pages_txt)
@@ -946,6 +1076,9 @@ class TestWorkflowAndPython311Contracts(unittest.TestCase):
         self.assertIn("ci_git_publish.py", pub_txt)
         self.assertIn("--preserve-market-sync", pub_txt)
         self.assertIn("postCloseMarketFresh", pub_txt)
+        self.assertIn("install -y --no-install-recommends ffmpeg", pub_txt)
+        self.assertIn("sherpa-onnx", pub_txt)
+        self.assertIn("--enable-asr --bili-cache-dir", pub_txt)
         self.assertIn("npm run build", pub_txt)
         self.assertIn("observatory/data/sectors_index.json", pub_txt)
         self.assertIn("observatory/data/bars_chunks", pub_txt)

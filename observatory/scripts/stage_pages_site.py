@@ -238,10 +238,86 @@ def backfill_uzi_chunks_for_staged_site(
     return written
 
 
+def _restore_cached_bili_pack(
+    cache_bvid_dir: pathlib.Path,
+    dst_dir: pathlib.Path,
+    require_audio_if_ffmpeg: bool,
+    require_asr: bool,
+):
+    """Restore a cached per-BVID pack into dst_dir if still valid for current ffmpeg/ASR capabilities."""
+    import json as _json
+
+    raw_manifest_p = cache_bvid_dir / "_raw_pack_manifest.json"
+    if not raw_manifest_p.exists():
+        return None
+    try:
+        m = _json.loads(raw_manifest_p.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if not isinstance(m, dict) or not m.get("bvid"):
+        return None
+
+    has_ffmpeg_now = bool(shutil.which("ffmpeg"))
+    audio_name = str(m.get("audio_file") or "").strip()
+    if require_audio_if_ffmpeg and has_ffmpeg_now and not audio_name:
+        # Cached under a runner without ffmpeg (or degraded run); re-pack now that ffmpeg is present
+        if not bool(m.get("has_ffmpeg")) or float(m.get("stream_coverage_sec") or 0.0) > 0:
+            return None
+    if audio_name and not (cache_bvid_dir / audio_name).exists():
+        return None
+    if require_asr and audio_name and not (m.get("subtitles") or []):
+        return None
+
+    restored_kfs = []
+    for kf_src in (m.get("saved_keyframes") or []):
+        kf_name = pathlib.Path(str(kf_src)).name
+        src_kf = cache_bvid_dir / kf_name
+        if src_kf.exists() and src_kf.stat().st_size > 100:
+            dst_kf = dst_dir / kf_name
+            shutil.copy2(src_kf, dst_kf)
+            restored_kfs.append(str(dst_kf))
+    if not restored_kfs and not audio_name:
+        return None
+
+    if audio_name:
+        shutil.copy2(cache_bvid_dir / audio_name, dst_dir / audio_name)
+    tr_name = str(m.get("transcript_file") or "").strip()
+    if tr_name and (cache_bvid_dir / tr_name).exists():
+        shutil.copy2(cache_bvid_dir / tr_name, dst_dir / tr_name)
+
+    m = dict(m)
+    m["saved_keyframes"] = restored_kfs
+    return m
+
+
+def _save_cached_bili_pack(cache_bvid_dir: pathlib.Path, src_dir: pathlib.Path, raw_manifest: dict) -> None:
+    import json as _json
+
+    if cache_bvid_dir.exists():
+        shutil.rmtree(cache_bvid_dir, ignore_errors=True)
+    cache_bvid_dir.mkdir(parents=True, exist_ok=True)
+    audio_name = str(raw_manifest.get("audio_file") or "").strip()
+    if audio_name and (src_dir / audio_name).exists():
+        shutil.copy2(src_dir / audio_name, cache_bvid_dir / audio_name)
+    tr_name = str(raw_manifest.get("transcript_file") or "").strip()
+    if tr_name and (src_dir / tr_name).exists():
+        shutil.copy2(src_dir / tr_name, cache_bvid_dir / tr_name)
+    for kf_src in (raw_manifest.get("saved_keyframes") or []):
+        src_kf = pathlib.Path(str(kf_src))
+        if src_kf.exists() and src_kf.stat().st_size > 100:
+            shutil.copy2(src_kf, cache_bvid_dir / src_kf.name)
+    (cache_bvid_dir / "_raw_pack_manifest.json").write_text(
+        _json.dumps(raw_manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
 def stage_site(
     out_dir: pathlib.Path,
     require_visual_cards: bool = False,
     fetch_uzi_chunks: bool = False,
+    bili_cache_dir: pathlib.Path = None,
+    enable_asr: bool = False,
 ) -> int:
     dist_index = DIST_DIR / "index.html"
     if not dist_index.exists():
@@ -351,7 +427,7 @@ def stage_site(
         try:
             brief_doc = _json.loads(brief_path.read_text(encoding="utf-8"))
             bl = brief_doc.get("biliLatest") or {}
-            pending_list = list(bl.get("pendingVideos") or [])[:3]
+            pending_list = list(bl.get("pendingVideos") or [])[:4]
             latest_bvid = str(bl.get("latestDailyBvid") or "").strip()
             latest_title = str(bl.get("latestDailyTitle") or "").strip()
             latest_date = str(bl.get("latestDailyDate") or "").strip()
@@ -359,6 +435,20 @@ def stage_site(
             if str(SCRIPT_DIR) not in sys.path:
                 sys.path.insert(0, str(SCRIPT_DIR))
             import bili_agent_toolkit as bat
+
+            effective_asr = bool(enable_asr and bat.is_asr_available())
+            if enable_asr and not effective_asr:
+                print(
+                    "[stage-pages] WARN --enable-asr requested but sherpa-onnx or ffmpeg unavailable; "
+                    "continuing without ASR",
+                    file=sys.stderr,
+                )
+            cache_root = pathlib.Path(bili_cache_dir).expanduser() if bili_cache_dir else None
+            if cache_root is not None and cache_root.exists():
+                keep_bvids = {str(pv.get("bvid") or "").strip() for pv in pending_list if pv.get("bvid")}
+                for stale_entry in list(cache_root.iterdir()):
+                    if stale_entry.is_dir() and stale_entry.name not in keep_bvids:
+                        shutil.rmtree(stale_entry, ignore_errors=True)
 
             first_staged_meta = None
             first_staged_dir = None
@@ -380,6 +470,10 @@ def stage_site(
                     "isUpowerExclusive": False,
                     "streamCoverageSec": 0.0,
                     "audioUrl": "",
+                    "transcriptUrl": "",
+                    "transcriptSource": "",
+                    "hasTranscript": False,
+                    "transcriptChars": 0,
                     "keyframeUrls": [],
                     "keyframeTimestamps": [],
                     "subtitles": [],
@@ -387,7 +481,29 @@ def stage_site(
                     "danmakuSample": [],
                 }
                 try:
-                    m = bat.pack_video_for_pages(pbvid, str(pv_dir), max_keyframes=12)
+                    m = None
+                    from_cache = False
+                    if cache_root is not None:
+                        m = _restore_cached_bili_pack(
+                            cache_root / pbvid,
+                            pv_dir,
+                            require_audio_if_ffmpeg=True,
+                            require_asr=effective_asr,
+                        )
+                        from_cache = m is not None
+                    if m is None:
+                        m = bat.pack_video_for_pages(
+                            pbvid,
+                            str(pv_dir),
+                            max_keyframes=12,
+                            enable_asr=effective_asr,
+                        )
+                        if cache_root is not None:
+                            try:
+                                _save_cached_bili_pack(cache_root / pbvid, pv_dir, m)
+                            except Exception as c_exc:
+                                print(f"[stage-pages] WARN saving bili cache for {pbvid} failed: {c_exc}", file=sys.stderr)
+
                     kf_urls = []
                     for kf_src in (m.get("saved_keyframes") or []):
                         src_p = pathlib.Path(kf_src)
@@ -398,24 +514,36 @@ def stage_site(
                     audio_url = (pv_base + audio_name) if (audio_name and (pv_dir / audio_name).exists()) else ""
                     if audio_url:
                         copied += 1
+                    tr_name = str(m.get("transcript_file") or "").strip()
+                    tr_url = (pv_base + tr_name) if (tr_name and (pv_dir / tr_name).exists()) else ""
+                    if tr_url:
+                        copied += 1
+                    subs = (m.get("subtitles") or [])[:300]
+                    tr_chars = sum(len(str(x)) for x in subs)
+                    tr_src = str(m.get("transcript_source") or ("bili_subtitle" if subs else "")).strip()
                     item_manifest.update({
                         "title": str(m.get("title") or pv.get("title") or ""),
                         "durationSec": m.get("duration_sec"),
                         "isUpowerExclusive": bool(m.get("is_upower_exclusive")),
                         "streamCoverageSec": float(m.get("stream_coverage_sec") or 0.0),
                         "modality": str(m.get("modality") or "timeline_frames_only"),
-                        "status": "ready" if (audio_url or kf_urls) else "metadata_only",
+                        "status": "ready" if (audio_url or kf_urls or subs) else "metadata_only",
                         "audioUrl": audio_url,
+                        "transcriptUrl": tr_url,
+                        "transcriptSource": tr_src,
+                        "hasTranscript": bool(subs),
+                        "transcriptChars": tr_chars,
                         "keyframeCount": len(kf_urls),
                         "keyframeUrls": kf_urls,
                         "keyframeTimestamps": (m.get("keyframe_timestamps") or [])[:len(kf_urls)],
-                        "subtitles": (m.get("subtitles") or [])[:120],
+                        "subtitles": subs,
                         "topComments": (m.get("top_comments") or [])[:10],
                         "danmakuSample": (m.get("danmaku_sample") or [])[:80],
                     })
                     print(
                         f"[stage-pages] Packed pending {pbvid} ({item_manifest['modality']}, "
-                        f"audio={'yes' if audio_url else 'no'}, kf={len(kf_urls)})"
+                        f"audio={'yes' if audio_url else 'no'}, transcript={tr_src or 'none'}/{tr_chars}ch, "
+                        f"kf={len(kf_urls)}, cache={'hit' if from_cache else 'miss'})"
                     )
                 except Exception as exc:
                     item_manifest["fallbackError"] = f"{type(exc).__name__}: {str(exc)[:180]}"
@@ -437,6 +565,10 @@ def stage_site(
                     "streamCoverageSec": item_manifest["streamCoverageSec"],
                     "manifestUrl": pv_base + "manifest.json",
                     "audioUrl": item_manifest["audioUrl"],
+                    "transcriptUrl": item_manifest["transcriptUrl"],
+                    "hasTranscript": item_manifest["hasTranscript"],
+                    "transcriptSource": item_manifest["transcriptSource"],
+                    "transcriptChars": item_manifest["transcriptChars"],
                     "keyframeCount": len(item_manifest["keyframeUrls"]),
                 })
                 if first_staged_meta is None:
@@ -455,6 +587,16 @@ def stage_site(
                         mirrored_kfs.append(base_pages + "bili_latest/" + dst_name)
                         copied += 1
                 bili_manifest["keyframeUrls"] = mirrored_kfs
+                src_audio = first_staged_dir / "audio.m4a"
+                if src_audio.exists() and src_audio.stat().st_size > 1024:
+                    shutil.copy2(src_audio, bili_dir / "audio.m4a")
+                    bili_manifest["audioUrl"] = base_pages + "bili_latest/audio.m4a"
+                    copied += 1
+                src_tr = first_staged_dir / "transcript.txt"
+                if src_tr.exists() and src_tr.stat().st_size > 0:
+                    shutil.copy2(src_tr, bili_dir / "transcript.txt")
+                    bili_manifest["transcriptUrl"] = base_pages + "bili_latest/transcript.txt"
+                    copied += 1
             elif latest_bvid:
                 bili_manifest.update({
                     "bvid": latest_bvid,
@@ -614,6 +756,17 @@ def main():
         action="store_true",
         help="Fetch missing UZI stock bars over network during staging even without --require-visual-cards",
     )
+    ap.add_argument(
+        "--bili-cache-dir",
+        metavar="DIR",
+        default="",
+        help="Optional per-BVID disk cache directory to reuse packed audio/keyframes/transcript across CI runs",
+    )
+    ap.add_argument(
+        "--enable-asr",
+        action="store_true",
+        help="Run local CPU SenseVoiceSmall ASR (sherpa-onnx) on pending Bilibili audio when subtitles are empty",
+    )
     ap.add_argument("--verify-url", metavar="URL", help="Probe live deployed GitHub Pages URL across gzip & identity")
     ap.add_argument("--retries", type=int, default=6, help="Number of probe retries for --verify-url")
     ap.add_argument("--delay", type=float, default=10.0, help="Delay seconds between --verify-url retries")
@@ -624,6 +777,8 @@ def main():
             pathlib.Path(args.out),
             require_visual_cards=args.require_visual_cards,
             fetch_uzi_chunks=args.fetch_uzi_chunks,
+            bili_cache_dir=pathlib.Path(args.bili_cache_dir) if args.bili_cache_dir else None,
+            enable_asr=args.enable_asr,
         )
     if args.verify_url:
         verify_live_site(args.verify_url, retries=args.retries, delay_sec=args.delay)

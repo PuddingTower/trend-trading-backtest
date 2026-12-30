@@ -45,15 +45,16 @@
   4. 新建私有纯文本 JSON Google Doc，标题 `GengguiObservatoryReview_<tradeDate>_fut_night`（≤ 20 KB）。
 
 #### 任务 4（原地更新）：`更新耿鬼趋势观测台每日复盘`
-- **触发时间**：每日 **22:00 北京时间（23:00 JST）**（紧接云端 21:40 CST `bili_pre` 预抽取待看 B 站音轨与关键帧之后）
+- **触发时间**：每日 **22:00 北京时间（23:00 JST）**（紧接云端 21:40 CST `bili_pre` 预抽取待看 B 站音轨、高清关键帧与 CPU 语音转写之后）
 - **执行步骤**：
-  1. 只读拉取：
-     - `curl -fsSL "https://puddingtower.github.io/trend-trading-backtest/observatory/data/gemini_task_brief.json" -o /tmp/brief.json`（回退：`https://raw.githubusercontent.com/PuddingTower/trend-trading-backtest/master/observatory/data/gemini_task_brief.json`）
-     - `curl -fsSL "https://puddingtower.github.io/trend-trading-backtest/observatory/bili_pending/index.json" -o /tmp/bili_pending.json`（回退：`https://puddingtower.github.io/trend-trading-backtest/observatory/bili_latest/manifest.json`）
-  2. 遍历 `bili_pending.json` 中的 **全部** `items`（最多 3 期，含同日双更或前几日遗漏视频）：
-     - 对每期 `<bvid>` 只读 `curl -fsSL` 下载其 `manifestUrl`、`audioUrl`（若非空则下载 `/tmp/bili_<bvid>/audio.m4a`）及全部 `keyframeUrls`（`kf_01..12.jpg`）；
-     - **完整原生收听语音轨 `audio.m4a` 并逐张查看高清关键帧 + 字幕/弹幕/热评**。若 `isUpowerExclusive == true` 且 `streamCoverageSec < durationSec * 0.8`，如实结合前 3 分钟试看语音与全时间轴 12 张板书缩略图提炼要点，严禁编造未听到的口述细节；
-     - 严格按 `@lieflat-less-ai-tone` 写出不含 AI 套话的 `"videoDigest": [...]` 数组（每期 1 条，覆盖全部待看视频）。
+  1. 只读拉取（支持沙盒 `curl` 或内置网页直读）：
+     - `https://puddingtower.github.io/trend-trading-backtest/observatory/data/gemini_task_brief.json`（回退：`https://raw.githubusercontent.com/PuddingTower/trend-trading-backtest/master/observatory/data/gemini_task_brief.json`）
+     - `https://puddingtower.github.io/trend-trading-backtest/observatory/bili_pending/index.json`（回退：`https://puddingtower.github.io/trend-trading-backtest/observatory/bili_latest/manifest.json`）
+  2. 遍历 `bili_pending/index.json` 中的 **全部** `items`（最多 4 期，含同日双更、形态分析及实战盲训/匿名大赛视频）：
+     - **通道 A（优先 · 沙盒可用时）**：对每期 `<bvid>` 只读 `curl -fsSL` 下载其 `manifestUrl`、`audioUrl`（若非空则下载 `/tmp/bili_<bvid>/audio.m4a`）、`transcriptUrl` 及全部 `keyframeUrls`（`kf_01..12.jpg`），结合原生语音轨 + 云端时间戳字幕 `subtitles` + 12 张高清板书帧 + 评论/弹幕完成全模态精读。
+     - **通道 B（兜底 · 沙盒 shell 不可达或无法下图片/音频时）**：**严禁整轮跳过！**直接通过网页直读拉取每期 `manifestUrl`（及 `transcriptUrl`），读取云端 GitHub Actions 已预先转写好的全量中文时间戳口述稿 `subtitles`（`transcriptSource: "sherpa_sensevoice_int8"` / `"bili_subtitle"`）+ `topComments` + `danmakuSample`，完成 `videoDigest` 与 `eveningReview` 精读，并在 `boardEvidence` 中如实注明“基于云端全量语音转写精读（本轮未看图）”以保持审计透明。
+     - **充电专属视频零编造红线**：若 `isUpowerExclusive == true` 且 `streamCoverageSec < durationSec * 0.8`，仅依据试看段语音/转写（如前 30s 或前 3 分钟）与公开关键帧/评论提炼要点，明确写出试看截止秒数，严禁臆测后续未听到的内容。
+     - 严格按 `@lieflat-less-ai-tone` 写出不含 AI 套话的 `"videoDigest": [...]` 数组（每期 1 条，覆盖全部待看视频；`train` 类视频传 `"series": "train"`）。
   3. 结合 `brief.json` 最新数据，为当日主复盘视频（`复盘 & 实盘公开` 优先）生成 `"eveningReview"`（`status: "aligned"`、`bvid`、`title`、`duration`、`gengguiView`、`diffNote`、`mentionedSectors`）、`"subagentOpinions"` 与 `"portalBrief"`（**不要覆写 21:00 已开盘的期货夜盘挂单**）。
   4. 新建私有纯文本 JSON Google Doc（严禁共享），标题 `GengguiObservatoryReview_<tradeDate>_2205`（≤ 35 KB），正文仅写纯 ASCII JSON。
 

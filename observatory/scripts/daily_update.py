@@ -950,7 +950,10 @@ def _merge_video_digest(trade_date: str, payload: dict, rb: dict):
         norm = {
             "id": eid,
             "series": series,
-            "seriesLabel": str(raw_item.get("seriesLabel") or ("每日复盘" if series == "daily" else series)),
+            "seriesLabel": str(
+                raw_item.get("seriesLabel")
+                or ("每日复盘" if series == "daily" else ("实战盲训" if series == "train" else series))
+            ),
             "epNo": int(raw_item.get("epNo") or 0),
             "date": str(raw_item.get("date") or trade_date),
             "bvid": bvid,
@@ -965,6 +968,12 @@ def _merge_video_digest(trade_date: str, payload: dict, rb: dict):
         if series == "daily":
             daily_list = [e for e in daily_list if e.get("id") != eid and (not bvid or e.get("bvid") != bvid)]
             daily_list.append(norm)
+        elif series == "train":
+            course_list = [
+                e for e in course_list
+                if e.get("id") != eid and not (e.get("series") == "train" and bvid and e.get("bvid") == bvid)
+            ]
+            course_list.append(norm)
         else:
             course_list = [e for e in course_list if e.get("id") != eid]
             course_list.append(norm)

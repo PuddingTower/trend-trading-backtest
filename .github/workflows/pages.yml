@@ -26,8 +26,22 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Python dependencies for visual cards & Bilibili keyframes
-        run: python -m pip install --disable-pip-version-check numpy matplotlib requests pillow
+      - name: Ensure ffmpeg is installed (required for Bilibili audio & HD keyframes on ubuntu-26.04)
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+
+      - name: Install Python dependencies for visual cards, Bilibili keyframes & ASR
+        run: python -m pip install --disable-pip-version-check numpy matplotlib requests pillow sherpa-onnx
+
+      - name: Cache SenseVoiceSmall ASR models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/sherpa_asr
+          key: sherpa-asr-sensevoice-int8-20240717-v1
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -40,8 +54,35 @@ jobs:
           npm ci
           npm run build
 
+      - name: Compute pending Bilibili cache key
+        id: bili_key
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, pathlib
+          p = pathlib.Path('observatory/data/gemini_task_brief.json')
+          bvids = []
+          if p.exists():
+              try:
+                  bl = (json.loads(p.read_text(encoding='utf-8')).get('biliLatest') or {})
+                  bvids = sorted(str(x.get('bvid') or '').strip() for x in (bl.get('pendingVideos') or [])[:4] if x.get('bvid'))
+              except Exception:
+                  bvids = []
+          tag = hashlib.sha1(','.join(bvids).encode('utf-8')).hexdigest()[:12] if bvids else 'empty'
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write(f'key=bili-pack-v1-{tag}\n')
+          print(f'[bili-cache-key] bvids={bvids} -> bili-pack-v1-{tag}')
+          PY
+
+      - name: Cache per-BVID packed Bilibili media & transcripts
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/bili_pack
+          key: ${{ steps.bili_key.outputs.key }}
+          restore-keys: |
+            bili-pack-v1-
+
       - name: Stage clean ASCII-only Pages artifact
-        run: python observatory/scripts/stage_pages_site.py --out _site --require-visual-cards
+        run: python observatory/scripts/stage_pages_site.py --out _site --require-visual-cards --enable-asr --bili-cache-dir "$HOME/.cache/bili_pack"
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
