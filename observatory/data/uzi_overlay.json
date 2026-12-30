@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-30T15:16:31+08:00",
+  "updatedAt": "2026-12-30T15:22:52+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-28",
   "visualCriticByCode": {
@@ -1516,7 +1516,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-30",
-    "generatedAt": "2026-12-30T15:16:31+08:00",
+    "generatedAt": "2026-12-30T15:22:52+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -1671,6 +1671,15 @@
         "reason": "空间盈亏比 1.56:1 < 2.0:1 门槛"
       },
       {
+        "code": "002935",
+        "name": "天奥电子",
+        "signal": "B1",
+        "sectorName": "军工电子",
+        "sectorCellNo": 1,
+        "spaceRR": 1.18,
+        "reason": "空间盈亏比 1.18:1 < 2.0:1 门槛"
+      },
+      {
         "code": "002439",
         "name": "启明星辰",
         "signal": "B1",
@@ -1687,24 +1696,6 @@
         "sectorCellNo": 9,
         "spaceRR": 1.95,
         "reason": "空间盈亏比 1.95:1 < 2.0:1 门槛"
-      },
-      {
-        "code": "000973",
-        "name": "佛塑科技",
-        "signal": "B2",
-        "sectorName": "塑料制品",
-        "sectorCellNo": 1,
-        "spaceRR": 1.92,
-        "reason": "空间盈亏比 1.92:1 < 2.0:1 门槛"
-      },
-      {
-        "code": "603225",
-        "name": "新凤鸣",
-        "signal": "PRE_B",
-        "sectorName": "化学纤维",
-        "sectorCellNo": 1,
-        "spaceRR": 1.72,
-        "reason": "空间盈亏比 1.72:1 < 2.0:1 门槛"
       },
       {
         "code": "601169",
@@ -1770,15 +1761,6 @@
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {
-        "code": "601298",
-        "name": "青岛港",
-        "signal": "B1",
-        "sectorName": "港口航运",
-        "sectorCellNo": 9,
-        "spaceRR": 2.12,
-        "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
-      },
-      {
         "code": "600958",
         "name": "东方证券",
         "signal": "B2",
@@ -1803,6 +1785,15 @@
         "sectorName": "证券",
         "sectorCellNo": 5,
         "spaceRR": 2.79,
+        "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
+      },
+      {
+        "code": "600072",
+        "name": "中船科技",
+        "signal": "PRE_B",
+        "sectorName": "风电设备",
+        "sectorCellNo": 1,
+        "spaceRR": 6.61,
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {
@@ -1851,6 +1842,15 @@
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {
+        "code": "688012",
+        "name": "中微公司",
+        "signal": "B2",
+        "sectorName": "半导体",
+        "sectorCellNo": 2,
+        "spaceRR": 4.89,
+        "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
+      },
+      {
         "code": "600331",
         "name": "宏达股份",
         "signal": "B2",
@@ -1887,12 +1887,12 @@
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {
-        "code": "000099",
-        "name": "中信海直",
+        "code": "688629",
+        "name": "华丰科技",
         "signal": "B2",
-        "sectorName": "机场航运",
-        "sectorCellNo": 2,
-        "spaceRR": 2.22,
+        "sectorName": "军工电子",
+        "sectorCellNo": 1,
+        "spaceRR": 2.65,
         "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延"
       },
       {
