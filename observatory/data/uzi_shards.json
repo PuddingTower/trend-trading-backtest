@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-30T23:31:15+08:00",
+  "generatedAt": "2026-12-31T07:39:31+08:00",
   "tradeDate": "2026-12-30",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -25,6 +25,7 @@
     "601006",
     "600016",
     "601166",
+    "601298",
     "600958",
     "601377",
     "600621",
@@ -33,12 +34,11 @@
     "000563",
     "300389",
     "002212",
-    "300054",
     "002734",
     "688561",
-    "002935",
     "002439",
-    "600000"
+    "600000",
+    "000973"
   ],
   "shards": {
     "core": {
@@ -75,7 +75,7 @@
       "rawShardCount": 8,
       "alreadyDoneSkipped": 0,
       "count": 8,
-      "codesCsv": "601169,000001,600919,601318,601006,600016,601166,600958",
+      "codesCsv": "601169,000001,600919,601318,601006,600016,601166,601298",
       "gate": {
         "date": "2026-12-30",
         "posCap": "0%-10% 极弱防守",
@@ -155,6 +155,39 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601166.png"
         },
         {
+          "code": "601298",
+          "name": "青岛港",
+          "signal": "B1",
+          "sectorName": "港口航运",
+          "sectorCellNo": 9,
+          "spaceRR": 2.12,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601298.png"
+        }
+      ]
+    },
+    "ext2": {
+      "tradeDate": "2026-12-30",
+      "shard": "ext2",
+      "poolTier": "overflow_rr_pass",
+      "batchTag": "auto_ext2",
+      "docTitle": "GengguiObservatoryReview_2026-12-30_uzi_ext2",
+      "skipRecommended": false,
+      "shouldSkip": false,
+      "skipReason": "",
+      "rawShardCount": 8,
+      "alreadyDoneSkipped": 7,
+      "count": 1,
+      "codesCsv": "600958",
+      "gate": {
+        "date": "2026-12-30",
+        "posCap": "0%-10% 极弱防守",
+        "regimeTag": "总仓位 0%-10% · 极弱防守",
+        "allowNewLong": true,
+        "consensus": "同花顺全A(2026-12-30收)放量跌1.66%报1130.65，压于1175.85高压线下方3.84%并再破1132.53二十日箱底(-1.9%)，与耿鬼标准熊市定调一致，总仓锁死0%-10%极弱防守。"
+      },
+      "targets": [
+        {
           "code": "600958",
           "name": "东方证券",
           "signal": "B2",
@@ -166,28 +199,6 @@
         }
       ]
     },
-    "ext2": {
-      "tradeDate": "2026-12-30",
-      "shard": "ext2",
-      "poolTier": "overflow_rr_pass",
-      "batchTag": "auto_ext2",
-      "docTitle": "GengguiObservatoryReview_2026-12-30_uzi_ext2",
-      "skipRecommended": false,
-      "shouldSkip": true,
-      "skipReason": "今日分片 ext2 全部 8 只标的已完成扫描（幂等短路）",
-      "rawShardCount": 8,
-      "alreadyDoneSkipped": 8,
-      "count": 0,
-      "codesCsv": "",
-      "gate": {
-        "date": "2026-12-30",
-        "posCap": "0%-10% 极弱防守",
-        "regimeTag": "总仓位 0%-10% · 极弱防守",
-        "allowNewLong": true,
-        "consensus": "同花顺全A(2026-12-30收)放量跌1.66%报1130.65，压于1175.85高压线下方3.84%并再破1132.53二十日箱底(-1.9%)，与耿鬼标准熊市定调一致，总仓锁死0%-10%极弱防守。"
-      },
-      "targets": []
-    },
     "lowrr": {
       "tradeDate": "2026-12-30",
       "shard": "lowrr",
@@ -195,12 +206,12 @@
       "batchTag": "auto_lowrr",
       "docTitle": "GengguiObservatoryReview_2026-12-30_uzi_lowrr",
       "skipRecommended": false,
-      "shouldSkip": true,
-      "skipReason": "今日分片 lowrr 全部 5 只标的已完成扫描（幂等短路）",
+      "shouldSkip": false,
+      "skipReason": "",
       "rawShardCount": 5,
-      "alreadyDoneSkipped": 5,
-      "count": 0,
-      "codesCsv": "",
+      "alreadyDoneSkipped": 4,
+      "count": 1,
+      "codesCsv": "000973",
       "gate": {
         "date": "2026-12-30",
         "posCap": "0%-10% 极弱防守",
@@ -208,7 +219,18 @@
         "allowNewLong": true,
         "consensus": "同花顺全A(2026-12-30收)放量跌1.66%报1130.65，压于1175.85高压线下方3.84%并再破1132.53二十日箱底(-1.9%)，与耿鬼标准熊市定调一致，总仓锁死0%-10%极弱防守。"
       },
-      "targets": []
+      "targets": [
+        {
+          "code": "000973",
+          "name": "佛塑科技",
+          "signal": "B2",
+          "sectorName": "塑料制品",
+          "sectorCellNo": 1,
+          "spaceRR": 1.92,
+          "reason": "空间盈亏比 1.92:1 < 2.0:1 门槛",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000973.png"
+        }
+      ]
     }
   }
 }

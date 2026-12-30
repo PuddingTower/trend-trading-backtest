@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2026-12-30T23:31:25+08:00",
+  "updatedAt": "2026-12-31T07:39:38+08:00",
   "tradeDate": "2026-12-30",
   "latestClosedCn": "2026-12-30",
-  "expectedClosedFut": "2026-12-30_day",
+  "expectedClosedFut": "2026-12-30_night",
   "allPassed": true,
   "integrityPassed": true,
   "upstreamOnlyFailure": false,
@@ -36,7 +36,7 @@
       "label": "双赛场已结算时段水印对齐",
       "ok": true,
       "critical": true,
-      "detail": "CN=2026-12-30 (期望 2026-12-30), FUT=2026-12-30_day (期望 ≥2026-12-30_day 容差1场)"
+      "detail": "CN=2026-12-30 (期望 2026-12-30), FUT=2026-12-30_night (期望 ≥2026-12-30_night 容差1场)"
     },
     {
       "id": "arena_accounting",
@@ -57,7 +57,7 @@
       "label": "快照有效性及零密钥安全扫描",
       "ok": true,
       "critical": true,
-      "detail": "snapshot=41379B, sectors_index=18254B, secretHits=[]"
+      "detail": "snapshot=41515B, sectors_index=18254B, secretHits=[]"
     },
     {
       "id": "causality_gate",
