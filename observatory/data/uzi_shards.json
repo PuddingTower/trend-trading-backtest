@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-30T21:07:52+08:00",
+  "generatedAt": "2026-12-30T21:42:56+08:00",
   "tradeDate": "2026-12-30",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -25,7 +25,6 @@
     "601006",
     "600016",
     "601166",
-    "601298",
     "600958",
     "601377",
     "600621",
@@ -34,11 +33,12 @@
     "000563",
     "300389",
     "002212",
+    "300054",
     "002734",
     "688561",
+    "002935",
     "002439",
-    "600000",
-    "000973"
+    "600000"
   ],
   "shards": {
     "core": {
@@ -75,7 +75,7 @@
       "rawShardCount": 8,
       "alreadyDoneSkipped": 0,
       "count": 8,
-      "codesCsv": "601169,000001,600919,601318,601006,600016,601166,601298",
+      "codesCsv": "601169,000001,600919,601318,601006,600016,601166,600958",
       "gate": {
         "date": "2026-12-30",
         "posCap": "0%-10% 极弱防守",
@@ -155,39 +155,6 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601166.png"
         },
         {
-          "code": "601298",
-          "name": "青岛港",
-          "signal": "B1",
-          "sectorName": "港口航运",
-          "sectorCellNo": 9,
-          "spaceRR": 2.12,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601298.png"
-        }
-      ]
-    },
-    "ext2": {
-      "tradeDate": "2026-12-30",
-      "shard": "ext2",
-      "poolTier": "overflow_rr_pass",
-      "batchTag": "auto_ext2",
-      "docTitle": "GengguiObservatoryReview_2026-12-30_uzi_ext2",
-      "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
-      "rawShardCount": 8,
-      "alreadyDoneSkipped": 7,
-      "count": 1,
-      "codesCsv": "600958",
-      "gate": {
-        "date": "2026-12-30",
-        "posCap": "0%-10% 极弱防守",
-        "regimeTag": "极弱防守 · 0%-10%上限",
-        "allowNewLong": true,
-        "consensus": "三系统一致维持极弱防守。全A(沪深)放量下挫收1130.65(-1.66%)，再破20日箱底1132.53(箱位-1.9%)且位于高压线1175.85下方3.84%，MA5/20/60(1149.85/1186.33/1225.73)空头排列。总仓位硬压至0%-10%上限，未站回1132.53与1175.85前严禁加仓。"
-      },
-      "targets": [
-        {
           "code": "600958",
           "name": "东方证券",
           "signal": "B2",
@@ -199,19 +166,19 @@
         }
       ]
     },
-    "lowrr": {
+    "ext2": {
       "tradeDate": "2026-12-30",
-      "shard": "lowrr",
-      "poolTier": "low_rr_watch",
-      "batchTag": "auto_lowrr",
-      "docTitle": "GengguiObservatoryReview_2026-12-30_uzi_lowrr",
+      "shard": "ext2",
+      "poolTier": "overflow_rr_pass",
+      "batchTag": "auto_ext2",
+      "docTitle": "GengguiObservatoryReview_2026-12-30_uzi_ext2",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
-      "rawShardCount": 5,
-      "alreadyDoneSkipped": 4,
-      "count": 1,
-      "codesCsv": "000973",
+      "shouldSkip": true,
+      "skipReason": "今日分片 ext2 全部 8 只标的已完成扫描（幂等短路）",
+      "rawShardCount": 8,
+      "alreadyDoneSkipped": 8,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-30",
         "posCap": "0%-10% 极弱防守",
@@ -219,18 +186,29 @@
         "allowNewLong": true,
         "consensus": "三系统一致维持极弱防守。全A(沪深)放量下挫收1130.65(-1.66%)，再破20日箱底1132.53(箱位-1.9%)且位于高压线1175.85下方3.84%，MA5/20/60(1149.85/1186.33/1225.73)空头排列。总仓位硬压至0%-10%上限，未站回1132.53与1175.85前严禁加仓。"
       },
-      "targets": [
-        {
-          "code": "000973",
-          "name": "佛塑科技",
-          "signal": "B2",
-          "sectorName": "塑料制品",
-          "sectorCellNo": 1,
-          "spaceRR": 1.92,
-          "reason": "空间盈亏比 1.92:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000973.png"
-        }
-      ]
+      "targets": []
+    },
+    "lowrr": {
+      "tradeDate": "2026-12-30",
+      "shard": "lowrr",
+      "poolTier": "low_rr_watch",
+      "batchTag": "auto_lowrr",
+      "docTitle": "GengguiObservatoryReview_2026-12-30_uzi_lowrr",
+      "skipRecommended": false,
+      "shouldSkip": true,
+      "skipReason": "今日分片 lowrr 全部 5 只标的已完成扫描（幂等短路）",
+      "rawShardCount": 5,
+      "alreadyDoneSkipped": 5,
+      "count": 0,
+      "codesCsv": "",
+      "gate": {
+        "date": "2026-12-30",
+        "posCap": "0%-10% 极弱防守",
+        "regimeTag": "极弱防守 · 0%-10%上限",
+        "allowNewLong": true,
+        "consensus": "三系统一致维持极弱防守。全A(沪深)放量下挫收1130.65(-1.66%)，再破20日箱底1132.53(箱位-1.9%)且位于高压线1175.85下方3.84%，MA5/20/60(1149.85/1186.33/1225.73)空头排列。总仓位硬压至0%-10%上限，未站回1132.53与1175.85前严禁加仓。"
+      },
+      "targets": []
     }
   }
 }
