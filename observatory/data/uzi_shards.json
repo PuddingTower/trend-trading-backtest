@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-30T15:22:52+08:00",
+  "generatedAt": "2026-12-30T15:46:46+08:00",
   "tradeDate": "2026-12-30",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -289,12 +289,12 @@
       "batchTag": "auto_ext2",
       "docTitle": "GengguiObservatoryReview_2026-12-30_uzi_ext2",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 ext2 全部 8 只标的已完成扫描（幂等短路）",
       "rawShardCount": 8,
-      "alreadyDoneSkipped": 0,
-      "count": 8,
-      "codesCsv": "601377,600621,600072,600141,000563,300389,002212,300054",
+      "alreadyDoneSkipped": 8,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-30",
         "posCap": "总仓位 0%–10%",
@@ -302,88 +302,7 @@
         "allowNewLong": true,
         "consensus": "同花顺全A(沪深)盘中实时报 1130.18 (-1.71%)，仍受高压线 1175.85 压制。总仓位锁死 ≤30% 快进快出，仅做 #5/#6 短差试错，严禁重仓格局死扛。"
       },
-      "targets": [
-        {
-          "code": "601377",
-          "name": "兴业证券",
-          "signal": "B2",
-          "sectorName": "证券",
-          "sectorCellNo": 5,
-          "spaceRR": 4.09,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601377.png"
-        },
-        {
-          "code": "600621",
-          "name": "华鑫股份",
-          "signal": "B2",
-          "sectorName": "证券",
-          "sectorCellNo": 5,
-          "spaceRR": 2.79,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600621.png"
-        },
-        {
-          "code": "600072",
-          "name": "中船科技",
-          "signal": "PRE_B",
-          "sectorName": "风电设备",
-          "sectorCellNo": 1,
-          "spaceRR": 6.61,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600072.png"
-        },
-        {
-          "code": "600141",
-          "name": "兴发集团",
-          "signal": "PRE_B",
-          "sectorName": "农化制品",
-          "sectorCellNo": 2,
-          "spaceRR": 3.9,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600141.png"
-        },
-        {
-          "code": "000563",
-          "name": "陕国投Ａ",
-          "signal": "PRE_B",
-          "sectorName": "多元金融",
-          "sectorCellNo": 2,
-          "spaceRR": 3.46,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000563.png"
-        },
-        {
-          "code": "300389",
-          "name": "艾比森",
-          "signal": "B1",
-          "sectorName": "光学光电子",
-          "sectorCellNo": 1,
-          "spaceRR": 2.54,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300389.png"
-        },
-        {
-          "code": "002212",
-          "name": "天融信",
-          "signal": "B1",
-          "sectorName": "软件开发",
-          "sectorCellNo": 2,
-          "spaceRR": 2.09,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002212.png"
-        },
-        {
-          "code": "300054",
-          "name": "鼎龙股份",
-          "signal": "B2",
-          "sectorName": "电子化学品",
-          "sectorCellNo": 1,
-          "spaceRR": 5.63,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300054.png"
-        }
-      ]
+      "targets": []
     },
     "lowrr": {
       "tradeDate": "2026-12-30",
