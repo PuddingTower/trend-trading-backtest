@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-30T15:56:53+08:00",
+  "updatedAt": "2026-12-30T16:21:24+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-30",
   "visualCriticByCode": {
@@ -1634,6 +1634,74 @@
       "volumeShape": "1.51x放量冲高回落长上影派发",
       "verdictOneLine": "周线瀑布下跌且压在高压线下2.42%，1.51x放量收82.1%墓碑线，TOXIC毒图",
       "tradeDate": "2026-12-30"
+    },
+    "600000": {
+      "chartGrade": "B",
+      "patternTags": [
+        "CleanBreakout",
+        "MAStackBullish",
+        "WeeklyStage2",
+        "SlightlyExtended"
+      ],
+      "trapVisualCue": "7连阳后偏离MA20偏远，止损-9.2%(10.67)偏宽，防短线获利回吐。",
+      "overheadResistancePct": 0.0,
+      "volumeShape": "1.52x温和放量中阳(+3.34%)实体过11.47触发价，上影仅9.8%。",
+      "verdictOneLine": "多头新高结构干净无套牢，唯箱宽13.6%连阳略伸降B。",
+      "tradeDate": "2026-12-30"
+    },
+    "002935": {
+      "chartGrade": "C",
+      "patternTags": [
+        "WideBox22Pct",
+        "UpperWick39Pct",
+        "MA20BelowMA60",
+        "HeavyOverheadSupply"
+      ],
+      "trapVisualCue": "4.02x巨量拉升留38.7%上影，上方16.50-19.20前期筹码峰压制沉重。",
+      "overheadResistancePct": 1.5,
+      "volumeShape": "4.02x异常爆量冲高回落，筹码松动明显。",
+      "verdictOneLine": "21.8%宽箱4.02x爆量留38.7%上影，MA20<MA60遇套牢压。",
+      "tradeDate": "2026-12-30"
+    },
+    "002439": {
+      "chartGrade": "C",
+      "patternTags": [
+        "ParabolicChase",
+        "WideBox45Pct",
+        "LimitUpClimax"
+      ],
+      "trapVisualCue": "3天2板垂直高潮放量3.37x，距18.00止损达-15.5%，次日分歧回撤风险极高。",
+      "overheadResistancePct": 0.0,
+      "volumeShape": "3.37x天量涨停无上影，属情绪加速末端而非右侧低吸买点。",
+      "verdictOneLine": "45.3%超宽箱3.37x天量涨停，盈亏比1.16追高风险大。",
+      "tradeDate": "2026-12-30"
+    },
+    "688561": {
+      "chartGrade": "C",
+      "patternTags": [
+        "ParabolicChase",
+        "WideBox50Pct",
+        "ClimaxVolume"
+      ],
+      "trapVisualCue": "月内近翻倍垂直拉升叠加2.96x连续巨量，止损-11.5%远低于现价。",
+      "overheadResistancePct": 0.0,
+      "volumeShape": "连续两日巨量推升(量比2.96x)，高位换手过热。",
+      "verdictOneLine": "49.9%极宽箱垂直高潮追涨且巨亏11.69亿，红灯淘汰。",
+      "tradeDate": "2026-12-30"
+    },
+    "002734": {
+      "chartGrade": "TOXIC",
+      "patternTags": [
+        "Stage4Downtrend",
+        "DeadCatBounce",
+        "FallingMA60Overhead",
+        "HeavyTrappedSupply"
+      ],
+      "trapVisualCue": "高位腰斩-59%后反抽，陡峭下行MA60仅在+2.9%上方，11.3-21.2全为重度套牢区。",
+      "overheadResistancePct": 2.9,
+      "volumeShape": "3.91x脉冲爆量反抽(+7.96%)，极易在MA60下方遇解套盘砸盘。",
+      "verdictOneLine": "TOXIC腰斩四阶段反抽撞下行MA60+Q3转亏，严禁介入。",
+      "tradeDate": "2026-12-30"
     }
   },
   "disciplineGuard": {
@@ -1652,7 +1720,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-30",
-    "generatedAt": "2026-12-30T15:56:53+08:00",
+    "generatedAt": "2026-12-30T16:21:24+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -2052,25 +2120,27 @@
   "runs": [
     {
       "tradeDate": "2026-12-30",
-      "updatedAt": "2026-12-30T15:56:23+08:00",
+      "updatedAt": "2026-12-30T16:21:03+08:00",
       "runMode": "multi_session_full_pool",
       "skillVersion": "UZI-Skill v3.9.4 + VisualCritic",
-      "gateSnapshot": "高压线下 · ≤30%快进快出",
-      "headline": "2026-12-30 全池 13 只买点排雷+视觉二审：4 绿 / 7 黄 / 2 红",
-      "versusSummary": "大盘全A大跌1.71%下本分片8只标的极度脆弱：仅300389艾比森为绿灯+图C(放量突破但19.2%宽箱+板块#1弱势)居首；300054鼎龙股份虽业绩稳健+回购(绿灯)但28.5%宽箱破位下行评TOXIC；证券(601377兴业/600621华鑫)、农化(600141兴发)与多元金融(000563陕国投A)全呈业绩下滑+周线空头+密集长上影(黄灯+TOXIC)；600072中船科技(前三季巨亏10.92亿)与002212天融信(10天6板3.58x天量高开低走派发+亏4.85亿+澄清后量子密码无收入)双红灯否决。无绿灯+图A遗珠，topPicks置空。 | 视觉二审将纯量化排名前三的广发/中信/招商证券全部识破为TOXIC毒图（当日均现82%-87%放量墓碑上影且周线处于空头下跌通道反弹），强制踢出前二顺位。600377宁沪高速以6.4%窄箱、+1.25%光头阳线抵近14.60触发位及控股股东增持2%居首；000429粤高速A日周线多头逼近21周新高、扣非净利稳健(+1.25%)列第2。",
+      "gateSnapshot": "极弱防守 · 0%-10%上限",
+      "headline": "2026-12-30 全池 18 只买点排雷+视觉二审：5 绿 / 9 黄 / 4 红",
+      "versusSummary": "度脆弱：仅300389艾比森为绿灯+图C(放量突破但19.2%宽箱+板块#1弱势)居首；300054鼎龙股份虽业绩稳健+回购(绿灯)但28.5%宽箱破位下行评TOXIC；证券(601377兴业/600621华鑫)、农化(600141兴发)与多元金融(000563陕国投A)全呈业绩下滑+周线空头+密集长上影(黄灯+TOXIC)；600072中船科技(前三季巨亏10.92亿)与002212天融信(10天6板3.58x天量高开低走派发+亏4.85亿+澄清后量子密码无收入)双红灯否决。无绿灯+图A遗珠，topPicks置空。 | 视觉二审将纯量化排名前三的广发/中信/招商证券全部识破为TOXIC毒图（当日均现82%-87%放量墓碑上影且周线处于空头下跌通道反弹），强制踢出前二顺位。600377宁沪高速以6.4%窄箱、+1.25%光头阳线抵近14.60触发位及控股股东增持2%居首；000429粤高速A日周线多头逼近21周新高、扣非净利稳健(+1.25%)列第2。 | 本分片5只均因空间盈亏比<2.0落入低RR观察池：1只绿灯图B(浦发银行)、2只黄灯图C(启明星辰异动澄清+垂直连板、天奥电子净利降27.7%+放量长上影)、2只红灯否决(奇安信前三季巨亏11.69亿+49.9%极宽箱追高、利民股份Q3转亏+腰斩反抽MA60评TOXIC)。无绿灯图A遗珠，大盘极弱防守下严守0%-10%总仓上限。",
       "topPicks": [
         "600377",
         "000429",
-        "300389"
+        "600000",
+        "300389",
+        "002935"
       ],
       "counts": {
-        "total": 13,
-        "green": 4,
-        "yellow": 7,
-        "red": 2,
+        "total": 18,
+        "green": 5,
+        "yellow": 9,
+        "red": 4,
         "coreTop5": 5,
         "overflowRrPass": 8,
-        "lowRrWatch": 0
+        "lowRrWatch": 5
       },
       "items": [
         {
@@ -2164,6 +2234,55 @@
           "reportUrl": ""
         },
         {
+          "code": "600000",
+          "name": "浦发银行",
+          "sectorName": "银行",
+          "sectorCellNo": 9,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 11.75,
+          "chgPct": 3.34,
+          "triggerPrice": 11.47,
+          "stopPrice": 10.67,
+          "stopPct": 9.19,
+          "spaceRR": 1.95,
+          "vetoFlag": "green",
+          "vetoLabel": "绿灯 通过",
+          "versusRank": 3,
+          "trapScore": 15,
+          "trapSignalsHit": [
+            "空间RR1.95略低于2.0",
+            "连阳偏离MA20达10.6%"
+          ],
+          "eventWindow15d": "无减持/解禁/问询；12月下旬高管增持+4.04%高股息防御逻辑强化",
+          "capitalTag": "机构红利防守主买",
+          "lhbSummary": "大盘蓝筹未登龙虎榜，量比1.52x温和放量突破",
+          "catalystOneLine": "2026年前三季营收1381.33亿(+4.42%)、净利405.72亿(+4.52%，股份行增速第1)，不良率降至1.24%叠加高管增持。",
+          "schoolD": "周线标准二阶段新高，日线MA5>MA20>MA60多头顺滑，唯箱宽13.6%且连阳略偏离均线，宜等回踩11.47附近低吸。",
+          "schoolF": "弱市红利抱团核心载体之一，非短线情绪连板票，胜率稳健但弹性受限。",
+          "narrativeTag": "高股息股份行盈利提速",
+          "eliminateOrKeepReason": "本片唯一绿灯标的，保留观察；因RR 1.95<2.0且短线连阳偏离均线，不追高。",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "B",
+            "patternTags": [
+              "CleanBreakout",
+              "MAStackBullish",
+              "WeeklyStage2",
+              "SlightlyExtended"
+            ],
+            "trapVisualCue": "7连阳后偏离MA20偏远，止损-9.2%(10.67)偏宽，防短线获利回吐。",
+            "overheadResistancePct": 0.0,
+            "volumeShape": "1.52x温和放量中阳(+3.34%)实体过11.47触发价，上影仅9.8%。",
+            "verdictOneLine": "多头新高结构干净无套牢，唯箱宽13.6%连阳略伸降B。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "300389",
           "name": "艾比森",
           "sectorName": "光学光电子",
@@ -2180,7 +2299,7 @@
           "spaceRR": 2.54,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 3,
+          "versusRank": 4,
           "trapScore": 28,
           "trapSignalsHit": [
             "20周箱宽19.2%(>18%)",
@@ -2228,7 +2347,7 @@
           "spaceRR": 5.63,
           "vetoFlag": "green",
           "vetoLabel": "绿灯 通过",
-          "versusRank": 4,
+          "versusRank": 5,
           "trapScore": 42,
           "trapSignalsHit": [
             "图TOXIC周线空头破位",
@@ -2259,6 +2378,105 @@
           "reportUrl": ""
         },
         {
+          "code": "002935",
+          "name": "天奥电子",
+          "sectorName": "军工电子",
+          "sectorCellNo": 1,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 16.25,
+          "chgPct": 4.23,
+          "triggerPrice": 15.65,
+          "stopPrice": 14.55,
+          "stopPct": 10.46,
+          "spaceRR": 1.18,
+          "vetoFlag": "yellow",
+          "vetoLabel": "黄灯 事件留意",
+          "versusRank": 6,
+          "trapScore": 62,
+          "trapSignalsHit": [
+            "前三季净利降27.69%",
+            "4.02x巨量留38.7%上影",
+            "MA20<MA60且上方密集成交"
+          ],
+          "eventWindow15d": "无重大公告减持，但军工电子板块处Cell #1弱势象限且三季报盈利承压",
+          "capitalTag": "脉冲游资试盘遇抛压",
+          "lhbSummary": "未现持续机构大额锁仓记录，今日4.02x放量冲高回落",
+          "catalystOneLine": "2026年前三季营收4.88亿(-8.88%)、归母净利1100.74万(-27.69%)，单季盈利明显下滑。",
+          "schoolD": "箱宽21.8%且MA20仍位于下行MA60下方，9-10月16.5-19.2密集成交区套牢盘沉重，RR仅1.18。",
+          "schoolF": "近5日4次出现38%-52%长上影，脉冲资金边拉边撤特征明显。",
+          "narrativeTag": "军工电子超跌脉冲",
+          "eliminateOrKeepReason": "黄灯图C，盈利下滑+4.02x巨量长上影撞前高套牢区，剔除。",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "WideBox22Pct",
+              "UpperWick39Pct",
+              "MA20BelowMA60",
+              "HeavyOverheadSupply"
+            ],
+            "trapVisualCue": "4.02x巨量拉升留38.7%上影，上方16.50-19.20前期筹码峰压制沉重。",
+            "overheadResistancePct": 1.5,
+            "volumeShape": "4.02x异常爆量冲高回落，筹码松动明显。",
+            "verdictOneLine": "21.8%宽箱4.02x爆量留38.7%上影，MA20<MA60遇套牢压。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "002439",
+          "name": "启明星辰",
+          "sectorName": "软件开发",
+          "sectorCellNo": 2,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 21.3,
+          "chgPct": 10.02,
+          "triggerPrice": 19.36,
+          "stopPrice": 18.0,
+          "stopPct": 15.49,
+          "spaceRR": 1.16,
+          "vetoFlag": "yellow",
+          "vetoLabel": "黄灯 事件留意",
+          "versusRank": 7,
+          "trapScore": 55,
+          "trapSignalsHit": [
+            "异动公告澄清AI安全收入占比小",
+            "Box20W达45.3%垂直加速",
+            "RR仅1.16且止损-15.5%"
+          ],
+          "eventWindow15d": "12月29日晚发异动澄清公告称AI安全业务尚处起步阶段、收入占比小；3天2板监管关注度升温",
+          "capitalTag": "北向+一线游资+机构接力",
+          "lhbSummary": "12月29日3日龙虎榜显示北向净买入7155.83万元、机构净买入711.72万元，游资外资接力明显",
+          "catalystOneLine": "前三季扭亏为盈(净利3840万)、2027年中国移动关联销售额度升至19.5亿，叠加AI安全题材催化。",
+          "schoolD": "45.3%超宽箱体垂直拉升并一字/实体涨停，严重偏离MA20(+33%)，止损-15.5%且RR仅1.16，盈亏比严重失衡。",
+          "schoolF": "网安AI安全短线核心龙头，但公司已发澄清降温且大盘极弱，严防高位分歧核按钮。",
+          "narrativeTag": "AI安全+中移协同扭亏",
+          "eliminateOrKeepReason": "黄灯图C，异动澄清+垂直连板RR仅1.16，严禁高位追买。",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "ParabolicChase",
+              "WideBox45Pct",
+              "LimitUpClimax"
+            ],
+            "trapVisualCue": "3天2板垂直高潮放量3.37x，距18.00止损达-15.5%，次日分歧回撤风险极高。",
+            "overheadResistancePct": 0.0,
+            "volumeShape": "3.37x天量涨停无上影，属情绪加速末端而非右侧低吸买点。",
+            "verdictOneLine": "45.3%超宽箱3.37x天量涨停，盈亏比1.16追高风险大。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "000776",
           "name": "广发证券",
           "sectorName": "证券",
@@ -2275,7 +2493,7 @@
           "spaceRR": 6.89,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 谨慎观察",
-          "versusRank": 5,
+          "versusRank": 8,
           "trapScore": 58,
           "trapSignalsHit": [
             "近5日两现超70%长上影(73.8%/84.9%)且今日1.32x放量冲高回落",
@@ -2323,7 +2541,7 @@
           "spaceRR": 4.68,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 谨慎观察",
-          "versusRank": 6,
+          "versusRank": 9,
           "trapScore": 62,
           "trapSignalsHit": [
             "近5日两现超70%长上影(70.8%/86.8%)且今日1.24x放量回落",
@@ -2371,7 +2589,7 @@
           "spaceRR": 4.01,
           "vetoFlag": "yellow",
           "vetoLabel": "🟡 谨慎观察",
-          "versusRank": 7,
+          "versusRank": 10,
           "trapScore": 72,
           "trapSignalsHit": [
             "近5日两现超80%长上影(80.0%/82.1%)且今日1.51x放量滞涨",
@@ -2419,7 +2637,7 @@
           "spaceRR": 4.09,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 8,
+          "versusRank": 11,
           "trapScore": 54,
           "trapSignalsHit": [
             "Q3单季净利同比-43.97%",
@@ -2467,7 +2685,7 @@
           "spaceRR": 3.9,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 9,
+          "versusRank": 12,
           "trapScore": 56,
           "trapSignalsHit": [
             "Q3单季净利同比-44.90%",
@@ -2515,7 +2733,7 @@
           "spaceRR": 3.46,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 10,
+          "versusRank": 13,
           "trapScore": 60,
           "trapSignalsHit": [
             "前三季营收-23.89%/净利-17.78%",
@@ -2563,7 +2781,7 @@
           "spaceRR": 2.79,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 11,
+          "versusRank": 14,
           "trapScore": 58,
           "trapSignalsHit": [
             "Q3单季净利同比-58.94%",
@@ -2595,6 +2813,55 @@
           "reportUrl": ""
         },
         {
+          "code": "688561",
+          "name": "奇安信-U",
+          "sectorName": "软件开发",
+          "sectorCellNo": 2,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "star",
+          "boardLabel": "科创板",
+          "close": 39.54,
+          "chgPct": 5.1,
+          "triggerPrice": 37.62,
+          "stopPrice": 34.99,
+          "stopPct": 11.51,
+          "spaceRR": 1.56,
+          "vetoFlag": "red",
+          "vetoLabel": "红灯 否决",
+          "versusRank": 15,
+          "trapScore": 82,
+          "trapSignalsHit": [
+            "前三季巨亏11.69亿元且营收降20.17%",
+            "Box20W达49.9%暴涨追高",
+            "止损-11.5%且RR 1.56"
+          ],
+          "eventWindow15d": "临近年报预告窗口，巨额亏损基本面存在业绩雷与情绪退潮双重风险",
+          "capitalTag": "网安题材情绪跟风资金",
+          "lhbSummary": "跟随网安板块连续爆量拉升，2.96x高位放量换手加剧",
+          "catalystOneLine": "2026年前三季营收22.66亿(-20.17%)、归母净亏损11.69亿元，基本面严重亏损触发红灯否决。",
+          "schoolD": "1个月内从21元垂直拉升至39.54元，Box20W高达49.9%，远超MA20(+30%)，完全不具备右侧紧箱低吸结构。",
+          "schoolF": "借AI安全题材跟风启明星辰暴涨，但亏损体量巨大且高位连续放量，随时面临补跌。",
+          "narrativeTag": "亏损网安题材高位补涨",
+          "eliminateOrKeepReason": "红灯否决+图C，前三季巨亏11.69亿叠加49.9%极宽箱高位追涨，坚决淘汰。",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "ParabolicChase",
+              "WideBox50Pct",
+              "ClimaxVolume"
+            ],
+            "trapVisualCue": "月内近翻倍垂直拉升叠加2.96x连续巨量，止损-11.5%远低于现价。",
+            "overheadResistancePct": 0.0,
+            "volumeShape": "连续两日巨量推升(量比2.96x)，高位换手过热。",
+            "verdictOneLine": "49.9%极宽箱垂直高潮追涨且巨亏11.69亿，红灯淘汰。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "600072",
           "name": "中船科技",
           "sectorName": "风电设备",
@@ -2611,7 +2878,7 @@
           "spaceRR": 6.61,
           "vetoFlag": "red",
           "vetoLabel": "红灯 否决",
-          "versusRank": 12,
+          "versusRank": 16,
           "trapScore": 86,
           "trapSignalsHit": [
             "前三季归母净利巨亏-10.92亿元",
@@ -2659,7 +2926,7 @@
           "spaceRR": 2.09,
           "vetoFlag": "red",
           "vetoLabel": "红灯 否决",
-          "versusRank": 13,
+          "versusRank": 17,
           "trapScore": 95,
           "trapSignalsHit": [
             "前三季巨亏-4.85亿元(-106.01%)",
@@ -2686,6 +2953,56 @@
             "overheadResistancePct": 8.3,
             "volumeShape": "高位3.58x天量巨阴派发",
             "verdictOneLine": "10天6板后3.58x天量高开低走派发，叠加大额亏损与澄清公告，极端毒图红灯。"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "002734",
+          "name": "利民股份",
+          "sectorName": "农化制品",
+          "sectorCellNo": 2,
+          "signal": "B1",
+          "signalLabel": "B1 右侧突破",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 10.98,
+          "chgPct": 7.96,
+          "triggerPrice": 10.74,
+          "stopPrice": 9.99,
+          "stopPct": 9.02,
+          "spaceRR": 1.74,
+          "vetoFlag": "red",
+          "vetoLabel": "红灯 否决",
+          "versusRank": 18,
+          "trapScore": 92,
+          "trapSignalsHit": [
+            "Q3单季由盈转亏-5774万且前三季净利降44.55%",
+            "12月18日公告资产与信用减值",
+            "腰斩四阶段反抽撞下行MA60"
+          ],
+          "eventWindow15d": "12月18日披露前三季计提资产及信用减值公告；Q3转亏后年报预告承压",
+          "capitalTag": "超跌反抽短线搏杀资金",
+          "lhbSummary": "今日3.91x放量反抽7.96%，属腰斩后跌深反弹",
+          "catalystOneLine": "2026年前三季净利2.16亿(-44.55%)、Q3单季营收-30.66%且净亏损5774.01万元由盈转亏，并计提资产减值。",
+          "schoolD": "自9月高点21.2腰斩至8.6(-59%)，典型四阶段深跌走势，下行MA60(11.30)仅在上方+2.9%压制，严禁抄底。",
+          "schoolF": "3.91x脉冲放量反抽直接撞击60日均线与前期套牢区，一日游概率极高。",
+          "narrativeTag": "农化绩差腰斩超跌反抽",
+          "eliminateOrKeepReason": "红灯否决+TOXIC，Q3转亏叠加四阶段腰斩反抽MA60，强制踢出优选。",
+          "poolTier": "low_rr_watch",
+          "batchTag": "auto_lowrr",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "Stage4Downtrend",
+              "DeadCatBounce",
+              "FallingMA60Overhead",
+              "HeavyTrappedSupply"
+            ],
+            "trapVisualCue": "高位腰斩-59%后反抽，陡峭下行MA60仅在+2.9%上方，11.3-21.2全为重度套牢区。",
+            "overheadResistancePct": 2.9,
+            "volumeShape": "3.91x脉冲爆量反抽(+7.96%)，极易在MA60下方遇解套盘砸盘。",
+            "verdictOneLine": "TOXIC腰斩四阶段反抽撞下行MA60+Q3转亏，严禁介入。"
           },
           "dataGaps": [],
           "reportUrl": ""

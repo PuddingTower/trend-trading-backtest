@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-30T15:56:53+08:00",
+  "generatedAt": "2026-12-30T16:21:24+08:00",
   "tradeDate": "2026-12-30",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -195,12 +195,12 @@
       "batchTag": "auto_lowrr",
       "docTitle": "GengguiObservatoryReview_2026-12-30_uzi_lowrr",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 lowrr 全部 5 只标的已完成扫描（幂等短路）",
       "rawShardCount": 5,
-      "alreadyDoneSkipped": 0,
-      "count": 5,
-      "codesCsv": "002734,688561,002935,002439,600000",
+      "alreadyDoneSkipped": 5,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-30",
         "posCap": "0%-10% 极弱防守",
@@ -208,58 +208,7 @@
         "allowNewLong": true,
         "consensus": "三系统一致维持极弱防守。全A(沪深)放量下挫收1130.65(-1.66%)，再破20日箱底1132.53(箱位-1.9%)且位于高压线1175.85下方3.84%，MA5/20/60(1149.85/1186.33/1225.73)空头排列。总仓位硬压至0%-10%上限，未站回1132.53与1175.85前严禁加仓。"
       },
-      "targets": [
-        {
-          "code": "002734",
-          "name": "利民股份",
-          "signal": "B1",
-          "sectorName": "农化制品",
-          "sectorCellNo": 2,
-          "spaceRR": 1.74,
-          "reason": "空间盈亏比 1.74:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002734.png"
-        },
-        {
-          "code": "688561",
-          "name": "奇安信-U",
-          "signal": "B1",
-          "sectorName": "软件开发",
-          "sectorCellNo": 2,
-          "spaceRR": 1.56,
-          "reason": "空间盈亏比 1.56:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_688561.png"
-        },
-        {
-          "code": "002935",
-          "name": "天奥电子",
-          "signal": "B1",
-          "sectorName": "军工电子",
-          "sectorCellNo": 1,
-          "spaceRR": 1.18,
-          "reason": "空间盈亏比 1.18:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002935.png"
-        },
-        {
-          "code": "002439",
-          "name": "启明星辰",
-          "signal": "B1",
-          "sectorName": "软件开发",
-          "sectorCellNo": 2,
-          "spaceRR": 1.16,
-          "reason": "空间盈亏比 1.16:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002439.png"
-        },
-        {
-          "code": "600000",
-          "name": "浦发银行",
-          "signal": "B1",
-          "sectorName": "银行",
-          "sectorCellNo": 9,
-          "spaceRR": 1.95,
-          "reason": "空间盈亏比 1.95:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600000.png"
-        }
-      ]
+      "targets": []
     }
   }
 }
