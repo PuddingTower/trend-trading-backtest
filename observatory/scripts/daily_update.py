@@ -851,6 +851,8 @@ def _merge_portal_brief(trade_date: str, brief, rb: dict):
             f"(market 883421 not yet at {effective_date}; prevents zero_split_brain)"
         )
         effective_date = mkt_date
+    if prev_date and prev_date > effective_date and (not mkt_date or prev_date <= mkt_date):
+        effective_date = prev_date
 
     out = dict(existing) if isinstance(existing, dict) else {}
     out["version"] = "1.0"
@@ -1264,7 +1266,11 @@ def apply_daily_review(review_json_path: str):
         for m in milestones:
             if "今日收盘" in m.get("label", ""):
                 m["label"] = m["label"].replace("今日收盘", "收盘复盘")
-        rb["milestoneDates"] = [{"date": effective_review_date, "label": label}] + milestones[:4]
+        rb["milestoneDates"] = sorted(
+            [{"date": effective_review_date, "label": label}] + milestones,
+            key=lambda x: str(x.get("date") or ""),
+            reverse=True,
+        )[:5]
     rb["updatedAt"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
 
     REVIEWS_JSON.write_text(json.dumps(rb, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")

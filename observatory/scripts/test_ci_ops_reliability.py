@@ -1014,6 +1014,28 @@ class TestBiliToolkitHardening(unittest.TestCase):
             self.assertEqual(train_eps[0]["summary"], "已精读完成")
             self.assertNotIn("status", train_eps[0])
 
+    def test_merge_portal_brief_preserves_newer_trade_date_on_backfill(self):
+        with tempfile.TemporaryDirectory(prefix="portal_backfill_test_") as td:
+            root = pathlib.Path(td)
+            portal_p = root / "portal_bundle.json"
+            market_p = root / "market_bundle.json"
+            portal_p.write_text(
+                json.dumps({"version": "1.0", "tradeDate": "2026-12-30", "headline": "今日播报"}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            market_p.write_text(
+                json.dumps({"indices": {"883421": {"bars": [["2026-12-30", 1, 2, 1, 1.5, 100]]}}}),
+                encoding="utf-8",
+            )
+            with (
+                mock.patch.object(du, "PORTAL_JSON", portal_p),
+                mock.patch.object(du, "MARKET_JSON", market_p),
+            ):
+                du._merge_portal_brief("2026-12-28", None, {"subagentOpinions": {}})
+            after = json.loads(portal_p.read_text(encoding="utf-8"))
+            self.assertEqual(after["tradeDate"], "2026-12-30")
+            self.assertEqual(after["headline"], "今日播报")
+
 
 class TestWorkflowAndPython311Contracts(unittest.TestCase):
     """Verify workflow contracts and Python 3.11 syntax compatibility across all scripts."""
