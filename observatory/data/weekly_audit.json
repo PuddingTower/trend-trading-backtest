@@ -1,22 +1,22 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-30T10:03:06+08:00",
+  "updatedAt": "2026-12-30T11:28:49+08:00",
   "asOfDate": "2026-12-30",
   "stats": {
     "asOfDate": "2026-12-30",
-    "computedAt": "2026-12-30T10:03:06+08:00",
+    "computedAt": "2026-12-30T11:28:49+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 9,
       "totalEntries": 168,
       "refreshedNow": 0,
       "maturedCounts": {
-        "d5": 8,
+        "d5": 9,
         "d10": 0,
         "d20": 0
       },
       "sampleStatus": "negative_drag_nontop2",
-      "sampleStatusLabel": "预警：否决组样本未成熟（0/3），但 Top2 暂跑输其余组 -3.28%",
+      "sampleStatusLabel": "预警：否决组样本未成熟（0/3），但 Top2 暂跑输其余组 -3.43%",
       "groups": {
         "top2_green": {
           "count": 13,
@@ -32,15 +32,15 @@
         },
         "rest_pass": {
           "count": 139,
-          "matured5d": 17,
-          "winRate5dPct": 64.7,
-          "avgRet5d": 2.01,
-          "avgRet5dPct": 2.01,
-          "avgRet10d": -2.91,
+          "matured5d": 19,
+          "winRate5dPct": 68.4,
+          "avgRet5d": 2.16,
+          "avgRet5dPct": 2.16,
+          "avgRet10d": -4.68,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
           "stopHitRatePct": 0.0,
-          "stopHitRate10d": 33.3
+          "stopHitRate10d": 50.0
         },
         "red_veto": {
           "count": 16,
@@ -56,20 +56,20 @@
         },
         "non_top2_all": {
           "count": 155,
-          "matured5d": 17,
-          "winRate5dPct": 64.7,
-          "avgRet5d": 2.01,
-          "avgRet5dPct": 2.01,
-          "avgRet10d": -2.91,
+          "matured5d": 19,
+          "winRate5dPct": 68.4,
+          "avgRet5d": 2.16,
+          "avgRet5dPct": 2.16,
+          "avgRet10d": -4.68,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
           "stopHitRatePct": 0.0,
-          "stopHitRate10d": 33.3
+          "stopHitRate10d": 50.0
         }
       },
       "counterfactual": {
         "top2MinusRed5dPct": null,
-        "top2MinusNonTop25dPct": -3.28,
+        "top2MinusNonTop25dPct": -3.43,
         "top2MinusRed10dPct": null,
         "redMinusTop2StopHit5dPct": null
       }
