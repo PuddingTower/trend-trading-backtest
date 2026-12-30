@@ -1,46 +1,46 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-30T11:28:49+08:00",
+  "updatedAt": "2026-12-30T11:37:25+08:00",
   "asOfDate": "2026-12-30",
   "stats": {
     "asOfDate": "2026-12-30",
-    "computedAt": "2026-12-30T11:28:49+08:00",
+    "computedAt": "2026-12-30T11:37:25+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 9,
       "totalEntries": 168,
       "refreshedNow": 0,
       "maturedCounts": {
-        "d5": 9,
+        "d5": 11,
         "d10": 0,
         "d20": 0
       },
       "sampleStatus": "negative_drag_nontop2",
-      "sampleStatusLabel": "预警：否决组样本未成熟（0/3），但 Top2 暂跑输其余组 -3.43%",
+      "sampleStatusLabel": "预警：否决组样本未成熟（0/3），但 Top2 暂跑输其余组 -2.54%",
       "groups": {
         "top2_green": {
           "count": 13,
-          "matured5d": 5,
-          "winRate5dPct": 0.0,
-          "avgRet5d": -1.27,
-          "avgRet5dPct": -1.27,
+          "matured5d": 6,
+          "winRate5dPct": 16.7,
+          "avgRet5d": -0.35,
+          "avgRet5dPct": -0.35,
           "avgRet10d": 1.43,
           "avgRet20d": null,
-          "stopHitRate5d": 40.0,
-          "stopHitRatePct": 40.0,
+          "stopHitRate5d": 33.3,
+          "stopHitRatePct": 33.3,
           "stopHitRate10d": 66.7
         },
         "rest_pass": {
           "count": 139,
-          "matured5d": 19,
-          "winRate5dPct": 68.4,
-          "avgRet5d": 2.16,
-          "avgRet5dPct": 2.16,
-          "avgRet10d": -4.68,
+          "matured5d": 20,
+          "winRate5dPct": 70.0,
+          "avgRet5d": 2.19,
+          "avgRet5dPct": 2.19,
+          "avgRet10d": -3.78,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
           "stopHitRatePct": 0.0,
-          "stopHitRate10d": 50.0
+          "stopHitRate10d": 40.0
         },
         "red_veto": {
           "count": 16,
@@ -56,20 +56,20 @@
         },
         "non_top2_all": {
           "count": 155,
-          "matured5d": 19,
-          "winRate5dPct": 68.4,
-          "avgRet5d": 2.16,
-          "avgRet5dPct": 2.16,
-          "avgRet10d": -4.68,
+          "matured5d": 20,
+          "winRate5dPct": 70.0,
+          "avgRet5d": 2.19,
+          "avgRet5dPct": 2.19,
+          "avgRet10d": -3.78,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
           "stopHitRatePct": 0.0,
-          "stopHitRate10d": 50.0
+          "stopHitRate10d": 40.0
         }
       },
       "counterfactual": {
         "top2MinusRed5dPct": null,
-        "top2MinusNonTop25dPct": -3.43,
+        "top2MinusNonTop25dPct": -2.54,
         "top2MinusRed10dPct": null,
         "redMinusTop2StopHit5dPct": null
       }
