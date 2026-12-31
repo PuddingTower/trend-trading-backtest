@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-31T11:37:38+08:00",
+  "generatedAt": "2026-12-31T14:02:58+08:00",
   "tradeDate": "2026-12-31",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -14,31 +14,30 @@
   },
   "allCodes": [
     "600919",
-    "601169",
     "600016",
-    "601318",
+    "000001",
     "601975",
     "000783",
     "600030",
     "600999",
     "601006",
     "002212",
+    "000563",
     "600251",
     "600096",
+    "001339",
     "300333",
-    "000913",
-    "603766",
-    "000729",
+    "600598",
+    "000792",
     "601168",
+    "000913",
+    "301322",
+    "603919",
     "300324",
-    "601699",
-    "000099",
-    "600186",
     "600362",
     "002439",
     "601360",
-    "000630",
-    "600191"
+    "000630"
   ],
   "shards": {
     "core": {
@@ -53,7 +52,7 @@
       "rawShardCount": 5,
       "alreadyDoneSkipped": 0,
       "count": 5,
-      "codesCsv": "600919,601169,600016,601318,601975",
+      "codesCsv": "600919,600016,000001,601975,000783",
       "gate": {
         "date": "2026-12-31",
         "posCap": "总仓位 0%–10%",
@@ -74,39 +73,16 @@
           "signalLabel": "Pre-B #5临界",
           "board": "main",
           "boardLabel": "主板",
-          "close": 13.47,
-          "chgPct": -2.6,
+          "close": 13.51,
+          "chgPct": -2.31,
           "triggerPrice": 13.86,
-          "stopPrice": 13.09,
-          "stopPct": 2.82,
-          "spaceRR": 5.99,
-          "sysVerdict": "九宫格【5号 大小级别同时临界】窄幅收敛（ATR比 0.91），收盘 13.47 距水平突破触发位 13.86 仅 2.90%；坚持右侧原则不提前抢跑，待收盘站上 13.86 后跟进，预设止损 13.09 (-2.8%)，目标 15.89（盈亏比 5.99:1）。",
+          "stopPrice": 13.11,
+          "stopPct": 2.96,
+          "spaceRR": 6.0,
+          "sysVerdict": "九宫格【5号 大小级别同时临界】窄幅收敛（ATR比 0.91），收盘 13.51 距水平突破触发位 13.86 仅 2.59%；坚持右侧原则不提前抢跑，待收盘站上 13.86 后跟进，预设止损 13.11 (-3.0%)，目标 15.94（盈亏比 6.00:1）。",
           "preRank": 1,
-          "selectReason": "PRE_B · 银行(#6) · 盈亏比 5.99:1",
+          "selectReason": "PRE_B · 银行(#6) · 盈亏比 6.00:1",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600919.png"
-        },
-        {
-          "code": "601169",
-          "symbol": "sh601169",
-          "name": "北京银行",
-          "sectorCode": "881155",
-          "sectorName": "银行",
-          "sectorCellNo": 6,
-          "cellNo": 5,
-          "signal": "PRE_B",
-          "signalLabel": "Pre-B #5临界",
-          "board": "main",
-          "boardLabel": "主板",
-          "close": 6.13,
-          "chgPct": -2.23,
-          "triggerPrice": 6.3,
-          "stopPrice": 5.96,
-          "stopPct": 2.77,
-          "spaceRR": 5.98,
-          "sysVerdict": "九宫格【5号 大小级别同时临界】窄幅收敛（ATR比 0.84），收盘 6.13 距水平突破触发位 6.30 仅 2.77%；坚持右侧原则不提前抢跑，待收盘站上 6.30 后跟进，预设止损 5.96 (-2.8%)，目标 7.23（盈亏比 5.98:1）。",
-          "preRank": 2,
-          "selectReason": "PRE_B · 银行(#6) · 盈亏比 5.98:1",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601169.png"
         },
         {
           "code": "600016",
@@ -120,39 +96,39 @@
           "signalLabel": "Pre-B #5临界",
           "board": "main",
           "boardLabel": "主板",
-          "close": 3.53,
-          "chgPct": -0.84,
+          "close": 3.52,
+          "chgPct": -1.12,
           "triggerPrice": 3.58,
           "stopPrice": 3.4,
-          "stopPct": 3.68,
-          "spaceRR": 4.92,
-          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 0.78），收盘 3.53 距水平突破触发位 3.58 仅 1.42%；坚持右侧原则不提前抢跑，待收盘站上 3.58 后跟进，预设止损 3.40 (-3.7%)，目标 4.17（盈亏比 4.92:1）。",
-          "preRank": 3,
-          "selectReason": "PRE_B · 银行(#6) · 盈亏比 4.92:1",
+          "stopPct": 3.41,
+          "spaceRR": 5.25,
+          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 0.78），收盘 3.52 距水平突破触发位 3.58 仅 1.70%；坚持右侧原则不提前抢跑，待收盘站上 3.58 后跟进，预设止损 3.40 (-3.4%)，目标 4.15（盈亏比 5.25:1）。",
+          "preRank": 2,
+          "selectReason": "PRE_B · 银行(#6) · 盈亏比 5.25:1",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600016.png"
         },
         {
-          "code": "601318",
-          "symbol": "sh601318",
-          "name": "中国平安",
-          "sectorCode": "881156",
-          "sectorName": "保险",
+          "code": "000001",
+          "symbol": "sz000001",
+          "name": "平安银行",
+          "sectorCode": "881155",
+          "sectorName": "银行",
           "sectorCellNo": 6,
           "cellNo": 6,
           "signal": "PRE_B",
           "signalLabel": "Pre-B #5临界",
           "board": "main",
           "boardLabel": "主板",
-          "close": 56.28,
-          "chgPct": 0.11,
-          "triggerPrice": 56.3,
-          "stopPrice": 52.96,
-          "stopPct": 5.9,
-          "spaceRR": 3.05,
-          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 0.77），收盘 56.28 距水平突破触发位 56.30 仅 0.04%；坚持右侧原则不提前抢跑，待收盘站上 56.30 后跟进，预设止损 52.96 (-5.9%)，目标 66.41（盈亏比 3.05:1）。",
-          "preRank": 4,
-          "selectReason": "PRE_B · 保险(#6) · 盈亏比 3.05:1",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601318.png"
+          "close": 12.14,
+          "chgPct": -1.46,
+          "triggerPrice": 12.35,
+          "stopPrice": 11.68,
+          "stopPct": 3.79,
+          "spaceRR": 4.76,
+          "sysVerdict": "九宫格【6号 大走强·小整理预备】窄幅收敛（ATR比 0.82），收盘 12.14 距水平突破触发位 12.35 仅 1.73%；坚持右侧原则不提前抢跑，待收盘站上 12.35 后跟进，预设止损 11.68 (-3.8%)，目标 14.33（盈亏比 4.76:1）。",
+          "preRank": 3,
+          "selectReason": "PRE_B · 银行(#6) · 盈亏比 4.76:1",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000001.png"
         },
         {
           "code": "601975",
@@ -173,9 +149,32 @@
           "stopPct": 9.32,
           "spaceRR": 2.35,
           "sysVerdict": "九宫格【5号 大小级别同时临界】窄幅收敛（ATR比 0.68），收盘 3.65 距水平突破触发位 3.68 仅 0.82%；坚持右侧原则不提前抢跑，待收盘站上 3.68 后跟进，预设止损 3.31 (-9.3%)，目标 4.45（盈亏比 2.35:1）。",
-          "preRank": 5,
+          "preRank": 4,
           "selectReason": "PRE_B · 港口航运(#6) · 盈亏比 2.35:1",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601975.png"
+        },
+        {
+          "code": "000783",
+          "symbol": "sz000783",
+          "name": "长江证券",
+          "sectorCode": "881157",
+          "sectorName": "证券",
+          "sectorCellNo": 5,
+          "cellNo": 5,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 6.64,
+          "chgPct": 0.45,
+          "triggerPrice": 6.84,
+          "stopPrice": 6.45,
+          "stopPct": 2.86,
+          "spaceRR": 6.93,
+          "sysVerdict": "九宫格【5号 大小级别同时临界】窄幅收敛（ATR比 0.74），收盘 6.64 距水平突破触发位 6.84 仅 3.01%；坚持右侧原则不提前抢跑，待收盘站上 6.84 后跟进，预设止损 6.45 (-2.9%)，目标 8.02（盈亏比 6.93:1）。",
+          "preRank": 5,
+          "selectReason": "PRE_B · 证券(#5) · 盈亏比 6.93:1",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000783.png"
         }
       ]
     },
@@ -191,7 +190,7 @@
       "rawShardCount": 8,
       "alreadyDoneSkipped": 0,
       "count": 8,
-      "codesCsv": "000783,600030,600999,601006,002212,600251,600096,300333",
+      "codesCsv": "600030,600999,601006,002212,000563,600251,600096,001339",
       "gate": {
         "date": "2026-12-31",
         "posCap": "总仓位 0%–10%",
@@ -201,22 +200,12 @@
       },
       "targets": [
         {
-          "code": "000783",
-          "name": "长江证券",
-          "signal": "PRE_B",
-          "sectorName": "证券",
-          "sectorCellNo": 5,
-          "spaceRR": 6.99,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000783.png"
-        },
-        {
           "code": "600030",
           "name": "中信证券",
           "signal": "PRE_B",
           "sectorName": "证券",
           "sectorCellNo": 5,
-          "spaceRR": 4.18,
+          "spaceRR": 4.12,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600030.png"
         },
@@ -236,7 +225,7 @@
           "signal": "PRE_B",
           "sectorName": "公路铁路运输",
           "sectorCellNo": 5,
-          "spaceRR": 3.3,
+          "spaceRR": 3.18,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601006.png"
         },
@@ -245,10 +234,20 @@
           "name": "天融信",
           "signal": "B1",
           "sectorName": "软件开发",
-          "sectorCellNo": 5,
+          "sectorCellNo": 6,
           "spaceRR": 2.1,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002212.png"
+        },
+        {
+          "code": "000563",
+          "name": "陕国投Ａ",
+          "signal": "PRE_B",
+          "sectorName": "多元金融",
+          "sectorCellNo": 2,
+          "spaceRR": 3.19,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000563.png"
         },
         {
           "code": "600251",
@@ -256,7 +255,7 @@
           "signal": "PRE_B",
           "sectorName": "农产品加工",
           "sectorCellNo": 1,
-          "spaceRR": 3.03,
+          "spaceRR": 3.14,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600251.png"
         },
@@ -266,19 +265,19 @@
           "signal": "PRE_B",
           "sectorName": "农化制品",
           "sectorCellNo": 2,
-          "spaceRR": 2.28,
+          "spaceRR": 2.42,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600096.png"
         },
         {
-          "code": "300333",
-          "name": "兆日科技",
+          "code": "001339",
+          "name": "智微智能",
           "signal": "B1",
           "sectorName": "计算机设备",
           "sectorCellNo": 2,
-          "spaceRR": 4.5,
+          "spaceRR": 6.06,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300333.png"
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_001339.png"
         }
       ]
     },
@@ -294,7 +293,7 @@
       "rawShardCount": 8,
       "alreadyDoneSkipped": 0,
       "count": 8,
-      "codesCsv": "000913,603766,000729,601168,300324,601699,000099,600186",
+      "codesCsv": "300333,600598,000792,601168,000913,301322,603919,300324",
       "gate": {
         "date": "2026-12-31",
         "posCap": "总仓位 0%–10%",
@@ -304,34 +303,34 @@
       },
       "targets": [
         {
-          "code": "000913",
-          "name": "钱江摩托",
+          "code": "300333",
+          "name": "兆日科技",
           "signal": "B1",
-          "sectorName": "汽车服务及其他",
+          "sectorName": "计算机设备",
           "sectorCellNo": 2,
-          "spaceRR": 2.39,
+          "spaceRR": 2.73,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000913.png"
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300333.png"
         },
         {
-          "code": "603766",
-          "name": "隆鑫通用",
+          "code": "600598",
+          "name": "北大荒",
           "signal": "B1",
-          "sectorName": "汽车服务及其他",
+          "sectorName": "种植业与林业",
           "sectorCellNo": 2,
-          "spaceRR": 2.38,
+          "spaceRR": 2.37,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603766.png"
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600598.png"
         },
         {
-          "code": "000729",
-          "name": "燕京啤酒",
+          "code": "000792",
+          "name": "盐湖股份",
           "signal": "B1",
-          "sectorName": "饮料制造",
+          "sectorName": "农化制品",
           "sectorCellNo": 2,
-          "spaceRR": 2.22,
+          "spaceRR": 2.24,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000729.png"
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000792.png"
         },
         {
           "code": "601168",
@@ -344,44 +343,44 @@
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601168.png"
         },
         {
+          "code": "000913",
+          "name": "钱江摩托",
+          "signal": "B1",
+          "sectorName": "汽车服务及其他",
+          "sectorCellNo": 2,
+          "spaceRR": 2.02,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000913.png"
+        },
+        {
+          "code": "301322",
+          "name": "绿通科技",
+          "signal": "B2",
+          "sectorName": "汽车服务及其他",
+          "sectorCellNo": 2,
+          "spaceRR": 12.49,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_301322.png"
+        },
+        {
+          "code": "603919",
+          "name": "金徽酒",
+          "signal": "B2",
+          "sectorName": "白酒",
+          "sectorCellNo": 3,
+          "spaceRR": 7.93,
+          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
+          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_603919.png"
+        },
+        {
           "code": "300324",
           "name": "旋极信息",
           "signal": "B2",
           "sectorName": "计算机设备",
           "sectorCellNo": 2,
-          "spaceRR": 6.74,
+          "spaceRR": 7.0,
           "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_300324.png"
-        },
-        {
-          "code": "601699",
-          "name": "潞安环能",
-          "signal": "B2",
-          "sectorName": "煤炭开采加工",
-          "sectorCellNo": 1,
-          "spaceRR": 5.78,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601699.png"
-        },
-        {
-          "code": "000099",
-          "name": "中信海直",
-          "signal": "B2",
-          "sectorName": "机场航运",
-          "sectorCellNo": 2,
-          "spaceRR": 5.39,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000099.png"
-        },
-        {
-          "code": "600186",
-          "name": "莲花控股",
-          "signal": "B2",
-          "sectorName": "食品加工制造",
-          "sectorCellNo": 1,
-          "spaceRR": 5.35,
-          "reason": "超出单批上限 (5 只)，按板块与信号优先度顺延",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600186.png"
         }
       ]
     },
@@ -394,10 +393,10 @@
       "skipRecommended": false,
       "shouldSkip": false,
       "skipReason": "",
-      "rawShardCount": 5,
+      "rawShardCount": 4,
       "alreadyDoneSkipped": 0,
-      "count": 5,
-      "codesCsv": "600362,002439,601360,000630,600191",
+      "count": 4,
+      "codesCsv": "600362,002439,601360,000630",
       "gate": {
         "date": "2026-12-31",
         "posCap": "总仓位 0%–10%",
@@ -412,8 +411,8 @@
           "signal": "B1",
           "sectorName": "工业金属",
           "sectorCellNo": 2,
-          "spaceRR": 1.74,
-          "reason": "空间盈亏比 1.74:1 < 2.0:1 门槛",
+          "spaceRR": 1.66,
+          "reason": "空间盈亏比 1.66:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600362.png"
         },
         {
@@ -421,9 +420,9 @@
           "name": "启明星辰",
           "signal": "B1",
           "sectorName": "软件开发",
-          "sectorCellNo": 5,
-          "spaceRR": 1.52,
-          "reason": "空间盈亏比 1.52:1 < 2.0:1 门槛",
+          "sectorCellNo": 6,
+          "spaceRR": 1.24,
+          "reason": "空间盈亏比 1.24:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002439.png"
         },
         {
@@ -431,7 +430,7 @@
           "name": "三六零",
           "signal": "B1",
           "sectorName": "软件开发",
-          "sectorCellNo": 5,
+          "sectorCellNo": 6,
           "spaceRR": 1.78,
           "reason": "空间盈亏比 1.78:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601360.png"
@@ -445,16 +444,6 @@
           "spaceRR": 1.54,
           "reason": "空间盈亏比 1.54:1 < 2.0:1 门槛",
           "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000630.png"
-        },
-        {
-          "code": "600191",
-          "name": "华资实业",
-          "signal": "B1",
-          "sectorName": "农产品加工",
-          "sectorCellNo": 1,
-          "spaceRR": 1.88,
-          "reason": "空间盈亏比 1.88:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600191.png"
         }
       ]
     }

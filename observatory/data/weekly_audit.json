@@ -1,10 +1,10 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-31T11:37:38+08:00",
+  "updatedAt": "2026-12-31T14:02:58+08:00",
   "asOfDate": "2026-12-31",
   "stats": {
     "asOfDate": "2026-12-31",
-    "computedAt": "2026-12-31T11:37:38+08:00",
+    "computedAt": "2026-12-31T14:02:58+08:00",
     "uziCounterfactual": {
       "targetDays": 20,
       "loggedDays": 10,
@@ -16,7 +16,7 @@
         "d20": 0
       },
       "sampleStatus": "negative_drag_nontop2",
-      "sampleStatusLabel": "预警：否决组样本未成熟（2/3），但 Top2 暂跑输其余组 -2.36%",
+      "sampleStatusLabel": "预警：否决组样本未成熟（2/3），但 Top2 暂跑输其余组 -2.13%",
       "groups": {
         "top2_green": {
           "count": 15,
@@ -32,15 +32,15 @@
         },
         "rest_pass": {
           "count": 151,
-          "matured5d": 21,
-          "winRate5dPct": 71.4,
-          "avgRet5d": 2.12,
-          "avgRet5dPct": 2.12,
-          "avgRet10d": -3.78,
+          "matured5d": 22,
+          "winRate5dPct": 68.2,
+          "avgRet5d": 1.87,
+          "avgRet5dPct": 1.87,
+          "avgRet10d": -4.71,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
           "stopHitRatePct": 0.0,
-          "stopHitRate10d": 40.0
+          "stopHitRate10d": 50.0
         },
         "red_veto": {
           "count": 20,
@@ -56,20 +56,20 @@
         },
         "non_top2_all": {
           "count": 171,
-          "matured5d": 23,
-          "winRate5dPct": 69.6,
-          "avgRet5d": 2.01,
-          "avgRet5dPct": 2.01,
-          "avgRet10d": -4.12,
+          "matured5d": 24,
+          "winRate5dPct": 66.7,
+          "avgRet5d": 1.78,
+          "avgRet5dPct": 1.78,
+          "avgRet10d": -4.87,
           "avgRet20d": null,
           "stopHitRate5d": 0.0,
           "stopHitRatePct": 0.0,
-          "stopHitRate10d": 33.3
+          "stopHitRate10d": 42.9
         }
       },
       "counterfactual": {
         "top2MinusRed5dPct": -1.19,
-        "top2MinusNonTop25dPct": -2.36,
+        "top2MinusNonTop25dPct": -2.13,
         "top2MinusRed10dPct": 7.26,
         "redMinusTop2StopHit5dPct": -33.3
       }
