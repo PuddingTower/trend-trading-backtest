@@ -3,7 +3,7 @@
   "seasonId": "S2-2026-12-13-20W",
   "seasonStartDate": "2026-12-13",
   "initialCapital": 200000.0,
-  "updatedAt": "2026-12-31T08:32:52+08:00",
+  "updatedAt": "2026-12-31T08:46:41+08:00",
   "markets": {
     "cn": {
       "cadence": "daily_1x",
@@ -3467,7 +3467,7 @@
           "maxDrawdownPct": -0.1799,
           "closedWins": 0,
           "closedTotal": 0,
-          "note": "日盘结算净值200035.88(+0.02%)实现翻红位列第4，现金194227.88，暴露2.88%。商品指数处#1格低位且低于高压线882.74，严禁左侧加仓；SA0多2(+0.10%)守968.2止损，今晚21:00在RB0上破20日箱顶3072.0预挂1手右侧多单。",
+          "note": "夜盘结算净值199835.88(-0.08%)居第4，现金194227.88，暴露2.89%。商品指数处#1格与高压线882.74下方且临近元旦休市，严禁左侧抄底；SA0多2(-0.39%)守968.2止损，今早09:00在RB0上破3072.0预挂1手右侧多单。",
           "stats": {
             "falseBreakoutFills": 1,
             "t1TrappedCount": 0,
@@ -3496,13 +3496,37 @@
               "entryOrderInstruction": "2026-12-21 日盘 09:00 开盘前（基于 2026-12-18_night 结算后）设置买入条件单：价格向上突破 ¥1030.00 自动买入；同步预设止损条件单：价格下跌突破 ¥968.20 执行止损",
               "marginLocked": 5768.0,
               "source": "AI",
-              "verdict": "多2，成本1030.0现价1031.0(+0.10%)，日盘翻红距物理止损968.2(-6.1%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "多2，成本1030.0现价1026.0(-0.39%)，未触及物理止损968.2(-5.6%)，持有观察。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.48,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [],
+          "pendingOrders": [
+            {
+              "signalDate": "2026-12-30_night",
+              "targetSession": "2026-12-31_day",
+              "side": "ENTRY",
+              "direction": "long",
+              "actionLabel": "挂买",
+              "orderType": "STOP_BREAKOUT",
+              "code": "RB0",
+              "name": "螺纹钢主力",
+              "sectorName": "黑色建材",
+              "mult": 10.0,
+              "triggerPrice": 3072.0,
+              "maxChasePrice": null,
+              "stopPrice": 2930.0,
+              "lotUnit": 1,
+              "maxSlots": 4,
+              "slotPct": 0.040999999999999995,
+              "riskPct": 0.015,
+              "sizing": "slot",
+              "source": "AI",
+              "verdict": "RB0现价2934.0，仅在右侧上破20日箱顶3072.0触发1手多单，单手风险1420元占净值0.71%。",
+              "orderInstruction": "2026-12-31 09:00日盘开盘前设置向上突破条件单：RB0价格向上突破3072.0自动开多1手(1手保证金4108元)；同步预设止损条件单：价格向下跌破2930.0执行止损"
+            }
+          ],
           "trades": [
             {
               "date": "2026-12-21_day",
@@ -3669,7 +3693,7 @@
           "maxDrawdownPct": -2.7835,
           "closedWins": 0,
           "closedTotal": 1,
-          "note": "日盘结算净值197784.45(-1.11%)位列第5，现金170681.25，暴露13.37%。4笔持仓全部翻红，商品指数处#1格总仓位严控30%内，今晚21:00于AG0跌破9693.0预挂1手顺势试空条件单。",
+          "note": "夜盘结算净值197844.45(-1.08%)居第5，现金170681.25，暴露13.37%。商品指数处#1格，总仓位严控30%内；M0/RB0/HC0空单保持盈利，SA0多2(-0.39%)守978.5止损，今早09:00于AG0下破9632.0预挂1手顺势试空条件单。",
           "stats": {
             "falseBreakoutFills": 1,
             "t1TrappedCount": 0,
@@ -3698,8 +3722,8 @@
               "entryOrderInstruction": "2026-12-14 日盘 09:00 开盘前（基于 2026-12-11_night 结算后）设置开空条件单：价格向下跌破 ¥2888.00 自动开空；同步预设止损条件单：价格上涨突破 ¥3032.40 执行止损",
               "marginLocked": 8086.4,
               "source": "AI",
-              "verdict": "空2，成本2888.0现价2870.0(+0.62%)，距止损3032.4(+5.7%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "空2，成本2888.0现价2867.0(+0.73%)，距止损3032.4(+5.8%)，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.1,
               "t1Trapped": false
             },
@@ -3722,8 +3746,8 @@
               "entryOrderInstruction": "2026-12-14 日盘 09:00 开盘前（基于 2026-12-11_night 结算后）设置开空条件单：价格向下跌破 ¥2951.00 自动开空；同步预设止损条件单：价格上涨突破 ¥3098.55 执行止损",
               "marginLocked": 8262.8,
               "source": "AI",
-              "verdict": "空2，成本2951.0现价2944.0(+0.24%)，距止损3098.55(+5.2%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "空2，成本2951.0现价2934.0(+0.58%)，距止损3098.55(+5.6%)，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.34,
               "t1Trapped": false
             },
@@ -3747,7 +3771,7 @@
               "marginLocked": 4326.0,
               "source": "AI",
               "verdict": "空1，成本3090.0现价3078.0(+0.39%)，距止损3244.5(+5.4%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdictDate": "2026-12-31",
               "todayPct": 0.0,
               "t1Trapped": false
             },
@@ -3770,13 +3794,37 @@
               "entryOrderInstruction": "2026-12-21 日盘 09:00 开盘前（基于 2026-12-18_night 结算后）设置买入条件单：价格向上突破 ¥1030.00 自动买入；同步预设止损条件单：价格下跌突破 ¥978.50 执行止损",
               "marginLocked": 5768.0,
               "source": "AI",
-              "verdict": "多2，成本1030.0现价1031.0(+0.10%)，距止损978.5(-5.1%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "多2，成本1030.0现价1026.0(-0.39%)，距止损978.5(-4.6%)，持有观察。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.48,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [],
+          "pendingOrders": [
+            {
+              "signalDate": "2026-12-30_night",
+              "targetSession": "2026-12-31_day",
+              "side": "ENTRY",
+              "direction": "short",
+              "actionLabel": "挂空",
+              "orderType": "STOP_BREAKOUT",
+              "code": "AG0",
+              "name": "沪银主力",
+              "sectorName": "贵金属",
+              "mult": 15.0,
+              "triggerPrice": 9632.0,
+              "maxChasePrice": null,
+              "stopPrice": 9920.0,
+              "lotUnit": 1,
+              "maxSlots": 4,
+              "slotPct": 0.102,
+              "riskPct": 0.015,
+              "sizing": "regime_slot",
+              "source": "AI",
+              "verdict": "AG0夜盘已有效跌破20日箱底9693.0收9632.0，日盘下破9632.0确认延续空头开空1手，总暴露控于30%内。",
+              "orderInstruction": "2026-12-31 09:00日盘开盘前设置向下跌破条件单：AG0价格向下跌破9632.0自动开空1手(1手保证金20227元)；同步预设止损条件单：价格向上突破9920.0执行止损"
+            }
+          ],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -4042,7 +4090,7 @@
           "maxDrawdownPct": -3.0326,
           "closedWins": 0,
           "closedTotal": 1,
-          "note": "日盘结算净值202050.04(+1.03%)稳居第2，现金143293.04，暴露27.27%。5笔持仓全部转盈，I0空1扩大至+4.11%(止损630.5锁盈)，SA0多3扭亏至+0.10%。今晚21:00按纯水平箱体于AG0跌破9693.0以1.76%权益风险以损定仓预挂1手空单。",
+          "note": "夜盘结算净值202210.04(+1.11%，实时202660.04/+1.33%)居第2且实时反超榜首，现金143293.04，暴露27.25%。I0空1扩大至+4.82%(止损630.5锁盈)，M0/RB0/HC0空单稳健走盈。AG0已破20日箱底9693.0，今早09:00在9632.0下方按1.77%权益风险以损定仓预挂1手空单。",
           "stats": {
             "falseBreakoutFills": 1,
             "t1TrappedCount": 0,
@@ -4071,8 +4119,8 @@
               "entryOrderInstruction": "2026-12-14 日盘 09:00 开盘前（基于 2026-12-11_night 结算后）设置开空条件单：价格向下跌破 ¥2888.00 自动开空；同步预设止损条件单：价格上涨突破 ¥3005.48 执行止损",
               "marginLocked": 8086.4,
               "source": "AI",
-              "verdict": "空2，成本2888.0现价2870.0(+0.62%)，日盘重新转盈距止损3005.48(+4.7%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "空2，成本2888.0现价2867.0(+0.73%)，距止损3005.48(+4.8%)，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.1,
               "t1Trapped": false
             },
@@ -4095,8 +4143,8 @@
               "entryOrderInstruction": "2026-12-14 日盘 09:00 开盘前（基于 2026-12-11_night 结算后）设置开空条件单：价格向下跌破 ¥632.50 自动开空；同步预设止损条件单：价格上涨突破 ¥659.78 执行止损",
               "marginLocked": 8855.0,
               "source": "AI",
-              "verdict": "空1，成本632.5现价606.5(+4.11%)，止损630.5锁盈(+4.0%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "空1，成本632.5现价602.0(+4.82%)，止损630.5锁盈(+4.7%)，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.33,
               "t1Trapped": false
             },
@@ -4119,8 +4167,8 @@
               "entryOrderInstruction": "2026-12-14 日盘 09:00 开盘前（基于 2026-12-11_night 结算后）设置开空条件单：价格向下跌破 ¥2951.00 自动开空；同步预设止损条件单：价格上涨突破 ¥3022.06 执行止损",
               "marginLocked": 16525.6,
               "source": "AI",
-              "verdict": "空4，成本2951.0现价2944.0(+0.24%)，距止损3022.06(+2.7%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "空4，成本2951.0现价2934.0(+0.58%)，逼近2930.0箱底，距止损3022.06(+3.0%)，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.34,
               "t1Trapped": false
             },
@@ -4144,7 +4192,7 @@
               "marginLocked": 12978.0,
               "source": "AI",
               "verdict": "空3，成本3090.0现价3078.0(+0.39%)，距止损3165.24(+2.8%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdictDate": "2026-12-31",
               "todayPct": 0.0,
               "t1Trapped": false
             },
@@ -4167,13 +4215,37 @@
               "entryOrderInstruction": "2026-12-21 日盘 09:00 开盘前（基于 2026-12-18_night 结算后）设置买入条件单：价格向上突破 ¥1030.00 自动买入；同步预设止损条件单：价格下跌突破 ¥988.75 执行止损",
               "marginLocked": 8652.0,
               "source": "AI",
-              "verdict": "多3，成本1030.0现价1031.0(+0.10%)，日盘翻红距止损988.75(-4.1%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "多3，成本1030.0现价1026.0(-0.39%)，距止损988.75(-3.6%)，按原止损持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.48,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [],
+          "pendingOrders": [
+            {
+              "signalDate": "2026-12-30_night",
+              "targetSession": "2026-12-31_day",
+              "side": "ENTRY",
+              "direction": "short",
+              "actionLabel": "挂空",
+              "orderType": "STOP_BREAKOUT",
+              "code": "AG0",
+              "name": "沪银主力",
+              "sectorName": "贵金属",
+              "mult": 15.0,
+              "triggerPrice": 9632.0,
+              "maxChasePrice": null,
+              "stopPrice": 9870.0,
+              "lotUnit": 1,
+              "maxSlots": 5,
+              "slotPct": 0.1,
+              "riskPct": 0.015,
+              "sizing": "avalon",
+              "source": "AI",
+              "verdict": "AG0跌破纯水平箱底9693.0收9632.0，下破9632.0开空1手并设9870.0止损，单手风险3570元占净值1.77%，符合Avalon<=2%以损定仓。",
+              "orderInstruction": "2026-12-31 09:00日盘开盘前设置向下跌破条件单：AG0价格向下跌破9632.0自动开空1手(1手保证金20227元)；同步预设止损条件单：价格向上突破9870.0执行止损"
+            }
+          ],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -4459,7 +4531,7 @@
           "maxDrawdownPct": -3.4546,
           "closedWins": 0,
           "closedTotal": 1,
-          "note": "日盘结算净值201592.08(+0.80%)位列第3，现金138410.88，暴露29.52%。5笔持仓全线盈利，黑色系已配置RB0/HC0/I0空单，为防强相关超配，今晚21:00在贵金属AG0跌破20日通道下轨9693.0预挂1手S1空单，单手风险占权益1.84%。",
+          "note": "夜盘结算净值201822.08(+0.91%，实时202272.08/+1.14%)居第3，现金138410.88，暴露29.49%。I0/M0/RB0/HC0空单同步扩盈，为防黑色强相关超配且应对元旦休市风险，今早09:00在破位贵金属AG0跌破9632.0预挂1手S1空单，单手风险占权益1.84%。",
           "stats": {
             "falseBreakoutFills": 1,
             "t1TrappedCount": 0,
@@ -4488,8 +4560,8 @@
               "entryOrderInstruction": "2026-12-14 日盘 09:00 开盘前（基于 2026-12-11_night 结算后）设置开空条件单：价格向下跌破 ¥2888.00 自动开空；同步预设止损条件单：价格上涨突破 ¥2997.07 执行止损",
               "marginLocked": 4043.2,
               "source": "AI",
-              "verdict": "空1，成本2888.0现价2870.0(+0.62%)，距止损3061.28(+6.7%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "空1，成本2888.0现价2867.0(+0.73%)，距止损3061.28(+6.8%)，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.1,
               "t1Trapped": false
             },
@@ -4512,8 +4584,8 @@
               "entryOrderInstruction": "2026-12-14 日盘 09:00 开盘前（基于 2026-12-11_night 结算后）设置开空条件单：价格向下跌破 ¥632.50 自动开空；同步预设止损条件单：价格上涨突破 ¥656.13 执行止损",
               "marginLocked": 8855.0,
               "source": "AI",
-              "verdict": "空1，成本632.5现价606.5(+4.11%)，距2N止损656.13(+8.2%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "空1，成本632.5现价602.0(+4.82%)，距2N止损656.13(+9.0%)，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.33,
               "t1Trapped": false
             },
@@ -4536,8 +4608,8 @@
               "entryOrderInstruction": "2026-12-14 日盘 09:00 开盘前（基于 2026-12-11_night 结算后）设置开空条件单：价格向下跌破 ¥2951.00 自动开空；同步预设止损条件单：价格上涨突破 ¥3010.82 执行止损",
               "marginLocked": 20657.0,
               "source": "AI",
-              "verdict": "空5，成本2951.0现价2944.0(+0.24%)，距止损3010.82(+2.3%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "空5，成本2951.0现价2934.0(+0.58%)，距止损3010.82(+2.6%)，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.34,
               "t1Trapped": false
             },
@@ -4561,7 +4633,7 @@
               "marginLocked": 17304.0,
               "source": "AI",
               "verdict": "空4，成本3090.0现价3078.0(+0.39%)，距止损3152.76(+2.4%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdictDate": "2026-12-31",
               "todayPct": 0.0,
               "t1Trapped": false
             },
@@ -4584,13 +4656,37 @@
               "entryOrderInstruction": "2026-12-21 日盘 09:00 开盘前（基于 2026-12-18_night 结算后）设置买入条件单：价格向上突破 ¥1030.00 自动买入；同步预设止损条件单：价格下跌突破 ¥987.98 执行止损",
               "marginLocked": 8652.0,
               "source": "AI",
-              "verdict": "多3，成本1030.0现价1031.0(+0.10%)，距止损987.98(-4.2%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "多3，成本1030.0现价1026.0(-0.39%)，距止损987.98(-3.7%)，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.48,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [],
+          "pendingOrders": [
+            {
+              "signalDate": "2026-12-30_night",
+              "targetSession": "2026-12-31_day",
+              "side": "ENTRY",
+              "direction": "short",
+              "actionLabel": "挂空",
+              "orderType": "STOP_BREAKOUT",
+              "code": "AG0",
+              "name": "沪银主力",
+              "sectorName": "贵金属",
+              "mult": 15.0,
+              "triggerPrice": 9632.0,
+              "maxChasePrice": null,
+              "stopPrice": 9880.0,
+              "lotUnit": 1,
+              "maxSlots": 5,
+              "slotPct": 0.1,
+              "riskPct": 0.015,
+              "sizing": "turtle",
+              "source": "AI",
+              "verdict": "AG0已击穿20日下轨9693.0，跌破夜盘低点9632.0触发S1空单1手，单手止损风险3720元占净值1.84%。",
+              "orderInstruction": "2026-12-31 09:00日盘开盘前设置向下跌破条件单：AG0价格向下跌破9632.0自动开空1手(1手保证金20227元)；同步预设止损条件单：价格向上突破9880.0执行止损"
+            }
+          ],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -4876,7 +4972,7 @@
           "maxDrawdownPct": -3.7913,
           "closedWins": 0,
           "closedTotal": 3,
-          "note": "日盘结算净值202448.57(+1.22%)继续领跑，现金141646.67，暴露26.04%。5笔持仓全线盈利，CF0空1(+5.71%)、SA0多3(+2.69%)、M0/HC0空单均达+1.00%，今晚21:00维持持仓并在AG0跌破9693.0预挂1手空单。",
+          "note": "夜盘结算净值202383.57(+1.19%)居第1，现金141646.67，暴露26.05%。5笔持仓全线盈利，CF0空1(+5.55%)、SA0多3(+2.19%)、M0/RB0/HC0空单均超+1.00%。AG0已下穿9693.0，今早09:00于9632.0下方预挂1手空单。",
           "stats": {
             "falseBreakoutFills": 0,
             "t1TrappedCount": 0,
@@ -4905,8 +5001,8 @@
               "entryOrderInstruction": "2026-12-14 日盘 09:00 开盘前（基于 2026-12-11_night 结算后）设置开盘市价开空单；成交后预设止损条件单：价格上涨突破 ¥3068.20 执行止损",
               "marginLocked": 8117.2,
               "source": "AI",
-              "verdict": "空2，成本2899.0现价2870.0(+1.00%)，日盘回落距止损3059.2(+6.6%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "空2，成本2899.0现价2867.0(+1.10%)，距止损3059.2(+6.7%)，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.1,
               "t1Trapped": false
             },
@@ -4929,8 +5025,8 @@
               "entryOrderInstruction": "2026-12-14 日盘 09:00 开盘前（基于 2026-12-11_night 结算后）设置开盘市价开空单；成交后预设止损条件单：价格上涨突破 ¥3059.90 执行止损",
               "marginLocked": 12448.8,
               "source": "AI",
-              "verdict": "空3，成本2964.0现价2944.0(+0.67%)，距止损3060.9(+4.0%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "空3，成本2964.0现价2934.0(+1.01%)，距20日箱底2930.0仅4点，距止损3060.9(+4.3%)，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.34,
               "t1Trapped": false
             },
@@ -4954,7 +5050,7 @@
               "marginLocked": 13057.8,
               "source": "AI",
               "verdict": "空3，成本3109.0现价3078.0(+1.00%)，距止损3211.6(+4.3%)，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdictDate": "2026-12-31",
               "todayPct": 0.0,
               "t1Trapped": false
             },
@@ -4977,8 +5073,8 @@
               "entryOrderInstruction": "2026-12-18 日盘 09:00 开盘前（基于 2026-12-17_night 结算后）设置开盘市价买入单；成交后预设止损条件单：价格下跌突破 ¥947.75 执行止损",
               "marginLocked": 8433.6,
               "source": "AI",
-              "verdict": "多3，成本1004.0现价1031.0(+2.69%)，距止损947.75(-8.1%)安全，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "多3，成本1004.0现价1026.0(+2.19%)，距止损947.75(-7.6%)安全，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": -0.48,
               "t1Trapped": false
             },
@@ -5001,13 +5097,37 @@
               "entryOrderInstruction": "2026-12-22 夜盘 21:00 开盘前（基于 2026-12-22_day 结算后）设置开盘市价开空单；成交后预设止损条件单：价格上涨突破 ¥15768.50 执行止损",
               "marginLocked": 10664.5,
               "source": "AI",
-              "verdict": "空1，成本15235.0现价14365.0(+5.71%)，距止损15455.0(+7.6%)充裕，继续持有。",
-              "verdictDate": "2026-12-30",
+              "verdict": "空1，成本15235.0现价14390.0(+5.55%)，距止损15455.0(+7.4%)充裕，继续持有。",
+              "verdictDate": "2026-12-31",
               "todayPct": 0.17,
               "t1Trapped": false
             }
           },
-          "pendingOrders": [],
+          "pendingOrders": [
+            {
+              "signalDate": "2026-12-30_night",
+              "targetSession": "2026-12-31_day",
+              "side": "ENTRY",
+              "direction": "short",
+              "actionLabel": "挂空",
+              "orderType": "STOP_BREAKOUT",
+              "code": "AG0",
+              "name": "沪银主力",
+              "sectorName": "贵金属",
+              "mult": 15.0,
+              "triggerPrice": 9632.0,
+              "maxChasePrice": null,
+              "stopPrice": 9920.0,
+              "lotUnit": 1,
+              "maxSlots": 5,
+              "slotPct": 0.1,
+              "riskPct": 0.018,
+              "sizing": "slot",
+              "source": "AI",
+              "verdict": "AG0夜盘破位收9632.0进入空头带外，日盘续跌触发1手空单，跨贵金属分散现有仓位。",
+              "orderInstruction": "2026-12-31 09:00日盘开盘前设置向下跌破条件单：AG0价格向下跌破9632.0自动开空1手(1手保证金20227元)；同步预设止损条件单：价格向上突破9920.0执行止损"
+            }
+          ],
           "trades": [
             {
               "date": "2026-12-14_day",
@@ -6769,6 +6889,101 @@
       "briefSha256": "",
       "modelId": "",
       "taskRunId": ""
+    },
+    {
+      "signalDate": "2026-12-30_night",
+      "targetSession": "2026-12-31_day",
+      "market": "futures",
+      "playerId": "genggui_1_0",
+      "action": "BUY",
+      "orderType": "STOP_BREAKOUT",
+      "code": "RB0",
+      "name": "螺纹钢主力",
+      "triggerPrice": 3072.0,
+      "maxChasePrice": null,
+      "stopPrice": 2930.0,
+      "weightPct": 4.1,
+      "orderInstruction": "2026-12-31 09:00日盘开盘前设置向上突破条件单：RB0价格向上突破3072.0自动开多1手(1手保证金4108元)；同步预设止损条件单：价格向下跌破2930.0执行止损",
+      "verdict": "RB0现价2934.0，仅在右侧上破20日箱顶3072.0触发1手多单，单手风险1420元占净值0.71%。",
+      "briefSha256": "",
+      "modelId": "",
+      "taskRunId": ""
+    },
+    {
+      "signalDate": "2026-12-30_night",
+      "targetSession": "2026-12-31_day",
+      "market": "futures",
+      "playerId": "genggui_2_0",
+      "action": "SHORT",
+      "orderType": "STOP_BREAKOUT",
+      "code": "AG0",
+      "name": "沪银主力",
+      "triggerPrice": 9632.0,
+      "maxChasePrice": null,
+      "stopPrice": 9920.0,
+      "weightPct": 10.2,
+      "orderInstruction": "2026-12-31 09:00日盘开盘前设置向下跌破条件单：AG0价格向下跌破9632.0自动开空1手(1手保证金20227元)；同步预设止损条件单：价格向上突破9920.0执行止损",
+      "verdict": "AG0夜盘已有效跌破20日箱底9693.0收9632.0，日盘下破9632.0确认延续空头开空1手，总暴露控于30%内。",
+      "briefSha256": "",
+      "modelId": "",
+      "taskRunId": ""
+    },
+    {
+      "signalDate": "2026-12-30_night",
+      "targetSession": "2026-12-31_day",
+      "market": "futures",
+      "playerId": "genggui_3_0",
+      "action": "SHORT",
+      "orderType": "STOP_BREAKOUT",
+      "code": "AG0",
+      "name": "沪银主力",
+      "triggerPrice": 9632.0,
+      "maxChasePrice": null,
+      "stopPrice": 9870.0,
+      "weightPct": 10.0,
+      "orderInstruction": "2026-12-31 09:00日盘开盘前设置向下跌破条件单：AG0价格向下跌破9632.0自动开空1手(1手保证金20227元)；同步预设止损条件单：价格向上突破9870.0执行止损",
+      "verdict": "AG0跌破纯水平箱底9693.0收9632.0，下破9632.0开空1手并设9870.0止损，单手风险3570元占净值1.77%，符合Avalon<=2%以损定仓。",
+      "briefSha256": "",
+      "modelId": "",
+      "taskRunId": ""
+    },
+    {
+      "signalDate": "2026-12-30_night",
+      "targetSession": "2026-12-31_day",
+      "market": "futures",
+      "playerId": "turtle_m3",
+      "action": "SHORT",
+      "orderType": "STOP_BREAKOUT",
+      "code": "AG0",
+      "name": "沪银主力",
+      "triggerPrice": 9632.0,
+      "maxChasePrice": null,
+      "stopPrice": 9880.0,
+      "weightPct": 10.0,
+      "orderInstruction": "2026-12-31 09:00日盘开盘前设置向下跌破条件单：AG0价格向下跌破9632.0自动开空1手(1手保证金20227元)；同步预设止损条件单：价格向上突破9880.0执行止损",
+      "verdict": "AG0已击穿20日下轨9693.0，跌破夜盘低点9632.0触发S1空单1手，单手止损风险3720元占净值1.84%。",
+      "briefSha256": "",
+      "modelId": "",
+      "taskRunId": ""
+    },
+    {
+      "signalDate": "2026-12-30_night",
+      "targetSession": "2026-12-31_day",
+      "market": "futures",
+      "playerId": "ema_band_m5",
+      "action": "SHORT",
+      "orderType": "STOP_BREAKOUT",
+      "code": "AG0",
+      "name": "沪银主力",
+      "triggerPrice": 9632.0,
+      "maxChasePrice": null,
+      "stopPrice": 9920.0,
+      "weightPct": 10.0,
+      "orderInstruction": "2026-12-31 09:00日盘开盘前设置向下跌破条件单：AG0价格向下跌破9632.0自动开空1手(1手保证金20227元)；同步预设止损条件单：价格向上突破9920.0执行止损",
+      "verdict": "AG0夜盘破位收9632.0进入空头带外，日盘续跌触发1手空单，跨贵金属分散现有仓位。",
+      "briefSha256": "",
+      "modelId": "",
+      "taskRunId": ""
     }
   ],
   "rejectedAiOrders": [
@@ -6781,6 +6996,6 @@
       "reason": "历史清理: 选手 genggui_1_0 契约为仅做多，禁止期货开空 RB0"
     }
   ],
-  "lastAiDecisionDate": "2026-12-30",
-  "aiDecisionSummary": "2026-12-30日盘结算后，商品指数(comm_fut)再跌1.08%收838.99，稳处#1格(箱体[833.7,908.13]分位7.1%)，距20日低点仅5.29点，低于高压线882.74(-4.96%)。日盘纯碱(SA0)升至1031.0、豆粕(M0)回落至2870.0、铁矿(I0)下探606.5，五大期货Skill全部在手持仓实现100%浮盈，EMA趋势带202448.57(+1.22%)居首，耿鬼3.0(202050.04,+1.03%)与海龟Donchian(201592.08,+0.80%)稳步跟进，耿鬼1.0翻红至200035.88(+0.02%)。今晚21:00夜盘开盘前，严守1手保证金<=50000元准入规则：耿鬼1.0在RB0上破3072.0预挂右侧多单，其余四家在AG0跌破9693.0预挂突破空单并同步预设止损。"
+  "lastAiDecisionDate": "2026-12-31",
+  "aiDecisionSummary": "2026-12-30夜盘结算后，今日为元旦前最后一个交易日(今晚无夜盘，下个A股交易日2027-01-04)。商品指数(comm_fut)基准838.99(-1.08%)处#1格(分位7.1%)，夜盘沪银(AG0)放量跌破20日箱底9693.0收9632.0，铁矿(I0)下探602.0、螺纹(RB0)收2934.0逼近箱底2930.0。五大期货Skill中，EMA趋势带结算202383.57(+1.19%)居首，耿鬼3.0结算202210.04(+1.11%，实时202660.04/+1.33%)紧咬榜首，海龟Donchian201822.08(+0.91%)居第3。今早09:00日盘开盘前，严守1手保证金<=50000元准入规则：耿鬼1.0在RB0上破3072.0预挂多单，其余四家在AG0下破夜盘新低9632.0预挂延续空单并同步预设止损。"
 }
