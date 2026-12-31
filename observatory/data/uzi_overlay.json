@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-31T16:03:09+08:00",
+  "updatedAt": "2026-12-31T16:06:43+08:00",
   "status": "ready",
   "latestRunDate": "2026-12-31",
   "visualCriticByCode": {
@@ -18,17 +18,17 @@
       "tradeDate": "2026-12-28"
     },
     "601169": {
-      "chartGrade": "A",
+      "chartGrade": "TOXIC",
       "patternTags": [
-        "极窄箱体蓄势",
-        "放量光头逼近触发",
-        "周线右侧共振"
+        "高位放量吞没阴线",
+        "假突破跌回高压线下",
+        "周线箱顶长上影"
       ],
-      "trapVisualCue": "无明显毒图瑕疵",
-      "overheadResistancePct": 1.0,
-      "volumeShape": "回调缩量后突破前夜温和放量(1.47x)",
-      "verdictOneLine": "20日箱幅仅4.3%，放量光头阳线抵近6.28触发位，周线W-MA10多头极干净",
-      "tradeDate": "2026-12-28"
+      "trapVisualCue": "今日1.72x放量收-2.07%大阴线反包前3日并跌破MA5/MA20",
+      "overheadResistancePct": 3.3,
+      "volumeShape": "箱顶明显放量(1.72x)吞没派发",
+      "verdictOneLine": "6.30箱顶现1.72x放量-2.07%吞没阴线并跌回高压线下1.3%，判TOXIC毒图",
+      "tradeDate": "2026-12-31"
     },
     "601997": {
       "chartGrade": "C",
@@ -390,16 +390,17 @@
       "tradeDate": "2026-12-15"
     },
     "600919": {
-      "chartGrade": "B",
+      "chartGrade": "TOXIC",
       "patternTags": [
-        "极窄箱回踩",
-        "高RR低止损"
+        "高位放量吞没阴线",
+        "周线箱顶长上影",
+        "跌回高压线下方"
       ],
-      "trapVisualCue": "当日缩量小十字星上影占73.3%，受压于MA20",
-      "overheadResistancePct": 1.6,
-      "volumeShape": "回踩缩量企稳(0.73x)",
-      "verdictOneLine": "5.5%极窄箱回踩上升W-MA10、止损仅-3.1%，但日线MA5<MA20且上方13.61高压线近压。",
-      "tradeDate": "2026-12-25"
+      "trapVisualCue": "今日1.53x放量-2.31%吞没大阴配4日前73.3%长上影",
+      "overheadResistancePct": 2.6,
+      "volumeShape": "箱顶1.53x放量长阴派发",
+      "verdictOneLine": "13.86箱顶现1.53x放量-2.31%吞没大阴并跌回高压线下，判TOXIC毒图",
+      "tradeDate": "2026-12-31"
     },
     "601018": {
       "chartGrade": "B",
@@ -1076,14 +1077,15 @@
     "600016": {
       "chartGrade": "C",
       "patternTags": [
-        "横盘箱体整理",
-        "上方套牢密集"
+        "均线横盘缠绕",
+        "箱顶遇阻回落",
+        "周线宽幅拉锯"
       ],
-      "trapVisualCue": "今日1.10倍放量留50.0%上影，周线W-MA10走平且3.56至3.63上影密集",
-      "overheadResistancePct": 1.1,
-      "volumeShape": "温和放量遇阻",
-      "verdictOneLine": "箱宽4.7%但今日留50%上影，周线W-MA10走平且3.56至3.63反复受阻。",
-      "tradeDate": "2026-12-25"
+      "trapVisualCue": "4日前50.0%长上影且周线3.58-3.63反复出长上影",
+      "overheadResistancePct": 3.1,
+      "volumeShape": "箱顶遇阻温和放量收阴(1.17x)",
+      "verdictOneLine": "MA20/60横盘缠绕无趋势，今日1.17x放量回落-1.12%且周线反复长上影，评C级",
+      "tradeDate": "2026-12-31"
     },
     "601919": {
       "chartGrade": "B",
@@ -1617,17 +1619,17 @@
       "tradeDate": "2026-12-30"
     },
     "600030": {
-      "chartGrade": "TOXIC",
+      "chartGrade": "C",
       "patternTags": [
-        "双长上影放量滞涨",
-        "周线空头通道",
-        "MA60下倾压制"
+        "周线空头反抽",
+        "前日墓碑上影压顶",
+        "窄箱均线粘合"
       ],
-      "trapVisualCue": "近5日两现>45%长上影(70.8%与今日86.8%)配1.24x放量滞涨",
-      "overheadResistancePct": 10.8,
-      "volumeShape": "放量(1.24x)冲高回落长上影派发",
-      "verdictOneLine": "近5日两现70.8%/86.8%放量长上影，周线W-MA10下倾且套牢沉重，TOXIC毒图",
-      "tradeDate": "2026-12-30"
+      "trapVisualCue": "1日前86.8%长上影且26.5-28.3存在密集历史套牢盘",
+      "overheadResistancePct": 10.1,
+      "volumeShape": "小幅放量修复(1.13x)，尚未消化前日上影抛压",
+      "verdictOneLine": "3.7%窄箱收阳站回MA60，但前日86.8%墓碑与周线W-MA10下倾压制，仅评C级",
+      "tradeDate": "2026-12-31"
     },
     "600999": {
       "chartGrade": "TOXIC",
@@ -1832,6 +1834,19 @@
       "volumeShape": "0.92x缩量冲高回落留超长上影，解套盘抛压沉重。",
       "verdictOneLine": "TOXIC暴跌A杀缩量留52%上影+Q3转亏，严禁接飞刀。",
       "tradeDate": "2026-12-31"
+    },
+    "000783": {
+      "chartGrade": "TOXIC",
+      "patternTags": [
+        "周线瀑布空头",
+        "双长上影滞涨",
+        "MA60陡峭下压"
+      ],
+      "trapVisualCue": "自9.58单边下跌且近5日两现71.0%/57.1%长上影配W-MA10陡降",
+      "overheadResistancePct": 12.0,
+      "volumeShape": "底部弱反抽(1.33x)仍受压于MA60与空头通道",
+      "verdictOneLine": "周线自9.58瀑布空头且W-MA10陡降，近5日两现71%/57%长上影，TOXIC毒图",
+      "tradeDate": "2026-12-31"
     }
   },
   "disciplineGuard": {
@@ -1850,7 +1865,7 @@
   },
   "pendingSelection": {
     "tradeDate": "2026-12-31",
-    "generatedAt": "2026-12-31T16:03:09+08:00",
+    "generatedAt": "2026-12-31T16:06:43+08:00",
     "rules": {
       "maxCandidates": 5,
       "minSpaceRR": 2.0,
@@ -2250,12 +2265,12 @@
   "runs": [
     {
       "tradeDate": "2026-12-31",
-      "updatedAt": "2026-12-31T16:01:09+08:00",
+      "updatedAt": "2026-12-31T16:06:04+08:00",
       "runMode": "multi_session_full_pool",
       "skillVersion": "UZI-Skill v3.9.4 + VisualCritic",
-      "gateSnapshot": "高压线下 · <=30%快进快出",
-      "headline": "2026-12-31 全池 16 只买点排雷+视觉二审：4 绿 / 7 黄 / 5 红",
-      "versusSummary": "本分片8只扩扫结果：1只绿灯图A(长江电力4.8%超窄箱体临门蓄势)、1只绿灯TOXIC(招商证券业绩大增但日周线空头排列撞高压线)、2只黄灯图B(大秦铁路/中国核电均受三季报净利同比下滑压制)、2只黄灯图C(智微智能现金流-8.33亿+定增宽箱、新疆冠农Q3净利-76.5%缩量)、1只黄灯TOXIC(陕国投A空头下跌+Q3净利-66.3%)、1只红灯TOXIC(天融信前三季巨亏4.85亿+87.1%极宽箱10天6板高潮风险)。 | 本分片8只扩扫结果：0A/1B/2C/5TOXIC，2绿/2黄/4红。仅西部矿业(绿灯图C，前三季净利+130.5%但属深跌反抽MA60)与钱江摩托(黄灯图B，净利-53.7%)相对非毒图；潞安环能虽业绩高增但全空头阴跌评TOXIC，金徽酒/旋极信息/卡莱特均为A杀崩盘+业绩亏损双杀，华大智造亦亏损1.87亿触发红灯。全片无优质右侧紧箱买点，topPicks置空。",
+      "gateSnapshot": "高压线下 · ≤30%快进快出",
+      "headline": "2026-12-31 全池 21 只买点排雷+视觉二审：4 绿 / 12 黄 / 5 红",
+      "versusSummary": "8只扩扫结果：1只绿灯图A(长江电力4.8%超窄箱体临门蓄势)、1只绿灯TOXIC(招商证券业绩大增但日周线空头排列撞高压线)、2只黄灯图B(大秦铁路/中国核电均受三季报净利同比下滑压制)、2只黄灯图C(智微智能现金流-8.33亿+定增宽箱、新疆冠农Q3净利-76.5%缩量)、1只黄灯TOXIC(陕国投A空头下跌+Q3净利-66.3%)、1只红灯TOXIC(天融信前三季巨亏4.85亿+87.1%极宽箱10天6板高潮风险)。 | 本分片8只扩扫结果：0A/1B/2C/5TOXIC，2绿/2黄/4红。仅西部矿业(绿灯图C，前三季净利+130.5%但属深跌反抽MA60)与钱江摩托(黄灯图B，净利-53.7%)相对非毒图；潞安环能虽业绩高增但全空头阴跌评TOXIC，金徽酒/旋极信息/卡莱特均为A杀崩盘+业绩亏损双杀，华大智造亦亏损1.87亿触发红灯。全片无优质右侧紧箱买点，topPicks置空。 | 本批无任何标的达到绿灯且A/B级图标准：北京银行(1.72x放量-2.07%吞没)与江苏银行(1.53x放量-2.31%吞没)双双在箱顶放量反包回落至高压线下，长江证券周线瀑布空头且Q3净利大降71.72%，三者均判TOXIC毒图踢出前二。仅余中信证券(C级，前日86.8%墓碑上影+周线空头反抽)与民生银行(C级，箱体横盘缠绕+三季报净利-14.78%)暂列相对前二但均降级观察，当日不设优选。",
       "topPicks": [
         "600900",
         "601168",
@@ -2264,11 +2279,11 @@
         "000913"
       ],
       "counts": {
-        "total": 16,
+        "total": 21,
         "green": 4,
-        "yellow": 7,
+        "yellow": 12,
         "red": 5,
-        "coreTop5": 0,
+        "coreTop5": 5,
         "overflowRrPass": 16,
         "lowRrWatch": 0
       },
@@ -2616,6 +2631,102 @@
           "reportUrl": ""
         },
         {
+          "code": "600016",
+          "name": "民生银行",
+          "sectorName": "银行",
+          "sectorCellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 3.52,
+          "chgPct": -1.12,
+          "triggerPrice": 3.58,
+          "stopPrice": 3.4,
+          "stopPct": 3.41,
+          "spaceRR": 5.25,
+          "vetoFlag": "yellow",
+          "vetoLabel": "🟡 谨慎观察",
+          "versusRank": 8,
+          "trapScore": 46,
+          "trapSignalsHit": [
+            "2026前三季净利-14.78%且Q3单季同比-33.18%/环比-40%",
+            "箱顶3.58遇阻1.17x放量回落-1.12%且均线横盘缠绕"
+          ],
+          "eventWindow15d": "12月8日东方集团1.256亿股司法拍卖落槌成交(利空出清)；近60日无新减持解禁",
+          "capitalTag": "机构主导",
+          "lhbSummary": "无近期龙虎榜",
+          "catalystOneLine": "东方集团法拍筹码出清，但2026前三季净利243.2亿(-14.78%)、Q3单季47.86亿(-33.18%)基本面承压",
+          "schoolD": "5.3%横盘箱体MA20与MA60完全走平缠绕，今日1.17x放量收阴-1.12%于3.58箱顶受阻",
+          "schoolF": "银行#6中基本面最弱的横盘震荡股，周线3.36-3.63拉锯无右侧趋势弹性",
+          "narrativeTag": "纯技术博弈",
+          "eliminateOrKeepReason": "虽非TOXIC毒图，但基本面净利大降叠加横盘缠绕C级图，不列入优选",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "均线横盘缠绕",
+              "箱顶遇阻回落",
+              "周线宽幅拉锯"
+            ],
+            "trapVisualCue": "4日前50.0%长上影且周线3.58-3.63反复出长上影",
+            "overheadResistancePct": 3.1,
+            "volumeShape": "箱顶遇阻温和放量收阴(1.17x)",
+            "verdictOneLine": "MA20/60横盘缠绕无趋势，今日1.17x放量回落-1.12%且周线反复长上影，评C级"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "600030",
+          "name": "中信证券",
+          "sectorName": "证券",
+          "sectorCellNo": 5,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 25.7,
+          "chgPct": 0.59,
+          "triggerPrice": 25.88,
+          "stopPrice": 24.96,
+          "stopPct": 2.88,
+          "spaceRR": 4.06,
+          "vetoFlag": "yellow",
+          "vetoLabel": "🟡 谨慎观察",
+          "versusRank": 9,
+          "trapScore": 44,
+          "trapSignalsHit": [
+            "前一日86.8%墓碑长上影仍压顶",
+            "周线自28.3空头通道反抽且Q3净利同比-20.19%/环比-41%"
+          ],
+          "eventWindow15d": "12月17日股东大会通过中期分红10派4.27元；近60日无减持解禁立案雷",
+          "capitalTag": "机构主导",
+          "lhbSummary": "无近期龙虎榜",
+          "catalystOneLine": "2026前三季净利310.22亿(+32.66%)但Q3单季76.79亿(同比-20.19%、环比-41%)，估值锚定中期分红",
+          "schoolD": "3.7%极窄箱体今日+0.59%收复MA60距25.88仅0.70%，但前日86.8%墓碑压顶且26.5-28.3套牢沉重",
+          "schoolF": "券商权重中军弱势修复，大盘高压线下缺乏持续增量资金推升，仅作观察",
+          "narrativeTag": "纯技术博弈",
+          "eliminateOrKeepReason": "三只毒图踢出后相对居首，但周线仍处空头反抽且图仅C级、Q3业绩环比降41%，不列入优选",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "C",
+            "patternTags": [
+              "周线空头反抽",
+              "前日墓碑上影压顶",
+              "窄箱均线粘合"
+            ],
+            "trapVisualCue": "1日前86.8%长上影且26.5-28.3存在密集历史套牢盘",
+            "overheadResistancePct": 10.1,
+            "volumeShape": "小幅放量修复(1.13x)，尚未消化前日上影抛压",
+            "verdictOneLine": "3.7%窄箱收阳站回MA60，但前日86.8%墓碑与周线W-MA10下倾压制，仅评C级"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "001339",
           "name": "智微智能",
           "sectorName": "计算机设备",
@@ -2632,7 +2743,7 @@
           "spaceRR": 6.06,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 8,
+          "versusRank": 10,
           "trapScore": 58,
           "trapSignalsHit": [
             "经营现金流-8.33亿且28.7亿定增抽血",
@@ -2682,7 +2793,7 @@
           "spaceRR": 3.58,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 9,
+          "versusRank": 11,
           "trapScore": 58,
           "trapSignalsHit": [
             "营收仅0.94亿(-6.4%)且PE 126倍",
@@ -2731,7 +2842,7 @@
           "spaceRR": 3.14,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 10,
+          "versusRank": 12,
           "trapScore": 64,
           "trapSignalsHit": [
             "Q3单季净利同比-76.47%(扣非-82.90%)",
@@ -2764,6 +2875,150 @@
           "reportUrl": ""
         },
         {
+          "code": "000783",
+          "name": "长江证券",
+          "sectorName": "证券",
+          "sectorCellNo": 5,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 6.66,
+          "chgPct": 0.76,
+          "triggerPrice": 6.84,
+          "stopPrice": 6.45,
+          "stopPct": 3.15,
+          "spaceRR": 6.48,
+          "vetoFlag": "yellow",
+          "vetoLabel": "🟡 谨慎观察",
+          "versusRank": 13,
+          "trapScore": 76,
+          "trapSignalsHit": [
+            "Q3单季营收同比-61.56%、净利4.63亿同比大降71.72%",
+            "周线自9.58瀑布单边下跌且近5日两现>45%长上影(71.0%/57.1%)"
+          ],
+          "eventWindow15d": "近60日无减持解禁公告，但Q3单季业绩断崖下滑(-71.72%)风险未消",
+          "capitalTag": "无近期龙虎榜",
+          "lhbSummary": "无近期龙虎榜",
+          "catalystOneLine": "2026前三季净利36.55亿(+8.38%)，但Q3单季营收-61.56%、净利-71.72%明显失速",
+          "schoolD": "股价自9.58腰斩式跌至6.45横盘弱震，MA60与周线W-MA10陡峭下压，近5日两现超57%长上影",
+          "schoolF": "典型空头瀑布趋势底部弱反抽，无主升浪结构与资金合力，严禁博反弹",
+          "narrativeTag": "纯技术博弈",
+          "eliminateOrKeepReason": "周线瀑布空头+双长上影TOXIC毒图叠加Q3单季净利暴降71.72%，同批最劣垫底淘汰",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "周线瀑布空头",
+              "双长上影滞涨",
+              "MA60陡峭下压"
+            ],
+            "trapVisualCue": "自9.58单边下跌且近5日两现71.0%/57.1%长上影配W-MA10陡降",
+            "overheadResistancePct": 12.0,
+            "volumeShape": "底部弱反抽(1.33x)仍受压于MA60与空头通道",
+            "verdictOneLine": "周线自9.58瀑布空头且W-MA10陡降，近5日两现71%/57%长上影，TOXIC毒图"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "601169",
+          "name": "北京银行",
+          "sectorName": "银行",
+          "sectorCellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 6.14,
+          "chgPct": -2.07,
+          "triggerPrice": 6.3,
+          "stopPrice": 5.97,
+          "stopPct": 2.77,
+          "spaceRR": 6.03,
+          "vetoFlag": "yellow",
+          "vetoLabel": "🟡 谨慎观察",
+          "versusRank": 14,
+          "trapScore": 64,
+          "trapSignalsHit": [
+            "今日1.72x放量-2.07%高位吞没阴线砸回1.0高压线下方(-1.3%)",
+            "周线6.30箱顶长上影收阴"
+          ],
+          "eventWindow15d": "近60日无减持/解禁/立案雷；2026中期分红10派1.3元待定股权登记日",
+          "capitalTag": "机构主导",
+          "lhbSummary": "无近期龙虎榜",
+          "catalystOneLine": "2026前三季净利223.49亿(+6.10%)、Q3单季+7.29%基本面稳健，但年末资金集中兑现",
+          "schoolD": "4.7%箱体在6.30前高触发位遭遇1.72x放量-2.07%吞没大阴，一举跌破MA5/MA20与1.0高压线",
+          "schoolF": "前期银行领涨标的出现年末获利盘集中派发，短线破位须严格等待重新站稳6.30",
+          "narrativeTag": "业绩拐点",
+          "eliminateOrKeepReason": "基本面无雷但今日现1.72x放量吞没大阴线(TOXIC毒图)跌回高压线下，强制踢出前二",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "高位放量吞没阴线",
+              "假突破跌回高压线下",
+              "周线箱顶长上影"
+            ],
+            "trapVisualCue": "今日1.72x放量收-2.07%大阴线反包前3日并跌破MA5/MA20",
+            "overheadResistancePct": 3.3,
+            "volumeShape": "箱顶明显放量(1.72x)吞没派发",
+            "verdictOneLine": "6.30箱顶现1.72x放量-2.07%吞没阴线并跌回高压线下1.3%，判TOXIC毒图"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
+          "code": "600919",
+          "name": "江苏银行",
+          "sectorName": "银行",
+          "sectorCellNo": 6,
+          "signal": "PRE_B",
+          "signalLabel": "Pre-B #5临界",
+          "board": "main",
+          "boardLabel": "主板",
+          "close": 13.51,
+          "chgPct": -2.31,
+          "triggerPrice": 13.86,
+          "stopPrice": 13.11,
+          "stopPct": 2.96,
+          "spaceRR": 6.0,
+          "vetoFlag": "yellow",
+          "vetoLabel": "🟡 谨慎观察",
+          "versusRank": 15,
+          "trapScore": 66,
+          "trapSignalsHit": [
+            "今日1.53x放量-2.31%高位吞没阴线砸破MA5/MA20与高压线",
+            "4日前曾现73.3%长上影且周线13.86长上影受阻"
+          ],
+          "eventWindow15d": "12月3日优先股全部赎回摘牌完成、12月22日常规董事会；近60日无减持解禁雷",
+          "capitalTag": "机构主导",
+          "lhbSummary": "无近期龙虎榜",
+          "catalystOneLine": "2026前三季营收760.79亿(+13.24%)、净利330.95亿(+8.21%)，年末机构调仓引发箱顶砸盘",
+          "schoolD": "13.86箱顶触发位遭遇1.53x放量-2.31%光头光脚吞没阴线，跌回1.0高压线下方0.29%",
+          "schoolF": "城商行高景气标的年末集中兑现，放量阴包阳结构短期不宜抄底接飞刀",
+          "narrativeTag": "业绩拐点",
+          "eliminateOrKeepReason": "虽三季报增速亮眼，但1.53x放量-2.31%箱顶吞没大阴(TOXIC毒图)强制踢出前二",
+          "poolTier": "core_top5",
+          "batchTag": "auto_core",
+          "visualCritic": {
+            "chartGrade": "TOXIC",
+            "patternTags": [
+              "高位放量吞没阴线",
+              "周线箱顶长上影",
+              "跌回高压线下方"
+            ],
+            "trapVisualCue": "今日1.53x放量-2.31%吞没大阴配4日前73.3%长上影",
+            "overheadResistancePct": 2.6,
+            "volumeShape": "箱顶1.53x放量长阴派发",
+            "verdictOneLine": "13.86箱顶现1.53x放量-2.31%吞没大阴并跌回高压线下，判TOXIC毒图"
+          },
+          "dataGaps": [],
+          "reportUrl": ""
+        },
+        {
           "code": "000563",
           "name": "陕国投Ａ",
           "sectorName": "多元金融",
@@ -2780,7 +3035,7 @@
           "spaceRR": 3.32,
           "vetoFlag": "yellow",
           "vetoLabel": "黄灯 事件留意",
-          "versusRank": 11,
+          "versusRank": 16,
           "trapScore": 78,
           "trapSignalsHit": [
             "Q3单季净利-66.3%/前三季营收-23.89%",
@@ -2830,7 +3085,7 @@
           "spaceRR": 2.17,
           "vetoFlag": "red",
           "vetoLabel": "红灯 否决",
-          "versusRank": 12,
+          "versusRank": 17,
           "trapScore": 74,
           "trapSignalsHit": [
             "前三季归母净亏损1.87亿元(Q3仍亏2954万)",
@@ -2878,7 +3133,7 @@
           "spaceRR": 7.93,
           "vetoFlag": "red",
           "vetoLabel": "红灯 否决",
-          "versusRank": 13,
+          "versusRank": 18,
           "trapScore": 90,
           "trapSignalsHit": [
             "Q3首次单季亏损且前三季净利-44.9%",
@@ -2928,7 +3183,7 @@
           "spaceRR": 7.28,
           "vetoFlag": "red",
           "vetoLabel": "红灯 否决",
-          "versusRank": 14,
+          "versusRank": 19,
           "trapScore": 94,
           "trapSignalsHit": [
             "前三季亏损1.89亿且营收-35.8%",
@@ -2978,7 +3233,7 @@
           "spaceRR": 4.92,
           "vetoFlag": "red",
           "vetoLabel": "红灯 否决",
-          "versusRank": 15,
+          "versusRank": 20,
           "trapScore": 91,
           "trapSignalsHit": [
             "Q3单季亏损1131万(营收-16.5%)",
@@ -3028,7 +3283,7 @@
           "spaceRR": 2.1,
           "vetoFlag": "red",
           "vetoLabel": "红灯 否决",
-          "versusRank": 16,
+          "versusRank": 21,
           "trapScore": 95,
           "trapSignalsHit": [
             "前三季巨亏4.85亿(-106%)且营收-29.3%",
