@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-31T16:06:43+08:00",
+  "generatedAt": "2026-12-31T16:21:30+08:00",
   "tradeDate": "2026-12-31",
   "pagesBaseUrl": "https://puddingtower.github.io/trend-trading-backtest",
   "rubricUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/visual_critic_rubric.md",
@@ -114,12 +114,12 @@
       "batchTag": "auto_lowrr",
       "docTitle": "GengguiObservatoryReview_2026-12-31_uzi_lowrr",
       "skipRecommended": false,
-      "shouldSkip": false,
-      "skipReason": "",
+      "shouldSkip": true,
+      "skipReason": "今日分片 lowrr 全部 5 只标的已完成扫描（幂等短路）",
       "rawShardCount": 5,
-      "alreadyDoneSkipped": 0,
-      "count": 5,
-      "codesCsv": "000923,600362,000630,002439,601360",
+      "alreadyDoneSkipped": 5,
+      "count": 0,
+      "codesCsv": "",
       "gate": {
         "date": "2026-12-31",
         "posCap": "30%上限 快进快出",
@@ -127,58 +127,7 @@
         "allowNewLong": true,
         "consensus": "收官日放量阳包阴修复，总闸上调至30%上限快进快出。全A(沪深)收1152.75(+1.95%)，重回20日箱体[1120.37, 1230.62]内(箱位29.4%)，距高压线1172.29收窄至-1.67%，但MA20(1182.86)与MA60(1222.21)仍在上方压制，突破1172.29前严禁重仓格局。"
       },
-      "targets": [
-        {
-          "code": "000923",
-          "name": "河钢资源",
-          "signal": "B1",
-          "sectorName": "钢铁",
-          "sectorCellNo": 1,
-          "spaceRR": 1.86,
-          "reason": "空间盈亏比 1.86:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000923.png"
-        },
-        {
-          "code": "600362",
-          "name": "江西铜业",
-          "signal": "B1",
-          "sectorName": "工业金属",
-          "sectorCellNo": 2,
-          "spaceRR": 1.46,
-          "reason": "空间盈亏比 1.46:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_600362.png"
-        },
-        {
-          "code": "000630",
-          "name": "铜陵有色",
-          "signal": "B1",
-          "sectorName": "工业金属",
-          "sectorCellNo": 2,
-          "spaceRR": 1.48,
-          "reason": "空间盈亏比 1.48:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_000630.png"
-        },
-        {
-          "code": "002439",
-          "name": "启明星辰",
-          "signal": "B1",
-          "sectorName": "软件开发",
-          "sectorCellNo": 6,
-          "spaceRR": 1.37,
-          "reason": "空间盈亏比 1.37:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_002439.png"
-        },
-        {
-          "code": "601360",
-          "name": "三六零",
-          "signal": "B1",
-          "sectorName": "软件开发",
-          "sectorCellNo": 6,
-          "spaceRR": 1.78,
-          "reason": "空间盈亏比 1.78:1 < 2.0:1 门槛",
-          "cardUrl": "https://puddingtower.github.io/trend-trading-backtest/observatory/visual_cards/card_601360.png"
-        }
-      ]
+      "targets": []
     }
   }
 }
