@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2027-01-01T22:15:55+08:00",
+  "updatedAt": "2027-01-02T22:30:57+08:00",
   "milestoneDates": [
     {
       "date": "2026-12-31",
-      "label": "2027-01-01 元旦休市巡检 · 节后1月4日≤30%快进快出 · 无新增视频"
+      "label": "2027-01-02 周六休市巡检 · 1月4日开盘≤30%快进快出 · 无新增视频"
     },
     {
       "date": "2026-12-30",
@@ -23,8 +23,8 @@
     }
   ],
   "lastSyncLogs": [
-    "2027-01-01 22:10 只读获取gemini_task_brief.json(tradeDate 2026-12-31，updatedAt 2026-12-31T23:39:33+08:00)、bili_pending/index.json(count=0)与bili_latest/manifest.json(BV1282CzeE5s，all_digested)。",
-    "确认元旦假期无新增待精读B站视频，不捏造videoDigest、不覆写eveningReview、不提交arenaDecisions。",
+    "2027-01-02 22:26 只读获取gemini_task_brief.json(tradeDate 2026-12-31，updatedAt 2027-01-02T10:20:43+08:00)、bili_pending/index.json(count=0)与bili_latest/manifest.json(BV1282CzeE5s，all_digested)。",
+    "确认周六休市晚间无新增待精读B站视频，不捏造videoDigest、不覆写eveningReview、不提交arenaDecisions。",
     "基于最新简报刷新七大指数subagentOpinions与面向2027-01-04开盘的portalBrief，写入私有Google Doc校验通过。"
   ],
   "subagentOpinions": {
@@ -1910,7 +1910,7 @@
         }
       },
       "883957": {
-        "consensus": "全A沪深京涨1.94%收1546.42，重返#2回落格并收复1535.18五日线，仍压于1577.41高压线下方1.96%，节后维持≤30%快进快出防守。",
+        "consensus": "全A沪深京涨1.94%收1546.42，停留#2回落格并收复1535.18五日线，仍压于1577.41高压线下方1.96%，节后维持≤30%快进快出防守。",
         "sys1": {
           "title": "收复五日线逼近高压线下方1.96%",
           "chip": "chip-warn",
@@ -1930,7 +1930,7 @@
         }
       },
       "sh000001": {
-        "consensus": "沪指放量涨0.76%收3610.97，站上3607.60二十日线并升格#5双临界格，仍压于3848.91高压线下方6.18%，节后严控轻仓试错。",
+        "consensus": "沪指放量涨0.76%收3610.97，站上3607.60二十日线并处#5双临界格，仍压于3848.91高压线下方6.18%，节后严控轻仓试错。",
         "sys1": {
           "title": "站上二十日线仍深压高压线下",
           "chip": "chip-warn",
